@@ -8,6 +8,7 @@ import com.trendizm.backend.accuse.application.port.out.AccuseRepository;
 import com.trendizm.backend.accuse.domain.entity.Accuse;
 import com.trendizm.backend.accuse.domain.enums.AccuseReason;
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.validation.TextPattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ public class AccuseServiceImpl implements AccuseService {
     private final AccuseRepository accuseRepository;
 
     /**
+     * 내용 검사(제어 문자, 보이는 글자 없음)는 요청 DTO에서도 하지만, 어느 도메인에서 불러도 같은 결과가 나오도록 여기서 다시 한다.
      * 이미 신고했는지 먼저 확인해 대부분은 여기서 409로 끝낸다.
      * 확인과 저장 사이에 같은 사람이 한 번 더 보내면 DB의 (target, target_id, user_id) UNIQUE에서 막히고, 그것도 409로 바꾼다
      */
@@ -32,6 +34,9 @@ public class AccuseServiceImpl implements AccuseService {
         }
         AccuseReason reason = AccuseReason.fromSlug(command.reason())
                 .orElseThrow(() -> new BusinessException(AccuseErrorCode.ACCUSE_INVALID_REASON));
+        if (command.description() != null && !command.description().matches(TextPattern.NO_CONTROL)) {
+            throw new BusinessException(AccuseErrorCode.ACCUSE_DESCRIPTION_INVALID);
+        }
         String description = Accuse.normalizeDescription(command.description());
         if (reason.requiresDescription() && description == null) {
             throw new BusinessException(AccuseErrorCode.ACCUSE_DESCRIPTION_REQUIRED);

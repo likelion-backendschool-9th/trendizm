@@ -36,12 +36,13 @@ class AccuseTest {
     }
 
     @Test
-    @DisplayName("신고 내용은 앞뒤 공백을 지우고, 비어 있으면 null로 저장한다")
+    @DisplayName("신고 내용은 앞뒤 공백을 지우고, 보이는 글자가 없으면 null로 저장한다")
     void 내용_정리() {
         assertThat(Accuse.create("memes", 1L, 2L, AccuseReason.ETC, "  광고 링크  ").getDescription())
                 .isEqualTo("광고 링크");
         assertThat(Accuse.create("memes", 1L, 2L, AccuseReason.AD, "   ").getDescription()).isNull();
         assertThat(Accuse.create("memes", 1L, 2L, AccuseReason.AD, null).getDescription()).isNull();
+        assertThat(Accuse.create("memes", 1L, 2L, AccuseReason.AD, "\u200B\u3164").getDescription()).isNull();
     }
 
     @Test

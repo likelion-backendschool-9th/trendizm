@@ -102,6 +102,28 @@ class AccuseServiceTest {
     }
 
     @Test
+    @DisplayName("요청 DTO 검사를 거치지 않고 불러도 보이는 글자가 없는 내용(폭 없는 문자·한글 채움 문자 등)은 쓰지 않은 것으로 본다")
+    void 보이는_글자_없는_내용() {
+        assertError(() -> accuseService.accuse(command(USER, "etc", "\u200B\u3164\u00A0")),
+                AccuseErrorCode.ACCUSE_DESCRIPTION_REQUIRED);
+
+        assertThat(accuseService.accuse(command(USER, "hate", "\u200B")).description()).isNull();
+    }
+
+    @Test
+    @DisplayName("요청 DTO 검사를 거치지 않고 불러도 내용에 제어 문자(NULL 문자 등)가 있으면 ACCUSE_DESCRIPTION_INVALID이고 저장하지 않는다. 줄바꿈·탭은 받는다")
+    void 제어_문자_내용() {
+        assertError(() -> accuseService.accuse(command(USER, "etc", "도배\u0000글")),
+                AccuseErrorCode.ACCUSE_DESCRIPTION_INVALID);
+        assertError(() -> accuseService.accuse(command(USER, "hate", "\u0000")),
+                AccuseErrorCode.ACCUSE_DESCRIPTION_INVALID);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM accuses", Long.class)).isZero();
+
+        assertThat(accuseService.accuse(command(USER, "etc", "첫 줄\n\t둘째 줄")).description())
+                .isEqualTo("첫 줄\n\t둘째 줄");
+    }
+
+    @Test
     @DisplayName("내용은 앞뒤 공백을 지운 뒤 500자까지 받고, 넘으면 ACCUSE_DESCRIPTION_TOO_LONG")
     void 내용_길이() {
         assertThat(accuseService.accuse(command(USER, "etc", "  " + "가".repeat(500) + "  ")).description())

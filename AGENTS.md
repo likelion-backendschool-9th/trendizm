@@ -77,7 +77,7 @@ com.trendizm.backend.feed
 
 ## 공통 패키지 (global)
 
-`com.trendizm.backend.global`은 도메인이 아닌 공통 패키지다(`error`: 예외·에러 응답, `response`: 공통 응답).
+`com.trendizm.backend.global`은 도메인이 아닌 공통 패키지다(`error`: 예외·에러 응답, `response`: 공통 응답, `validation`: 요청 글 검증 정규식 `TextPattern`).
 
 - `global`의 하위 패키지(`global.error`, `global.response` 등)는 모든 도메인에서 import할 수 있다. `global` 패키지 바로 아래 클래스는 import하지 않는다.
 - 반대로 `global`은 도메인 패키지를 참조하지 않는다.
@@ -85,6 +85,7 @@ com.trendizm.backend.feed
 - 에러 코드는 도메인마다 `application/exception/XxxErrorCode` enum으로 만들고 `ErrorCode`를 구현한다. 특정 도메인에 속하지 않는 실패는 `CommonErrorCode`를 쓴다.
   - `code()`는 상수 이름을 그대로 쓰므로, `CommonErrorCode`나 다른 도메인과 겹치지 않게 짓는다. 예: `MEMBER_NOT_FOUND`
   - 다른 도메인의 `XxxErrorCode`는 참조하지 않는다. 그 도메인의 실패는 그 도메인 서비스가 던진다.
+- 요청에서 받는 글(제목·내용·댓글·검색어 등)은 `global.validation.TextPattern`으로 검사한다. 요청 DTO에 `@Pattern(regexp = TextPattern.NO_CONTROL)`을 붙인다. PostgreSQL은 NULL 문자를 저장하지 못해 500이 나고, H2 테스트에서는 드러나지 않는다. 여러 도메인이 부르는 서비스(예: 신고)는 서비스에서도 검사한다.
 - `global.error.ErrorResponse`는 스프링의 `org.springframework.web.ErrorResponse`와 이름이 같다. import할 때 패키지를 확인한다.
 - 목록 응답은 Spring `Page`를 그대로 내보내지 않고 `PageResponse`로 감싼다. 엔티티를 DTO로 바꾸는 일은 `XxxServiceImpl`에서 한다. 예: `PageResponse.from(feedPage, FeedResponse::from)`
 - `global` 의존 방향과 다른 도메인 `XxxErrorCode` 참조 금지는 `ArchitectureTest`로 검사한다. 나머지 규칙은 테스트로 검사하지 않는다.

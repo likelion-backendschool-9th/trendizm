@@ -1,6 +1,7 @@
 package com.trendizm.backend.lookup.adapter.in.web;
 
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.lookup.application.dto.MemeResponse;
 import com.trendizm.backend.lookup.application.port.MemeService;
 import jakarta.validation.constraints.Max;

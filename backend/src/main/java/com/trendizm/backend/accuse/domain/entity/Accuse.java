@@ -2,6 +2,7 @@ package com.trendizm.backend.accuse.domain.entity;
 
 import com.trendizm.backend.accuse.domain.enums.AccuseReason;
 import com.trendizm.backend.global.entity.BaseCreatedEntity;
+import com.trendizm.backend.global.validation.TextPattern;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -88,13 +89,15 @@ public class Accuse extends BaseCreatedEntity {
         return new Accuse(target, targetId, userId, reason, normalizeDescription(description));
     }
 
-    /** 앞뒤 공백을 지우고, 비어 있으면 null */
+    /**
+     * 앞뒤 공백을 지운다. 보이는 글자가 없으면(공백, 폭 없는 문자 U+200B, 한글 채움 문자 등만 있으면) 쓰지 않은 것으로 보고 null.
+     * 기준은 TextPattern.HAS_VISIBLE이다
+     */
     public static String normalizeDescription(String description) {
-        if (description == null) {
+        if (description == null || !description.matches(TextPattern.HAS_VISIBLE)) {
             return null;
         }
-        String stripped = description.strip();
-        return stripped.isEmpty() ? null : stripped;
+        return description.strip();
     }
 
     /** 처리 대기 중인지 */

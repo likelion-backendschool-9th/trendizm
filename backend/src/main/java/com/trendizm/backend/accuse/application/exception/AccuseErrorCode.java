@@ -12,6 +12,9 @@ public enum AccuseErrorCode implements ErrorCode {
     /** 자기가 쓴 글(대상의 작성자 = 신고한 회원)을 신고함 */
     ACCUSE_OWN_TARGET(HttpStatus.BAD_REQUEST, "내가 쓴 글은 신고할 수 없습니다."),
 
+    /** 신고 내용에 제어 문자(NULL 문자 등, 줄바꿈·탭 제외)가 들어 있음 */
+    ACCUSE_DESCRIPTION_INVALID(HttpStatus.BAD_REQUEST, "신고 내용에 쓸 수 없는 문자가 들어 있습니다."),
+
     /** 사유가 기타인데 신고 내용이 비어 있음 */
     ACCUSE_DESCRIPTION_REQUIRED(HttpStatus.BAD_REQUEST, "기타 사유로 신고할 때는 신고 내용을 입력해 주세요."),
 
