@@ -29,7 +29,7 @@ public interface RatingRepository {
      * @return 추가한 행 수 (0 또는 1)
      */
     int insertIfAbsent(Long contentId, Long userId, String sentiment, int score, String title, String body,
-                       Integer progress);
+                       Integer progress, String warning);
 
     Page<Rating> findByContentId(Long contentId, Pageable pageable);
 
