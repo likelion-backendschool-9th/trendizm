@@ -43,11 +43,11 @@ class RatingTest {
     void 경고문() {
         Rating rating = Rating.create(1L, 2L, Sentiment.LIKE, 5, "최고", "재밌어요", null, "  12화 결말 포함 ");
         assertThat(rating.getWarning()).isEqualTo("12화 결말 포함");
-        assertThat(rating.isHidden()).isTrue();
+        assertThat(rating.hasWarning()).isTrue();
 
-        rating.update(Sentiment.LIKE, 5, "최고", "재밌어요", null, "​ㅤ ");
+        rating.update(Sentiment.LIKE, 5, "최고", "재밌어요", null, "\u200B\u3164 ");
         assertThat(rating.getWarning()).isNull();
-        assertThat(rating.isHidden()).isFalse();
+        assertThat(rating.hasWarning()).isFalse();
     }
 
     @Test

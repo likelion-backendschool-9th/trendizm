@@ -102,8 +102,8 @@ public class Rating extends BaseTimeEntity {
         return warning.strip();
     }
 
-    /** 작성자가 내용을 가린 후기인지 */
-    public boolean isHidden() {
+    /** 작성자가 경고문을 달아 내용을 가린 후기인지. 관리자 숨김(신고 처리)과는 다르다 */
+    public boolean hasWarning() {
         return warning != null;
     }
 
