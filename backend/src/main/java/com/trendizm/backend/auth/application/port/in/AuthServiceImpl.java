@@ -15,6 +15,10 @@ import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,17 +33,20 @@ public class AuthServiceImpl implements AuthService {
     private final TokenProvider tokenProvider;
     private final RefreshTokenStore refreshTokenStore;
     private final JwtProperties jwtProperties;
+    private final Clock clock;
 
     /** 없는 이메일로 로그인할 때도 비밀번호 비교 시간을 들여, 응답 시간으로 가입 여부를 알 수 없게 한다 */
     private final String dummyPasswordHash;
 
     public AuthServiceImpl(MemberService memberService, PasswordEncoder passwordEncoder,
-            TokenProvider tokenProvider, RefreshTokenStore refreshTokenStore, JwtProperties jwtProperties) {
+            TokenProvider tokenProvider, RefreshTokenStore refreshTokenStore, JwtProperties jwtProperties,
+            Clock clock) {
         this.memberService = memberService;
         this.passwordEncoder = passwordEncoder;
         this.tokenProvider = tokenProvider;
         this.refreshTokenStore = refreshTokenStore;
         this.jwtProperties = jwtProperties;
+        this.clock = clock;
         this.dummyPasswordHash = passwordEncoder.encode("dummy-password-for-timing");
     }
 
@@ -48,7 +55,7 @@ public class AuthServiceImpl implements AuthService {
     public LoginResponse signup(String email, String password, String nickname, boolean marketingAgreed) {
         Long memberId = memberService.register(new RegisterMemberCommand(
                 email, passwordEncoder.encode(password), nickname, marketingAgreed));
-        return issueTokens(memberService.getMember(memberId), false);
+        return issueTokens(memberService.getMember(memberId), false, now());
     }
 
     @Override
@@ -63,19 +70,34 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginResponse login(String email, String password, boolean rememberMe) {
+        // 로그인 시각은 비밀번호를 확인하기 전에 잡는다. 확인한 뒤에 잡으면, 그 사이 다른 기기에서 비밀번호를 바꿨을 때
+        // 옛 비밀번호로 한 로그인이 변경 시각보다 늦은 것으로 기록되어 재발급 검사(loginAt < credentialsChangedAt)를 통과한다
+        Instant loginAt = now();
         MemberCredentials credentials = memberService.findCredentials(email).orElse(null);
         if (credentials == null) {
             passwordEncoder.matches(password, dummyPasswordHash);
             throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
         }
-        if (!passwordEncoder.matches(password, credentials.encodedPassword()) || credentials.withdrawn()) {
+        if (!passwordEncoder.matches(password, credentials.encodedPassword())) {
+            throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
+        }
+        // 비밀번호가 맞을 때만 탈퇴 처리 중임을 알려 준다(복구 안내). 복구 기간이 지났으면 없는 계정처럼 실패한다
+        if (credentials.withdrawn()) {
+            if (isRestorable(credentials)) {
+                // 이용 제한 회원은 복구해도 로그인할 수 없으니 복구 안내 대신 이용 제한을 알려 준다
+                if (credentials.suspended()) {
+                    throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
+                }
+                throw new BusinessException(AuthErrorCode.MEMBER_WITHDRAWN_RESTORABLE,
+                        "탈퇴 처리 중인 계정입니다. " + daysLeft(credentials) + "일 안에 복구하면 다시 이용할 수 있어요.");
+            }
             throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
         }
         // 비밀번호가 맞을 때만 알려 준다. 틀린 비밀번호로는 이용 제한 여부를 알 수 없다
         if (credentials.suspended()) {
             throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
         }
-        return issueTokens(memberService.getMember(credentials.id()), rememberMe);
+        return issueTokens(memberService.getMember(credentials.id()), rememberMe, loginAt);
     }
 
     @Override
@@ -99,7 +121,12 @@ public class AuthServiceImpl implements AuthService {
         if (member.suspended()) {
             throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
         }
-        return issueTokens(member, entry.rememberMe());
+        // 비밀번호를 바꾸기 전에 로그인한 기기는 다시 로그인해야 한다(모든 기기 로그아웃)
+        if (member.credentialsChangedAt() != null && entry.loginAt().isBefore(member.credentialsChangedAt())) {
+            throw new BusinessException(AuthErrorCode.INVALID_REFRESH_TOKEN);
+        }
+        // 로그인 시각은 처음 로그인한 시각을 그대로 이어 간다. 재발급 시각으로 바꾸면 위 확인이 무의미해진다
+        return issueTokens(member, entry.rememberMe(), entry.loginAt());
     }
 
     @Override
@@ -127,9 +154,99 @@ public class AuthServiceImpl implements AuthService {
         return new LoginMember(member.id(), member.nickname(), member.role());
     }
 
-    private LoginResponse issueTokens(MemberInfo member, boolean rememberMe) {
+    @Override
+    @Transactional
+    public void changePassword(Long memberId, String currentPassword, String newPassword) {
+        MemberCredentials credentials;
+        try {
+            credentials = memberService.getCredentials(memberId);
+        } catch (BusinessException e) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        if (credentials.withdrawn()) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        if (credentials.suspended()) {
+            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
+        }
+        if (!passwordEncoder.matches(currentPassword, credentials.encodedPassword())) {
+            throw new BusinessException(AuthErrorCode.WRONG_CURRENT_PASSWORD);
+        }
+        if (passwordEncoder.matches(newPassword, credentials.encodedPassword())) {
+            throw new BusinessException(AuthErrorCode.SAME_AS_CURRENT_PASSWORD);
+        }
+        memberService.changePassword(memberId, passwordEncoder.encode(newPassword), now());
+    }
+
+    @Override
+    @Transactional
+    public void withdraw(Long memberId, String password) {
+        MemberCredentials credentials;
+        try {
+            credentials = memberService.getCredentials(memberId);
+        } catch (BusinessException e) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        if (credentials.withdrawn()) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        if (credentials.suspended()) {
+            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
+        }
+        if ("ADMIN".equals(credentials.role())) {
+            throw new BusinessException(AuthErrorCode.ADMIN_CANNOT_WITHDRAW);
+        }
+        if (!passwordEncoder.matches(password, credentials.encodedPassword())) {
+            throw new BusinessException(AuthErrorCode.WRONG_CURRENT_PASSWORD);
+        }
+        memberService.withdraw(memberId, now());
+    }
+
+    @Override
+    @Transactional
+    public LoginResponse restore(String email, String password, boolean rememberMe) {
+        // 로그인과 같은 이유로 로그인 시각을 비밀번호 확인 전에 잡는다
+        Instant loginAt = now();
+        MemberCredentials credentials = memberService.findCredentials(email).orElse(null);
+        if (credentials == null) {
+            passwordEncoder.matches(password, dummyPasswordHash);
+            throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
+        }
+        if (!passwordEncoder.matches(password, credentials.encodedPassword())) {
+            throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
+        }
+        if (credentials.withdrawn() && !isRestorable(credentials)) {
+            throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
+        }
+        // 이용 제한은 복구하기 전에 확인한다. 복구 뒤에 확인하면 탈퇴만 풀리고(트랜잭션이 되돌리긴 하지만) 로그인은 막히는 이상한 흐름이 된다
+        if (credentials.suspended()) {
+            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
+        }
+        if (credentials.withdrawn()) {
+            memberService.restore(credentials.id());
+        }
+        return issueTokens(memberService.getMember(credentials.id()), rememberMe, loginAt);
+    }
+
+    /** 탈퇴 후 복구 기간(30일)이 아직 남았는지 */
+    private boolean isRestorable(MemberCredentials credentials) {
+        return credentials.restoreDeadline() != null && now().isBefore(credentials.restoreDeadline());
+    }
+
+    /** 복구 기간이 며칠 남았는지. 하루가 안 남았어도 1일로 보여 준다 */
+    private long daysLeft(MemberCredentials credentials) {
+        long seconds = Duration.between(now(), credentials.restoreDeadline()).getSeconds();
+        return Math.max(1, (seconds + 86_399) / 86_400);
+    }
+
+    /** 리프레시 토큰에 밀리초까지만 저장하므로 비교할 시각도 밀리초로 맞춘다 */
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MILLIS);
+    }
+
+    private LoginResponse issueTokens(MemberInfo member, boolean rememberMe, Instant loginAt) {
         String accessToken = tokenProvider.createAccessToken(member.id(), member.role());
-        String refreshToken = refreshTokenStore.issue(member.id(), rememberMe);
+        String refreshToken = refreshTokenStore.issue(member.id(), rememberMe, loginAt);
         return new LoginResponse(
                 new LoginMember(member.id(), member.nickname(), member.role()),
                 accessToken, jwtProperties.accessTokenTtl().toSeconds(),

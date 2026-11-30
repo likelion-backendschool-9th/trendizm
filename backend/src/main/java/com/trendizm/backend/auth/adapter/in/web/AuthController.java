@@ -1,6 +1,8 @@
 package com.trendizm.backend.auth.adapter.in.web;
 
+import com.trendizm.backend.auth.adapter.in.web.dto.ChangePasswordRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.LoginRequest;
+import com.trendizm.backend.auth.adapter.in.web.dto.WithdrawRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.LogoutRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.ReissueRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.SignupRequest;
@@ -15,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,7 +26,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 로그인 없이 모든 요청 허용 (auth/adapter/out/security/SecurityConfig의 /api/auth/**). 단 GET /api/auth/me는 로그인 필요.
+ * 로그인 없이 모든 요청 허용 (auth/adapter/out/security/SecurityConfig의 /api/auth/**).
+ * 단 GET /api/auth/me, PATCH /api/auth/password, POST /api/auth/withdraw는 로그인 필요.
  * 이 API는 브라우저가 아니라 Next 서버(BFF, frontend/app/api)가 호출한다.
  * 토큰은 응답 본문(LoginResponse)으로 주고, 쿠키 저장은 Next 서버가 한다.
  */
@@ -77,5 +81,33 @@ public class AuthController {
     @GetMapping("/me")
     public LoginMember me(@AuthenticationPrincipal(expression = "id") Long userId) {
         return authService.me(userId);
+    }
+
+    /**
+     * 비밀번호 변경. 성공하면 204이고, 모든 기기에서 다시 로그인해야 한다.
+     * 이 기기의 쿠키 삭제는 Next 서버(frontend/app/api/auth/password)가 한다
+     */
+    @PatchMapping("/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@AuthenticationPrincipal(expression = "id") Long userId,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(userId, request.currentPassword(), request.newPassword());
+    }
+
+    /**
+     * 회원 탈퇴. 성공하면 204이고 모든 기기에서 로그아웃된다. 30일 안에는 로그인 화면에서 복구할 수 있다.
+     * 이 기기의 쿠키 삭제는 Next 서버(frontend/app/api/auth/withdraw)가 한다
+     */
+    @PostMapping("/withdraw")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void withdraw(@AuthenticationPrincipal(expression = "id") Long userId,
+            @Valid @RequestBody WithdrawRequest request) {
+        authService.withdraw(userId, request.password());
+    }
+
+    /** 탈퇴 취소 후 로그인. 요청·응답 형식은 로그인과 같다 */
+    @PostMapping("/restore")
+    public LoginResponse restore(@Valid @RequestBody LoginRequest request) {
+        return authService.restore(request.email(), request.password(), request.rememberMe());
     }
 }

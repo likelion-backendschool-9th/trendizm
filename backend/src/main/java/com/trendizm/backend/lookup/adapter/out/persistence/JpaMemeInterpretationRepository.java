@@ -20,6 +20,7 @@ public interface JpaMemeInterpretationRepository
     @Query("""
             select i from MemeInterpretation i
             where i.memeId = :memeId
+              and i.status = com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus.PUBLIC
             order by (i.agreeCount - i.disagreeCount) desc, i.createdAt desc, i.id desc
             """)
     Page<MemeInterpretation> findByMemeIdOrderByTrust(@Param("memeId") Long memeId, Pageable pageable);

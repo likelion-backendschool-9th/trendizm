@@ -47,6 +47,33 @@ class MemeAccuseControllerTest {
     }
 
     @Test
+    @DisplayName("의견과 댓글도 같은 요청 형식으로 신고한다 (201)")
+    void 의견_댓글_신고() throws Exception {
+        given(memeAccuseService.accuseInterpretation(new CreateMemeAccuseCommand(5L, 7L, "ad", null))).willReturn(ACCUSED);
+        given(memeAccuseService.accuseComment(new CreateMemeAccuseCommand(9L, 7L, "etc", "도배"))).willReturn(ACCUSED);
+
+        mockMvc.perform(post("/api/lookup/interpretations/{id}/accuses", 5L).with(user(LOGIN_USER))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"ad\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1));
+        mockMvc.perform(post("/api/lookup/comments/{id}/accuses", 9L).with(user(LOGIN_USER))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"etc\",\"description\":\" 도배 \"}"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("의견·댓글 신고도 로그인하지 않으면 401이고 서비스를 부르지 않는다")
+    void 의견_댓글_신고_비로그인() throws Exception {
+        mockMvc.perform(post("/api/lookup/interpretations/{id}/accuses", 5L)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"ad\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/lookup/comments/{id}/accuses", 9L)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"ad\"}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(memeAccuseService);
+    }
+
+    @Test
     @DisplayName("로그인하면 문서를 신고할 수 있다 (201). 내용은 앞뒤 공백을 지워 넘긴다")
     void 신고() throws Exception {
         given(memeAccuseService.accuseMeme(new CreateMemeAccuseCommand(3L, 7L, "hate", "비하 표현")))

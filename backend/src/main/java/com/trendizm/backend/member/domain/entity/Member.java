@@ -11,7 +11,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Locale;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -20,13 +23,16 @@ import lombok.NoArgsConstructor;
 /**
  * users 테이블. 스프링 시큐리티의 User 클래스와 헷갈리지 않게 클래스 이름은 Member로 한다.
  * 탈퇴는 소프트 삭제다: deletedAt이 비어 있으면 활동 중, 값이 있으면 탈퇴 시각.
- * 탈퇴 30일 뒤 이메일·닉네임 익명화는 3.10에서 추가한다.
+ * 탈퇴 후 RESTORE_PERIOD(30일) 안에는 로그인해서 복구할 수 있다. 30일 뒤 이메일·닉네임 익명화는 따로 추가한다.
  */
 @Entity
 @Table(name = "users")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Member extends BaseTimeEntity {
+
+    /** 탈퇴 후 복구할 수 있는 기간 */
+    public static final Duration RESTORE_PERIOD = Duration.ofDays(30);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -61,6 +67,12 @@ public class Member extends BaseTimeEntity {
 
     private LocalDateTime deletedAt;
 
+    /**
+     * 비밀번호를 바꾼 시각. 이 시각보다 먼저 로그인한 기기의 리프레시 토큰은 재발급을 막는다(모든 기기 로그아웃).
+     * 시간대 영향을 받지 않게 Instant(UTC 기준 시점)로 저장한다. 비밀번호를 바꾼 적이 없으면 null
+     */
+    private Instant credentialsChangedAt;
+
     private Member(String email, String password, String nickname, boolean marketingAgreed) {
         this.email = email;
         this.password = password;
@@ -87,16 +99,42 @@ public class Member extends BaseTimeEntity {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 
-    /** encodedPassword는 PasswordEncoder로 암호화한 값이어야 한다 */
-    public void changePassword(String encodedPassword) {
+    /**
+     * 비밀번호 변경. encodedPassword는 PasswordEncoder로 암호화한 값이어야 한다.
+     * changedAt 이전에 로그인한 기기는 재발급이 막혀 다시 로그인해야 한다
+     */
+    public void changePassword(String encodedPassword, Instant changedAt) {
         this.password = encodedPassword;
+        this.credentialsChangedAt = changedAt;
     }
 
     /** 탈퇴. 이미 탈퇴했으면 처음 탈퇴 시각을 그대로 둔다 */
     public void withdraw() {
+        withdraw(Instant.now());
+    }
+
+    /**
+     * 탈퇴. 탈퇴 시각을 비밀번호 바꾼 시각처럼 기록해서, 복구하더라도 탈퇴 전에 로그인해 둔 기기는 다시 로그인해야 한다.
+     * 이미 탈퇴했으면 아무것도 바꾸지 않는다(처음 탈퇴 시각 유지)
+     */
+    public void withdraw(Instant withdrawnAt) {
         if (deletedAt == null) {
-            deletedAt = LocalDateTime.now();
+            deletedAt = LocalDateTime.ofInstant(withdrawnAt, ZoneId.systemDefault());
+            credentialsChangedAt = withdrawnAt;
         }
+    }
+
+    /** 탈퇴 취소(복구). 탈퇴하지 않았으면 아무것도 바꾸지 않는다 */
+    public void restore() {
+        deletedAt = null;
+    }
+
+    /** 복구할 수 있는 마지막 시각(탈퇴 시각 + 30일). 탈퇴하지 않았으면 null */
+    public Instant getRestoreDeadline() {
+        if (deletedAt == null) {
+            return null;
+        }
+        return deletedAt.atZone(ZoneId.systemDefault()).toInstant().plus(RESTORE_PERIOD);
     }
 
     public boolean isWithdrawn() {

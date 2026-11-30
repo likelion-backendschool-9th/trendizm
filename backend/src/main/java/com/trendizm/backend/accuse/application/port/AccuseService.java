@@ -16,4 +16,11 @@ public interface AccuseService {
      * ACCUSE_ALREADY_EXISTS. target이 비었거나 30자를 넘으면 호출한 쪽의 잘못이라 IllegalArgumentException
      */
     AccuseResponse accuse(CreateAccuseCommand command);
+
+    /**
+     * 대상의 처리 대기 중인 신고를 모두 처리 완료로 닫는다(closed_at을 채운다. 행은 지우지 않는다).
+     * 관리자가 대상을 처리(숨김·삭제 등)한 뒤 그 도메인이 부른다. 닫은 신고 수를 돌려주고, 대기 중인 신고가 없으면 0.
+     * 이미 닫힌 신고는 처음 처리한 시각을 그대로 둔다
+     */
+    int closeOpenAccuses(String target, Long targetId);
 }

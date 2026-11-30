@@ -9,6 +9,7 @@ import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
+import jakarta.persistence.EntityManager;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,9 @@ class AccuseServiceTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private static CreateAccuseCommand command(Long userId, String reason, String description) {
         return new CreateAccuseCommand(TARGET, MEME_ID, OWNER, userId, reason, description);
@@ -165,6 +169,34 @@ class AccuseServiceTest {
         assertThatThrownBy(() -> accuseService.accuse(new CreateAccuseCommand(" ", MEME_ID, OWNER, USER, "hate", null)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM accuses", Long.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("대상의 대기 신고만 모두 닫고 닫은 수를 돌려준다. 이미 닫힌 신고는 처음 처리 시각을 그대로 두고, 다른 대상은 건드리지 않는다")
+    void 대기_신고_닫기() {
+        Long first = accuseService.accuse(command(USER, "hate", null)).id();
+        accuseService.accuse(command(OTHER_USER, "ad", null));
+        Long closedBefore = accuseService.accuse(command(3L, "hate", null)).id();
+        jdbcTemplate.update("UPDATE accuses SET closed_at = TIMESTAMP '2026-11-01 00:00:00' WHERE id = ?", closedBefore);
+        Long otherTarget = accuseService.accuse(new CreateAccuseCommand(TARGET, MEME_ID + 1, OWNER, USER, "hate", null)).id();
+        Long otherTable = accuseService.accuse(new CreateAccuseCommand("meme_comments", MEME_ID, OWNER, USER, "hate", null)).id();
+
+        assertThat(accuseService.closeOpenAccuses(TARGET, MEME_ID)).isEqualTo(2);
+        assertThat(accuseService.closeOpenAccuses(TARGET, MEME_ID)).isZero();
+
+        entityManager.flush();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM accuses WHERE target = ? AND target_id = ? AND closed_at IS NULL",
+                Long.class, TARGET, MEME_ID)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT closed_at IS NOT NULL FROM accuses WHERE id = ?",
+                Boolean.class, first)).isTrue();
+        assertThat(jdbcTemplate.queryForObject("SELECT CAST(closed_at AS DATE) FROM accuses WHERE id = ?",
+                String.class, closedBefore)).isEqualTo("2026-11-01");
+        for (Long id : new Long[] {otherTarget, otherTable}) {
+            assertThat(jdbcTemplate.queryForObject("SELECT closed_at IS NULL FROM accuses WHERE id = ?",
+                    Boolean.class, id)).isTrue();
+        }
+        assertThat(accuseService.closeOpenAccuses("ratings", 999L)).isZero();
     }
 
     private static void assertError(ThrowingCallable call, ErrorCode errorCode) {

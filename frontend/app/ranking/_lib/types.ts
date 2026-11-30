@@ -36,8 +36,6 @@ export type Ranking = {
   id: number;
   rank: number;
   keyword: string;
-  /** AI 요약. 만들기 전이거나 만들지 못했으면 null */
-  summary: string | null;
   /** 관련 링크 전부(표시 순서). 몇 개씩 보여 줄지는 화면에서 정한다 */
   links: RankingLink[];
 };
