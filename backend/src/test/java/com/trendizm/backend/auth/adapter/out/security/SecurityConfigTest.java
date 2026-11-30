@@ -15,6 +15,7 @@ import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
+import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.notification.application.port.NotificationService;
 import com.trendizm.backend.point.application.port.PointService;
 import com.trendizm.backend.ranking.application.port.RankingService;
@@ -57,6 +58,7 @@ class SecurityConfigTest {
             Map.entry("/api/ratings", true),
             Map.entry("/api/notifications", false),
             Map.entry("/api/points", false),
+            Map.entry("/api/members/me", false),
             Map.entry("/api/admin/lookup", false),
             Map.entry("/api/admin/rankings", false));
 
@@ -85,6 +87,7 @@ class SecurityConfigTest {
     @MockitoBean private PointService pointService;
     @MockitoBean private RankingService rankingService;
     @MockitoBean private RatingService ratingService;
+    @MockitoBean private MemberService memberService;
 
     @Test
     @DisplayName("모든 API 경로의 공개 여부가 정해져 있다")

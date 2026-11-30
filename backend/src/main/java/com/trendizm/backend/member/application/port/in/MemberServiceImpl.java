@@ -1,9 +1,12 @@
 package com.trendizm.backend.member.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.error.CommonErrorCode;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberProfileResponse;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.UpdateProfileCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
@@ -114,5 +117,43 @@ public class MemberServiceImpl implements MemberService {
     private Member findMember(Long memberId) {
         return memberRepository.findById(memberId)
                 .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+    }
+
+    @Override
+    public MemberProfileResponse getProfile(Long memberId) {
+        return MemberProfileResponse.from(findActiveMember(memberId));
+    }
+
+    @Override
+    @Transactional
+    public MemberProfileResponse updateProfile(Long memberId, UpdateProfileCommand command) {
+        Member member = findActiveMember(memberId);
+        if (command.nickname() != null) {
+            String nickname = command.nickname().strip();
+            if (!nickname.equals(member.getNickname())) {
+                if (memberRepository.existsByNickname(nickname)) {
+                    throw new BusinessException(MemberErrorCode.DUPLICATE_NICKNAME);
+                }
+                member.changeNickname(nickname);
+            }
+        }
+        member.changeSettings(command.notificationEnabled(), command.marketingAgreed());
+        try {
+            // 위 확인과 저장 사이에 다른 회원이 같은 닉네임으로 바꾸면 DB unique 제약에서 막힌다
+            memberRepository.saveAndFlush(member);
+        } catch (DataIntegrityViolationException e) {
+            throw new BusinessException(MemberErrorCode.DUPLICATE_NICKNAME);
+        }
+        return MemberProfileResponse.from(member);
+    }
+
+    /** 로그인한 회원 본인. 없거나 탈퇴했으면 남은 액세스 토큰으로 부른 것이라 401로 응답한다 */
+    private Member findActiveMember(Long memberId) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
+        if (member.isWithdrawn()) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        return member;
     }
 }

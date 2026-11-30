@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FocusEvent, type FormEvent } from "react";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type LoginMember } from "@/lib/api/types";
+import { isValidNicknameFormat, NICKNAME_FORMAT_MESSAGE } from "@/lib/nickname";
 
 // 와이어프레임: 회원가입
 // 오류는 해당 입력칸 아래에, 입력칸과 관계없는 오류는 폼 위에 표시한다.
@@ -78,7 +79,7 @@ function validateField(name: FieldName, values: Values): string | undefined {
       return undefined;
     case "nickname":
       if (!value) return "닉네임을 입력해 주세요.";
-      if (/\s/.test(value)) return "닉네임에는 공백을 넣을 수 없습니다.";
+      if (!isValidNicknameFormat(value)) return NICKNAME_FORMAT_MESSAGE;
       if (value.length < 2 || value.length > 30) return "닉네임은 2자 이상 30자 이하여야 합니다.";
       return undefined;
     case "password":
