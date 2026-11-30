@@ -27,6 +27,12 @@ type ReviewAreaProps = {
 const PAGE_SIZE = 10;
 const BODY_MAX = 2000;
 const WARNING_MAX = 50;
+/**
+ * 눈에 보이는 글자가 하나라도 있는지. 백엔드 TextPattern.HAS_VISIBLE과 같은 기준이다.
+ * trim()은 일반 공백만 지워서, 한글 채움 문자(ㅤ)·폭 없는 공백만 쓴 경고문도 통과시킨다.
+ * 서버는 그런 경고문을 null로 저장해 가리기가 풀리므로, 화면에서 먼저 막는다.
+ */
+const VISIBLE_CHAR = /[^\s\p{Z}\p{Cc}\p{Cf}\u115F\u1160\u3164\uFFA0\u2800]/u;
 const SENTIMENT_NAME: Record<Sentiment, string> = { like: "좋아요", dislike: "싫어요" };
 
 // 고른 쪽(좋아요·싫어요) 후기 목록과 후기 작성·수정 폼.
@@ -388,7 +394,7 @@ function ReviewForm({
       onInvalid("별점을 골라 주세요.");
       return;
     }
-    if (hide && !warning.trim()) {
+    if (hide && !VISIBLE_CHAR.test(warning)) {
       onInvalid("내용을 가리려면 경고문을 입력해 주세요.");
       return;
     }
