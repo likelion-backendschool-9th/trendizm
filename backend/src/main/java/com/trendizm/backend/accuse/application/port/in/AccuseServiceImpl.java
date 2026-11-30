@@ -29,7 +29,7 @@ public class AccuseServiceImpl implements AccuseService {
     @Override
     @Transactional
     public AccuseResponse accuse(CreateAccuseCommand command) {
-        if (command.userId() != null && command.userId().equals(command.targetOwnerId())) {
+        if (command.userId() != null && command.userId().equals(command.targetUserId())) {
             throw new BusinessException(AccuseErrorCode.ACCUSE_OWN_TARGET);
         }
         AccuseReason reason = AccuseReason.fromSlug(command.reason())
@@ -49,7 +49,8 @@ public class AccuseServiceImpl implements AccuseService {
         }
         try {
             Accuse saved = accuseRepository.saveAndFlush(
-                    Accuse.create(command.target(), command.targetId(), command.userId(), reason, description));
+                    Accuse.create(command.target(), command.targetId(), command.targetUserId(), command.userId(),
+                            reason, description));
             return AccuseResponse.from(saved);
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(AccuseErrorCode.ACCUSE_ALREADY_EXISTS);

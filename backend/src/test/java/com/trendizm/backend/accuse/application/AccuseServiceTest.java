@@ -39,7 +39,7 @@ class AccuseServiceTest {
     }
 
     @Test
-    @DisplayName("신고를 저장하고 사유는 slug로 돌려준다. 대상 테이블·대상 id는 저장만 하고 응답에는 넣지 않는다. 처리 대기 중으로 시작한다")
+    @DisplayName("신고를 저장하고 사유는 slug로 돌려준다. 대상 테이블·대상 id·신고받은 회원은 저장만 하고 응답에는 넣지 않는다. 처리 대기 중으로 시작한다")
     void 신고_저장() {
         AccuseResponse saved = accuseService.accuse(command(USER, "hate", "특정 지역을 비하하는 단어입니다."));
 
@@ -51,6 +51,8 @@ class AccuseServiceTest {
                 "SELECT target || ',' || target_id || ',' || reason || ',' || user_id FROM accuses WHERE id = ?",
                 String.class, saved.id()))
                 .isEqualTo("memes," + MEME_ID + ",HATE," + USER);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT target_user_id FROM accuses WHERE id = ?", Long.class, saved.id())).isEqualTo(OWNER);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT closed_at IS NULL FROM accuses WHERE id = ?", Boolean.class, saved.id())).isTrue();
     }
@@ -77,10 +79,13 @@ class AccuseServiceTest {
     }
 
     @Test
-    @DisplayName("작성자를 알 수 없는 대상(탈퇴 등으로 null)은 누구나 신고할 수 있다")
+    @DisplayName("작성자를 알 수 없는 대상(탈퇴 등으로 null)은 누구나 신고할 수 있고, 신고받은 회원은 null로 저장된다")
     void 작성자_없는_대상() {
-        assertThat(accuseService.accuse(new CreateAccuseCommand(TARGET, MEME_ID, null, USER, "hate", null)).id())
-                .isNotNull();
+        Long id = accuseService.accuse(new CreateAccuseCommand(TARGET, MEME_ID, null, USER, "hate", null)).id();
+
+        assertThat(id).isNotNull();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT target_user_id IS NULL FROM accuses WHERE id = ?", Boolean.class, id)).isTrue();
     }
 
     @Test

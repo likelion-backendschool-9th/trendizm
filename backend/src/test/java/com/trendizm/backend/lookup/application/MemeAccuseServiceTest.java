@@ -47,7 +47,7 @@ class MemeAccuseServiceTest {
     }
 
     @Test
-    @DisplayName("공개 문서를 신고하면 대상은 memes 테이블(Meme.TABLE_NAME), 대상 id는 문서 id로 저장된다")
+    @DisplayName("공개 문서를 신고하면 대상은 memes 테이블(Meme.TABLE_NAME), 대상 id는 문서 id, 신고받은 회원은 문서를 처음 만든 회원으로 저장된다")
     void 문서_신고() {
         AccuseResponse saved =
                 memeAccuseService.accuseMeme(new CreateMemeAccuseCommand(tmi.getId(), USER, "hate", "비하 표현"));
@@ -55,8 +55,8 @@ class MemeAccuseServiceTest {
         assertThat(Meme.TABLE_NAME).isEqualTo("memes");
         assertThat(saved.reason()).isEqualTo("hate");
         assertThat(jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM accuses WHERE target = 'memes' AND target_id = ? AND user_id = ?",
-                Long.class, tmi.getId(), USER)).isEqualTo(1);
+                "SELECT COUNT(*) FROM accuses WHERE target = 'memes' AND target_id = ? AND user_id = ? AND target_user_id = ?",
+                Long.class, tmi.getId(), USER, tmi.getUserId())).isEqualTo(1);
     }
 
     @Test

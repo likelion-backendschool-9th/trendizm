@@ -30,7 +30,10 @@ import lombok.NoArgsConstructor;
 @Table(name = "accuses",
         uniqueConstraints = @UniqueConstraint(name = "uk_accuses_target_user",
                 columnNames = {"target", "target_id", "user_id"}),
-        indexes = @Index(name = "idx_accuses_target_closed", columnList = "target, closed_at, target_id"))
+        indexes = {
+                @Index(name = "idx_accuses_target_closed", columnList = "target, closed_at, target_id"),
+                @Index(name = "idx_accuses_target_user", columnList = "target_user_id, closed_at")
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Accuse extends BaseCreatedEntity {
@@ -53,6 +56,10 @@ public class Accuse extends BaseCreatedEntity {
     @Column(name = "target_id", nullable = false)
     private Long targetId;
 
+    /** 신고받은 회원 id (대상 글의 작성자, users.id). 작성자를 모르면(탈퇴 등) null */
+    @Column(name = "target_user_id")
+    private Long targetUserId;
+
     /** 신고한 회원 id (users.id) */
     @Column(name = "user_id", nullable = false)
     private Long userId;
@@ -69,16 +76,18 @@ public class Accuse extends BaseCreatedEntity {
     @Column(name = "closed_at")
     private LocalDateTime closedAt;
 
-    private Accuse(String target, Long targetId, Long userId, AccuseReason reason, String description) {
+    private Accuse(String target, Long targetId, Long targetUserId, Long userId, AccuseReason reason,
+                   String description) {
         this.target = target;
         this.targetId = targetId;
+        this.targetUserId = targetUserId;
         this.userId = userId;
         this.reason = reason;
         this.description = description;
     }
 
     /** 내용 검사(기타면 필수 등)는 서비스에서 한다. 여기서는 빈 내용을 null로만 바꾼다 */
-    public static Accuse create(String target, Long targetId, Long userId, AccuseReason reason,
+    public static Accuse create(String target, Long targetId, Long targetUserId, Long userId, AccuseReason reason,
                                 String description) {
         if (target == null || target.isBlank() || target.length() > MAX_TARGET_LENGTH) {
             throw new IllegalArgumentException("신고 대상 테이블 이름은 1~30자여야 합니다: " + target);
@@ -86,7 +95,7 @@ public class Accuse extends BaseCreatedEntity {
         Objects.requireNonNull(targetId, "신고 대상 id는 필수입니다");
         Objects.requireNonNull(userId, "신고한 회원 id는 필수입니다");
         Objects.requireNonNull(reason, "신고 사유는 필수입니다");
-        return new Accuse(target, targetId, userId, reason, normalizeDescription(description));
+        return new Accuse(target, targetId, targetUserId, userId, reason, normalizeDescription(description));
     }
 
     /**
