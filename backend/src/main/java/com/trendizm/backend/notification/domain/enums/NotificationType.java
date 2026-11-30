@@ -12,7 +12,19 @@ public enum NotificationType {
     MEME_VOTE(true),
 
     /** 내가 등록한 밈 문서에 다른 사람이 새 해석을 씀 */
-    MEME_INTERPRETATION(false);
+    MEME_INTERPRETATION(false),
+
+    /** 관리자가 내가 등록한 밈 문서를 숨김. subject는 사유 이름(예: "혐오·비하") */
+    MEME_HIDDEN(false),
+
+    /** 관리자가 내 해석을 숨김. subject는 사유 이름 */
+    INTERPRETATION_HIDDEN(false),
+
+    /** 관리자가 내 댓글·대댓글을 삭제함. subject는 사유 이름 */
+    COMMENT_DELETED(false),
+
+    /** 관리자에게: 한 대상의 처리 대기 신고가 기준 수에 닿음. subject는 대상 이름(예: "해석"), event_count는 신고 수 */
+    ACCUSE_REACHED(false);
 
     private final boolean grouped;
 

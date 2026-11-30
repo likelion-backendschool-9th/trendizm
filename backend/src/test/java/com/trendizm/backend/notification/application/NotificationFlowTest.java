@@ -19,7 +19,7 @@ import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.notification.adapter.in.event.LookupNotificationListener;
+import com.trendizm.backend.notification.adapter.in.event.NotificationDispatcher;
 import com.trendizm.backend.notification.adapter.out.sse.SseNotificationPusher;
 import com.trendizm.backend.notification.application.dto.CreateNotificationCommand;
 import com.trendizm.backend.notification.application.dto.NotificationResponse;
@@ -69,7 +69,7 @@ class NotificationFlowTest {
     private SseNotificationPusher sseEmitters;
 
     @Autowired
-    private LookupNotificationListener notificationListener;
+    private NotificationDispatcher notificationDispatcher;
 
     private Long writer;
     private Long voter;
@@ -110,7 +110,7 @@ class NotificationFlowTest {
     /** 알림은 커밋 뒤 알림 전용 스레드에서 저장된다. 그 스레드가 일을 다 끝낼 때까지 기다린다(최대 5초) */
     private void awaitNotifications() {
         long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-        while (!notificationListener.isIdle()) {
+        while (!notificationDispatcher.isIdle()) {
             if (System.nanoTime() > deadline) {
                 throw new AssertionError("알림 저장이 5초 안에 끝나지 않음");
             }

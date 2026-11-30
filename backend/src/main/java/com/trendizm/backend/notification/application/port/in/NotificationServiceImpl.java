@@ -59,7 +59,7 @@ public class NotificationServiceImpl implements NotificationService {
         }
     }
 
-    /** 투표·해석 작성이 커밋된 뒤 알림 전용 스레드(LookupNotificationListener)에서 불린다 */
+    /** 다른 작업이 커밋된 뒤 알림 전용 스레드(NotificationDispatcher)에서 불린다 */
     @Override
     @Transactional
     public void notify(CreateNotificationCommand command) {
@@ -74,9 +74,18 @@ public class NotificationServiceImpl implements NotificationService {
                 subject, command.eventCount(), now) > 0;
         if (!refreshed) {
             notificationRepository.save(Notification.create(receiverId, command.type(), command.memeId(),
-                    command.interpretationId(), subject, command.eventCount(), now));
+                    command.interpretationId(), command.targetId(), subject, command.eventCount(), now));
         }
         pushUnreadCountAfterCommit(receiverId);
+    }
+
+    /** 신고 알림은 관리자 몇 명에게만 가서 한 트랜잭션에서 모두 저장한다 */
+    @Override
+    @Transactional
+    public void notifyAdmins(CreateNotificationCommand command) {
+        for (Long adminId : memberService.getAdminIds()) {
+            notify(command.withReceiver(adminId));
+        }
     }
 
     /**
