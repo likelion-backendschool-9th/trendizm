@@ -10,6 +10,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.text.Normalizer;
@@ -33,7 +34,9 @@ import org.hibernate.annotations.DynamicUpdate;
 @Entity
 @DynamicUpdate
 @Table(name = Meme.TABLE_NAME,
-        uniqueConstraints = @UniqueConstraint(name = "uk_memes_word_source_url", columnNames = {"word", "source_url"}))
+        uniqueConstraints = @UniqueConstraint(name = "uk_memes_word_source_url", columnNames = {"word", "source_url"}),
+        // 최근 목록·키워드 검색은 created_at·id 내림차순으로 앞의 몇 개만 읽는다. 인덱스가 없으면 요청마다 테이블 전체를 정렬한다
+        indexes = @Index(name = "idx_memes_created_at", columnList = "createdAt DESC, id DESC"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Meme extends BaseCreatedEntity {
