@@ -44,6 +44,8 @@ export default function ItemList({ cate, subcate, questions }: ItemListProps) {
         </div>
         <Link
           href="/item/new"
+          // 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게)
+          prefetch={false}
           style={{
             padding: "8px 24px",
             border: "1px solid #999",

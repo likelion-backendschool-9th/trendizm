@@ -104,6 +104,8 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
         </nav>
         <Link
           href="/item/new"
+          // 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게)
+          prefetch={false}
           style={{
             padding: "14px 20px",
             background: "#111",
