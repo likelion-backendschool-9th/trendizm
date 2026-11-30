@@ -1,5 +1,6 @@
 package com.trendizm.backend.item.application.dto;
 
+import com.trendizm.backend.item.application.port.out.ItemPreviewRow;
 import com.trendizm.backend.item.domain.entity.Item;
 
 /**
@@ -13,12 +14,14 @@ public record ItemPreviewResponse(
         long likeCount
 ) {
 
-    /** 추천 수는 서비스에서 묶음 조회로 채운다: from(item).withLikeCount(...) */
+    /** 추천 수 없이(0) 만든다. 목록은 추천 수까지 한 번에 고른 from(ItemPreviewRow)를 쓴다 */
     public static ItemPreviewResponse from(Item item) {
         return new ItemPreviewResponse(item.getId(), item.getTargetAgeGroup(), item.getTargetGender(), 0);
     }
 
-    public ItemPreviewResponse withLikeCount(long likeCount) {
-        return new ItemPreviewResponse(id, targetAgeGroup, targetGender, likeCount);
+    /** 목록 미리보기 조회 결과(필요한 칼럼과 추천 수만 담긴 줄)로 만든다 */
+    public static ItemPreviewResponse from(ItemPreviewRow row) {
+        return new ItemPreviewResponse(row.getId(), row.getTargetAgeGroup(), row.getTargetGender(),
+                row.getLikeCount() == null ? 0 : row.getLikeCount());
     }
 }

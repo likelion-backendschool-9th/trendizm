@@ -158,4 +158,24 @@ class ItemLikeServiceTest {
                 .containsExactly(popular, items.get(0), items.get(1), items.get(2), items.get(3));
         assertThat(summary.topRecommendations().get(0).likeCount()).isEqualTo(2);
     }
+
+    @Test
+    @DisplayName("목록 미리보기는 질문마다 따로 고르고, 추천이 없는 질문은 비어 있다")
+    void 질문별_미리보기() {
+        Long first = recommend("첫 질문 아이템");
+        Long otherQuestion = itemService.createQuestion(
+                new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING, "모자 추천해주세요", "따뜻한 모자")).id();
+        Long otherItem = itemService.createRecommendation(new CreateItemCommand(otherQuestion, recommender, "털모자",
+                null, null, List.of(), "설명", null, null)).id();
+        Long emptyQuestion = itemService.createQuestion(
+                new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING, "장갑 추천해주세요", "따뜻한 장갑")).id();
+
+        java.util.Map<Long, List<Long>> previews = itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 10))
+                .content().stream().collect(java.util.stream.Collectors.toMap(ItemQuestionSummaryResponse::id,
+                        q -> q.topRecommendations().stream().map(ItemPreviewResponse::id).toList()));
+
+        assertThat(previews.get(questionId)).containsExactly(first);
+        assertThat(previews.get(otherQuestion)).containsExactly(otherItem);
+        assertThat(previews.get(emptyQuestion)).isEmpty();
+    }
 }

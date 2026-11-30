@@ -14,8 +14,11 @@ public interface ItemRepository {
 
     List<Item> findByQuestionIdOrderByIdAsc(Long questionId);
 
-    /** 여러 질문 글의 추천 아이템 (목록의 추천 미리보기용, 묶음 조회) */
-    List<Item> findByQuestionIdIn(Collection<Long> questionIds);
+    /**
+     * 여러 질문 글의 추천 아이템 미리보기. 질문마다 "추천해요" 많은 순(같으면 먼저 등록한 순) 상위 limit개만,
+     * 미리보기에 쓰는 칼럼만 DB에서 골라 온다. 결과는 질문 id, 순위 순서다
+     */
+    List<ItemPreviewRow> findTopPreviews(Collection<Long> questionIds, int limit);
 
     long countByQuestionId(Long questionId);
 

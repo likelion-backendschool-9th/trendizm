@@ -24,7 +24,8 @@ export default function Recommendations({
 }: RecommendationsProps) {
   const router = useRouter();
   const [unlockingId, setUnlockingId] = useState<number | null>(null);
-  const [likingId, setLikingId] = useState<number | null>(null);
+  /** "추천해요" 요청 중인 카드들. 여러 카드를 연달아 눌러도 각각 응답이 올 때까지 막는다 */
+  const [likingIds, setLikingIds] = useState<ReadonlySet<number>>(() => new Set());
   /** 이 화면에서 누른 "추천해요" 결과. 서버에서 다시 받지 않고 이 값으로 버튼·수를 보여 준다 */
   const [likeOverrides, setLikeOverrides] = useState<Record<number, Pick<ItemRecommendation, "likeCount" | "likedByMe">>>({});
   const shown = recommendations.map((item) => ({ ...item, ...likeOverrides[item.id] }));
@@ -58,7 +59,7 @@ export default function Recommendations({
       likeCount: item.likeCount + (item.likedByMe ? -1 : 1),
       likedByMe: !item.likedByMe,
     };
-    setLikingId(item.id);
+    setLikingIds((current) => new Set(current).add(item.id));
     setMessage(null);
     setLikeOverrides((current) => ({ ...current, [item.id]: after }));
     try {
@@ -71,7 +72,11 @@ export default function Recommendations({
         setMessage(error.message);
       }
     } finally {
-      setLikingId(null);
+      setLikingIds((current) => {
+        const next = new Set(current);
+        next.delete(item.id);
+        return next;
+      });
     }
   }
 
@@ -180,7 +185,7 @@ export default function Recommendations({
               ) : (
                 <OpenCard
                   item={item}
-                  liking={likingId === item.id}
+                  liking={likingIds.has(item.id)}
                   onToggleLike={() => toggleLike(item)}
                 />
               )}

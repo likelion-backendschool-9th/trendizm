@@ -20,6 +20,7 @@ import com.trendizm.backend.item.application.port.out.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemCommentLikeRepository;
 import com.trendizm.backend.item.application.port.out.ItemCommentRepository;
 import com.trendizm.backend.item.application.port.out.ItemLikeRepository;
+import com.trendizm.backend.item.application.port.out.ItemPreviewRow;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
 import com.trendizm.backend.item.application.port.out.ItemRepository;
 import com.trendizm.backend.item.application.port.out.ItemUnlockRepository;
@@ -292,23 +293,17 @@ public class ItemServiceImpl implements ItemService {
         return questionRepository.findById(questionId).map(ItemQuestion::isPublic).orElse(false);
     }
 
-    /** 질문 id → "추천해요" 많은 순 추천 아이템 미리보기 최대 TOP_RECOMMENDATIONS개. 아이템과 추천 수를 한 번씩만 조회한다 */
+    /**
+     * 질문 id → "추천해요" 많은 순 추천 아이템 미리보기 최대 TOP_RECOMMENDATIONS개.
+     * 질문별 상위 몇 개만, 필요한 칼럼만 DB에서 고른다(아이템 전부와 설명·태그를 읽지 않는다)
+     */
     private Map<Long, List<ItemPreviewResponse>> topRecommendations(List<Long> questionIds) {
         if (questionIds.isEmpty()) {
             return Map.of();
         }
-        List<Item> items = itemRepository.findByQuestionIdIn(questionIds);
-        if (items.isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, Long> likeCounts = toMap(itemLikeRepository.countGroupByItemId(items.stream().map(Item::getId).toList()));
-        return items.stream()
-                .sorted(byLikesThenOldest(likeCounts))
-                .collect(Collectors.groupingBy(Item::getQuestionId, Collectors.collectingAndThen(Collectors.toList(),
-                        list -> list.stream().limit(TOP_RECOMMENDATIONS)
-                                .map(item -> ItemPreviewResponse.from(item)
-                                        .withLikeCount(likeCounts.getOrDefault(item.getId(), 0L)))
-                                .toList())));
+        return itemRepository.findTopPreviews(questionIds, TOP_RECOMMENDATIONS).stream()
+                .collect(Collectors.groupingBy(ItemPreviewRow::getQuestionId, LinkedHashMap::new,
+                        Collectors.mapping(ItemPreviewResponse::from, Collectors.toList())));
     }
 
     /** "추천해요" 많은 순, 같으면 먼저 등록한 순(id 오름차순) */

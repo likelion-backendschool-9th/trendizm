@@ -50,7 +50,6 @@ export default function RecommendationCarousel({
         <span
           aria-hidden
           style={{
-            position: "relative",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -59,20 +58,6 @@ export default function RecommendationCarousel({
             fontSize: 20,
           }}
         >
-          <span
-            style={{
-              position: "absolute",
-              top: 4,
-              left: 4,
-              padding: "1px 6px",
-              background: "#111",
-              color: "#fff",
-              fontSize: 10,
-              fontWeight: 700,
-            }}
-          >
-            {index + 1}
-          </span>
           🔒
         </span>
         <span style={{ display: "flex", flexWrap: "wrap", gap: 4, fontSize: 10 }}>
