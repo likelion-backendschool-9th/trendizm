@@ -76,7 +76,7 @@ public class MemeModerationServiceImpl implements MemeModerationService {
     @Override
     @Transactional
     public void changeWordStatus(String word, String status) {
-        boolean warn = switch (status == null ? "" : status.strip().toLowerCase()) {
+        boolean warn = switch (status == null ? "" : status.strip().toLowerCase(Locale.ROOT)) {
             case "warned" -> true;
             case "public" -> false;
             default -> throw new BusinessException(MemeErrorCode.MEME_INVALID_WORD_STATUS);
