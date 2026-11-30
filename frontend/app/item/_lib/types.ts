@@ -15,6 +15,16 @@ export type ItemQuestionSummary = {
   recommendationCount: number;
   createdAt: string;
   viewCount: number;
+  /** 추천 많은 순 추천 아이템 최대 5개. 항상 잠긴 미리보기라 아이템 정보는 없다 */
+  topRecommendations: ItemPreview[];
+};
+
+/** 목록의 추천 아이템 미리보기(캐러셀 카드) */
+export type ItemPreview = {
+  id: number;
+  targetAgeGroup: string | null;
+  targetGender: string | null;
+  likeCount: number;
 };
 
 /** GET /api/items/{id} 질문 글 상세 */
@@ -73,5 +83,9 @@ export type ItemRecommendation = {
   targetAgeGroup: string | null;
   targetGender: string | null;
   unlockPrice: number;
+  /** "추천해요" 수 (잠겨 있어도 보인다) */
+  likeCount: number;
+  /** 보는 사람이 "추천해요"를 눌렀는지 (로그인하지 않았으면 false) */
+  likedByMe: boolean;
   createdAt: string;
 };

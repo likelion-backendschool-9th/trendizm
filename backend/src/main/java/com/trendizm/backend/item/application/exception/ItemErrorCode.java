@@ -18,7 +18,11 @@ public enum ItemErrorCode implements ErrorCode {
     /** 댓글 정렬 값이 latest·likes가 아닌 경우 */
     ITEM_INVALID_SORT(HttpStatus.BAD_REQUEST, "없는 정렬 방식입니다."),
     /** 목록 필터의 대분류와 소분류가 서로 맞지 않는 경우 */
-    ITEM_CATEGORY_MISMATCH(HttpStatus.BAD_REQUEST, "대분류와 소분류가 맞지 않습니다.");
+    ITEM_CATEGORY_MISMATCH(HttpStatus.BAD_REQUEST, "대분류와 소분류가 맞지 않습니다."),
+    /** 잠금 해제하지 않은 추천 아이템에 "추천해요"를 누른 경우 */
+    ITEM_LIKE_NOT_UNLOCKED(HttpStatus.FORBIDDEN, "열어 본 아이템만 추천할 수 있습니다."),
+    /** 내가 등록한 추천 아이템에 "추천해요"를 누른 경우 */
+    ITEM_LIKE_OWN_ITEM(HttpStatus.BAD_REQUEST, "내가 등록한 아이템은 추천할 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;

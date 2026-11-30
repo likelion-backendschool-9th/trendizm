@@ -1,5 +1,6 @@
 import Link from "next/link";
 import CategoryNav from "@/app/item/_components/CategoryNav";
+import RecommendationCarousel from "@/app/item/_components/RecommendationCarousel";
 import { answerLabel, formatDate } from "@/app/item/_lib/format";
 import type { ItemQuestionSummary } from "@/app/item/_lib/types";
 import Pagination from "@/components/Pagination";
@@ -13,8 +14,8 @@ type ItemListProps = {
 
 // 와이어프레임: 트렌드 아이템 (item) - 수정본
 // /item, /item/cate/[cate], /item/cate/[cate]/[subcate]가 함께 쓴다.
-// 목록 API에는 추천 아이템 내용이 없어서 오른쪽 칸에는 추천 수만 보여 주고, 아이템은 상세에서 연다.
-// TODO(item): 추천 버튼 + 캐러셀(중간 발표 뒤)에서 목록 응답에 추천 아이템이 오면 미리보기를 붙인다.
+// 오른쪽 칸: 추천 아이템이 있으면 "추천해요" 많은 순 최대 5개를 캐러셀로(항상 잠긴 미리보기), 없으면 추천하러 가기 링크.
+// 아이템 내용은 상세에서 100P로 연다.
 export default function ItemList({ cate, subcate, questions }: ItemListProps) {
   return (
     <main
@@ -147,32 +148,38 @@ export default function ItemList({ cate, subcate, questions }: ItemListProps) {
                 </p>
               </div>
 
-              <Link
-                href={`/item/${question.id}#recommendations`}
-                aria-label={`${question.title} 추천 아이템 보기`}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 10,
-                  flexShrink: 0,
-                  width: 184,
-                  height: 106,
-                  border: "1px solid #999",
-                  background: "#eee",
-                  fontSize: 12,
-                  fontWeight: 700,
-                  textAlign: "center",
-                }}
-              >
-                <span aria-hidden style={{ fontSize: 22 }}>
-                  {question.recommendationCount > 0 ? "🔒" : "💬"}
-                </span>
-                {question.recommendationCount > 0
-                  ? `추천 아이템 ${question.recommendationCount}개 보기`
-                  : "아는 아이템 추천하기"}
-              </Link>
+              {question.topRecommendations.length > 0 ? (
+                <RecommendationCarousel
+                  questionId={question.id}
+                  questionTitle={question.title}
+                  previews={question.topRecommendations}
+                />
+              ) : (
+                <Link
+                  href={`/item/${question.id}#recommendations`}
+                  aria-label={`${question.title} 추천 아이템 보기`}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 10,
+                    flexShrink: 0,
+                    width: 184,
+                    height: 106,
+                    border: "1px solid #999",
+                    background: "#eee",
+                    fontSize: 12,
+                    fontWeight: 700,
+                    textAlign: "center",
+                  }}
+                >
+                  <span aria-hidden style={{ fontSize: 22 }}>
+                    💬
+                  </span>
+                  아는 아이템 추천하기
+                </Link>
+              )}
             </article>
           ))}
         </section>

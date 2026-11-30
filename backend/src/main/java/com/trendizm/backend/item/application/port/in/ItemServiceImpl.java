@@ -8,6 +8,7 @@ import com.trendizm.backend.item.application.dto.ItemQuestionLinkResponse;
 import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemCommentResponse;
+import com.trendizm.backend.item.application.dto.ItemPreviewResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
@@ -18,6 +19,8 @@ import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.application.port.out.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemCommentLikeRepository;
 import com.trendizm.backend.item.application.port.out.ItemCommentRepository;
+import com.trendizm.backend.item.application.port.out.ItemLikeRepository;
+import com.trendizm.backend.item.application.port.out.ItemPreviewRow;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
 import com.trendizm.backend.item.application.port.out.ItemRepository;
 import com.trendizm.backend.item.application.port.out.ItemUnlockRepository;
@@ -32,6 +35,7 @@ import com.trendizm.backend.point.application.dto.UnlockPaymentCommand;
 import com.trendizm.backend.point.application.port.PointService;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -58,11 +62,15 @@ public class ItemServiceImpl implements ItemService {
     /** 탈퇴했거나 찾을 수 없는 회원의 닉네임 자리에 보여 줄 이름 */
     static final String UNKNOWN_AUTHOR = "탈퇴한 회원";
 
+    /** 목록에서 질문마다 보여 줄 추천 아이템 미리보기 수 */
+    static final int TOP_RECOMMENDATIONS = 5;
+
     private final ItemQuestionRepository questionRepository;
     private final ItemCommentRepository commentRepository;
     private final ItemCommentLikeRepository commentLikeRepository;
     private final ItemRepository itemRepository;
     private final ItemUnlockRepository unlockRepository;
+    private final ItemLikeRepository itemLikeRepository;
     private final MemberService memberService;
     private final PointService pointService;
 
@@ -77,11 +85,13 @@ public class ItemServiceImpl implements ItemService {
         Map<Long, Long> itemCounts = questionIds.isEmpty()
                 ? Map.of() : toMap(itemRepository.countGroupByQuestionId(questionIds));
         Map<Long, String> authors = nicknames(questions.map(ItemQuestion::getUserId).getContent());
+        Map<Long, List<ItemPreviewResponse>> previews = topRecommendations(questionIds);
 
         return PageResponse.from(questions, question -> ItemQuestionSummaryResponse.from(question)
                 .withAuthor(authors.get(question.getUserId()))
                 .withCounts(commentCounts.getOrDefault(question.getId(), 0L),
-                        itemCounts.getOrDefault(question.getId(), 0L)));
+                        itemCounts.getOrDefault(question.getId(), 0L))
+                .withTopRecommendations(previews.getOrDefault(question.getId(), List.of())));
     }
 
     @Override
@@ -185,11 +195,18 @@ public class ItemServiceImpl implements ItemService {
         getPublicQuestion(questionId);
         List<Item> items = itemRepository.findByQuestionIdOrderByIdAsc(questionId);
         Map<Long, String> authors = nicknames(items.stream().map(Item::getUserId).toList());
+        List<Long> itemIds = items.stream().map(Item::getId).toList();
         Set<Long> unlocked = viewerId == null || items.isEmpty()
                 ? Set.of()
-                : new HashSet<>(unlockRepository.findUnlockedItemIds(viewerId, items.stream().map(Item::getId).toList()));
+                : new HashSet<>(unlockRepository.findUnlockedItemIds(viewerId, itemIds));
+        Map<Long, Long> likeCounts = items.isEmpty() ? Map.of() : toMap(itemLikeRepository.countGroupByItemId(itemIds));
+        Set<Long> liked = viewerId == null || items.isEmpty()
+                ? Set.of()
+                : new HashSet<>(itemLikeRepository.findLikedItemIds(viewerId, itemIds));
         return items.stream()
-                .map(item -> toResponse(item, authors.get(item.getUserId()), viewerId, unlocked.contains(item.getId())))
+                .sorted(byLikesThenOldest(likeCounts))
+                .map(item -> toResponse(item, authors.get(item.getUserId()), viewerId, unlocked.contains(item.getId()))
+                        .withLikes(likeCounts.getOrDefault(item.getId(), 0L), liked.contains(item.getId())))
                 .toList();
     }
 
@@ -217,6 +234,28 @@ public class ItemServiceImpl implements ItemService {
                     price * EARN_RATE_PERCENT / 100));
         }
         return toResponse(item, author, userId, true);
+    }
+
+    @Override
+    @Transactional
+    public void likeRecommendation(Long recommendationId, Long userId) {
+        Item item = itemRepository.findById(recommendationId)
+                .filter(found -> isPublicQuestion(found.getQuestionId()))
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
+        if (item.isOwnedBy(userId)) {
+            throw new BusinessException(ItemErrorCode.ITEM_LIKE_OWN_ITEM);
+        }
+        // 잠긴 아이템은 내용을 모르고 누르는 것이라, 열어 본 회원의 추천만 받는다
+        if (!unlockRepository.existsByItemIdAndUserId(item.getId(), userId)) {
+            throw new BusinessException(ItemErrorCode.ITEM_LIKE_NOT_UNLOCKED);
+        }
+        itemLikeRepository.insertIfAbsent(item.getId(), userId);
+    }
+
+    @Override
+    @Transactional
+    public void unlikeRecommendation(Long recommendationId, Long userId) {
+        itemLikeRepository.deleteByItemIdAndUserId(recommendationId, userId);
     }
 
     @Override
@@ -252,6 +291,25 @@ public class ItemServiceImpl implements ItemService {
 
     private boolean isPublicQuestion(Long questionId) {
         return questionRepository.findById(questionId).map(ItemQuestion::isPublic).orElse(false);
+    }
+
+    /**
+     * 질문 id → "추천해요" 많은 순 추천 아이템 미리보기 최대 TOP_RECOMMENDATIONS개.
+     * 질문별 상위 몇 개만, 필요한 칼럼만 DB에서 고른다(아이템 전부와 설명·태그를 읽지 않는다)
+     */
+    private Map<Long, List<ItemPreviewResponse>> topRecommendations(List<Long> questionIds) {
+        if (questionIds.isEmpty()) {
+            return Map.of();
+        }
+        return itemRepository.findTopPreviews(questionIds, TOP_RECOMMENDATIONS).stream()
+                .collect(Collectors.groupingBy(ItemPreviewRow::getQuestionId, LinkedHashMap::new,
+                        Collectors.mapping(ItemPreviewResponse::from, Collectors.toList())));
+    }
+
+    /** "추천해요" 많은 순, 같으면 먼저 등록한 순(id 오름차순) */
+    private static Comparator<Item> byLikesThenOldest(Map<Long, Long> likeCounts) {
+        return Comparator.<Item>comparingLong(item -> likeCounts.getOrDefault(item.getId(), 0L)).reversed()
+                .thenComparing(Item::getId);
     }
 
     private ItemQuestionResponse toResponse(ItemQuestion question, Long viewerId) {

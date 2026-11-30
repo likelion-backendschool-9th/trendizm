@@ -9,6 +9,7 @@ import java.util.List;
  * 잠겨 있으면(locked = true) 아이템 정보(title, seller, price, tags, description, imageUrl, linkUrl)는 null이다.
  * 추천한 사람 정보(닉네임·연령대·성별)와 열람 가격은 잠겨 있어도 보여 준다.
  * mine은 보는 사람이 등록자인지다. 등록자에게는 처음부터 열린 상태로 보여 준다.
+ * likeCount는 "추천해요" 수, likedByMe는 보는 사람이 눌렀는지다(잠겨 있어도 보여 준다). 서비스에서 withLikes로 채운다.
  */
 public record ItemResponse(
         Long id,
@@ -26,6 +27,8 @@ public record ItemResponse(
         String targetAgeGroup,
         String targetGender,
         int unlockPrice,
+        long likeCount,
+        boolean likedByMe,
         LocalDateTime createdAt
 ) {
 
@@ -34,23 +37,28 @@ public record ItemResponse(
         return new ItemResponse(item.getId(), item.getQuestionId(), null, false, false,
                 item.getTitle(), item.getSeller(), item.getPrice(), item.getTags() == null ? List.of() : List.copyOf(item.getTags()),
                 item.getDescription(), item.getImageUrl(), item.getLinkUrl(),
-                item.getTargetAgeGroup(), item.getTargetGender(), item.getUnlockPrice(), item.getCreatedAt());
+                item.getTargetAgeGroup(), item.getTargetGender(), item.getUnlockPrice(), 0, false, item.getCreatedAt());
     }
 
     /** 잠긴 정보를 지운 사본 */
     public ItemResponse lock() {
         return new ItemResponse(id, questionId, authorNickname, mine, true,
                 null, null, null, null, null, null, null,
-                targetAgeGroup, targetGender, unlockPrice, createdAt);
+                targetAgeGroup, targetGender, unlockPrice, likeCount, likedByMe, createdAt);
     }
 
     public ItemResponse withAuthor(String authorNickname) {
         return new ItemResponse(id, questionId, authorNickname, mine, locked, title, seller, price, tags,
-                description, imageUrl, linkUrl, targetAgeGroup, targetGender, unlockPrice, createdAt);
+                description, imageUrl, linkUrl, targetAgeGroup, targetGender, unlockPrice, likeCount, likedByMe, createdAt);
     }
 
     public ItemResponse withMine(boolean mine) {
         return new ItemResponse(id, questionId, authorNickname, mine, locked, title, seller, price, tags,
-                description, imageUrl, linkUrl, targetAgeGroup, targetGender, unlockPrice, createdAt);
+                description, imageUrl, linkUrl, targetAgeGroup, targetGender, unlockPrice, likeCount, likedByMe, createdAt);
+    }
+
+    public ItemResponse withLikes(long likeCount, boolean likedByMe) {
+        return new ItemResponse(id, questionId, authorNickname, mine, locked, title, seller, price, tags,
+                description, imageUrl, linkUrl, targetAgeGroup, targetGender, unlockPrice, likeCount, likedByMe, createdAt);
     }
 }
