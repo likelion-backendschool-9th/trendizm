@@ -123,8 +123,8 @@ class MemeInterpretationServiceTest {
     }
 
     @Test
-    @DisplayName("의견 추가, 동의·비동의, 투표 변경·취소가 실제로 일어나면 AI 요약 이벤트를 내고, 바뀐 게 없으면 내지 않는다")
-    void 요약_이벤트() {
+    @DisplayName("의견 추가, 동의·비동의, 투표 변경·취소가 실제로 일어나면 의견 변경 이벤트를 내고, 바뀐 게 없으면 내지 않는다")
+    void 의견_변경_이벤트() {
         Long interpretationId = interpretationService.addInterpretation(
                 new AddMemeInterpretationCommand(tmi.getId(), writer, "뜻", "내용")).id();
         MemeOpinionsChangedEvent changed = new MemeOpinionsChangedEvent(tmi.getId());

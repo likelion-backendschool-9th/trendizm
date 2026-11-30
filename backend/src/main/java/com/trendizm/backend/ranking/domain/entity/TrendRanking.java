@@ -50,10 +50,6 @@ public class TrendRanking {
     @Column(nullable = false)
     private String keyword;
 
-    /** AI 요약. 생성 전이거나 생성에 실패하면 null */
-    @Column(columnDefinition = "text")
-    private String summary;
-
     /** 집계 기간의 시작. collectedAt과의 차이로 며칠 동안의 순위인지(예: 최근 7일, 14일) 판단한다. 없을 수 있다 */
     private LocalDateTime startedAt;
 
@@ -72,17 +68,12 @@ public class TrendRanking {
     }
 
     /**
-     * 같은 스냅샷의 순위는 모두 같은 startedAt·collectedAt으로 만든다. 요약은 비어 있는 채로 만들고 changeSummary로 채운다.
+     * 같은 스냅샷의 순위는 모두 같은 startedAt·collectedAt으로 만든다.
      * 두 시각은 마이크로초까지만 남긴다. DB(timestamp)는 마이크로초까지 저장하므로, 나노초가 남아 있으면
      * 저장할 때 쓴 값으로 그 스냅샷을 다시 찾지 못한다 (global.config.JpaAuditingConfig와 같은 이유).
      */
     public static TrendRanking create(Long categoryId, Platform platform, int rank, String keyword,
                                       LocalDateTime startedAt, LocalDateTime collectedAt) {
         return new TrendRanking(categoryId, platform, rank, keyword, startedAt, collectedAt);
-    }
-
-    /** AI 요약을 저장한다. 다시 생성하면 덮어쓴다 */
-    public void changeSummary(String summary) {
-        this.summary = summary;
     }
 }

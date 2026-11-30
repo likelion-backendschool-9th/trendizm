@@ -41,7 +41,7 @@ class RankingControllerTest {
     void 스냅샷_조회() throws Exception {
         RankingLinkResponse link = new RankingLinkResponse(501L, "두쫀쿠 만들기", "https://youtu.be/abc", null, "설명",
                 LocalDateTime.of(2026, 11, 20, 18, 0));
-        RankingResponse ranking = new RankingResponse(101L, 1, "두쫀쿠", null, List.of(link));
+        RankingResponse ranking = new RankingResponse(101L, 1, "두쫀쿠", List.of(link));
         given(rankingService.getLatestSnapshot("youtube", "food")).willReturn(new RankingSnapshot("youtube", 2L,
                 LocalDateTime.of(2026, 11, 17, 9, 0), LocalDateTime.of(2026, 11, 24, 9, 0), List.of(ranking)));
 
@@ -53,7 +53,6 @@ class RankingControllerTest {
                 .andExpect(jsonPath("$.collectedAt").value("2026-11-24T09:00:00"))
                 .andExpect(jsonPath("$.rankings[0].rank").value(1))
                 .andExpect(jsonPath("$.rankings[0].keyword").value("두쫀쿠"))
-                .andExpect(jsonPath("$.rankings[0].summary").isEmpty())
                 .andExpect(jsonPath("$.rankings[0].links[0].url").value("https://youtu.be/abc"))
                 .andExpect(jsonPath("$.rankings[0].links[0].publishedAt").value("2026-11-20T18:00:00"));
     }

@@ -28,16 +28,4 @@ class TrendRankingTest {
 
         assertThat(ranking.getStartedAt()).isNull();
     }
-
-    @Test
-    @DisplayName("처음에는 AI 요약이 없고, 생성하면 저장하고 다시 생성하면 덮어쓴다")
-    void AI_요약() {
-        TrendRanking ranking = TrendRanking.create(1L, Platform.youtube, 1, "키워드", null, LocalDateTime.now());
-        assertThat(ranking.getSummary()).isNull();
-
-        ranking.changeSummary("첫 요약");
-        ranking.changeSummary("새 요약");
-
-        assertThat(ranking.getSummary()).isEqualTo("새 요약");
-    }
 }

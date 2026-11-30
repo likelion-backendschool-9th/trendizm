@@ -92,7 +92,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
 
     /**
      * 문서 주인에게 새 해석 알림이 가도록 이벤트를 발행한다. 주인이 직접 쓴 해석이면 알림 쪽에서 거른다.
-     * 의견이 늘었으니 AI 요약도 다시 만든다(MemeOpinionsChangedEvent).
+     * 의견이 바뀌었다는 이벤트(MemeOpinionsChangedEvent)도 발행한다.
      */
     private MemeInterpretationResponse saveInterpretation(Meme meme, Long userId, String meaning, String content) {
         MemeInterpretation interpretation =
@@ -146,7 +146,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
      * 투표 수는 실제로 바뀐 행이 있을 때만 고친다(insertIfAbsent·changeType의 반환값).
      * 그래서 같은 사람이 동시에 여러 번 보내도 수가 한 번만 바뀐다.
      * 동의가 새로 들어왔을 때만(처음 동의, 비동의 → 동의) 해석 작성자에게 알림 이벤트를 발행한다.
-     * 투표가 실제로 바뀌면(동의·비동의 모두) 신뢰도 순서가 달라질 수 있어서 AI 요약 이벤트도 발행한다.
+     * 투표가 실제로 바뀌면(동의·비동의 모두) 신뢰도 순서가 달라질 수 있어서 MemeOpinionsChangedEvent도 발행한다.
      */
     @Override
     @Transactional

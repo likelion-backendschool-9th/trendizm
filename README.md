@@ -141,7 +141,7 @@
 | --- | --- | --- | --- |
 | 김진엽 | 백승주 | 윤주상 | 최송민 |
 | [@kjy-ux](https://github.com/kjy-ux) | [@backsjj-bit](https://github.com/backsjj-bit) | [@JoostLean](https://github.com/JoostLean) | [@songmin04](https://github.com/songmin04) |
-| 회원·인증(BFF), 공통 응답·예외 처리, 알림(SSE), CI, 서버 배포 | 밈 검색(문서, 의견, 투표, 댓글, 썸네일, AI 요약) | 백엔드 아키텍처·프론트엔드 골격 세팅, 트렌드 순위 수집·조회, 피드 및 클러스터, ArchUnit 규칙, 협업 문서 | 트렌드 아이템, 포인트, 호·불호 평점 |
+| 회원·인증(BFF), 공통 응답·예외 처리, 알림(SSE), CI, 서버 배포 | 밈 검색(문서, 의견, 투표, 댓글, 썸네일) | 백엔드 아키텍처·프론트엔드 골격 세팅, 트렌드 순위 수집·조회, 피드 및 클러스터, ArchUnit 규칙, 협업 문서 | 트렌드 아이템, 포인트, 호·불호 평점 |
 
 ## 기술 스택
 
@@ -150,7 +150,7 @@
 | 백엔드 | Java 21, Spring Boot 4.1.2, Spring Web MVC, Spring Data JPA, Spring Security, JWT(jjwt 0.12.6) |
 | 프론트엔드 | Next.js 16.4.6, React 19.3.0, TypeScript 5 |
 | 데이터베이스 | PostgreSQL 17, Redis 7.4 |
-| AI | Gemini API (밈 의견 요약) |
+| AI | Gemini API (RAG 챗봇 예정, #65) |
 | 테스트·품질 | JUnit 5, ArchUnit 1.5.1, H2, ESLint 9 |
 | 빌드 | Gradle, npm |
 | 배포 | Docker Compose, GitHub Actions, GitHub Container Registry, nginx |
@@ -181,7 +181,7 @@ cp backend/src/main/resources/data.example.sql backend/src/main/resources/data.s
 | --- | --- |
 | `DB_PASSWORD` | 사용할 PostgreSQL 비밀번호 |
 | `JWT_SECRET` | 32자 이상의 임의 문자열 |
-| `GEMINI_API_KEY` (선택) | Google AI Studio에서 발급한 Gemini API 키. 비워 두면 AI 요약 기능만 꺼집니다 |
+| `GEMINI_API_KEY` (선택) | Google AI Studio에서 발급한 Gemini API 키. 지금은 쓰는 곳이 없고 RAG 챗봇(#65)에서 쓸 예정입니다 |
 
 로컬의 5432 포트를 이미 쓰고 있다면 `DB_PORT`도 `5433` 등으로 바꿉니다.
 
