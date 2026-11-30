@@ -21,13 +21,16 @@ import lombok.NoArgsConstructor;
  * 삭제된 댓글은 살아 있는 대댓글이 있을 때만 "삭제된 댓글"로 남긴다.
  */
 @Entity
-@Table(name = "meme_comments", indexes = {
+@Table(name = MemeComment.TABLE_NAME, indexes = {
         @Index(name = "idx_meme_comments_interpretation_parent", columnList = "interpretation_id, parent_id"),
         @Index(name = "idx_meme_comments_parent", columnList = "parent_id")
 })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MemeComment extends BaseTimeEntity {
+
+    /** 테이블 이름. 신고(accuses.target)에도 이 값을 대상 종류로 넘긴다 */
+    public static final String TABLE_NAME = "meme_comments";
 
     public static final int MAX_CONTENT_LENGTH = 500;
 

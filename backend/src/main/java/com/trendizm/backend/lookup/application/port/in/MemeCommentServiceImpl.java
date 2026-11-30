@@ -119,7 +119,7 @@ public class MemeCommentServiceImpl implements MemeCommentService {
         commentLikeRepository.deleteByCommentIdAndUserId(commentId, userId);
     }
 
-    /** 의견이 없거나 그 의견의 문서가 숨김이면 MEME_INTERPRETATION_NOT_FOUND */
+    /** 의견이 없거나, 의견이 숨김이거나, 그 의견의 문서가 숨김이면 MEME_INTERPRETATION_NOT_FOUND */
     private void requireVisibleInterpretation(Long interpretationId) {
         if (!isVisibleInterpretation(interpretationId)) {
             throw new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND);
@@ -128,6 +128,7 @@ public class MemeCommentServiceImpl implements MemeCommentService {
 
     private boolean isVisibleInterpretation(Long interpretationId) {
         return interpretationRepository.findById(interpretationId)
+                .filter(interpretation -> !interpretation.isHidden())
                 .flatMap(interpretation -> memeRepository.findById(interpretation.getMemeId()))
                 .filter(meme -> !meme.isHidden())
                 .isPresent();

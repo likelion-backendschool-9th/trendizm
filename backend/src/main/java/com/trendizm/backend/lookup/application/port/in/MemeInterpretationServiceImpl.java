@@ -152,6 +152,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
     @Transactional
     public MemeVoteResult vote(VoteMemeInterpretationCommand command) {
         MemeInterpretation interpretation = interpretationRepository.findById(command.interpretationId())
+                .filter(found -> !found.isHidden())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
         // 공개 여부를 확인하며 읽은 문서를 알림 이벤트의 단어에도 쓴다(다시 조회하지 않는다)
         Meme meme = getVisibleMeme(interpretation);
@@ -193,9 +194,10 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
         return currentState(id, userId);
     }
 
-    /** 의견이 없거나 그 의견의 문서가 숨김이면 MEME_INTERPRETATION_NOT_FOUND */
+    /** 의견이 없거나, 의견이 숨김이거나, 그 의견의 문서가 숨김이면 MEME_INTERPRETATION_NOT_FOUND */
     private MemeInterpretation getVisibleInterpretation(Long interpretationId) {
         MemeInterpretation interpretation = interpretationRepository.findById(interpretationId)
+                .filter(found -> !found.isHidden())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
         getVisibleMeme(interpretation);
         return interpretation;

@@ -10,6 +10,7 @@ import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
+import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
 import com.trendizm.backend.notification.application.port.NotificationService;
@@ -54,6 +55,7 @@ class SecurityConfigTest {
             Map.entry("/api/ratings", true),
             Map.entry("/api/notifications", false),
             Map.entry("/api/points", false),
+            Map.entry("/api/admin/lookup", false),
             Map.entry("/api/admin/rankings", false));
 
     /** 가입·로그인·재발급·로그아웃은 로그인 전에 POST로 부르므로 쓰기 검사에서 뺀다 */
@@ -73,6 +75,7 @@ class SecurityConfigTest {
     @MockitoBean private ItemService itemService;
     @MockitoBean private MemeService memeService;
     @MockitoBean private MemeAccuseService memeAccuseService;
+    @MockitoBean private MemeModerationService memeModerationService;
     @MockitoBean private MemeCommentService memeCommentService;
     @MockitoBean private MemeInterpretationService memeInterpretationService;
     @MockitoBean private MemeThumbnailService memeThumbnailService;

@@ -10,6 +10,8 @@ import com.trendizm.backend.accuse.domain.enums.AccuseReason;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.validation.TextPattern;
 import lombok.RequiredArgsConstructor;
+import java.time.LocalDateTime;
+import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,5 +57,15 @@ public class AccuseServiceImpl implements AccuseService {
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(AccuseErrorCode.ACCUSE_ALREADY_EXISTS);
         }
+    }
+
+    /** 변경 감지로 저장한다. 같은 처리에서 닫은 신고는 모두 같은 처리 시각을 갖는다 */
+    @Override
+    @Transactional
+    public int closeOpenAccuses(String target, Long targetId) {
+        List<Accuse> open = accuseRepository.findByTargetAndTargetIdAndClosedAtIsNull(target, targetId);
+        LocalDateTime now = LocalDateTime.now();
+        open.forEach(accuse -> accuse.close(now));
+        return open.size();
     }
 }
