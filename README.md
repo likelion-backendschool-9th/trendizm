@@ -137,11 +137,36 @@
 
 ## 팀원 및 역할
 
-| <img src="https://avatars.githubusercontent.com/u/292057490" /> | <img src="https://avatars.githubusercontent.com/u/298500711" /> | <img src="https://avatars.githubusercontent.com/u/153496507" /> | <img src="https://avatars.githubusercontent.com/u/167386894" /> |
-| --- | --- | --- | --- |
-| 김진엽 | 백승주 | 윤주상 | 최송민 |
-| [@kjy-ux](https://github.com/kjy-ux) | [@backsjj-bit](https://github.com/backsjj-bit) | [@JoostLean](https://github.com/JoostLean) | [@songmin04](https://github.com/songmin04) |
-| 회원·인증(BFF), 공통 응답·예외 처리, 알림(SSE), CI, 서버 배포 | 밈 검색(문서, 의견, 투표, 댓글, 썸네일, AI 요약) | 백엔드 아키텍처·프론트엔드 골격 세팅, 트렌드 순위 수집·조회, 피드 및 클러스터, ArchUnit 규칙, 협업 문서 | 트렌드 아이템, 포인트, 호·불호 평점 |
+<table>
+  <thead>
+    <tr>
+      <th><img height="200" src="https://avatars.githubusercontent.com/u/292057490" /></th>
+      <th><img height="200" src="https://avatars.githubusercontent.com/u/298500711" /></th>
+      <th><img height="200" src="https://avatars.githubusercontent.com/u/153496507" /></th>
+      <th><img height="200" src="https://avatars.githubusercontent.com/u/167386894" /></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>김진엽</td>
+      <td>백승주</td>
+      <td>윤주상</td>
+      <td>최송민</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/kjy-ux" target="_blank">@kjy-ux</a></td>
+      <td><a href="https://github.com/backsjj-bit" target="_blank">@backsjj-bit</a></td>
+      <td><a href="https://github.com/JoostLean" target="_blank">@JoostLean</a></td>
+      <td><a href="https://github.com/songmin04" target="_blank">@songmin04</a></td>
+    </tr>
+    <tr>
+      <td width="220">회원·인증(BFF), 공통 응답·예외 처리, 알림(SSE), CI, 서버 배포</td>
+      <td width="220">밈 검색(문서, 의견, 투표, 댓글, 썸네일)</td>
+      <td width="220">백엔드 아키텍처·프론트엔드 골격 세팅, 트렌드 순위 수집·조회, 피드 및 클러스터, ArchUnit 규칙, 협업 문서</td>
+      <td width="220">트렌드 아이템, 포인트, 호·불호 평점</td>
+    </tr>
+  </tbody>
+</table>
 
 ## 기술 스택
 
