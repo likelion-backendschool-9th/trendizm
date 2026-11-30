@@ -1,7 +1,11 @@
 package com.trendizm.backend.accuse.application.port;
 
+import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseResponse;
+import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.global.response.PageResponse;
+import java.util.List;
 
 /**
  * 신고. 다른 도메인이 자기 대상(밈 문서 등)이 있는지 확인한 뒤 호출한다. accuse는 다른 도메인을 부르지 않는다.
@@ -13,7 +17,9 @@ public interface AccuseService {
      * 내용에 제어 문자(NULL 문자 등, 줄바꿈·탭 제외)가 있으면 ACCUSE_DESCRIPTION_INVALID,
      * 기타인데 내용이 비었으면(보이는 글자가 없는 경우 포함) ACCUSE_DESCRIPTION_REQUIRED,
      * 내용이 500자를 넘으면 ACCUSE_DESCRIPTION_TOO_LONG, 같은 사람이 같은 대상을 이미 신고했으면(처리된 신고 포함)
-     * ACCUSE_ALREADY_EXISTS. target이 비었거나 30자를 넘으면 호출한 쪽의 잘못이라 IllegalArgumentException
+     * ACCUSE_ALREADY_EXISTS. target이 비었거나 30자를 넘으면 호출한 쪽의 잘못이라 IllegalArgumentException.
+     * 저장한 뒤 그 대상의 처리 대기 신고 수가 기준 수(trendizm.accuse.threshold, 기본 3)와 같아지면
+     * AccuseThresholdReachedEvent를 발행한다
      */
     AccuseResponse accuse(CreateAccuseCommand command);
 
@@ -23,4 +29,13 @@ public interface AccuseService {
      * 이미 닫힌 신고는 처음 처리한 시각을 그대로 둔다
      */
     int closeOpenAccuses(String target, Long targetId);
+
+    /**
+     * 관리자 신고 목록. target(대상 테이블 이름 상수)의 처리 대기 신고가 있는 대상을 신고 수가 많은 순으로.
+     * 같으면 마지막 신고가 최근인 순이다. 처리된 신고는 세지 않는다
+     */
+    PageResponse<AccuseTargetSummary> getOpenAccuseSummaries(String target, int page, int size);
+
+    /** 관리자용. 대상의 처리 대기 신고를 오래된 순으로. 없으면 빈 목록 */
+    List<AccuseDetailResponse> getOpenAccuses(String target, Long targetId);
 }
