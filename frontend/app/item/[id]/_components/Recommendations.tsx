@@ -13,7 +13,8 @@ type RecommendationsProps = {
   recommendations: ItemRecommendation[];
 };
 
-// 추천 아이템 목록. 잠긴 카드는 열기 버튼(100P)만 보이고, 열면 서버에서 다시 받아 열린 카드로 바뀐다.
+// 추천 아이템 목록 (서버가 "추천해요" 많은 순으로 준다). 잠긴 카드는 열기 버튼(100P)만 보이고, 열면 서버에서 다시 받아 열린 카드로 바뀐다.
+// "추천해요"는 열어 본 아이템에만 누를 수 있고, 내 추천에는 수만 보인다.
 // 로그인하지 않았으면 apiFetch가 로그인 화면으로 보낸다.
 export default function Recommendations({
   questionId,
@@ -21,6 +22,7 @@ export default function Recommendations({
 }: RecommendationsProps) {
   const router = useRouter();
   const [unlockingId, setUnlockingId] = useState<number | null>(null);
+  const [likingId, setLikingId] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
 
@@ -44,6 +46,24 @@ export default function Recommendations({
     }
   }
 
+  /** "추천해요"·취소. 저장한 뒤 서버에서 다시 받아 수와 순서를 맞춘다 */
+  async function toggleLike(item: ItemRecommendation) {
+    setLikingId(item.id);
+    setMessage(null);
+    try {
+      await apiFetch(`/api/items/recommendations/${item.id}/likes`, {
+        method: item.likedByMe ? "DELETE" : "POST",
+      });
+      router.refresh();
+    } catch (error) {
+      if (error instanceof ApiError && error.status !== 401) {
+        setMessage(error.message);
+      }
+    } finally {
+      setLikingId(null);
+    }
+  }
+
   return (
     <section id="recommendations">
       <div
@@ -59,7 +79,7 @@ export default function Recommendations({
             추천 아이템 {recommendations.length}
           </h2>
           <p style={{ marginTop: 4, fontSize: 12, color: "#777" }}>
-            잠긴 아이템은 100P로 열 수 있고, 낸 포인트는 추천한 사람에게 가요
+            잠긴 아이템은 100P로 열 수 있고, 낸 포인트는 추천한 사람에게 가요. 추천 많은 순이에요
           </p>
         </div>
         <button
@@ -144,7 +164,11 @@ export default function Recommendations({
                   onUnlock={() => unlock(item)}
                 />
               ) : (
-                <OpenCard item={item} />
+                <OpenCard
+                  item={item}
+                  liking={likingId === item.id}
+                  onToggleLike={() => toggleLike(item)}
+                />
               )}
             </li>
           ))}
@@ -191,11 +215,12 @@ function LockedCard({
         }}
       >
         <p style={{ fontSize: 13, color: "#777" }}>
-          {item.authorNickname}님의 추천
+          {item.authorNickname}님의 추천 · 👍 추천해요 {item.likeCount}
         </p>
         <p style={{ fontSize: 16, fontWeight: 700 }}>
           이름·가격·판매처가 가려져 있어요
         </p>
+        <p style={{ fontSize: 12, color: "#777" }}>열어 보면 이 아이템을 추천할 수 있어요</p>
         <button
           type="button"
           onClick={onUnlock}
@@ -219,7 +244,15 @@ function LockedCard({
   );
 }
 
-function OpenCard({ item }: { item: ItemRecommendation }) {
+function OpenCard({
+  item,
+  liking,
+  onToggleLike,
+}: {
+  item: ItemRecommendation;
+  liking: boolean;
+  onToggleLike: () => void;
+}) {
   return (
     <>
       {item.imageUrl ? (
@@ -298,6 +331,33 @@ function OpenCard({ item }: { item: ItemRecommendation }) {
         >
           {item.description}
         </p>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 16 }}>
+          {item.mine ? (
+            <>
+              <span style={{ fontSize: 13, color: "#555" }}>👍 추천해요 {item.likeCount}</span>
+              <span style={{ fontSize: 12, color: "#777" }}>내 추천은 추천할 수 없어요</span>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onToggleLike}
+              disabled={liking}
+              aria-pressed={item.likedByMe}
+              style={{
+                padding: "10px 16px",
+                border: "1px solid #111",
+                background: item.likedByMe ? "#111" : "#fff",
+                color: item.likedByMe ? "#fff" : "#111",
+                fontSize: 13,
+                fontWeight: 700,
+                cursor: liking ? "wait" : "pointer",
+                opacity: liking ? 0.6 : 1,
+              }}
+            >
+              👍 추천해요 {item.likeCount}
+            </button>
+          )}
+        </div>
         {item.linkUrl && (
           <a
             href={item.linkUrl}

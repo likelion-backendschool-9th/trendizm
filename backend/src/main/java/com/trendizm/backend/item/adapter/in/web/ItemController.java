@@ -131,7 +131,7 @@ public class ItemController {
         itemService.unlikeComment(commentId, userId);
     }
 
-    /** 추천 아이템 목록 (등록순). 잠긴 아이템은 이름·판매처·설명·이미지·링크가 null이다 */
+    /** 추천 아이템 목록 ("추천해요" 많은 순). 잠긴 아이템은 이름·판매처·설명·이미지·링크가 null이다 */
     @GetMapping("/{itemId}/recommendations")
     public List<ItemResponse> getRecommendations(
             @PathVariable Long itemId,
@@ -162,5 +162,20 @@ public class ItemController {
             @PathVariable Long recommendationId,
             @AuthenticationPrincipal(expression = "id") Long userId) {
         return itemService.unlockRecommendation(recommendationId, userId);
+    }
+
+    /** "추천해요". 열어 본 아이템만 누를 수 있고(아니면 403 ITEM_LIKE_NOT_UNLOCKED), 내 아이템은 누를 수 없다(400 ITEM_LIKE_OWN_ITEM) */
+    @PostMapping("/recommendations/{recommendationId}/likes")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void likeRecommendation(@PathVariable Long recommendationId,
+                                   @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.likeRecommendation(recommendationId, userId);
+    }
+
+    @DeleteMapping("/recommendations/{recommendationId}/likes")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unlikeRecommendation(@PathVariable Long recommendationId,
+                                     @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.unlikeRecommendation(recommendationId, userId);
     }
 }

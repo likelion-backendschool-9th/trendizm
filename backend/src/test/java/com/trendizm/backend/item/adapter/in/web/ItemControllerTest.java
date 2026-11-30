@@ -277,4 +277,30 @@ class ItemControllerTest {
 
         mockMvc.perform(post("/api/items/recommendations/5/unlock")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @DisplayName("추천 아이템 \"추천해요\"·취소는 204이고 로그인한 회원 id를 넘긴다. 로그인하지 않으면 401")
+    void 추천해요() throws Exception {
+        mockMvc.perform(post("/api/items/recommendations/5/likes").with(user(LOGIN_USER)))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/items/recommendations/5/likes").with(user(LOGIN_USER)))
+                .andExpect(status().isNoContent());
+        verify(itemService).likeRecommendation(5L, 7L);
+        verify(itemService).unlikeRecommendation(5L, 7L);
+
+        mockMvc.perform(post("/api/items/recommendations/5/likes")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/items/recommendations/5/likes")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("잠금 해제하지 않은 아이템을 추천하면 403 ITEM_LIKE_NOT_UNLOCKED")
+    void 잠긴_아이템_추천() throws Exception {
+        org.mockito.BDDMockito.willThrow(new com.trendizm.backend.global.error.BusinessException(
+                        com.trendizm.backend.item.application.exception.ItemErrorCode.ITEM_LIKE_NOT_UNLOCKED))
+                .given(itemService).likeRecommendation(5L, 7L);
+
+        mockMvc.perform(post("/api/items/recommendations/5/likes").with(user(LOGIN_USER)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ITEM_LIKE_NOT_UNLOCKED"));
+    }
 }

@@ -14,6 +14,9 @@ public interface ItemRepository {
 
     List<Item> findByQuestionIdOrderByIdAsc(Long questionId);
 
+    /** 여러 질문 글의 추천 아이템 (목록의 추천 미리보기용, 묶음 조회) */
+    List<Item> findByQuestionIdIn(Collection<Long> questionIds);
+
     long countByQuestionId(Long questionId);
 
     /** 질문 id별 추천 아이템 수. 추천이 없는 질문은 결과에 없다 */

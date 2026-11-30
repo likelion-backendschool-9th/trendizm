@@ -19,7 +19,7 @@ import java.util.List;
  */
 public interface ItemService {
 
-    /** 공개 질문 글 목록 (최신순) */
+    /** 공개 질문 글 목록 (최신순). 질문마다 "추천해요" 많은 추천 아이템 최대 5개를 잠긴 미리보기로 함께 담는다 */
     PageResponse<ItemQuestionSummaryResponse> getQuestions(ItemQuestionQuery query);
 
     /** 질문 글 상세. 볼 때마다 조회수를 1 올린다 */
@@ -54,7 +54,10 @@ public interface ItemService {
     /** 공감하지 않았으면 아무것도 하지 않는다 */
     void unlikeComment(Long commentId, Long userId);
 
-    /** 추천 아이템 목록 (등록순). 보는 사람이 등록했거나 열람한 아이템은 열린 상태, 나머지는 잠긴 상태다 */
+    /**
+     * 추천 아이템 목록 ("추천해요" 많은 순, 같으면 먼저 등록한 순).
+     * 보는 사람이 등록했거나 열람한 아이템은 열린 상태, 나머지는 잠긴 상태다
+     */
     List<ItemResponse> getRecommendations(Long questionId, Long viewerId);
 
     ItemResponse createRecommendation(CreateItemCommand command);
@@ -65,4 +68,14 @@ public interface ItemService {
      * 없거나 숨긴 질문 글의 아이템이면 ITEM_RECOMMENDATION_NOT_FOUND, 포인트가 부족하면 포인트 도메인의 INSUFFICIENT_POINT_BALANCE
      */
     ItemResponse unlockRecommendation(Long recommendationId, Long userId);
+
+    /**
+     * 추천 아이템에 "추천해요"를 누른다. 이미 눌렀으면 아무것도 하지 않는다.
+     * 없거나 숨긴 질문 글의 아이템이면 ITEM_RECOMMENDATION_NOT_FOUND, 내가 등록한 아이템이면 ITEM_LIKE_OWN_ITEM,
+     * 잠금 해제하지 않은 아이템이면 ITEM_LIKE_NOT_UNLOCKED
+     */
+    void likeRecommendation(Long recommendationId, Long userId);
+
+    /** "추천해요" 취소. 누르지 않았으면 아무것도 하지 않는다 */
+    void unlikeRecommendation(Long recommendationId, Long userId);
 }
