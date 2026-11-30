@@ -1,15 +1,18 @@
 package com.trendizm.backend.item.adapter.in.web.dto;
 
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
  * 질문 글 작성. subcategory는 소분류 slug다.
  * 예: { "subcategory": "clothing", "title": "양말 추천해주세요", "content": "..." }
+ * 제목·내용은 제어 문자(NULL 문자 등, 줄바꿈·탭 제외)를 받지 않는다(TextPattern.NO_CONTROL).
  */
 public record CreateItemQuestionRequest(
         @NotBlank(message = "소분류를 선택해 주세요.")
@@ -17,10 +20,12 @@ public record CreateItemQuestionRequest(
 
         @NotBlank(message = "제목을 입력해 주세요.")
         @Size(max = 100, message = "제목은 100자 이하여야 합니다.")
+        @Pattern(regexp = TextPattern.NO_CONTROL, message = "제목에 쓸 수 없는 문자가 들어 있습니다.")
         String title,
 
         @NotBlank(message = "내용을 입력해 주세요.")
         @Size(max = 5000, message = "내용은 5000자 이하여야 합니다.")
+        @Pattern(regexp = TextPattern.NO_CONTROL, message = "내용에 쓸 수 없는 문자가 들어 있습니다.")
         String content
 ) {
 

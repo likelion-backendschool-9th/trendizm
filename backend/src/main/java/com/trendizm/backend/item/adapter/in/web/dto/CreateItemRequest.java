@@ -1,5 +1,6 @@
 package com.trendizm.backend.item.adapter.in.web.dto;
 
+import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.item.application.dto.CreateItemCommand;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -11,31 +12,39 @@ import java.util.List;
  * 추천 아이템 등록. title·description만 필수다.
  * imageUrl·linkUrl은 화면에서 링크·이미지로 쓰므로 http(s) 주소만 받는다 (javascript: 같은 주소로 스크립트가 실행되지 않게).
  * 비어 있거나 공백만 있으면 없는 것으로 보고, http·https는 대소문자를 구분하지 않는다 (예: Https://).
+ * 글 칸(이름·판매처·태그·설명)은 제어 문자(NULL 문자 등, 줄바꿈·탭 제외)를 받지 않는다(TextPattern.NO_CONTROL).
+ * 주소 칸은 URL_OR_BLANK가 공백 없는 문자만 받지만 \S는 제어 문자도 통과시키므로 TextPattern.NO_CONTROL도 함께 건다.
  */
 public record CreateItemRequest(
         @NotBlank(message = "아이템 이름을 입력해 주세요.")
         @Size(max = 100, message = "아이템 이름은 100자 이하여야 합니다.")
+        @Pattern(regexp = TextPattern.NO_CONTROL, message = "아이템 이름에 쓸 수 없는 문자가 들어 있습니다.")
         String title,
 
         @Size(max = 100, message = "판매처는 100자 이하여야 합니다.")
+        @Pattern(regexp = TextPattern.NO_CONTROL, message = "판매처에 쓸 수 없는 문자가 들어 있습니다.")
         String seller,
 
         @PositiveOrZero(message = "가격은 0 이상이어야 합니다.")
         Integer price,
 
         @Size(max = 10, message = "태그는 10개 이하여야 합니다.")
-        List<@NotBlank(message = "빈 태그는 넣을 수 없습니다.") @Size(max = 20, message = "태그는 20자 이하여야 합니다.") String> tags,
+        List<@NotBlank(message = "빈 태그는 넣을 수 없습니다.") @Size(max = 20, message = "태그는 20자 이하여야 합니다.")
+             @Pattern(regexp = TextPattern.NO_CONTROL, message = "태그에 쓸 수 없는 문자가 들어 있습니다.") String> tags,
 
         @NotBlank(message = "설명을 입력해 주세요.")
         @Size(max = 2000, message = "설명은 2000자 이하여야 합니다.")
+        @Pattern(regexp = TextPattern.NO_CONTROL, message = "설명에 쓸 수 없는 문자가 들어 있습니다.")
         String description,
 
         @Size(max = 500, message = "이미지 주소는 500자 이하여야 합니다.")
         @Pattern(regexp = URL_OR_BLANK, flags = Pattern.Flag.CASE_INSENSITIVE, message = "이미지 주소는 http(s)로 시작해야 합니다.")
+        @Pattern(regexp = TextPattern.NO_CONTROL, message = "이미지 주소에 쓸 수 없는 문자가 들어 있습니다.")
         String imageUrl,
 
         @Size(max = 500, message = "링크는 500자 이하여야 합니다.")
         @Pattern(regexp = URL_OR_BLANK, flags = Pattern.Flag.CASE_INSENSITIVE, message = "링크는 http(s)로 시작해야 합니다.")
+        @Pattern(regexp = TextPattern.NO_CONTROL, message = "링크에 쓸 수 없는 문자가 들어 있습니다.")
         String linkUrl
 ) {
 

@@ -53,7 +53,6 @@ class RankingPersistenceTest {
     void 순위_저장() {
         TrendRanking ranking = rankingRepository.save(TrendRanking.create(
                 categoryId, Platform.youtube, 1, "두쫀쿠", COLLECTED_AT.minusDays(7), COLLECTED_AT));
-        ranking.changeSummary("두바이 쫀득 쿠키 줄임말");
         linkRepository.save(TrendRankingLink.create(ranking.getId(), "영상 제목", "https://youtu.be/abc",
                 null, "설명", LocalDateTime.of(2026, 11, 20, 18, 0), 0));
         LocalDateTime savedCollectedAt = ranking.getCollectedAt();
@@ -63,7 +62,6 @@ class RankingPersistenceTest {
         TrendRanking found = rankingRepository.findById(ranking.getId()).orElseThrow();
         assertThat(found.getPlatform()).isEqualTo(Platform.youtube);
         assertThat(found.getRank()).isEqualTo(1);
-        assertThat(found.getSummary()).isEqualTo("두바이 쫀득 쿠키 줄임말");
         assertThat(found.getCollectedAt()).isEqualTo(savedCollectedAt);
 
         List<TrendRankingLink> links = linkRepository.findByRankingIdInOrderBySortOrderAscIdAsc(List.of(ranking.getId()));

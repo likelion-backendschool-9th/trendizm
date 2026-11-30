@@ -9,15 +9,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.trendizm.backend.auth.application.port.AuthService;
 import com.trendizm.backend.feed.application.port.FeedService;
 import com.trendizm.backend.item.application.port.ItemService;
+import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
+import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.notification.application.port.NotificationService;
 import com.trendizm.backend.point.application.port.PointService;
 import com.trendizm.backend.ranking.application.port.RankingService;
-import com.trendizm.backend.ranking.application.port.RankingSummaryService;
 import com.trendizm.backend.rating.application.port.RatingService;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +59,7 @@ class SecurityConfigTest {
             Map.entry("/api/notifications", false),
             Map.entry("/api/points", false),
             Map.entry("/api/members/me", false),
+            Map.entry("/api/admin/lookup", false),
             Map.entry("/api/admin/rankings", false));
 
     /** 가입·로그인·재발급·로그아웃은 로그인 전에 POST로 부르므로 쓰기 검사에서 뺀다 */
@@ -76,13 +78,14 @@ class SecurityConfigTest {
     @MockitoBean private FeedService feedService;
     @MockitoBean private ItemService itemService;
     @MockitoBean private MemeService memeService;
+    @MockitoBean private MemeAccuseService memeAccuseService;
+    @MockitoBean private MemeModerationService memeModerationService;
     @MockitoBean private MemeCommentService memeCommentService;
     @MockitoBean private MemeInterpretationService memeInterpretationService;
     @MockitoBean private MemeThumbnailService memeThumbnailService;
     @MockitoBean private NotificationService notificationService;
     @MockitoBean private PointService pointService;
     @MockitoBean private RankingService rankingService;
-    @MockitoBean private RankingSummaryService rankingSummaryService;
     @MockitoBean private RatingService ratingService;
     @MockitoBean private MemberService memberService;
 
