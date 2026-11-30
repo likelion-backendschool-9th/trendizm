@@ -8,6 +8,7 @@ import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -81,5 +82,20 @@ public class MemberServiceImpl implements MemberService {
     @Override
     public Optional<MemberCredentials> findCredentials(String email) {
         return memberRepository.findByEmail(Member.normalizeEmail(email)).map(MemberCredentials::from);
+    }
+
+    @Override
+    public MemberCredentials getCredentials(Long memberId) {
+        return memberRepository.findById(memberId)
+                .map(MemberCredentials::from)
+                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+    }
+
+    @Override
+    @Transactional
+    public void changePassword(Long memberId, String encodedPassword, Instant changedAt) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+        member.changePassword(encodedPassword, changedAt);
     }
 }

@@ -2,6 +2,7 @@ package com.trendizm.backend.auth.support;
 
 import com.trendizm.backend.auth.application.dto.RefreshTokenEntry;
 import com.trendizm.backend.auth.application.port.out.RefreshTokenStore;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,9 +21,9 @@ public class InMemoryRefreshTokenStore implements RefreshTokenStore {
     private final Map<String, RefreshTokenEntry> tokens = new ConcurrentHashMap<>();
 
     @Override
-    public String issue(Long memberId, boolean rememberMe) {
+    public String issue(Long memberId, boolean rememberMe, Instant loginAt) {
         String token = UUID.randomUUID().toString();
-        tokens.put(token, new RefreshTokenEntry(memberId, rememberMe));
+        tokens.put(token, new RefreshTokenEntry(memberId, rememberMe, loginAt));
         return token;
     }
 

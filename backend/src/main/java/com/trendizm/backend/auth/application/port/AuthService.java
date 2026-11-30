@@ -31,4 +31,11 @@ public interface AuthService {
      * 이용 제한이면 MEMBER_SUSPENDED(403)
      */
     LoginMember me(Long memberId);
+
+    /**
+     * 비밀번호 변경. 바꾼 뒤에는 이 기기를 포함한 모든 기기의 리프레시 토큰 재발급이 막힌다(다시 로그인해야 한다).
+     * 현재 비밀번호가 틀리면 WRONG_CURRENT_PASSWORD(400), 새 비밀번호가 같으면 SAME_AS_CURRENT_PASSWORD(400),
+     * 회원이 없거나 탈퇴했으면 UNAUTHORIZED(401), 이용 제한이면 MEMBER_SUSPENDED(403)
+     */
+    void changePassword(Long memberId, String currentPassword, String newPassword);
 }

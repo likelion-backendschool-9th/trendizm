@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Optional;
@@ -16,7 +17,9 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Redis에 "refresh_token:{토큰의 SHA-256}" → "{회원 id}:{rememberMe}"로 저장한다. 만료 시간은 trendizm.jwt.refresh-token-ttl.
+ * Redis에 "refresh_token:{토큰의 SHA-256}" → "{회원 id}:{rememberMe}:{로그인 시각 epoch 밀리초}"로 저장한다.
+ * 만료 시간은 trendizm.jwt.refresh-token-ttl.
+ * - 로그인 시각이 없는 값("{회원 id}:{rememberMe}")은 이 형식 전에 발급된 토큰이다. 로그인 시각을 Instant.EPOCH로 본다.
  * - 토큰은 추측할 수 없는 임의 32바이트를 Base64 URL로 인코딩한 문자열이다(JWT 아님).
  * - 요청으로 돌아온 토큰은 외부 입력이므로 디코딩하지 않는다(AGENTS.md: 요청 값을 JDK Base64 디코더로 디코딩하지 않는다).
  *   형식만 확인하고 문자열 그대로 해시해서 찾는다.
@@ -35,11 +38,12 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
     private final JwtProperties properties;
 
     @Override
-    public String issue(Long memberId, boolean rememberMe) {
+    public String issue(Long memberId, boolean rememberMe, Instant loginAt) {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        redisTemplate.opsForValue().set(key(token), memberId + ":" + rememberMe, properties.refreshTokenTtl());
+        String value = memberId + ":" + rememberMe + ":" + loginAt.toEpochMilli();
+        redisTemplate.opsForValue().set(key(token), value, properties.refreshTokenTtl());
         return token;
     }
 
@@ -53,7 +57,8 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
             return Optional.empty();
         }
         String[] parts = value.split(":");
-        return Optional.of(new RefreshTokenEntry(Long.valueOf(parts[0]), Boolean.parseBoolean(parts[1])));
+        Instant loginAt = parts.length > 2 ? Instant.ofEpochMilli(Long.parseLong(parts[2])) : Instant.EPOCH;
+        return Optional.of(new RefreshTokenEntry(Long.valueOf(parts[0]), Boolean.parseBoolean(parts[1]), loginAt));
     }
 
     @Override
