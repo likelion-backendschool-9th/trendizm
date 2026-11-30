@@ -4,6 +4,7 @@
 // 닉네임이 바뀌면 헤더도 새 닉네임을 보여 주도록 화면 전체를 다시 불러온다(헤더는 처음 그릴 때 한 번만 내 정보를 확인한다)
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { ApiError } from "@/lib/api/types";
+import { isValidNicknameFormat, NICKNAME_FORMAT_MESSAGE } from "@/lib/nickname";
 import { updateProfile, useMyProfile } from "@/app/mypage/_components/useMyProfile";
 
 const SAVED_QUERY = "saved=profile";
@@ -25,8 +26,8 @@ function validate(nickname: string): string | undefined {
   if (nickname.length < 2 || nickname.length > 30) {
     return "닉네임은 2자 이상 30자 이하여야 합니다.";
   }
-  if (/\s/.test(nickname)) {
-    return "닉네임에는 공백을 넣을 수 없습니다.";
+  if (!isValidNicknameFormat(nickname)) {
+    return NICKNAME_FORMAT_MESSAGE;
   }
   return undefined;
 }

@@ -1,6 +1,7 @@
 package com.trendizm.backend.auth.adapter.in.web.dto;
 
 import com.trendizm.backend.global.validation.BcryptPassword;
+import com.trendizm.backend.global.validation.NicknamePattern;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -24,7 +25,7 @@ public record SignupRequest(
 
         @NotBlank(message = "닉네임을 입력해 주세요.")
         @Size(min = 2, max = 30, message = "닉네임은 2자 이상 30자 이하여야 합니다.")
-        @Pattern(regexp = "^\\S+$", message = "닉네임에는 공백을 넣을 수 없습니다.")
+        @Pattern(regexp = NicknamePattern.REGEXP, message = NicknamePattern.MESSAGE)
         String nickname,
 
         @AssertTrue(message = "이용약관에 동의해 주세요.")

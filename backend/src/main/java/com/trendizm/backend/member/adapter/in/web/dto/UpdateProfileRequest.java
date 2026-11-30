@@ -1,5 +1,6 @@
 package com.trendizm.backend.member.adapter.in.web.dto;
 
+import com.trendizm.backend.global.validation.NicknamePattern;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -9,7 +10,7 @@ import jakarta.validation.constraints.Size;
  */
 public record UpdateProfileRequest(
         @Size(min = 2, max = 30, message = "닉네임은 2자 이상 30자 이하여야 합니다.")
-        @Pattern(regexp = "^\\S+$", message = "닉네임에는 공백을 넣을 수 없습니다.")
+        @Pattern(regexp = NicknamePattern.REGEXP, message = NicknamePattern.MESSAGE)
         String nickname,
 
         Boolean notificationEnabled,

@@ -122,6 +122,19 @@ class MemberControllerTest {
     }
 
     @Test
+    @DisplayName("전각 공백·한글 채움 문자·폭 없는 공백이 든 닉네임은 400 INVALID_INPUT이고 저장되지 않는다")
+    void 보이지_않는_닉네임() throws Exception {
+        for (String nickname : new String[] {"\\u3000\\u3000", "\\u3164\\u3164", "닉\\u200B네임", "닉\\u00A0네임"}) {
+            update("""
+                    {"nickname": "%s"}
+                    """.formatted(nickname)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                    .andExpect(jsonPath("$.errors[?(@.field == 'nickname')]").exists());
+        }
+        assertThat(member().getNickname()).isEqualTo("내닉네임");
+    }
+
+    @Test
     @DisplayName("탈퇴했거나 없는 회원의 토큰이면 401")
     void 탈퇴_회원() throws Exception {
         member().withdraw();
