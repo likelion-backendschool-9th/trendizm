@@ -190,6 +190,40 @@ class ItemControllerTest {
     }
 
     @Test
+    @DisplayName("질문 글·추천 아이템·댓글에 제어 문자(NULL 문자 등)가 있으면 400 INVALID_INPUT이고 저장하지 않는다")
+    void 제어_문자() throws Exception {
+        List<String[]> bad = List.of(
+                new String[]{"/api/items", "{\"subcategory\":\"clothing\",\"title\":\"양말\\u0000\",\"content\":\"내용\"}"},
+                new String[]{"/api/items", "{\"subcategory\":\"clothing\",\"title\":\"양말\",\"content\":\"\\u0007내용\"}"},
+                new String[]{"/api/items/1/recommendations", "{\"title\":\"양말\\u0000\",\"description\":\"설명\"}"},
+                new String[]{"/api/items/1/recommendations", "{\"title\":\"양말\",\"seller\":\"가게\\u001B\",\"description\":\"설명\"}"},
+                new String[]{"/api/items/1/recommendations", "{\"title\":\"양말\",\"tags\":[\"면\\u0000\"],\"description\":\"설명\"}"},
+                new String[]{"/api/items/1/recommendations", "{\"title\":\"양말\",\"description\":\"설명\\u0000\"}"},
+                new String[]{"/api/items/1/recommendations", "{\"title\":\"양말\",\"description\":\"설명\",\"linkUrl\":\"https://a.com/\\u0000\"}"},
+                new String[]{"/api/items/1/recommendations", "{\"title\":\"양말\",\"description\":\"설명\",\"imageUrl\":\"https://a.com/\\u0000.png\"}"},
+                new String[]{"/api/items/1/comments", "{\"content\":\"댓글\\u0000\"}"});
+        for (String[] request : bad) {
+            mockMvc.perform(post(request[0]).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
+                            .content(request[1]))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        }
+        verifyNoInteractions(itemService);
+    }
+
+    @Test
+    @DisplayName("줄바꿈·탭은 제어 문자로 막지 않는다")
+    void 줄바꿈_탭_허용() throws Exception {
+        given(itemService.createQuestion(any())).willReturn(QUESTION);
+
+        mockMvc.perform(post("/api/items").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subcategory\":\"clothing\",\"title\":\"양말\",\"content\":\"첫 줄\\n\\t둘째 줄\"}"))
+                .andExpect(status().isCreated());
+        verify(itemService).createQuestion(
+                new CreateItemQuestionCommand(7L, ItemSubcategory.CLOTHING, "양말", "첫 줄\n\t둘째 줄"));
+    }
+
+    @Test
     @DisplayName("댓글 공감·취소는 204이고 로그인한 회원 id를 넘긴다")
     void 공감() throws Exception {
         mockMvc.perform(post("/api/items/comments/3/likes").with(user(LOGIN_USER)))
