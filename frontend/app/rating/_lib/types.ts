@@ -58,6 +58,8 @@ export type RatingReviewItem = {
   title: string;
   body: string;
   progress: number | null;
+  /** 작성자가 내용을 가릴 때 쓴 경고문. null이면 가리지 않는다. 본문도 함께 오고 가리는 건 화면이 한다 */
+  warning: string | null;
   authorNickname: string;
   mine: boolean;
   likeCount: number;

@@ -49,7 +49,7 @@ class RatingServiceTest {
     }
 
     private Long review(Long contentId, Long userId, Sentiment sentiment, int score) {
-        return ratingRepository.save(Rating.create(contentId, userId, sentiment, score, "제목", "본문", null)).getId();
+        return ratingRepository.save(Rating.create(contentId, userId, sentiment, score, "제목", "본문", null, null)).getId();
     }
 
     private List<Long> sortedIds(RatingContentCategory category, RatingContentSort sort) {

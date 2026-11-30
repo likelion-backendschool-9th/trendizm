@@ -50,7 +50,7 @@ class RatingControllerTest {
             "{\"sentiment\":\"like\",\"score\":5,\"title\":\" 최고 \",\"body\":\"재밌어요\",\"progress\":8}";
 
     private static RatingReviewResponse review() {
-        return RatingReviewResponse.from(Rating.create(1L, 7L, Sentiment.LIKE, 5, "최고", "재밌어요", 8));
+        return RatingReviewResponse.from(Rating.create(1L, 7L, Sentiment.LIKE, 5, "최고", "재밌어요", 8, null));
     }
 
     @Autowired
@@ -164,7 +164,7 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.created").value(false));
 
         verify(ratingService, org.mockito.Mockito.times(2)).saveReview(
-                new SaveRatingReviewCommand(1L, 7L, Sentiment.LIKE, 5, "최고", "재밌어요", 8));
+                new SaveRatingReviewCommand(1L, 7L, Sentiment.LIKE, 5, "최고", "재밌어요", 8, null));
     }
 
     @Test
@@ -178,6 +178,27 @@ class RatingControllerTest {
                         .content("{\"sentiment\":\"like\",\"score\":3,\"title\":\" \",\"body\":\"본문\"}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(ratingService);
+    }
+
+    @Test
+    @DisplayName("경고문을 보내면 그대로 넘기고, 50자를 넘거나 제어 문자가 있으면 400 INVALID_INPUT")
+    void 후기_경고문() throws Exception {
+        given(ratingService.saveReview(any())).willReturn(new RatingReviewSaveResult(review(), true, 10));
+
+        mockMvc.perform(post("/api/ratings/1/reviews").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sentiment\":\"like\",\"score\":5,\"title\":\"최고\",\"body\":\"재밌어요\","
+                                + "\"warning\":\"12화 결말 포함\"}"))
+                .andExpect(status().isCreated());
+        verify(ratingService).saveReview(
+                new SaveRatingReviewCommand(1L, 7L, Sentiment.LIKE, 5, "최고", "재밌어요", null, "12화 결말 포함"));
+
+        for (String warning : List.of("가".repeat(51), "결말\\u0000")) {
+            mockMvc.perform(post("/api/ratings/1/reviews").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"sentiment\":\"like\",\"score\":5,\"title\":\"최고\",\"body\":\"재밌어요\","
+                                    + "\"warning\":\"" + warning + "\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        }
     }
 
     @Test

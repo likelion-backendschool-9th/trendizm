@@ -68,6 +68,28 @@ class AuthControllerTest {
     }
 
     @Test
+    @DisplayName("비밀번호가 UTF-8 72바이트를 넘으면 500이 아니라 400 INVALID_INPUT (한글 25자 = 75바이트)")
+    void 비밀번호_바이트_한도() throws Exception {
+        signup("long@test.com", "가".repeat(25), "긴비번회원", true)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.errors[?(@.field == 'password')]").exists());
+        signup("long@test.com", "가".repeat(24), "긴비번회원", true)
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("전각 공백·한글 채움 문자만으로 된 닉네임은 400 INVALID_INPUT (빈 닉네임으로 저장되지 않게)")
+    void 보이지_않는_닉네임() throws Exception {
+        for (String nickname : new String[] {"\\u3000\\u3000", "\\u3164\\u3164"}) {
+            signup("blank@test.com", "password123", nickname, true)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[?(@.field == 'nickname')]").exists());
+        }
+        assertThat(memberRepository.findByEmail("blank@test.com")).isEmpty();
+    }
+
+    @Test
     @DisplayName("형식이 틀리면 400 INVALID_INPUT과 틀린 필드를 모두 알려 준다")
     void 형식_오류() throws Exception {
         signup("not-email", "short", "공 백", true)

@@ -1,6 +1,8 @@
 package com.trendizm.backend.auth.adapter.out.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
@@ -13,6 +15,7 @@ import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
+import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.notification.application.port.NotificationService;
 import com.trendizm.backend.point.application.port.PointService;
 import com.trendizm.backend.ranking.application.port.RankingService;
@@ -55,6 +58,7 @@ class SecurityConfigTest {
             Map.entry("/api/ratings", true),
             Map.entry("/api/notifications", false),
             Map.entry("/api/points", false),
+            Map.entry("/api/members/me", false),
             Map.entry("/api/admin/lookup", false),
             Map.entry("/api/admin/rankings", false));
 
@@ -83,6 +87,7 @@ class SecurityConfigTest {
     @MockitoBean private PointService pointService;
     @MockitoBean private RankingService rankingService;
     @MockitoBean private RatingService ratingService;
+    @MockitoBean private MemberService memberService;
 
     @Test
     @DisplayName("모든 API 경로의 공개 여부가 정해져 있다")
@@ -144,5 +149,32 @@ class SecurityConfigTest {
     void 내_정보는_로그인을_요구한다() throws Exception {
         int status = mockMvc.perform(get(AUTH + "/me")).andReturn().getResponse().getStatus();
         assertThat(status).as("GET /api/auth/me는 로그인 없이 막혀야 하는데 %d 응답", status).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("/api/auth는 공개지만 PATCH /api/auth/password만은 로그인을 요구한다")
+    void 비밀번호_변경은_로그인을_요구한다() throws Exception {
+        int status = mockMvc.perform(patch(AUTH + "/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"password123\",\"newPassword\":\"newpassword456\"}"))
+                .andReturn().getResponse().getStatus();
+        assertThat(status).as("PATCH /api/auth/password는 로그인 없이 막혀야 하는데 %d 응답", status).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/withdraw는 로그인을 요구하고, POST /api/auth/restore는 누구나 부를 수 있다")
+    void 탈퇴는_로그인_복구는_공개() throws Exception {
+        int withdraw = mockMvc.perform(post(AUTH + "/withdraw")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"password123\"}"))
+                .andReturn().getResponse().getStatus();
+        assertThat(withdraw).as("POST /api/auth/withdraw는 로그인 없이 막혀야 하는데 %d 응답", withdraw).isEqualTo(401);
+
+        int restore = mockMvc.perform(post(AUTH + "/restore")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@test.com\",\"password\":\"password123\",\"rememberMe\":false}"))
+                .andReturn().getResponse().getStatus();
+        assertThat(restore).as("POST /api/auth/restore는 공개라 401·403이면 안 되는데 %d 응답", restore)
+                .isNotIn(401, 403);
     }
 }
