@@ -9,13 +9,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.trendizm.backend.auth.application.port.out.RefreshTokenStore;
 import com.trendizm.backend.auth.application.port.out.TokenProvider;
+import com.trendizm.backend.auth.support.MutableClock;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -187,38 +185,5 @@ class AuthPasswordChangeTest {
 
         changePassword(999_999L, PASSWORD, NEW_PASSWORD).andExpect(status().isUnauthorized());
         assertThat(passwordEncoder.matches(PASSWORD, member.getPassword())).isTrue();
-    }
-
-    /** 테스트가 시각을 정하는 Clock */
-    static final class MutableClock extends Clock {
-
-        private Instant now;
-
-        MutableClock(Instant now) {
-            this.now = now;
-        }
-
-        void set(Instant instant) {
-            this.now = instant;
-        }
-
-        void advance(Duration duration) {
-            this.now = now.plus(duration);
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
     }
 }

@@ -16,6 +16,7 @@ import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -74,7 +75,15 @@ public class AuthServiceImpl implements AuthService {
             passwordEncoder.matches(password, dummyPasswordHash);
             throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
         }
-        if (!passwordEncoder.matches(password, credentials.encodedPassword()) || credentials.withdrawn()) {
+        if (!passwordEncoder.matches(password, credentials.encodedPassword())) {
+            throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
+        }
+        // 비밀번호가 맞을 때만 탈퇴 처리 중임을 알려 준다(복구 안내). 복구 기간이 지났으면 없는 계정처럼 실패한다
+        if (credentials.withdrawn()) {
+            if (isRestorable(credentials)) {
+                throw new BusinessException(AuthErrorCode.MEMBER_WITHDRAWN_RESTORABLE,
+                        "탈퇴 처리 중인 계정입니다. " + daysLeft(credentials) + "일 안에 복구하면 다시 이용할 수 있어요.");
+            }
             throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
         }
         // 비밀번호가 맞을 때만 알려 준다. 틀린 비밀번호로는 이용 제한 여부를 알 수 없다
@@ -160,6 +169,64 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(AuthErrorCode.SAME_AS_CURRENT_PASSWORD);
         }
         memberService.changePassword(memberId, passwordEncoder.encode(newPassword), now());
+    }
+
+    @Override
+    @Transactional
+    public void withdraw(Long memberId, String password) {
+        MemberCredentials credentials;
+        try {
+            credentials = memberService.getCredentials(memberId);
+        } catch (BusinessException e) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        if (credentials.withdrawn()) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        if (credentials.suspended()) {
+            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
+        }
+        if ("ADMIN".equals(credentials.role())) {
+            throw new BusinessException(AuthErrorCode.ADMIN_CANNOT_WITHDRAW);
+        }
+        if (!passwordEncoder.matches(password, credentials.encodedPassword())) {
+            throw new BusinessException(AuthErrorCode.WRONG_CURRENT_PASSWORD);
+        }
+        memberService.withdraw(memberId, now());
+    }
+
+    @Override
+    @Transactional
+    public LoginResponse restore(String email, String password, boolean rememberMe) {
+        MemberCredentials credentials = memberService.findCredentials(email).orElse(null);
+        if (credentials == null) {
+            passwordEncoder.matches(password, dummyPasswordHash);
+            throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
+        }
+        if (!passwordEncoder.matches(password, credentials.encodedPassword())) {
+            throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
+        }
+        if (credentials.withdrawn()) {
+            if (!isRestorable(credentials)) {
+                throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
+            }
+            memberService.restore(credentials.id());
+        }
+        if (credentials.suspended()) {
+            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
+        }
+        return issueTokens(memberService.getMember(credentials.id()), rememberMe, now());
+    }
+
+    /** 탈퇴 후 복구 기간(30일)이 아직 남았는지 */
+    private boolean isRestorable(MemberCredentials credentials) {
+        return credentials.restoreDeadline() != null && now().isBefore(credentials.restoreDeadline());
+    }
+
+    /** 복구 기간이 며칠 남았는지. 하루가 안 남았어도 1일로 보여 준다 */
+    private long daysLeft(MemberCredentials credentials) {
+        long seconds = Duration.between(now(), credentials.restoreDeadline()).getSeconds();
+        return Math.max(1, (seconds + 86_399) / 86_400);
     }
 
     /** 리프레시 토큰에 밀리초까지만 저장하므로 비교할 시각도 밀리초로 맞춘다 */

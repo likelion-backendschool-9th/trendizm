@@ -98,4 +98,21 @@ public class MemberServiceImpl implements MemberService {
                 .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
         member.changePassword(encodedPassword, changedAt);
     }
+
+    @Override
+    @Transactional
+    public void withdraw(Long memberId, Instant withdrawnAt) {
+        findMember(memberId).withdraw(withdrawnAt);
+    }
+
+    @Override
+    @Transactional
+    public void restore(Long memberId) {
+        findMember(memberId).restore();
+    }
+
+    private Member findMember(Long memberId) {
+        return memberRepository.findById(memberId)
+                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+    }
 }

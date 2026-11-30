@@ -70,6 +70,30 @@ class MemberTest {
     }
 
     @Test
+    @DisplayName("탈퇴하면 탈퇴 시각이 비밀번호 바꾼 시각으로도 기록되고, 복구 기한은 30일 뒤다")
+    void 탈퇴_시각과_복구_기한() {
+        Member member = Member.create("a@test.com", "encoded", "닉네임", false);
+        Instant withdrawnAt = Instant.parse("2026-11-30T09:00:00Z");
+
+        member.withdraw(withdrawnAt);
+
+        assertThat(member.getCredentialsChangedAt()).isEqualTo(withdrawnAt);
+        assertThat(member.getRestoreDeadline()).isEqualTo(Instant.parse("2026-12-30T09:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("복구하면 탈퇴가 취소되고 복구 기한이 없어진다")
+    void 복구() {
+        Member member = Member.create("a@test.com", "encoded", "닉네임", false);
+        member.withdraw(Instant.parse("2026-11-30T09:00:00Z"));
+
+        member.restore();
+
+        assertThat(member.isWithdrawn()).isFalse();
+        assertThat(member.getRestoreDeadline()).isNull();
+    }
+
+    @Test
     @DisplayName("이용을 제한하면 SUSPENDED 상태가 된다")
     void 이용_제한() {
         Member member = Member.create("a@test.com", "encoded", "닉네임", false);
