@@ -173,6 +173,25 @@ class AuthPasswordChangeTest {
     }
 
     @Test
+    @DisplayName("새 비밀번호가 UTF-8 72바이트를 넘으면 500이 아니라 400 INVALID_INPUT (한글 25자 = 75바이트), 72바이트면 바뀐다")
+    void BCrypt_바이트_한도() throws Exception {
+        changePassword(memberId, PASSWORD, "가".repeat(25)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.errors[?(@.field == 'newPassword')]").exists());
+        login(PASSWORD).andExpect(status().isOk());
+
+        changePassword(memberId, PASSWORD, "가".repeat(24)).andExpect(status().isNoContent());
+        login("가".repeat(24)).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("로그인할 때 72바이트를 넘는 비밀번호를 보내도 500이 아니라 401 LOGIN_FAILED")
+    void 긴_비밀번호_로그인() throws Exception {
+        login("가".repeat(25)).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("LOGIN_FAILED"));
+    }
+
+    @Test
     @DisplayName("탈퇴 회원의 토큰이면 401, 이용 제한 회원이면 403이고 비밀번호는 바뀌지 않는다")
     void 회원_상태() throws Exception {
         Member member = memberRepository.findById(memberId).orElseThrow();

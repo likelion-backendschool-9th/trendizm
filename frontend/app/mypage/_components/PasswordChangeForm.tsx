@@ -30,6 +30,9 @@ function validate(values: Record<FieldName, string>): Errors {
     errors.newPassword = "새 비밀번호를 입력해 주세요.";
   } else if (values.newPassword.length < 8 || values.newPassword.length > 64) {
     errors.newPassword = "비밀번호는 8자 이상 64자 이하여야 합니다.";
+  } else if (new TextEncoder().encode(values.newPassword).length > 72) {
+    // 서버 BCrypt 한도(UTF-8 72바이트). 한글은 한 글자가 3바이트
+    errors.newPassword = "비밀번호가 너무 깁니다. 한글은 한 글자가 3바이트라 24자까지 쓸 수 있습니다(최대 72바이트).";
   } else if (values.newPassword === values.currentPassword) {
     errors.newPassword = "새 비밀번호가 현재 비밀번호와 같습니다.";
   }

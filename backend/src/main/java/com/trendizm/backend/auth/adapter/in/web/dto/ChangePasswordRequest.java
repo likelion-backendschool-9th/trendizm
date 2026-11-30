@@ -13,6 +13,7 @@ public record ChangePasswordRequest(
 
         @NotBlank(message = "새 비밀번호를 입력해 주세요.")
         @Size(min = 8, max = 64, message = "비밀번호는 8자 이상 64자 이하여야 합니다.")
+        @BcryptPassword
         String newPassword
 ) {
 

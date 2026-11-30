@@ -70,6 +70,9 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginResponse login(String email, String password, boolean rememberMe) {
+        // 로그인 시각은 비밀번호를 확인하기 전에 잡는다. 확인한 뒤에 잡으면, 그 사이 다른 기기에서 비밀번호를 바꿨을 때
+        // 옛 비밀번호로 한 로그인이 변경 시각보다 늦은 것으로 기록되어 재발급 검사(loginAt < credentialsChangedAt)를 통과한다
+        Instant loginAt = now();
         MemberCredentials credentials = memberService.findCredentials(email).orElse(null);
         if (credentials == null) {
             passwordEncoder.matches(password, dummyPasswordHash);
@@ -90,7 +93,7 @@ public class AuthServiceImpl implements AuthService {
         if (credentials.suspended()) {
             throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
         }
-        return issueTokens(memberService.getMember(credentials.id()), rememberMe, now());
+        return issueTokens(memberService.getMember(credentials.id()), rememberMe, loginAt);
     }
 
     @Override

@@ -84,6 +84,9 @@ function validateField(name: FieldName, values: Values): string | undefined {
     case "password":
       if (!value) return "비밀번호를 입력해 주세요.";
       if (value.length < 8 || value.length > 64) return "비밀번호는 8자 이상 64자 이하여야 합니다.";
+      // 서버 BCrypt 한도(UTF-8 72바이트). 한글은 한 글자가 3바이트
+      if (new TextEncoder().encode(value).length > 72)
+        return "비밀번호가 너무 깁니다. 한글은 한 글자가 3바이트라 24자까지 쓸 수 있습니다(최대 72바이트).";
       return undefined;
     case "passwordConfirm":
       if (!value) return "비밀번호를 한 번 더 입력해 주세요.";
