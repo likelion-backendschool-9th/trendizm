@@ -338,22 +338,29 @@ function ReactionPanel({
               </p>
               <p style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, fontSize: 11 }}>
                 <Stars score={review.score} size={10} />
-                <strong style={{ fontSize: 13 }}>{review.title}</strong>
+                {/* 작성자가 가린 후기는 목록 미리보기에서 제목·본문 대신 경고문만 보여 준다 */}
+                {!review.warning && <strong style={{ fontSize: 13 }}>{review.title}</strong>}
               </p>
-              <p
-                style={{
-                  marginTop: 8,
-                  fontSize: 12,
-                  lineHeight: 1.5,
-                  // 두 줄이 넘으면 말줄임표로 자른다
-                  display: "-webkit-box",
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: "vertical",
-                  overflow: "hidden",
-                }}
-              >
-                {review.body}
-              </p>
+              {review.warning ? (
+                <p style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5, color: "#555" }}>
+                  ⚠ 가린 후기예요 · {review.warning}
+                </p>
+              ) : (
+                <p
+                  style={{
+                    marginTop: 8,
+                    fontSize: 12,
+                    lineHeight: 1.5,
+                    // 두 줄이 넘으면 말줄임표로 자른다
+                    display: "-webkit-box",
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: "vertical",
+                    overflow: "hidden",
+                  }}
+                >
+                  {review.body}
+                </p>
+              )}
               <p
                 style={{
                   display: "flex",

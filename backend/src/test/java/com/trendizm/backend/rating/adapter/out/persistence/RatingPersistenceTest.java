@@ -65,11 +65,11 @@ class RatingPersistenceTest {
     @Test
     @DisplayName("같은 회원이 같은 콘텐츠에 후기를 두 개 쓸 수 없다")
     void 후기_중복() {
-        ratingRepository.save(Rating.create(contentId, 1L, Sentiment.LIKE, 5, "최고", "재밌어요", null));
+        ratingRepository.save(Rating.create(contentId, 1L, Sentiment.LIKE, 5, "최고", "재밌어요", null, null));
         entityManager.flush();
 
         assertThatThrownBy(() -> {
-            ratingRepository.save(Rating.create(contentId, 1L, Sentiment.DISLIKE, 1, "별로", "아쉬워요", null));
+            ratingRepository.save(Rating.create(contentId, 1L, Sentiment.DISLIKE, 1, "별로", "아쉬워요", null, null));
             entityManager.flush();
         }).isInstanceOfAny(DataIntegrityViolationException.class, org.hibernate.exception.ConstraintViolationException.class);
     }
@@ -78,7 +78,7 @@ class RatingPersistenceTest {
     @DisplayName("같은 회원이 같은 후기에 두 번 공감할 수 없다")
     void 공감_중복() {
         Long ratingId = ratingRepository.save(
-                Rating.create(contentId, 1L, Sentiment.LIKE, 5, "최고", "재밌어요", null)).getId();
+                Rating.create(contentId, 1L, Sentiment.LIKE, 5, "최고", "재밌어요", null, null)).getId();
         likeRepository.save(RatingLike.create(ratingId, 2L));
         entityManager.flush();
 

@@ -23,14 +23,16 @@ public interface JpaRatingRepository extends JpaRepository<Rating, Long>, Rating
     @Override
     @Modifying
     @Query(value = """
-            INSERT INTO ratings (content_id, user_id, sentiment, score, title, body, progress, created_at, updated_at)
-            VALUES (:contentId, :userId, :sentiment, :score, :title, :body, :progress,
+            INSERT INTO ratings (content_id, user_id, sentiment, score, title, body, progress, warning,
+                                 created_at, updated_at)
+            VALUES (:contentId, :userId, :sentiment, :score, :title, :body, :progress, :warning,
                     CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             ON CONFLICT DO NOTHING
             """, nativeQuery = true)
     int insertIfAbsent(@Param("contentId") Long contentId, @Param("userId") Long userId,
                        @Param("sentiment") String sentiment, @Param("score") int score, @Param("title") String title,
-                       @Param("body") String body, @Param("progress") Integer progress);
+                       @Param("body") String body, @Param("progress") Integer progress,
+                       @Param("warning") String warning);
 
     @Override
     @Query("""

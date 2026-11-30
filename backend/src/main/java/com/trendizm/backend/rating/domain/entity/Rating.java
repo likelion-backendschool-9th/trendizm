@@ -1,6 +1,7 @@
 package com.trendizm.backend.rating.domain.entity;
 
 import com.trendizm.backend.global.entity.BaseTimeEntity;
+import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -33,6 +34,9 @@ public class Rating extends BaseTimeEntity {
     public static final int MIN_SCORE = 1;
     public static final int MAX_SCORE = 5;
 
+    /** warning 칼럼 길이 */
+    public static final int MAX_WARNING_LENGTH = 50;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -61,25 +65,50 @@ public class Rating extends BaseTimeEntity {
     /** 몇 회까지 봤는지. 해당 없으면 null */
     private Integer progress;
 
+    /**
+     * 작성자가 후기 내용을 가릴 때 보여 줄 경고문. 예: "12화 결말 포함". null이면 가리지 않는다.
+     * 모든 카테고리에서 쓴다. 화면은 본문을 흐리게 가리고 이 경고문과 "눌러서 보기"를 보여 준다
+     */
+    @Column(length = MAX_WARNING_LENGTH)
+    private String warning;
+
     private Rating(Long contentId, Long userId, Sentiment sentiment, int score, String title, String body,
-                   Integer progress) {
+                   Integer progress, String warning) {
         this.contentId = Objects.requireNonNull(contentId, "contentId");
         this.userId = Objects.requireNonNull(userId, "userId");
-        apply(sentiment, score, title, body, progress);
+        apply(sentiment, score, title, body, progress, warning);
     }
 
-    /** 별점이 1~5가 아니거나 progress가 음수면 IllegalArgumentException */
+    /**
+     * 별점이 1~5가 아니거나 progress가 음수거나 경고문이 50자를 넘으면 IllegalArgumentException.
+     * 경고문은 앞뒤 공백을 지우고, 보이는 글자가 없으면 null(가리지 않음)로 둔다
+     */
     public static Rating create(Long contentId, Long userId, Sentiment sentiment, int score, String title,
-                                String body, Integer progress) {
-        return new Rating(contentId, userId, sentiment, score, title, body, progress);
+                                String body, Integer progress, String warning) {
+        return new Rating(contentId, userId, sentiment, score, title, body, progress, warning);
     }
 
     /** 후기 수정. 검사는 create와 같다 */
-    public void update(Sentiment sentiment, int score, String title, String body, Integer progress) {
-        apply(sentiment, score, title, body, progress);
+    public void update(Sentiment sentiment, int score, String title, String body, Integer progress,
+                       String warning) {
+        apply(sentiment, score, title, body, progress, warning);
     }
 
-    private void apply(Sentiment sentiment, int score, String title, String body, Integer progress) {
+    /** 앞뒤 공백을 지운다. 보이는 글자가 없으면(TextPattern.HAS_VISIBLE 기준) null */
+    public static String normalizeWarning(String warning) {
+        if (warning == null || !warning.matches(TextPattern.HAS_VISIBLE)) {
+            return null;
+        }
+        return warning.strip();
+    }
+
+    /** 작성자가 내용을 가린 후기인지 */
+    public boolean isHidden() {
+        return warning != null;
+    }
+
+    private void apply(Sentiment sentiment, int score, String title, String body, Integer progress,
+                       String warning) {
         if (score < MIN_SCORE || score > MAX_SCORE) {
             throw new IllegalArgumentException("별점은 1~5여야 합니다. score=" + score);
         }
@@ -91,5 +120,10 @@ public class Rating extends BaseTimeEntity {
         this.title = Objects.requireNonNull(title, "title");
         this.body = Objects.requireNonNull(body, "body");
         this.progress = progress;
+        String normalized = normalizeWarning(warning);
+        if (normalized != null && normalized.length() > MAX_WARNING_LENGTH) {
+            throw new IllegalArgumentException("경고문은 50자 이하여야 합니다. length=" + normalized.length());
+        }
+        this.warning = normalized;
     }
 }

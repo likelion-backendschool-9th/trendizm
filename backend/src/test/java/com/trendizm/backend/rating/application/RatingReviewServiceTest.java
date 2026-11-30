@@ -63,7 +63,7 @@ class RatingReviewServiceTest {
 
     private RatingReviewSaveResult save(Long userId, Sentiment sentiment, int score) {
         return ratingService.saveReview(new SaveRatingReviewCommand(contentId, userId, sentiment, score,
-                "제목", "본문", null));
+                "제목", "본문", null, null));
     }
 
     private List<Long> reviewIds(Sentiment sentiment, ReviewSort sort) {
@@ -75,7 +75,7 @@ class RatingReviewServiceTest {
     @DisplayName("처음 후기를 쓰면 새로 만들고 10P를 적립한다")
     void 첫_후기() {
         RatingReviewSaveResult result = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
-                Sentiment.LIKE, 5, "최고", "재밌어요", 8));
+                Sentiment.LIKE, 5, "최고", "재밌어요", 8, null));
 
         assertThat(result.created()).isTrue();
         assertThat(result.rewardPoint()).isEqualTo(10);
@@ -96,7 +96,7 @@ class RatingReviewServiceTest {
         Long reviewId = save(alice, Sentiment.LIKE, 5).review().id();
 
         RatingReviewSaveResult updated = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
-                Sentiment.DISLIKE, 2, "다시 보니 별로", "뒤로 갈수록 아쉬워요", null));
+                Sentiment.DISLIKE, 2, "다시 보니 별로", "뒤로 갈수록 아쉬워요", null, null));
 
         assertThat(updated.created()).isFalse();
         assertThat(updated.rewardPoint()).isZero();
@@ -109,6 +109,23 @@ class RatingReviewServiceTest {
                 .totalElements()).isEqualTo(1);
         assertThat(ratingService.getContent(contentId).stats().dislikeCount())
                 .as("수정한 호/불호가 집계에 반영된다").isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("경고문을 넣으면 가린 후기로 저장되고, 수정할 때 경고문을 빼면 가리기가 풀린다")
+    void 후기_가리기() {
+        RatingReviewSaveResult hidden = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
+                Sentiment.LIKE, 5, "최고", "마지막에 주인공이...", null, "12화 결말 포함"));
+        assertThat(hidden.created()).isTrue();
+        assertThat(hidden.review().warning()).isEqualTo("12화 결말 포함");
+        assertThat(ratingService.getReviews(new RatingReviewQuery(contentId, null, null, null, 0, 20))
+                .content()).singleElement()
+                .satisfies(review -> assertThat(review.warning()).isEqualTo("12화 결말 포함"));
+
+        RatingReviewSaveResult opened = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
+                Sentiment.LIKE, 5, "최고", "재밌어요", null, null));
+        assertThat(opened.created()).isFalse();
+        assertThat(opened.review().warning()).isNull();
     }
 
     @Test

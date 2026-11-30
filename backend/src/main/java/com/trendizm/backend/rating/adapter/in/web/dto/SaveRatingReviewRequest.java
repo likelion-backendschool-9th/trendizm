@@ -15,7 +15,8 @@ import jakarta.validation.constraints.Size;
 
 /**
  * 후기 작성·수정. sentiment는 like·dislike, progress(몇 회까지 봤는지)는 해당 없으면 비운다.
- * 예: { "sentiment": "like", "score": 5, "title": "최고", "body": "...", "progress": 8 }
+ * 예: { "sentiment": "like", "score": 5, "title": "최고", "body": "...", "progress": 8, "warning": "8화 결말 포함" }
+ * warning(선택)을 보내면 화면에서 내용을 가리고 이 경고문을 보여 준다. 비우거나 빼면 가리지 않는다(수정 때 빼면 가리기를 푼다).
  * 제목·내용은 제어 문자(NULL 문자 등, 줄바꿈·탭 제외)를 받지 않는다(TextPattern.NO_CONTROL).
  */
 public record SaveRatingReviewRequest(
@@ -38,13 +39,18 @@ public record SaveRatingReviewRequest(
         String body,
 
         @PositiveOrZero(message = "시청 정도는 0 이상이어야 합니다.")
-        Integer progress
+        Integer progress,
+
+        @Size(max = 50, message = "경고문은 50자 이하여야 합니다.")
+        @Pattern(regexp = TextPattern.NO_CONTROL, message = "경고문에 쓸 수 없는 문자가 들어 있습니다.")
+        String warning
 ) {
 
     /** sentiment가 like·dislike가 아니면 RATING_INVALID_SENTIMENT */
     public SaveRatingReviewCommand toCommand(Long contentId, Long userId) {
         Sentiment parsed = Sentiment.fromSlug(sentiment.strip())
                 .orElseThrow(() -> new BusinessException(RatingErrorCode.RATING_INVALID_SENTIMENT));
-        return new SaveRatingReviewCommand(contentId, userId, parsed, score, title.strip(), body.strip(), progress);
+        return new SaveRatingReviewCommand(contentId, userId, parsed, score, title.strip(), body.strip(), progress,
+                warning);
     }
 }

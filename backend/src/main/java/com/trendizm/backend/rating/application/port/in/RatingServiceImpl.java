@@ -132,17 +132,17 @@ public class RatingServiceImpl implements RatingService {
         getPublicContent(command.contentId());
         // 값 검사(별점 1~5 등)는 엔티티가 한다. 네이티브 INSERT 전에 같은 검사를 거치도록 먼저 만들어 본다
         Rating checked = Rating.create(command.contentId(), command.userId(), command.sentiment(), command.score(),
-                command.title(), command.body(), command.progress());
+                command.title(), command.body(), command.progress(), command.warning());
 
         // 동시에 처음 작성해도 한 줄만 생기도록, 없을 때만 넣고 결과로 새로 만들었는지 판단한다
         boolean created = ratingRepository.insertIfAbsent(checked.getContentId(), checked.getUserId(),
                 checked.getSentiment().name(), checked.getScore(), checked.getTitle(), checked.getBody(),
-                checked.getProgress()) == 1;
+                checked.getProgress(), checked.getWarning()) == 1;
         Rating review = ratingRepository.findByContentIdAndUserId(command.contentId(), command.userId())
                 .orElseThrow(() -> new IllegalStateException("저장한 후기를 찾을 수 없습니다."));
         if (!created) {
             review.update(checked.getSentiment(), checked.getScore(), checked.getTitle(), checked.getBody(),
-                    checked.getProgress());
+                    checked.getProgress(), checked.getWarning());
             // updated_at은 flush할 때 채워지므로, 응답에 새 수정 시각이 나가도록 먼저 반영한다
             ratingRepository.flush();
         }

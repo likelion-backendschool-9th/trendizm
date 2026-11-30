@@ -26,6 +26,7 @@ type ReviewAreaProps = {
 
 const PAGE_SIZE = 10;
 const BODY_MAX = 2000;
+const WARNING_MAX = 50;
 const SENTIMENT_NAME: Record<Sentiment, string> = { like: "좋아요", dislike: "싫어요" };
 
 // 고른 쪽(좋아요·싫어요) 후기 목록과 후기 작성·수정 폼.
@@ -40,6 +41,12 @@ export default function ReviewArea({ contentId, sentiment, initialPage, askProgr
   const [hasNext, setHasNext] = useState(initialPage.hasNext);
   const [totalElements, setTotalElements] = useState(initialPage.totalElements);
   const [loading, setLoading] = useState(false);
+  /** 가린 후기 중 "눌러서 보기"를 누른 후기 id */
+  const [revealed, setRevealed] = useState<Set<number>>(() => new Set());
+
+  function reveal(reviewId: number) {
+    setRevealed((current) => new Set(current).add(reviewId));
+  }
 
   async function fetchPage(nextSort: ReviewSort, nextPage: number) {
     return apiFetch<PageResponse<RatingReviewItem>>(
@@ -188,14 +195,63 @@ export default function ReviewArea({ contentId, sentiment, initialPage, askProgr
                     {review.updatedAt !== review.createdAt && " (수정됨)"}
                   </span>
                 </p>
-                <p style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
-                  <Stars score={review.score} size={12} />
-                  <span style={{ fontSize: 12 }}>{review.score.toFixed(1)}</span>
-                  <strong style={{ fontSize: 15 }}>{review.title}</strong>
-                </p>
-                <p style={{ marginTop: 10, fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
-                  {review.body}
-                </p>
+                {/* 작성자가 가린 후기는 제목·본문 대신 경고문과 "눌러서 보기"를 보여 준다. 내 후기는 가리지 않는다 */}
+                {review.warning && !review.mine && !revealed.has(review.id) ? (
+                  <>
+                    <p style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
+                      <Stars score={review.score} size={12} />
+                      <span style={{ fontSize: 12 }}>{review.score.toFixed(1)}</span>
+                    </p>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 10,
+                        marginTop: 10,
+                        padding: "14px 16px",
+                        border: "1px dashed #999",
+                        borderRadius: 8,
+                        background: "#f5f5f5",
+                      }}
+                    >
+                      <p style={{ fontSize: 13, lineHeight: 1.5 }}>
+                        <strong>⚠ 작성자가 가린 후기예요</strong>
+                        <br />
+                        <span style={{ color: "#555" }}>{review.warning}</span>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => reveal(review.id)}
+                        style={{
+                          padding: "6px 12px",
+                          border: "1px solid #222",
+                          borderRadius: 4,
+                          background: "#fff",
+                          fontSize: 12,
+                          cursor: "pointer",
+                        }}
+                      >
+                        눌러서 보기
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
+                      <Stars score={review.score} size={12} />
+                      <span style={{ fontSize: 12 }}>{review.score.toFixed(1)}</span>
+                      <strong style={{ fontSize: 15 }}>{review.title}</strong>
+                    </p>
+                    {review.warning && (
+                      <p style={{ marginTop: 8, fontSize: 12, color: "#555" }}>⚠ {review.warning}</p>
+                    )}
+                    <p style={{ marginTop: 10, fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
+                      {review.body}
+                    </p>
+                  </>
+                )}
                 <p
                   style={{
                     display: "flex",
@@ -321,6 +377,8 @@ function ReviewForm({
   const [title, setTitle] = useState(myReview?.title ?? "");
   const [body, setBody] = useState(myReview?.body ?? "");
   const [progress, setProgress] = useState(myReview?.progress?.toString() ?? "");
+  const [hide, setHide] = useState(Boolean(myReview?.warning));
+  const [warning, setWarning] = useState(myReview?.warning ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -328,6 +386,10 @@ function ReviewForm({
     event.preventDefault();
     if (score < 1) {
       onInvalid("별점을 골라 주세요.");
+      return;
+    }
+    if (hide && !warning.trim()) {
+      onInvalid("내용을 가리려면 경고문을 입력해 주세요.");
       return;
     }
     setSubmitting(true);
@@ -341,6 +403,8 @@ function ReviewForm({
           title: title.trim(),
           body: body.trim(),
           progress: askProgress && progress !== "" ? Number(progress) : null,
+          // 가리기를 끄면 null을 보내 이전에 가린 후기도 다시 보이게 한다
+          warning: hide ? warning.trim() : null,
         },
       });
       const saved = result.created
@@ -431,6 +495,35 @@ function ReviewForm({
           </span>
           {fieldError("score")}
         </div>
+
+        <fieldset style={{ display: "flex", flexDirection: "column", gap: 8, border: "none" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={hide}
+              onChange={(event) => setHide(event.target.checked)}
+              style={{ width: 16, height: 16 }}
+            />
+            내용 가리기 (스포일러·결말 등이 있으면 다른 사람이 눌러야 보이게 해요)
+          </label>
+          {hide && (
+            <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
+              가린 후기 위에 보여 줄 경고문
+              <input
+                value={warning}
+                onChange={(event) => setWarning(event.target.value)}
+                required
+                maxLength={WARNING_MAX}
+                placeholder="예: 12화 결말 포함"
+                style={{ height: 40, padding: "0 10px", border: "1px solid #999", borderRadius: 6, fontSize: 14 }}
+              />
+              <span style={{ alignSelf: "flex-end", fontSize: 11, color: "#777" }}>
+                {warning.length} / {WARNING_MAX}
+              </span>
+              {fieldError("warning")}
+            </label>
+          )}
+        </fieldset>
 
         <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
           한줄 제목

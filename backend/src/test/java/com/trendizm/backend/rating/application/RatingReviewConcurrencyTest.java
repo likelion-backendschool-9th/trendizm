@@ -48,7 +48,7 @@ class RatingReviewConcurrencyTest {
         List<Callable<RatingReviewSaveResult>> requests = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             requests.add(() -> ratingService.saveReview(new SaveRatingReviewCommand(contentId, userId,
-                    Sentiment.LIKE, 5, "제목", "본문", null)));
+                    Sentiment.LIKE, 5, "제목", "본문", null, null)));
         }
         List<RatingReviewSaveResult> results = runConcurrently(requests);
 
