@@ -181,6 +181,20 @@ class RatingControllerTest {
     }
 
     @Test
+    @DisplayName("후기 제목·내용에 제어 문자(NULL 문자 등)가 있으면 400 INVALID_INPUT이고 저장하지 않는다")
+    void 제어_문자_후기() throws Exception {
+        for (String json : List.of(
+                "{\"sentiment\":\"like\",\"score\":5,\"title\":\"최고\\u0000\",\"body\":\"본문\"}",
+                "{\"sentiment\":\"like\",\"score\":5,\"title\":\"최고\",\"body\":\"본문\\u0007\"}")) {
+            mockMvc.perform(post("/api/ratings/1/reviews").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
+                            .content(json))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        }
+        verifyNoInteractions(ratingService);
+    }
+
+    @Test
     @DisplayName("없는 호/불호·정렬 값이면 400")
     void 잘못된_후기_필터() throws Exception {
         mockMvc.perform(get("/api/ratings/1/reviews").param("sentiment", "LIKE"))

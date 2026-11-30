@@ -1,8 +1,9 @@
-package com.trendizm.backend.lookup.adapter.in.web;
+package com.trendizm.backend.global.validation;
 
 /**
- * 요청에서 받는 글(단어·뜻·내용·댓글·검색어) 검증 정규식. @Pattern(regexp = TextPattern.NO_CONTROL)처럼 쓴다.
- * null은 통과하므로 필수 값에는 @NotBlank를 함께 붙인다.
+ * 요청에서 받는 글(단어·뜻·내용·댓글·검색어·신고 내용) 검증 정규식. 모든 도메인이 함께 쓴다.
+ * 요청 DTO에서는 @Pattern(regexp = TextPattern.NO_CONTROL)처럼 쓰고, null은 통과하므로 필수 값에는 @NotBlank를 함께 붙인다.
+ * 여러 도메인이 부르는 서비스(예: 신고)는 호출하는 쪽 DTO가 검사를 빠뜨려도 막히도록 서비스에서도 String.matches로 검사한다.
  */
 public final class TextPattern {
 
