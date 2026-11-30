@@ -15,6 +15,8 @@ type RecommendationsProps = {
 
 // 추천 아이템 목록 (서버가 "추천해요" 많은 순으로 준다). 잠긴 카드는 열기 버튼(100P)만 보이고, 열면 서버에서 다시 받아 열린 카드로 바뀐다.
 // "추천해요"는 열어 본 아이템에만 누를 수 있고, 내 추천에는 수만 보인다.
+// 누르면 그 자리에서 버튼·수만 바꾸고 순서는 그대로 둔다(다시 받아 정렬하면 누른 카드가 움직여서). 새 순서는 다음에 열 때 반영된다.
+// 카드마다 id(recommendation-{id})를 달아 목록 캐러셀에서 누른 카드로 바로 이동할 수 있게 한다.
 // 로그인하지 않았으면 apiFetch가 로그인 화면으로 보낸다.
 export default function Recommendations({
   questionId,
@@ -23,6 +25,9 @@ export default function Recommendations({
   const router = useRouter();
   const [unlockingId, setUnlockingId] = useState<number | null>(null);
   const [likingId, setLikingId] = useState<number | null>(null);
+  /** 이 화면에서 누른 "추천해요" 결과. 서버에서 다시 받지 않고 이 값으로 버튼·수를 보여 준다 */
+  const [likeOverrides, setLikeOverrides] = useState<Record<number, Pick<ItemRecommendation, "likeCount" | "likedByMe">>>({});
+  const shown = recommendations.map((item) => ({ ...item, ...likeOverrides[item.id] }));
   const [message, setMessage] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
 
@@ -46,16 +51,22 @@ export default function Recommendations({
     }
   }
 
-  /** "추천해요"·취소. 저장한 뒤 서버에서 다시 받아 수와 순서를 맞춘다 */
+  /** "추천해요"·취소. 화면을 먼저 바꾸고, 실패하면 되돌린다. 순서는 바꾸지 않는다 */
   async function toggleLike(item: ItemRecommendation) {
+    const before = { likeCount: item.likeCount, likedByMe: item.likedByMe };
+    const after = {
+      likeCount: item.likeCount + (item.likedByMe ? -1 : 1),
+      likedByMe: !item.likedByMe,
+    };
     setLikingId(item.id);
     setMessage(null);
+    setLikeOverrides((current) => ({ ...current, [item.id]: after }));
     try {
       await apiFetch(`/api/items/recommendations/${item.id}/likes`, {
         method: item.likedByMe ? "DELETE" : "POST",
       });
-      router.refresh();
     } catch (error) {
+      setLikeOverrides((current) => ({ ...current, [item.id]: before }));
       if (error instanceof ApiError && error.status !== 401) {
         setMessage(error.message);
       }
@@ -146,10 +157,13 @@ export default function Recommendations({
             listStyle: "none",
           }}
         >
-          {recommendations.map((item) => (
+          {shown.map((item) => (
             <li
               key={item.id}
+              id={`recommendation-${item.id}`}
               style={{
+                // 목록 캐러셀에서 이 카드로 이동했을 때 화면 맨 위에 딱 붙지 않게 조금 띄운다
+                scrollMarginTop: 24,
                 display: "flex",
                 flexWrap: "wrap",
                 gap: 28,

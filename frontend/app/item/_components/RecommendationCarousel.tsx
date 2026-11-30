@@ -13,7 +13,7 @@ type RecommendationCarouselProps = {
 
 // 질문 목록 오른쪽의 추천 아이템 캐러셀. 한 번에 한 장만 보이고 ‹ › 버튼으로 넘긴다.
 // 목록 응답은 항상 잠긴 미리보기라 아이템 정보 대신 추천한 사람의 연령대·성별과 추천 수만 보여 주고,
-// 카드를 누르면 상세의 추천 아이템으로 간다.
+// 카드를 누르면 상세에서 그 추천 아이템 카드(#recommendation-{id})로 바로 간다.
 export default function RecommendationCarousel({
   questionId,
   questionTitle,
@@ -36,7 +36,7 @@ export default function RecommendationCarousel({
       }}
     >
       <Link
-        href={`/item/${questionId}#recommendations`}
+        href={`/item/${questionId}#recommendation-${current.id}`}
         aria-label={`추천 ${index + 1}번째 아이템 보기 (추천해요 ${current.likeCount})`}
         style={{
           display: "flex",

@@ -20,7 +20,7 @@ import lombok.NoArgsConstructor;
  */
 @Entity
 @Table(name = "item_likes",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"item_id", "user_id"}))
+        uniqueConstraints = @UniqueConstraint(name = "uk_item_likes_item_user", columnNames = {"item_id", "user_id"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ItemLike extends BaseCreatedEntity {
