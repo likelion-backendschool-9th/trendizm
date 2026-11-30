@@ -42,13 +42,14 @@ docker exec trendizm-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" 
 k6는 설치하지 않고 도커 이미지로 돌린다. 결과 요약은 `load-test/results/`에 저장된다(커밋하지 않는다).
 
 ```powershell
-docker run --rm -v "${PWD}/load-test:/scripts" grafana/k6:1.0.0 run --summary-export=/scripts/results/read.json /scripts/read.js
-docker run --rm -v "${PWD}/load-test:/scripts" grafana/k6:1.0.0 run --summary-export=/scripts/results/login.json /scripts/login.js
-docker run --rm -v "${PWD}/load-test:/scripts" grafana/k6:1.0.0 run --summary-export=/scripts/results/stress.json /scripts/stress.js
+docker run --rm --add-host=host.docker.internal:host-gateway -v "${PWD}/load-test:/scripts" grafana/k6:1.0.0 run --summary-export=/scripts/results/read.json /scripts/read.js
+docker run --rm --add-host=host.docker.internal:host-gateway -v "${PWD}/load-test:/scripts" grafana/k6:1.0.0 run --summary-export=/scripts/results/login.json /scripts/login.js
+docker run --rm --add-host=host.docker.internal:host-gateway -v "${PWD}/load-test:/scripts" grafana/k6:1.0.0 run --summary-export=/scripts/results/stress.json /scripts/stress.js
 ```
 
 - 조회는 약 4분 30초, 로그인은 약 2분 30초, 한계 찾기는 약 6분 걸린다.
 - 한계 찾기를 돌릴 때는 작업 관리자(성능 탭)로 CPU를 같이 본다. java(백엔드)와 postgres 중 어느 쪽이 먼저 차는지가 병목의 단서다.
+- `--add-host`는 컨테이너 안에서 내 PC(`host.docker.internal`)로 접속하게 해 준다. Docker Desktop은 없어도 되지만, WSL에 Docker Engine만 설치한 환경은 이게 없으면 백엔드에 접속하지 못한다.
 - 백엔드 주소가 다르면 `-e BASE_URL=http://host.docker.internal:8080`처럼 넘긴다.
 - 끝에 `✗`로 표시된 기준(thresholds)이 있으면 그 기준을 넘은 것이다(종료 코드 99).
 
