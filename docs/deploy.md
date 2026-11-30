@@ -75,6 +75,46 @@ sudo -u trendizm docker volume rm trendizm_postgres-data
 
 그다음 Actions에서 다시 배포한다. Redis(로그인 상태)는 그대로 두므로 기존 토큰은 재발급 때 회원이 없어 실패하고, 다시 로그인하면 된다.
 
+### pgvector 이미지로 바꾼 뒤 (#65)
+
+DB 이미지를 `postgres:17.11-alpine`에서 `pgvector/pgvector:0.8.7-pg17-bookworm`(PostgreSQL 17.12)으로 바꿨다. 같은 17 버전이라 데이터 폴더는 그대로 쓴다.
+다만 alpine(musl)과 Debian(glibc)은 문자열 정렬 규칙이 달라서, 텍스트 칼럼 인덱스(UNIQUE 포함)를 다시 만들어야 한다. 한 번만 하면 된다.
+
+운영 (배포 전 백업 → 배포 → 인덱스 재생성):
+
+```bash
+# 1. 배포(develop 머지) 전에 백업. 파일은 서버의 trendizm 계정 폴더에 남는다
+sudo -u trendizm sh -c "docker exec trendizm-postgres-1 sh -c 'pg_dump -U \"\$POSTGRES_USER\" \"\$POSTGRES_DB\"' > /home/trendizm/backup-before-pgvector.sql"
+# 백업 파일이 비어 있지 않은지 확인
+sudo -u trendizm ls -l /home/trendizm/backup-before-pgvector.sql
+```
+
+DB 사용자·이름은 컨테이너 안의 환경 변수(`POSTGRES_USER`, `POSTGRES_DB`)를 쓴다. 배포가 끝나면 DB 도구(DBeaver 등)로 접속해 아래를 실행한다.
+
+```sql
+-- 2. 인덱스 재생성 (DB 이름은 .env의 DB_NAME)
+REINDEX DATABASE trendizm;
+-- 3. 벡터 확장 켜기 (#65 PR 1부터는 백엔드가 시작할 때 자동으로 한다)
+CREATE EXTENSION IF NOT EXISTS vector;
+-- 확인: 0.8.7이 나오면 된다
+SELECT extversion FROM pg_extension WHERE extname = 'vector';
+```
+
+로컬 (둘 중 하나):
+
+```bash
+# 로컬 데이터가 필요 없으면: DB·Redis 볼륨을 지우고 새로 만든다 (회원가입부터 다시)
+docker compose down -v
+docker compose up -d
+
+# 로컬 데이터를 남기려면: 이미지만 바꾸고 인덱스를 다시 만든다
+docker compose pull
+docker compose up -d
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "REINDEX DATABASE \"$POSTGRES_DB\";"'
+```
+
+`./gradlew test`는 H2로 돌아서 이 변경과 관계없다.
+
 ## 확인
 
 ```bash
