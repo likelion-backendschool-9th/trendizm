@@ -1,27 +1,9 @@
-// 와이어프레임: 개인정보 설정 (mypage/privacy)
-// 비밀번호 변경(PasswordChangeForm)과 회원 탈퇴(WithdrawSection)는 연결됨. 기본 정보·수신 설정은 아직 와이어프레임
+// 개인정보 설정 (mypage/privacy)
+// 기본 정보(ProfileForm), 비밀번호 변경(PasswordChangeForm), 수신 설정(ReceiveSettings), 회원 탈퇴(WithdrawSection)
 import PasswordChangeForm from "@/app/mypage/_components/PasswordChangeForm";
+import ProfileForm from "@/app/mypage/_components/ProfileForm";
+import ReceiveSettings from "@/app/mypage/_components/ReceiveSettings";
 import WithdrawSection from "@/app/mypage/_components/WithdrawSection";
-
-const PROFILE = {
-  nickname: "홍길동",
-  email: "user@example.com",
-};
-
-const NOTIFICATIONS = [
-  {
-    name: "service",
-    title: "서비스 알림",
-    description: "서비스 이용에 필요한 안내를 받습니다.",
-    enabled: true,
-  },
-  {
-    name: "marketing",
-    title: "마케팅 정보",
-    description: "이벤트 및 혜택 정보를 받습니다.",
-    enabled: false,
-  },
-];
 
 export default function PrivacyPage() {
   return (
@@ -35,56 +17,7 @@ export default function PrivacyPage() {
 
       <section style={{ padding: "22px 22px 20px", border: "1px solid #999" }}>
         <h2 style={{ fontSize: 20, fontWeight: 700 }}>기본 정보</h2>
-        {/* TODO: 기본 정보 저장 요청 연결 */}
-        <form style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 14 }}>
-          {[
-            { name: "nickname", type: "text", label: "닉네임", value: PROFILE.nickname },
-            { name: "email", type: "email", label: "이메일", value: PROFILE.email },
-          ].map((field) => (
-            <label
-              key={field.name}
-              style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 14 }}
-            >
-              {field.label}
-              <input
-                type={field.type}
-                name={field.name}
-                defaultValue={field.value}
-                readOnly={field.name === "email"}
-                tabIndex={field.name === "email" ? -1 : undefined}
-                style={{
-                  pointerEvents: field.name === "email" ? "none" : undefined,
-                  userSelect: field.name === "email" ? "none" : undefined,
-                  height: 42,
-                  padding: "0 14px",
-                  border: "1px solid #999",
-                  background: field.name === "email" ? "#f2f2f2" : "#fff",
-                  fontSize: 13,
-                }}
-              />
-            </label>
-          ))}
-          <p style={{ fontSize: 12, color: "#555" }}>
-            이메일 변경 시 본인 확인이 필요합니다.
-          </p>
-          <button
-            type="submit"
-            style={{
-              width: 170,
-              height: 42,
-              padding: "0 12px",
-              border: "none",
-              background: "#1b1b1b",
-              color: "#fff",
-              fontSize: 13,
-              fontWeight: 700,
-              textAlign: "left",
-              cursor: "pointer",
-            }}
-          >
-            변경사항 저장
-          </button>
-        </form>
+        <ProfileForm />
       </section>
 
       <section style={{ padding: "22px 22px 28px", border: "1px solid #999" }}>
@@ -94,52 +27,7 @@ export default function PrivacyPage() {
 
       <section style={{ padding: "22px 22px 20px", border: "1px solid #999" }}>
         <h2 style={{ fontSize: 20, fontWeight: 700 }}>수신 및 동의 설정</h2>
-        <ul
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 12,
-            marginTop: 14,
-            listStyle: "none",
-          }}
-        >
-          {NOTIFICATIONS.map((notification) => (
-            <li
-              key={notification.name}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "6px 26px 8px 16px",
-                border: "1px solid #999",
-              }}
-            >
-              <div>
-                <p style={{ fontSize: 14 }}>{notification.title}</p>
-                <p style={{ marginTop: 4, fontSize: 11, color: "#555" }}>
-                  {notification.description}
-                </p>
-              </div>
-              {/* TODO: 수신 설정 변경 요청 연결 */}
-              <button
-                type="button"
-                aria-pressed={notification.enabled}
-                style={{
-                  width: 86,
-                  height: 28,
-                  padding: "0 12px",
-                  border: "1px solid #999",
-                  background: notification.enabled ? "#f2f2f2" : "#fff",
-                  fontSize: 12,
-                  textAlign: "left",
-                  cursor: "pointer",
-                }}
-              >
-                {notification.enabled ? "켜짐" : "꺼짐"}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <ReceiveSettings />
         {/* TODO: 개인정보 처리방침 화면이 생기면 링크 연결 */}
         <p style={{ marginTop: 12, fontSize: 12, color: "#555" }}>
           개인정보 처리방침 보기 →

@@ -2,7 +2,9 @@ package com.trendizm.backend.member.application.port;
 
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberProfileResponse;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.UpdateProfileCommand;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
@@ -60,6 +62,15 @@ public interface MemberService {
      * 현재 비밀번호 확인 같은 검사는 auth가 먼저 한다. 없으면 MEMBER_NOT_FOUND
      */
     void changePassword(Long memberId, String encodedPassword, Instant changedAt);
+
+    /** 마이페이지 내 정보. 회원이 없거나 탈퇴했으면 UNAUTHORIZED(남은 토큰으로 부른 경우) */
+    MemberProfileResponse getProfile(Long memberId);
+
+    /**
+     * 마이페이지 내 정보 수정. command의 null 항목은 그대로 둔다.
+     * 다른 회원이 쓰는 닉네임이면 DUPLICATE_NICKNAME(409), 회원이 없거나 탈퇴했으면 UNAUTHORIZED
+     */
+    MemberProfileResponse updateProfile(Long memberId, UpdateProfileCommand command);
 
     /** 탈퇴(소프트 삭제). 비밀번호·이용 제한·관리자 확인은 auth가 먼저 한다. 없으면 MEMBER_NOT_FOUND */
     void withdraw(Long memberId, Instant withdrawnAt);

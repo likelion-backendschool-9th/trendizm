@@ -1,15 +1,10 @@
 import Link from "next/link";
+import ProfileSummary from "@/app/mypage/_components/ProfileSummary";
 import SavedContentCard, {
   type SavedContent,
 } from "@/app/mypage/_components/SavedContentCard";
 
-// 와이어프레임: 마이페이지
-
-const PROFILE = {
-  name: "홍길동",
-  email: "user@example.com",
-  joinedAt: "2026.01.01",
-};
+// 와이어프레임: 마이페이지. 프로필 요약(ProfileSummary)만 연결됨
 
 const SUMMARY = [
   { label: "보유 포인트", value: "1,200 P" },
@@ -104,30 +99,23 @@ export default function MypagePage() {
         >
           이미지
         </div>
-        <div style={{ flex: 1 }}>
-          <h1 style={{ fontSize: 22, fontWeight: 700 }}>{PROFILE.name}</h1>
-          <p style={{ marginTop: 14, fontSize: 14, color: "#555" }}>
-            {PROFILE.email}
-          </p>
-          <p style={{ marginTop: 14, fontSize: 12, color: "#555" }}>
-            가입일 {PROFILE.joinedAt}
-          </p>
-        </div>
-        {/* TODO: 프로필 편집 연결 */}
-        <button
-          type="button"
+        <ProfileSummary />
+        <Link
+          href="/mypage/privacy"
           style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
             width: 128,
             height: 42,
             border: "1px solid #999",
             background: "#fff",
             fontSize: 13,
             fontWeight: 700,
-            cursor: "pointer",
           }}
         >
           프로필 편집
-        </button>
+        </Link>
       </section>
 
       <section aria-label="활동 요약" style={{ marginTop: 8 }}>

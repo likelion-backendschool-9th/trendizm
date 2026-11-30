@@ -124,6 +124,21 @@ public class Member extends BaseTimeEntity {
         }
     }
 
+    /** 닉네임 변경. 중복·형식 검사는 서비스와 요청 검증이 먼저 한다 */
+    public void changeNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    /** 수신 설정 변경. null이면 그 항목은 그대로 둔다 */
+    public void changeSettings(Boolean notify, Boolean marketingAgreed) {
+        if (notify != null) {
+            this.notify = notify;
+        }
+        if (marketingAgreed != null) {
+            this.marketingAgreed = marketingAgreed;
+        }
+    }
+
     /** 탈퇴 취소(복구). 탈퇴하지 않았으면 아무것도 바꾸지 않는다 */
     public void restore() {
         deletedAt = null;
