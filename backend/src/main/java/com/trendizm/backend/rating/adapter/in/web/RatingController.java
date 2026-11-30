@@ -1,6 +1,7 @@
 package com.trendizm.backend.rating.adapter.in.web;
 
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.error.CommonErrorCode;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.rating.adapter.in.web.dto.SaveRatingReviewRequest;
 import com.trendizm.backend.rating.application.dto.RatingContentQuery;
@@ -110,6 +111,22 @@ public class RatingController {
                 .orElseThrow(() -> new BusinessException(RatingErrorCode.RATING_INVALID_SORT));
         return ratingService.getReviews(
                 new RatingReviewQuery(ratingId, parsedSentiment, parsedSort, viewerId, page, size));
+    }
+
+    /**
+     * 내 후기 (호/불호와 상관없이 이 콘텐츠에 쓴 후기 하나). 쓴 후기가 없으면 204.
+     * 조회(GET)라 로그인 없이도 여기까지 오지만, 보는 사람을 알 수 없으면 401로 응답한다
+     */
+    @GetMapping("/{ratingId}/reviews/me")
+    public ResponseEntity<RatingReviewResponse> getMyReview(
+            @PathVariable Long ratingId,
+            @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
+        if (viewerId == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        return ratingService.getMyReview(ratingId, viewerId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /**

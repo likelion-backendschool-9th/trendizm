@@ -112,6 +112,35 @@ class RatingReviewServiceTest {
     }
 
     @Test
+    @DisplayName("내 후기는 호/불호·정렬·페이지와 상관없이 하나를 돌려주고, 쓰지 않았으면 비어 있다")
+    void 내_후기() {
+        save(bob, Sentiment.LIKE, 5);
+        Long mine = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
+                Sentiment.DISLIKE, 2, "별로", "아쉬워요", null, "결말 포함")).review().id();
+
+        assertThat(ratingService.getMyReview(contentId, alice)).hasValueSatisfying(review -> {
+            assertThat(review.id()).isEqualTo(mine);
+            assertThat(review.sentiment().slug()).isEqualTo("dislike");
+            assertThat(review.warning()).isEqualTo("결말 포함");
+            assertThat(review.mine()).isTrue();
+            assertThat(review.authorNickname()).isEqualTo("앨리스");
+        });
+        assertThat(ratingService.getMyReview(contentId, carol)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("숨긴 콘텐츠의 내 후기는 RATING_CONTENT_NOT_FOUND")
+    void 숨긴_콘텐츠의_내_후기() {
+        save(alice, Sentiment.LIKE, 5);
+        ratingService.changeContentVisibility(contentId, false);
+
+        assertThatThrownBy(() -> ratingService.getMyReview(contentId, alice))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(RatingErrorCode.RATING_CONTENT_NOT_FOUND);
+    }
+
+    @Test
     @DisplayName("경고문을 넣으면 가린 후기로 저장되고, 수정할 때 경고문을 빼면 가리기가 풀린다")
     void 후기_가리기() {
         RatingReviewSaveResult hidden = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,

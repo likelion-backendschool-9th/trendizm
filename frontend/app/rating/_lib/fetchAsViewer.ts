@@ -19,6 +19,24 @@ export async function fetchAsViewer<T>(path: string): Promise<T> {
 }
 
 /**
+ * 로그인한 사람에게만 의미 있는 API(예: 내 후기)를 부른다. 액세스 토큰이 없거나 401이면 null,
+ * 204(없음)여도 null이다. 토큰이 만료돼 null로 그려도 RefreshAfterReissue가 재발급 뒤 다시 그린다.
+ */
+export async function fetchMine<T>(path: string): Promise<T | null> {
+  if (await renderedAsGuest()) {
+    return null;
+  }
+  try {
+    return (await serverFetch<T>(path, { withAuth: true })) ?? null;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
  * 액세스 토큰 없이(로그인하지 않은 사람 기준으로) 그리는지.
  * 이때 공개 API는 로그인하지 않은 사람 기준으로 응답한다(백엔드는 토큰이 없으면 비로그인으로 처리).
  * 액세스 토큰만 만료돼 로그인은 유지되는 경우도 여기에 들어가므로, 페이지는 <RefreshAfterReissue />를 그려서

@@ -38,6 +38,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -124,6 +125,13 @@ public class RatingServiceImpl implements RatingService {
         Page<Rating> reviews = findReviews(query);
         Function<Rating, RatingReviewResponse> toResponse = reviewResponses(reviews.getContent(), query.viewerId());
         return PageResponse.from(reviews, toResponse);
+    }
+
+    @Override
+    public Optional<RatingReviewResponse> getMyReview(Long contentId, Long userId) {
+        getPublicContent(contentId);
+        return ratingRepository.findByContentIdAndUserId(contentId, userId)
+                .map(review -> reviewResponses(List.of(review), userId).apply(review));
     }
 
     @Override

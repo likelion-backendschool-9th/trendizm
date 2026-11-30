@@ -181,6 +181,23 @@ class RatingControllerTest {
     }
 
     @Test
+    @DisplayName("내 후기는 로그인한 회원 id로 찾아 200, 쓴 후기가 없으면 204, 로그인하지 않으면 401")
+    void 내_후기() throws Exception {
+        given(ratingService.getMyReview(1L, 7L)).willReturn(java.util.Optional.of(review()));
+        mockMvc.perform(get("/api/ratings/1/reviews/me").with(user(LOGIN_USER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("최고"));
+
+        given(ratingService.getMyReview(2L, 7L)).willReturn(java.util.Optional.empty());
+        mockMvc.perform(get("/api/ratings/2/reviews/me").with(user(LOGIN_USER)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/ratings/1/reviews/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
     @DisplayName("경고문을 보내면 그대로 넘기고, 50자를 넘거나 제어 문자가 있으면 400 INVALID_INPUT")
     void 후기_경고문() throws Exception {
         given(ratingService.saveReview(any())).willReturn(new RatingReviewSaveResult(review(), true, 10));
