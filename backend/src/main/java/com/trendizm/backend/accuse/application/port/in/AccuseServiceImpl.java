@@ -69,15 +69,17 @@ public class AccuseServiceImpl implements AccuseService {
         if (accuseRepository.existsByTargetAndTargetIdAndUserId(command.target(), command.targetId(), command.userId())) {
             throw new BusinessException(AccuseErrorCode.ACCUSE_ALREADY_EXISTS);
         }
+        // catch는 저장의 UNIQUE 위반만 잡는다. 이벤트를 받는 쪽에서 난 DB 오류까지 "이미 신고함"(409)으로 바꾸지 않게 발행은 밖에서 한다
+        Accuse saved;
         try {
-            Accuse saved = accuseRepository.saveAndFlush(
+            saved = accuseRepository.saveAndFlush(
                     Accuse.create(command.target(), command.targetId(), command.targetUserId(), command.userId(),
                             reason, description));
-            publishIfThresholdReached(saved);
-            return AccuseResponse.from(saved);
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(AccuseErrorCode.ACCUSE_ALREADY_EXISTS);
         }
+        publishIfThresholdReached(saved);
+        return AccuseResponse.from(saved);
     }
 
     /**
