@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.text.Normalizer;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -120,16 +121,43 @@ public class Meme extends BaseCreatedEntity {
         return INVISIBLE.matcher(composed).replaceAll("").strip().toLowerCase(Locale.ROOT);
     }
 
-    /** 관리자 숨김. 숨김·해제 API는 관리자 기능(12.x)에서 만든다 */
+    /** 검색·목록에 보이는 상태. 경고 문서도 공개 문서처럼 보인다. 상태가 늘어도 저절로 보이지 않게 직접 나열한다 */
+    public static final List<MemeStatus> VISIBLE_STATUSES = List.of(MemeStatus.PUBLIC, MemeStatus.WARNED);
+
+    /** 관리자 숨김. 출처 자체가 유해할 때(선정적, 불법 등) 그 문서만 숨긴다 */
     public void hide() {
         this.status = MemeStatus.HIDDEN;
     }
 
-    public void show() {
-        this.status = MemeStatus.PUBLIC;
+    /**
+     * 숨김 해제. 같은 단어에 경고가 걸려 있으면(wordWarned) 경고 상태로, 아니면 공개로 돌린다.
+     * 숨김이 아니면 아무것도 바꾸지 않는다
+     */
+    public void show(boolean wordWarned) {
+        if (isHidden()) {
+            this.status = wordWarned ? MemeStatus.WARNED : MemeStatus.PUBLIC;
+        }
+    }
+
+    /** 단어 경고. 공개 문서만 경고 상태가 되고, 숨긴 문서는 그대로 둔다 */
+    public void warn() {
+        if (status == MemeStatus.PUBLIC) {
+            this.status = MemeStatus.WARNED;
+        }
+    }
+
+    /** 단어 경고 해제. 경고 문서만 공개로 돌리고, 숨긴 문서는 그대로 둔다 */
+    public void unwarn() {
+        if (status == MemeStatus.WARNED) {
+            this.status = MemeStatus.PUBLIC;
+        }
     }
 
     public boolean isHidden() {
         return status == MemeStatus.HIDDEN;
+    }
+
+    public boolean isWarned() {
+        return status == MemeStatus.WARNED;
     }
 }

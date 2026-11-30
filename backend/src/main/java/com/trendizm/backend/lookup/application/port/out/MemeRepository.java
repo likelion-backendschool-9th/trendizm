@@ -2,6 +2,8 @@ package com.trendizm.backend.lookup.application.port.out;
 
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -25,11 +27,17 @@ public interface MemeRepository {
      */
     Optional<Meme> findByWordAndSourceUrl(String word, String sourceUrl);
 
-    /** 단어가 같은 문서들(출처별). word는 Meme.normalizeWord로 바꿔서 넘긴다 */
-    Page<Meme> findByWordAndStatus(String word, MemeStatus status, Pageable pageable);
+    /** 단어가 같은 문서들(출처별). word는 Meme.normalizeWord로 바꿔서 넘긴다. 보여 줄 상태는 Meme.VISIBLE_STATUSES */
+    Page<Meme> findByWordAndStatusIn(String word, Collection<MemeStatus> statuses, Pageable pageable);
 
-    Page<Meme> findByStatus(MemeStatus status, Pageable pageable);
+    Page<Meme> findByStatusIn(Collection<MemeStatus> statuses, Pageable pageable);
 
     /** 단어에 keyword가 들어간 문서. keyword는 Meme.normalizeWord로 바꿔서 넘긴다(%, _는 Spring Data가 이스케이프한다) */
-    Page<Meme> findByStatusAndWordContaining(MemeStatus status, String keyword, Pageable pageable);
+    Page<Meme> findByStatusInAndWordContaining(Collection<MemeStatus> statuses, String keyword, Pageable pageable);
+
+    /** 단어의 모든 문서(상태 무관). 관리자 단어 경고 걸기·풀기용. word는 Meme.normalizeWord로 바꿔서 넘긴다 */
+    List<Meme> findByWord(String word);
+
+    /** 단어에 이 상태의 문서가 있는지. 새 문서·숨김 해제 때 단어 경고를 이어받을지 확인한다 */
+    boolean existsByWordAndStatus(String word, MemeStatus status);
 }

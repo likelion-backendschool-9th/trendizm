@@ -7,7 +7,6 @@ import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
-import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -33,8 +32,8 @@ public class MemeServiceImpl implements MemeService {
     public PageResponse<MemeResponse> getMemes(String keyword, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, LATEST_FIRST);
         Page<Meme> memes = (keyword == null || keyword.isBlank())
-                ? memeRepository.findByStatus(MemeStatus.PUBLIC, pageable)
-                : memeRepository.findByStatusAndWordContaining(MemeStatus.PUBLIC, Meme.normalizeWord(keyword), pageable);
+                ? memeRepository.findByStatusIn(Meme.VISIBLE_STATUSES, pageable)
+                : memeRepository.findByStatusInAndWordContaining(Meme.VISIBLE_STATUSES, Meme.normalizeWord(keyword), pageable);
         return PageResponse.from(memes, MemeResponse::from);
     }
 
@@ -43,7 +42,7 @@ public class MemeServiceImpl implements MemeService {
         Pageable pageable = PageRequest.of(page, size, LATEST_FIRST);
         if (sourceUrl == null || sourceUrl.isBlank()) {
             return PageResponse.from(
-                    memeRepository.findByWordAndStatus(Meme.normalizeWord(word), MemeStatus.PUBLIC, pageable),
+                    memeRepository.findByWordAndStatusIn(Meme.normalizeWord(word), Meme.VISIBLE_STATUSES, pageable),
                     MemeResponse::from);
         }
         // 의견 작성 때와 같은 정규화를 거쳐서, 모바일·웹 링크 어느 쪽으로 찾아도 같은 문서가 나온다
