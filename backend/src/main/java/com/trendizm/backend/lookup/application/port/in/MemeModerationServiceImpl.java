@@ -14,6 +14,7 @@ import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import java.util.List;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -66,7 +67,7 @@ public class MemeModerationServiceImpl implements MemeModerationService {
     @Override
     @Transactional
     public void changeWordStatus(String word, String status) {
-        boolean warn = switch (status == null ? "" : status.strip().toLowerCase()) {
+        boolean warn = switch (status == null ? "" : status.strip().toLowerCase(Locale.ROOT)) {
             case "warned" -> true;
             case "public" -> false;
             default -> throw new BusinessException(MemeErrorCode.MEME_INVALID_WORD_STATUS);
