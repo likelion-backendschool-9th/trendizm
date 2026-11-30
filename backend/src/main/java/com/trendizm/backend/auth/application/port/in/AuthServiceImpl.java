@@ -201,6 +201,8 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public LoginResponse restore(String email, String password, boolean rememberMe) {
+        // 로그인과 같은 이유로 로그인 시각을 비밀번호 확인 전에 잡는다
+        Instant loginAt = now();
         MemberCredentials credentials = memberService.findCredentials(email).orElse(null);
         if (credentials == null) {
             passwordEncoder.matches(password, dummyPasswordHash);
@@ -218,7 +220,7 @@ public class AuthServiceImpl implements AuthService {
         if (credentials.suspended()) {
             throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
         }
-        return issueTokens(memberService.getMember(credentials.id()), rememberMe, now());
+        return issueTokens(memberService.getMember(credentials.id()), rememberMe, loginAt);
     }
 
     /** 탈퇴 후 복구 기간(30일)이 아직 남았는지 */
