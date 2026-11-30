@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import RankingHead from "@/app/ranking/_components/RankingHead";
 import RankingLinks from "@/app/ranking/_components/RankingLinks";
+import styles from "@/app/ranking/_components/RankingList.module.css";
 import type { Ranking, RankingTabs } from "@/app/ranking/_lib/types";
+import Icon from "@/components/Icon";
 
 /** 순위별 상세 카드를 다음 순위로 넘기는 간격 (10초) */
 const ROTATION_INTERVAL_MS = 10_000;
+
+/** 순위판에서 숫자와 키워드를 짙게 보일 순위(1~3위) */
+const TOP_RANK = 3;
 
 type RankingListProps = {
   /** 플랫폼·카테고리 탭 (GET /api/rankings/tabs) */
@@ -24,6 +30,8 @@ type RankingListProps = {
 // 와이어프레임: 플랫폼별 트렌드 순위
 // /ranking/[platform]/[category]가 쓰고, 카테고리가 하나도 없으면 /ranking/[platform]도 쓴다.
 // 순위별 상세 카드는 하나만 펼치고 ROTATION_INTERVAL_MS마다 다음 순위를 펼치므로 클라이언트 컴포넌트다.
+// 카드는 높이가 부드럽게 바뀌며 접히고 펴진다. 펼친 카드의 화살표 왼쪽 고리(RotationRing)가 넘어가기까지 흐른 시간을 보인다.
+// 모양은 공용 클래스(.tabs, .chip, .panel, .card)가 정하고, 배치는 RankingList.module.css에 있다.
 export default function RankingList({
   tabs,
   platform,
@@ -32,39 +40,16 @@ export default function RankingList({
   collectedAt,
 }: RankingListProps) {
   return (
-    <main
-      style={{
-        width: "100%",
-        maxWidth: 800,
-        margin: "0 auto",
-        padding: "48px 30px 64px",
-        background: "#fff",
-        color: "#111",
-      }}
-    >
-      {/* 와이어프레임에는 제목이 보이지 않아 화면에서는 숨기고 스크린리더에만 읽힌다. */}
-      <h1
-        style={{
-          position: "absolute",
-          width: 1,
-          height: 1,
-          overflow: "hidden",
-          clip: "rect(0 0 0 0)",
-          whiteSpace: "nowrap",
-        }}
-      >
-        플랫폼별 트렌드 순위
-      </h1>
-
-      {/* 수집 시각. 수집 전이면 글자 없이 자리만 남겨 탭 위치가 바뀌지 않게 한다. */}
-      <p style={{ minHeight: "1.5em", marginBottom: 20, textAlign: "right" }}>
+    <main className="page container">
+      <RankingHead>
+        {/* 수집 시각. 수집 전이면 글자 없이 자리만 남겨 탭 위치가 바뀌지 않게 한다(자리는 RankingHead가 남긴다). */}
         {collectedAt && (
           <time dateTime={collectedAt}>{formatCollectedAt(collectedAt)} 기준</time>
         )}
-      </p>
+      </RankingHead>
 
       <nav aria-label="플랫폼">
-        <ul style={{ display: "flex", flexWrap: "wrap", gap: 10, listStyle: "none" }}>
+        <ul className={`tabs ${styles.platforms}`}>
           {tabs.platforms.map((item) => {
             const selected = item.slug === platform;
 
@@ -74,16 +59,7 @@ export default function RankingList({
                 <Link
                   href={category ? `/ranking/${item.slug}/${category}` : `/ranking/${item.slug}`}
                   aria-current={selected ? "page" : undefined}
-                  style={{
-                    display: "block",
-                    width: 118,
-                    padding: "6px 0",
-                    border: "1px solid #111",
-                    background: selected ? "#111" : "#fff",
-                    color: selected ? "#fff" : "#111",
-                    textAlign: "center",
-                    fontSize: 18,
-                  }}
+                  className="tab"
                 >
                   {item.label}
                 </Link>
@@ -93,32 +69,20 @@ export default function RankingList({
         </ul>
       </nav>
 
-      <nav aria-label="카테고리" style={{ marginTop: 10 }}>
-        <ul style={{ display: "flex", flexWrap: "wrap", gap: 6, listStyle: "none" }}>
+      <nav aria-label="카테고리">
+        {/* 넓은 화면에서는 줄을 바꾸고, 좁은 화면에서는 한 줄로 두고 좌우로 민다. */}
+        <ul className={`chip-scroll ${styles.categories}`}>
           {tabs.categories.map((item) => {
             const selected = item.slug === category;
 
             return (
               <li key={item.id}>
+                {/* 'AI'처럼 짧은 영문 항목도 한글 항목과 같은 크기로 보이게 한다. */}
+                {/* 높이는 .chip이 고정하고, 최소 너비는 가장 짧은 한글 항목(반려동물) 정도로 둔다(.category). */}
                 <Link
                   href={`/ranking/${platform}/${item.slug}`}
                   aria-current={selected ? "page" : undefined}
-                  style={{
-                    display: "block",
-                    // 'AI'처럼 짧은 영문 항목도 한글 항목과 같은 크기로 보이게 한다.
-                    // 줄 높이를 고정해 글꼴 차이로 높이가 달라지지 않게 하고,
-                    // 최소 너비는 가장 짧은 한글 항목(반려동물) 정도로 둔다.
-                    minWidth: 64,
-                    padding: "6px 12px",
-                    lineHeight: "16px",
-                    textAlign: "center",
-                    border: "1px solid #999",
-                    borderRadius: 999,
-                    background: selected ? "#111" : "#fff",
-                    color: selected ? "#fff" : "#111",
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
+                  className={`chip ${styles.category}`}
                 >
                   {item.title}
                 </Link>
@@ -129,9 +93,11 @@ export default function RankingList({
       </nav>
 
       {rankings.length === 0 ? (
-        <p style={{ marginTop: 40, textAlign: "center", fontSize: 16, color: "#555" }}>
-          아직 수집한 순위가 없습니다.
-        </p>
+        <div className={`panel empty ${styles.empty}`}>
+          <Icon name="trend" size={28} />
+          <p className="empty-title">아직 수집한 순위가 없습니다.</p>
+          <p>수집이 끝나면 이 자리에 1위부터 10위까지 보여 드려요.</p>
+        </div>
       ) : (
         // 플랫폼·카테고리를 바꾸면 1위 카드부터 다시 펼친다.
         <RankingSections key={`${platform}/${category}`} rankings={rankings} />
@@ -165,39 +131,25 @@ function RankingSections({ rankings }: { rankings: Ranking[] }) {
     return () => clearTimeout(timer);
   }, [openIndex, paused, rankings.length]);
 
+  // 순위판은 두 단이다. 위에서 아래로 채워 왼쪽 단에 앞 절반(1~5위), 오른쪽 단에 나머지(6~10위)가 온다.
+  const boardRows = Math.ceil(rankings.length / 2);
+
   return (
     <>
-      <section style={{ marginTop: 24 }}>
-        <h2
-          style={{
-            position: "absolute",
-            width: 1,
-            height: 1,
-            overflow: "hidden",
-            clip: "rect(0 0 0 0)",
-            whiteSpace: "nowrap",
-          }}
-        >
-          순위
-        </h2>
-        <ol
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-            gap: "8px 24px",
-            padding: "0 10px",
-            listStyle: "none",
-          }}
-        >
-          {rankings.map((ranking) => (
+      <section className={styles.boardSection}>
+        <h2 className="sr-only">순위</h2>
+        {/* 단마다 몇 줄인지는 순위 개수로 정해지므로 CSS 변수로 넘긴다. */}
+        <ol className={`panel ${styles.board}`} style={{ "--board-rows": boardRows } as CSSProperties}>
+          {rankings.map((ranking, index) => (
             <li
               key={ranking.id}
-              style={{ display: "flex", alignItems: "baseline", gap: 16, fontSize: 22 }}
+              className={styles.boardItem}
+              data-top={ranking.rank <= TOP_RANK ? "" : undefined}
+              // 각 단의 마지막 줄에는 아래 구분선을 긋지 않는다.
+              data-last={(index + 1) % boardRows === 0 || index === rankings.length - 1 ? "" : undefined}
             >
-              <span style={{ width: 32, fontSize: 28, fontWeight: 700 }}>
-                {ranking.rank}
-              </span>
-              {ranking.keyword}
+              <span className={`rank ${styles.boardRank}`}>{ranking.rank}</span>
+              <span className={`truncate ${styles.boardKeyword}`}>{ranking.keyword}</span>
             </li>
           ))}
         </ol>
@@ -213,78 +165,77 @@ function RankingSections({ rankings }: { rankings: Ranking[] }) {
             setKeyboardFocused(false);
           }
         }}
-        style={{ display: "flex", flexDirection: "column", gap: 20, marginTop: 40 }}
+        className={styles.cards}
       >
-        <h2
-          style={{
-            position: "absolute",
-            width: 1,
-            height: 1,
-            overflow: "hidden",
-            clip: "rect(0 0 0 0)",
-            whiteSpace: "nowrap",
-          }}
-        >
-          순위별 상세
-        </h2>
+        <h2 className="sr-only">순위별 상세</h2>
         {/* TODO: 차트 안에 채팅 들어감 */}
         {rankings.map((ranking, index) => {
           // 펼친 카드는 관련 링크까지, 접힌 카드는 순위와 키워드만 보여 준다.
           const open = index === openIndex;
+          const bodyId = `ranking-detail-${ranking.id}`;
 
           return (
-            <details
-              key={ranking.id}
-              open={open}
-              style={{ padding: "24px 24px 28px", border: "1px solid #111" }}
-            >
-              <summary
-                onClick={(event) => {
-                  // 브라우저 기본 동작(이 카드만 열고 닫기) 대신 누른 카드를 펼치고 나머지를 접는다.
-                  // 펼친 카드를 다시 눌러도 접지 않는다(항상 하나는 펼쳐 둔다).
-                  event.preventDefault();
-                  setOpenIndex(index);
-                }}
-                style={{ listStyle: "none", cursor: "pointer" }}
+            // <details>는 접힌 내용을 바로 감춰서 높이 전환을 걸 수 없다. 버튼(aria-expanded) + 높이가 바뀌는 상자(.body)로 만든다.
+            <article key={ranking.id} className={`card ${styles.card}`} data-open={open ? "" : undefined}>
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={bodyId}
+                // 누른 카드를 펼치고 나머지를 접는다. 펼친 카드를 다시 눌러도 접지 않는다(항상 하나는 펼쳐 둔다).
+                onClick={() => setOpenIndex(index)}
+                className={styles.summary}
               >
-                <span
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                  }}
-                >
-                  <span style={{ display: "flex", alignItems: "baseline", gap: 24 }}>
-                    <span style={{ fontSize: 40, fontWeight: 700 }}>{ranking.rank}</span>
-                    <span style={{ fontSize: 36 }}>{ranking.keyword}</span>
+                <span className={styles.head}>
+                  <span className={`rank ${styles.cardRank}`} data-top={ranking.rank <= TOP_RANK ? "" : undefined}>
+                    {ranking.rank}
                   </span>
-                  <span aria-hidden style={{ fontSize: 18, color: "#ccc" }}>
-                    {open ? "▲" : "▼"}
+                  <span className={styles.keyword}>{ranking.keyword}</span>
+                  {/* 넘길 순위가 있을 때만, 펼친 카드에만 보인다. 멈춘 동안에는 빈 고리다. */}
+                  {open && rankings.length > 1 && <RotationRing running={!paused} />}
+                  <span aria-hidden className={styles.toggle}>
+                    <Icon name={open ? "chevron-up" : "chevron-down"} />
                   </span>
                 </span>
-              </summary>
+              </button>
 
-              {ranking.links.length > 0 && (
-                <>
-                  <h3
-                    style={{
-                      display: "inline-block",
-                      marginTop: 18,
-                      padding: "2px 16px",
-                      border: "1px solid #111",
-                      fontSize: 16,
-                      fontWeight: 400,
-                    }}
-                  >
-                    관련 링크
-                  </h3>
-                  <RankingLinks links={ranking.links} />
-                </>
-              )}
-            </details>
+              <div id={bodyId} className={styles.body}>
+                <div className={styles.bodyInner}>
+                  {/* '관련 링크' 제목은 더보기·뒤로가기와 한 줄에 놓여서 RankingLinks가 그린다. */}
+                  {ranking.links.length > 0 && (
+                    <div className={styles.links}>
+                      <RankingLinks links={ranking.links} />
+                    </div>
+                  )}
+                </div>
+              </div>
+            </article>
           );
         })}
       </section>
     </>
+  );
+}
+
+/**
+ * 펼친 카드가 다음 순위로 넘어가기까지 흐른 시간을 차오르는 고리로 보인다(ROTATION_INTERVAL_MS에 한 바퀴).
+ * 카드가 바뀌거나 멈췄다 다시 가면 타이머가 처음부터 다시 세므로, 고리도 그때마다 새로 그려 처음부터 차오른다.
+ * running이 false(마우스가 올라가 있거나 키보드로 보는 중)면 빈 고리만 보인다.
+ */
+function RotationRing({ running }: { running: boolean }) {
+  return (
+    <svg className={styles.ring} viewBox="0 0 20 20" width={20} height={20} aria-hidden="true" focusable="false">
+      <circle className={styles.ringTrack} cx="10" cy="10" r="8" />
+      {running && (
+        <circle
+          className={styles.ringProgress}
+          cx="10"
+          cy="10"
+          r="8"
+          pathLength={1}
+          // 한 바퀴 도는 시간은 넘김 간격과 같아야 해서 상수에서 넘긴다
+          style={{ animationDuration: `${ROTATION_INTERVAL_MS}ms` }}
+        />
+      )}
+    </svg>
   );
 }

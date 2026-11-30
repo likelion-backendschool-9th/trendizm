@@ -1,18 +1,31 @@
+import styles from "@/app/mypage/points/page.module.css";
 import Pagination from "@/components/Pagination";
 
 // 와이어프레임: 포인트 내역 (mypage/points)
+// 마이페이지에서 이 화면만 모양이 다르다: 보라색 잔액 카드 + 충전 카드를 나란히 두고, 그 아래에 거래 내역 목록.
+// 색·모서리는 styles/tokens.css의 --c-* 토큰, 배치는 page.module.css에 있다. 경로와 왼쪽 메뉴는 마이페이지 공통 틀(MypageShell)이 그린다.
 
-const BALANCE = "1,200 P";
+const BALANCE = 1200;
 
 const CHARGE_AMOUNTS = [1000, 5000, 10000];
 
 const PAYMENT_METHODS = [{ value: "card", label: "신용·체크카드" }];
 
-const TRANSACTIONS = [
-  { id: 1, date: "2026.11.14", description: "트렌드 정보 해금", change: "−100 P", balance: "1,200 P" },
-  { id: 2, date: "2026.11.12", description: "댓글 작성 보상", change: "+50 P", balance: "1,300 P" },
-  { id: 3, date: "2026.11.10", description: "콘텐츠 평가 참여", change: "+50 P", balance: "1,250 P" },
-  { id: 4, date: "2026.11.05", description: "포인트 충전", change: "+1,000 P", balance: "1,200 P" },
+/** 거래 종류. 거래 내역의 걸러 보기(적립·사용·충전)와 같은 갈래다 */
+type TransactionKind = "적립" | "사용" | "충전";
+
+const TRANSACTIONS: {
+  id: number;
+  kind: TransactionKind;
+  date: string;
+  description: string;
+  change: string;
+  balance: string;
+}[] = [
+  { id: 1, kind: "사용", date: "2026.11.14", description: "트렌드 정보 해금", change: "−100 P", balance: "1,200 P" },
+  { id: 2, kind: "적립", date: "2026.11.12", description: "댓글 작성 보상", change: "+50 P", balance: "1,300 P" },
+  { id: 3, kind: "적립", date: "2026.11.10", description: "콘텐츠 평가 참여", change: "+50 P", balance: "1,250 P" },
+  { id: 4, kind: "충전", date: "2026.11.05", description: "포인트 충전", change: "+1,000 P", balance: "1,200 P" },
 ];
 
 // 거래 내역 전체 페이지 수 (목업)
@@ -25,261 +38,128 @@ const DEFAULT_AMOUNT = 5000;
 
 export default function PointsPage() {
   return (
-    <main style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      <header>
-        <h1 style={{ fontSize: 26, fontWeight: 700 }}>포인트 내역</h1>
-        <p style={{ marginTop: 14, fontSize: 13, color: "#555" }}>
-          포인트를 충전하고 적립·사용 내역을 확인하세요.
-        </p>
-      </header>
+    <main className={styles.page}>
+      <h1 className="sr-only">포인트 내역</h1>
 
-      <section
-        aria-label="보유 포인트"
-        style={{ marginTop: 12, padding: "20px 22px 30px", background: "#f2f2f2" }}
-      >
-        <p style={{ fontSize: 13, color: "#555" }}>현재 보유 포인트</p>
-        <p style={{ marginTop: 10, fontSize: 30, fontWeight: 700 }}>{BALANCE}</p>
-      </section>
+      <div className={styles.top}>
+        <section aria-labelledby="points-balance" className={styles.balance}>
+          <h2 id="points-balance" className={styles.balanceTitle}>
+            보유 포인트
+          </h2>
+          <p className={`num ${styles.balanceValue}`}>
+            {BALANCE.toLocaleString()}
+            <span className={styles.balanceUnit}>P</span>
+          </p>
+          <p className={styles.balanceNote}>포인트를 충전하고 적립·사용 내역을 확인하세요.</p>
+        </section>
 
-      <section style={{ padding: "24px 22px 44px", border: "1px solid #999" }}>
-        <h2 style={{ fontSize: 20, fontWeight: 700 }}>포인트 충전</h2>
-        {/* TODO: 충전(결제) 요청 연결 */}
-        <form style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <fieldset style={{ border: "none" }}>
-            <legend style={{ marginTop: 14, fontSize: 13, color: "#555" }}>
-              충전할 금액을 선택하세요.
-            </legend>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
-                gap: 8,
-                marginTop: 10,
-              }}
-            >
+        <section aria-labelledby="points-charge" className={styles.charge}>
+          <h2 id="points-charge" className={styles.chargeTitle}>
+            포인트 충전
+          </h2>
+          {/* TODO: 충전(결제) 요청 연결 */}
+          <form className={styles.chargeForm}>
+            <fieldset className={styles.amounts}>
+              <legend className={styles.legend}>충전할 금액을 선택하세요.</legend>
               {[
                 ...CHARGE_AMOUNTS.map((amount) => ({
                   value: String(amount),
                   label: `${amount.toLocaleString()} P`,
                 })),
                 { value: "custom", label: "직접 입력" },
-              ].map((option) => {
-                const selected = option.value === String(DEFAULT_AMOUNT);
-
-                return (
-                  <label
-                    key={option.value}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      height: 44,
-                      padding: "0 16px",
-                      border: "1px solid #999",
-                      background: selected ? "#f2f2f2" : "#fff",
-                      fontSize: 14,
-                      fontWeight: selected ? 700 : 400,
-                      cursor: "pointer",
-                    }}
-                  >
-                    <input
-                      type="radio"
-                      name="amount"
-                      value={option.value}
-                      defaultChecked={selected}
-                    />
-                    {option.label}
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-
-          <input
-            type="number"
-            name="customAmount"
-            step={1000}
-            min={1000}
-            placeholder="직접 입력할 금액 (1,000 P 단위)"
-            style={{
-              height: 44,
-              padding: "0 14px",
-              border: "1px solid #999",
-              fontSize: 13,
-            }}
-          />
-
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              height: 44,
-              padding: "0 14px",
-              border: "1px solid #999",
-              fontSize: 13,
-              fontWeight: 700,
-            }}
-          >
-            <span style={{ width: 130 }}>결제 수단</span>
-            <select
-              name="paymentMethod"
-              defaultValue={PAYMENT_METHODS[0].value}
-              style={{
-                flex: 1,
-                height: "100%",
-                border: "none",
-                background: "none",
-                color: "#555",
-                fontSize: 13,
-              }}
-            >
-              {PAYMENT_METHODS.map((method) => (
-                <option key={method.value} value={method.value}>
-                  {method.label}
-                </option>
+              ].map((option) => (
+                // 고른 금액의 모양은 CSS가 input:checked를 보고 바꾼다
+                <label key={option.value} className={`num ${styles.amount}`}>
+                  <input
+                    type="radio"
+                    name="amount"
+                    value={option.value}
+                    defaultChecked={option.value === String(DEFAULT_AMOUNT)}
+                    className="sr-only"
+                  />
+                  {option.label}
+                </label>
               ))}
-            </select>
-          </label>
+            </fieldset>
 
-          {/* TODO: 선택한 금액에 맞춰 갱신 */}
-          <p
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              height: 44,
-              padding: "0 14px",
-              background: "#f2f2f2",
-              fontSize: 13,
-            }}
-          >
-            <span style={{ color: "#555" }}>선택한 포인트</span>
-            <span style={{ fontWeight: 700 }}>5,000 P / 5,000원</span>
-          </p>
+            {/* '직접 입력'을 골랐을 때만 보인다(.amounts:has(...)) */}
+            <label className={styles.custom}>
+              <span className="sr-only">충전할 포인트</span>
+              <input
+                type="number"
+                name="customAmount"
+                step={1000}
+                min={1000}
+                placeholder="1,000 P 단위로 입력"
+                className={`num ${styles.customInput}`}
+              />
+              <span aria-hidden className={styles.customUnit}>
+                P
+              </span>
+            </label>
 
-          <button
-            type="submit"
-            style={{
-              height: 48,
-              border: "none",
-              background: "#1b1b1b",
-              color: "#fff",
-              fontSize: 14,
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            포인트 충전하기
-          </button>
-          <p style={{ fontSize: 12, color: "#555" }}>
-            결제 완료 후 포인트가 잔액에 반영됩니다.
-          </p>
-        </form>
-      </section>
-
-      <section style={{ padding: "24px 22px 56px", border: "1px solid #999" }}>
-        <h2 style={{ fontSize: 20, fontWeight: 700 }}>거래 내역</h2>
-        {/* TODO: 필터 연결 */}
-        <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-          {TRANSACTION_FILTERS.map((filter, index) => (
-            <button
-              key={filter}
-              type="button"
-              aria-pressed={index === 0}
-              style={{
-                width: 82,
-                height: 36,
-                padding: "0 6px",
-                border: "1px solid #999",
-                background: index === 0 ? "#f2f2f2" : "#fff",
-                fontSize: 13,
-                fontWeight: index === 0 ? 700 : 400,
-                textAlign: "left",
-                cursor: "pointer",
-              }}
-            >
-              {filter}
-            </button>
-          ))}
-        </div>
-
-        <div style={{ marginTop: 12, overflowX: "auto" }}>
-          <table
-            style={{
-              width: "100%",
-              minWidth: 520,
-              borderCollapse: "separate",
-              borderSpacing: "0 12px",
-              fontSize: 13,
-              textAlign: "left",
-            }}
-          >
-            <thead>
-              <tr style={{ background: "#f2f2f2" }}>
-                {["날짜", "내용", "변동", "잔액"].map((heading) => (
-                  <th
-                    key={heading}
-                    style={{ height: 36, padding: "0 12px", fontWeight: 400, color: "#555" }}
-                  >
-                    {heading}
-                  </th>
+            <label className={styles.method}>
+              <span className={styles.methodLabel}>결제 수단</span>
+              <select name="paymentMethod" defaultValue={PAYMENT_METHODS[0].value} className={styles.methodSelect}>
+                {PAYMENT_METHODS.map((method) => (
+                  <option key={method.value} value={method.value}>
+                    {method.label}
+                  </option>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {TRANSACTIONS.map((transaction) => (
-                <tr key={transaction.id}>
-                  <td
-                    style={{
-                      height: 62,
-                      padding: "0 12px",
-                      borderTop: "1px solid #999",
-                      borderBottom: "1px solid #999",
-                      borderLeft: "1px solid #999",
-                      fontSize: 12,
-                    }}
-                  >
-                    {transaction.date}
-                  </td>
-                  <td
-                    style={{
-                      padding: "0 12px",
-                      borderTop: "1px solid #999",
-                      borderBottom: "1px solid #999",
-                    }}
-                  >
-                    {transaction.description}
-                  </td>
-                  <td
-                    style={{
-                      padding: "0 12px",
-                      borderTop: "1px solid #999",
-                      borderBottom: "1px solid #999",
-                      fontWeight: 700,
-                    }}
-                  >
-                    {transaction.change}
-                  </td>
-                  <td
-                    style={{
-                      padding: "0 12px",
-                      borderTop: "1px solid #999",
-                      borderBottom: "1px solid #999",
-                      borderRight: "1px solid #999",
-                      fontSize: 12,
-                      color: "#777",
-                    }}
-                  >
-                    {transaction.balance}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+              </select>
+            </label>
+
+            {/* TODO: 선택한 금액에 맞춰 갱신 */}
+            <p className={styles.picked}>
+              <span>선택한 포인트</span>
+              <b className="num">5,000 P / 5,000원</b>
+            </p>
+
+            <button type="submit" className={styles.submit}>
+              포인트 충전하기
+            </button>
+            <p className={styles.chargeNote}>결제 완료 후 포인트가 잔액에 반영됩니다.</p>
+          </form>
+        </section>
+      </div>
+
+      <section aria-labelledby="points-history" className={styles.history}>
+        <div className={styles.historyHead}>
+          <h2 id="points-history" className={styles.historyTitle}>
+            거래 내역
+          </h2>
+          {/* TODO: 필터 연결 */}
+          <div role="group" aria-label="내역 종류" className={styles.filters}>
+            {TRANSACTION_FILTERS.map((filter, index) => (
+              <button key={filter} type="button" aria-pressed={index === 0} className={styles.filter}>
+                {filter}
+              </button>
+            ))}
+          </div>
         </div>
+
+        <ul className={styles.list}>
+          {TRANSACTIONS.map((transaction) => (
+            <li key={transaction.id} className={styles.row}>
+              <span className={styles.kind} data-kind={transaction.kind}>
+                {transaction.kind}
+              </span>
+              <span className={styles.what}>
+                <span className={styles.description}>{transaction.description}</span>
+                <time className={`num ${styles.date}`}>{transaction.date}</time>
+              </span>
+              <span className={styles.amounts2}>
+                <span className={`num ${styles.change}`} data-kind={transaction.kind}>
+                  {transaction.change}
+                </span>
+                <span className={`num ${styles.rest}`}>잔액 {transaction.balance}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
 
         {/* TODO: 실제 현재 페이지와 전체 페이지 수 연결 */}
-        <Pagination currentPage={1} totalPages={TOTAL_PAGES} />
+        <Pagination currentPage={1} totalPages={TOTAL_PAGES} classNames={{ nav: styles.pager, item: styles.pagerItem }} />
       </section>
     </main>
   );

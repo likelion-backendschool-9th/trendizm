@@ -1,0 +1,33 @@
+/* 밈 검색 - 입력. 검색창을 화면 가운데에 두고, AI와 대화가 시작되면 위에서부터 채운다. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: calc(100dvh - var(--header-height));
+  padding-block: var(--space-16) var(--space-20);
+}
+
+/* 맨 아래: 최근 등록된 문서로 가는 길 */
+.recents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-16);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 767px) {
+  .page {
+    min-height: 0;
+    padding-block: var(--space-10) var(--space-12);
+  }
+
+  .recents {
+    padding-top: var(--space-10);
+  }
+}

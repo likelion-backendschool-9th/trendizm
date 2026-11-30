@@ -1,0 +1,475 @@
+/* 메인페이지의 배치. 버튼·칩·태그·비율 막대 같은 모양은 styles/components-b.css의 b-* 클래스가 정한다. */
+/* app/_home의 컴포넌트들도 이 파일을 같이 쓴다. */
+
+/* ── 1. 밈 검색 + 오늘의 소식 ── */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--b-aside);
+  gap: 32px;
+  align-items: end;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--b-line);
+}
+
+/* 공용 .b-page h1의 자간보다 좁게 쓰려고 선택자를 한 단계 더 건다 */
+.hero .heroTitle {
+  margin-top: 8px;
+  font-size: var(--b-fs-display);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+/* 제목의 강조 낱말: 브랜드 그라데이션 글자. 옅은 색이라 읽히도록 채도와 명도를 조정한다 */
+.heroTitle em {
+  background: var(--b-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-style: normal;
+  filter: saturate(1.6) brightness(0.85);
+}
+
+/* 검색 상자: 입력 줄 + (링크로 검색일 때) 단어 줄 + 방식 고르는 줄 */
+.qbox {
+  margin-top: 18px;
+  border: 1px solid var(--b-line-2);
+  border-radius: var(--b-r-3);
+  background: var(--b-bg);
+  transition: box-shadow var(--b-t-fast);
+}
+
+.qbox:focus-within {
+  border-color: var(--b-purple-line);
+  box-shadow: 0 0 0 4px var(--b-purple-50);
+}
+
+.qrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 16px;
+}
+
+.qrow input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border: 0;
+  background: none;
+  font-size: 16px;
+}
+
+.word2 {
+  display: flex;
+  padding: 8px 16px;
+  border-top: 1px dashed var(--b-line);
+}
+
+.word2 input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  background: none;
+}
+
+/* 초점은 상자 전체의 테두리(.qbox:focus-within)로 알린다 */
+.qbox input:focus,
+.qbox input:focus-visible {
+  outline: none;
+}
+
+.qfoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--b-line);
+  border-radius: 0 0 var(--b-r-3) var(--b-r-3);
+  background: var(--b-bg-2);
+}
+
+.popular {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: var(--b-fs-small);
+}
+
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 24px;
+  border-left: 1px solid var(--b-line);
+}
+
+.todayDate {
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-meta);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.todayList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.todayList li {
+  display: flex;
+  gap: 10px;
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+}
+
+.todayList b {
+  color: var(--b-ink);
+  font-weight: 600;
+}
+
+/* ── 블록 공통 ── */
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 줄 목록이 바로 붙는 블록(아이템, 평점) */
+.blockTight {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.secDesc {
+  margin-top: 2px;
+}
+
+/* 불러오지 못했거나 비어 있을 때. 블록 높이를 크게 차지하지 않게 공용 .b-empty보다 낮게 쓴다 */
+p.blockEmpty {
+  padding: 24px;
+  font-size: var(--b-fs-small);
+}
+
+/* 줄 제목(아이템 질문, 평점 콘텐츠) */
+.rowTitle {
+  font-size: var(--b-fs-title);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* ── 2. 플랫폼별 트렌드 순위: 세 칸, 칸 사이 선 ── */
+
+.rank3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-2);
+  overflow: hidden;
+}
+
+.rankCol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+}
+
+.rankCol + .rankCol {
+  border-left: 1px solid var(--b-line);
+}
+
+.rankHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.rankTime {
+  font-size: var(--b-fs-label);
+  white-space: nowrap;
+}
+
+/* 줄 안쪽 여백만큼 바깥으로 당겨, 올렸을 때의 면이 글자보다 조금 넓게 깔린다 */
+.rankRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: var(--b-r-1);
+}
+
+.rankRow:hover {
+  background: var(--b-bg-2);
+}
+
+.rankNum {
+  flex: none;
+  width: 16px;
+  font-size: var(--b-fs-title);
+  font-weight: 700;
+}
+
+/* 1위 숫자만 브랜드 그라데이션 */
+.rankCol li:first-child .rankNum {
+  background: var(--b-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: saturate(1.8) brightness(0.8);
+}
+
+.rankKeyword {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 순위가 없을 때 줄 세 개의 높이를 채운다 */
+.rankNone {
+  display: flex;
+  align-items: center;
+  min-height: 108px;
+}
+
+span.rankSkeleton {
+  height: 164px;
+  border-radius: var(--b-r-2);
+}
+
+/* ── 3. 트렌드 아이템 + 호·불호 평점: 두 칸 ── */
+
+.duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+}
+
+/* 아이템 질문 한 줄: 정사각 그림 + 제목·정보 */
+.qa {
+  display: flex;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--b-line);
+}
+
+.blockTight li:last-child > a {
+  border-bottom: 0;
+}
+
+.qa .qaThumb {
+  flex: none;
+  width: 64px;
+  border-radius: var(--b-r-1);
+}
+
+.qaBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.qaMeta {
+  margin-top: 4px;
+}
+
+.qaPrice {
+  margin-top: 4px;
+  font-size: var(--b-fs-small);
+  font-weight: 600;
+}
+
+.locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 평점 콘텐츠 한 줄: 포스터 + 제목·비율 */
+.rt {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--b-line);
+}
+
+.rt .rtThumb {
+  border-radius: var(--b-r-1);
+}
+
+.rtBody {
+  min-width: 0;
+}
+
+.rtTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rtTop > h3 {
+  min-width: 0;
+}
+
+.pct {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0 5px;
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-meta);
+}
+
+.pct b {
+  color: var(--b-pink);
+  font-weight: 700;
+}
+
+.rowSkeletons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+.qaSkeleton {
+  height: 72px;
+}
+
+.rtSkeleton {
+  height: 66px;
+}
+
+/* ── 4. 피드: 롱폼 2칸(넓게) + 숏폼 2칸(좁게) ── */
+
+.feed {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1.6fr)) repeat(2, minmax(0, 0.8fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.vc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vc:hover .vcThumb {
+  outline: 1px solid var(--b-line-2);
+}
+
+.vcTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--b-fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 재생 표시. 마우스가 있으면 올렸을 때만, 터치 화면에서는 늘 보인다.
+   반투명 검정 원과 흰 아이콘은 토큰에 없는 꾸밈 값이다 */
+.play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  margin: -21px 0 0 -21px;
+  border-radius: 50%;
+  background: rgb(30 31 36 / 0.55);
+  color: #fff;
+  opacity: 0;
+  transform: scale(0.85);
+  transition:
+    opacity var(--b-t-base) ease-out,
+    transform var(--b-t-base) ease-out;
+}
+
+@media (hover: hover) {
+  .vc:hover .play {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (hover: none) {
+  .play {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── 좁은 화면 ── */
+
+@media (max-width: 1080px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .today {
+    padding-top: 16px;
+    padding-left: 0;
+    border-top: 1px solid var(--b-line);
+    border-left: 0;
+  }
+
+  .feed {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .rank3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rankCol + .rankCol {
+    border-top: 1px solid var(--b-line);
+    border-left: 0;
+  }
+
+  .rankNone {
+    min-height: 36px;
+  }
+
+  .duo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .hero .heroTitle {
+    font-size: 26px;
+  }
+
+  .qfoot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

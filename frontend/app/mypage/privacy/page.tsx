@@ -1,42 +1,56 @@
 // 개인정보 설정 (mypage/privacy)
-// 기본 정보(ProfileForm), 비밀번호 변경(PasswordChangeForm), 수신 설정(ReceiveSettings), 회원 탈퇴(WithdrawSection)
+// 기본 정보(ProfileForm), 비밀번호 변경(PasswordChangeForm), 수신 설정(ReceiveSettings), 계정 관리(회원 탈퇴 화면으로 가는 링크)
+// 구역마다 제목을 두고, 내용 상자(카드)는 각 컴포넌트가 그린다. 상자의 배치는 page.module.css에 있다.
+import Link from "next/link";
 import PasswordChangeForm from "@/app/mypage/_components/PasswordChangeForm";
 import ProfileForm from "@/app/mypage/_components/ProfileForm";
 import ReceiveSettings from "@/app/mypage/_components/ReceiveSettings";
-import WithdrawSection from "@/app/mypage/_components/WithdrawSection";
+import styles from "@/app/mypage/privacy/page.module.css";
+import Icon from "@/components/Icon";
 
 export default function PrivacyPage() {
   return (
-    <main style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      <header style={{ marginBottom: 12 }}>
-        <h1 style={{ fontSize: 26, fontWeight: 700 }}>개인정보 설정</h1>
-        <p style={{ marginTop: 14, fontSize: 13, color: "#555" }}>
-          계정 정보를 확인하고 보안 설정을 변경할 수 있습니다.
-        </p>
+    <main>
+      <header className="page-head">
+        <div>
+          <h1 className="page-title">개인정보 설정</h1>
+          <p className="page-desc">계정 정보를 확인하고 보안 설정을 변경할 수 있습니다.</p>
+        </div>
       </header>
 
-      <section style={{ padding: "22px 22px 20px", border: "1px solid #999" }}>
-        <h2 style={{ fontSize: 20, fontWeight: 700 }}>기본 정보</h2>
+      <section className="section">
+        <header className="section-head">
+          <h2 className="section-title">기본 정보</h2>
+        </header>
         <ProfileForm />
       </section>
 
-      <section style={{ padding: "22px 22px 28px", border: "1px solid #999" }}>
-        <h2 style={{ fontSize: 20, fontWeight: 700 }}>비밀번호 변경</h2>
+      <section className="section">
+        <header className="section-head">
+          <h2 className="section-title">비밀번호 변경</h2>
+        </header>
         <PasswordChangeForm />
       </section>
 
-      <section style={{ padding: "22px 22px 20px", border: "1px solid #999" }}>
-        <h2 style={{ fontSize: 20, fontWeight: 700 }}>수신 및 동의 설정</h2>
+      <section className="section">
+        <header className="section-head">
+          <h2 className="section-title">수신 및 동의 설정</h2>
+        </header>
         <ReceiveSettings />
-        {/* TODO: 개인정보 처리방침 화면이 생기면 링크 연결 */}
-        <p style={{ marginTop: 12, fontSize: 12, color: "#555" }}>
-          개인정보 처리방침 보기 →
-        </p>
       </section>
 
-      <section style={{ padding: "22px 22px 12px", border: "1px solid #999" }}>
-        <h2 style={{ fontSize: 20, fontWeight: 700 }}>계정 관리</h2>
-        <WithdrawSection />
+      <section className="section">
+        <header className="section-head">
+          <h2 className="section-title">계정 관리</h2>
+        </header>
+        {/* 탈퇴는 이 화면에서 처리하지 않고 따로 둔 화면(/mypage/withdrawal)에서 한다 */}
+        <div className={`card ${styles.row}`}>
+          <p className={styles.rowDesc}>계정 및 데이터 삭제</p>
+          <Link href="/mypage/withdrawal" className="btn btn-danger">
+            회원 탈퇴
+            <Icon name="arrow-right" size={16} />
+          </Link>
+        </div>
       </section>
     </main>
   );

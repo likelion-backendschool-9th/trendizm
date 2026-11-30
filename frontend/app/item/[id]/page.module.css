@@ -1,0 +1,107 @@
+/* 트렌드 아이템 상세: 본문(질문 → 추천 아이템 → 댓글 → 이전/다음 글) + 오른쪽 보조 영역. */
+/* 모양은 styles/components-b.css의 b-* 클래스가 정하고, 여기에는 이 화면의 배치만 둔다. */
+
+.wrap:global(.b-wrap) {
+  gap: 20px;
+}
+
+/* 본문 칸 */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+/* ── 질문 글 ── */
+
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--b-line);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.author {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--b-fs-small);
+}
+
+.content {
+  font-size: var(--b-fs-title);
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+/* 왼쪽: 추천 아이템·댓글로 가는 버튼 */
+.jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 오른쪽: 공유·신고 */
+.tools {
+  display: flex;
+  gap: 2px;
+}
+
+/* ── 이전 글·다음 글 ── */
+
+.adjacent {
+  border-top: 1px solid var(--b-line);
+}
+
+.adjacentLabel {
+  flex: none;
+  width: 56px;
+  color: var(--b-ink-3);
+}
+
+.adjacentTitle {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 목록으로 */
+.back {
+  align-self: center;
+}
+
+/* ── 오른쪽 보조 영역 ── */
+
+.similar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.similarLink {
+  display: block;
+}
+
+.similarLink b {
+  font-size: var(--b-fs-body);
+  font-weight: 600;
+}
+
+.similarLink:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.similarMeta {
+  display: block;
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-meta);
+}

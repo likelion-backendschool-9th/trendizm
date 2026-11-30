@@ -1,0 +1,107 @@
+/* 평점 카테고리 선택: 아이콘 대분류 칸과, 고른 대분류의 소분류 알약 한 줄 */
+/* 대분류 칸은 넓은 화면에서 한 줄, 좁은 화면에서는 바둑판으로 놓는다(아래 미디어 쿼리). */
+
+/* ── 대분류: 같은 크기의 아이콘 칸 ── */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 84px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.tile:hover {
+  border-color: var(--gray-400);
+  background: var(--color-bg-subtle);
+}
+
+.tile[aria-current="page"] {
+  border-color: var(--gray-900);
+  background: var(--gray-900);
+  color: var(--color-text-inverse);
+  font-weight: var(--weight-bold);
+}
+
+/* ── 소분류: 대분류 이름 + 알약 줄 ── */
+
+.sub {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.subLabel {
+  flex: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.chips {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  /* 4칸×2줄. 칸이 일곱 개라 '전체'가 두 칸을 차지해 두 줄을 빈칸 없이 채운다 */
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .all {
+    grid-column: span 2;
+  }
+
+  .tile {
+    gap: 6px;
+    height: 72px;
+    font-size: var(--text-sm);
+  }
+
+  .sub {
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+    margin-right: calc(var(--gutter) * -1);
+  }
+
+  .chips {
+    padding-right: var(--gutter);
+  }
+}
+
+@media (max-width: 479px) {
+  /* '전체'를 한 줄로 두고, 그 아래에 대분류 여섯 개를 3칸×2줄로 놓는다 */
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .all {
+    grid-column: 1 / -1;
+  }
+
+  /* 한 줄을 다 쓰는 '전체'는 아이콘과 글자를 옆으로 나란히 두고 낮춘다 */
+  .all .tile {
+    flex-direction: row;
+    height: 48px;
+  }
+}

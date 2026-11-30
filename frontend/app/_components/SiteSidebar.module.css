@@ -1,0 +1,183 @@
+/* 공통 사이드바. 크기·여백·글자는 다음과 같다: */
+/* 폭 240px, 안쪽 여백 14px 20px 40px, 메뉴 한 줄 38px(안쪽 7px 8px, 아이콘 24px, 아이콘과 글자 사이 18px, 15px/600, 자간 -0.3px, */
+/* 모서리 8px, 줄 사이 3px), 구역 위 여백 13px·아래 10px, 구역 제목 줄 36px(좌우 6px, 13px/600). */
+/* 색은 --b-* 토큰을 쓴다: 고른 메뉴는 옅은 회색 면 + 보라 아이콘. */
+
+.sidebar {
+  position: sticky;
+  top: var(--header-height);
+  flex: none;
+  align-self: flex-start;
+  width: var(--sidebar-width);
+  height: calc(100dvh - var(--header-height));
+  border-right: 1px solid var(--b-line);
+  background: var(--b-bg);
+  color: var(--b-ink);
+  letter-spacing: -0.3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 스크롤은 되지만 스크롤바는 보이지 않게 한다 */
+  scrollbar-width: none;
+}
+
+.sidebar::-webkit-scrollbar {
+  display: none;
+}
+
+.content {
+  padding: 14px 20px 40px;
+}
+
+/* ── 구역 ── */
+
+.section {
+  padding: 13px 0 10px;
+}
+
+.section:first-child {
+  padding-top: 0;
+}
+
+/* 구역 사이의 가는 선 */
+.section + .section {
+  border-top: 1px solid var(--b-line);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 6px;
+}
+
+.sectionTitle {
+  color: var(--b-ink-3);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+  letter-spacing: -0.3px;
+}
+
+/* ── 메뉴 한 줄 ── */
+
+.menuList > li + li {
+  margin-top: 3px;
+}
+
+/* 구역 제목 바로 아래 목록 */
+.sectionHead + .menuList,
+.sectionHead + .hotList {
+  margin-top: 3px;
+}
+
+.menu {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 38px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  color: var(--b-ink-2);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 19px;
+  white-space: nowrap;
+  transition:
+    background-color var(--b-t-fast),
+    color var(--b-t-fast);
+}
+
+a.menu:hover {
+  background: var(--b-bg-2);
+  color: var(--b-ink);
+}
+
+.menu[aria-current="page"] {
+  background: var(--b-bg-3);
+  color: var(--b-ink);
+  font-weight: 700;
+}
+
+.menu[aria-current="page"] :global(.icon) {
+  color: var(--b-purple);
+}
+
+/* 아직 화면이 없는 메뉴 */
+.menu[aria-disabled="true"] {
+  color: var(--b-ink-3);
+  cursor: default;
+}
+
+.soon {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--b-bg-3);
+  color: var(--b-ink-3);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* ── 지금 많이 찾는 단어 ── */
+
+.hotList > li + li {
+  margin-top: 3px;
+}
+
+.hot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--b-ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  transition:
+    background-color var(--b-t-fast),
+    color var(--b-t-fast);
+}
+
+.hot:hover {
+  background: var(--b-bg-2);
+  color: var(--b-ink);
+}
+
+/* 순위 숫자. 폭은 메뉴 아이콘(24px)과 같고 왼쪽에 붙여 쓴다. 단어는 숫자 바로 옆(4px)에 붙어서 메뉴 글자보다 앞에서 시작한다 */
+.hotRank {
+  flex: none;
+  width: 24px;
+  color: var(--b-ink-3);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hotWord {
+  flex: 1;
+  min-width: 0;
+}
+
+.hotChange {
+  flex: none;
+  color: var(--b-ink-3);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* 상승은 분홍, 하락은 보라 */
+.hotChange[data-direction="up"] {
+  color: var(--b-pink);
+}
+
+.hotChange[data-direction="down"] {
+  color: var(--b-purple);
+}
+
+/* 태블릿·모바일에서는 숨긴다. 모바일(767px 이하)에서는 하단 내비가 같은 메뉴를 보여 준다 */
+@media (max-width: 1023px) {
+  .sidebar {
+    display: none;
+  }
+}

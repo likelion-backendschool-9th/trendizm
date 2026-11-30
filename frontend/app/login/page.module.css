@@ -1,0 +1,12 @@
+/* 로그인 화면의 배치. 폼 상자·입력칸·버튼 모양은 styles/components-b.css의 b-* 클래스가 정한다. */
+
+/* 탈퇴 처리 중인 계정의 복구 안내: 문구 아래에 버튼 줄. 공용 .b-note의 가로 배치를 바꾸려고 태그까지 적는다 */
+div.restore {
+  flex-direction: column;
+  gap: 10px;
+}
+
+.restoreActions {
+  display: flex;
+  gap: 8px;
+}

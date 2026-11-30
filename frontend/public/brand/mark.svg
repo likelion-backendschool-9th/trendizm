@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 30 20">
+  <!-- trendizm 로고 마크. 원본 _logo.svg와 도형·값이 같고, 바탕 그라데이션(1DE14165.png, 30×20)만 파일 안에 넣었다.
+       <img>로 불러온 SVG는 바깥 파일을 읽지 못해서다. -->
+  <defs>
+    <clipPath id="tz-mark-clip">
+      <path d="M27,20.1H3c-1.7,0-3-1.3-3-3v-14c0-1.7,1.3-3,3-3h24c1.7,0,3,1.3,3,3v14C30,18.7,28.7,20.1,27,20.1z"/>
+    </clipPath>
+    <linearGradient id="tz-mark-shade" gradientUnits="userSpaceOnUse" x1="29.1442" y1="19.0147" x2="0.7559" y2="0.7458" gradientTransform="matrix(1 0 0 -1 0 20)">
+      <stop offset="0" stop-color="#000000"/>
+      <stop offset="0.1965" stop-color="#424242" stop-opacity="0.8035"/>
+      <stop offset="0.413" stop-color="#858585" stop-opacity="0.587"/>
+      <stop offset="0.6096" stop-color="#B9B9B9" stop-opacity="0.3904"/>
+      <stop offset="0.7791" stop-color="#DFDFDF" stop-opacity="0.2209"/>
+      <stop offset="0.9149" stop-color="#F7F7F7" stop-opacity="0.08510768"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <image clip-path="url(#tz-mark-clip)" width="30" height="20" preserveAspectRatio="none" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAUCAYAAACaq43EAAAACXBIWXMAAAsSAAALEgHS3X78AAACxUlEQVRIiWWWUXLcMAxDH2jf/2Q9RI/RSSKiH4RsbZuZHa8VyyBAgFp9//5lDCBwIYu5L6AwolUsXbTEquK7LizxdRVfl2jBd8FXwRL8yCw1TbO0WCzA2LMGcNfygBjKBgALMI0RmtsCeeqTpzZ5Pzt/8v4CnYIbP++aBy7A3PUF0Jys56aoefNsKLM029p5TEISLmEP89lhTD3XVmGbDiiYm+8O4K4790+Fpsq04dL7XxhQSmlPPa9ooOVcm0ZYjszz1M2ffqR6NY18EqihxH2FccOPRdUGjy9UoAp75qPd12teT0d6NuOzV/02VB7wC7C5JNaux5r6lL0BnoXxhW2swmG65f+H8X5LASu3mutVcMdYDdXgy6lt5AZhhCV8VxiPsK0GjcFexj9HT9FbhPoFjiEof7AUn1tF6oYxxMOlxpAB7ddcJ+MwRVCR2z1WLiN7mx57nlNNT0lnuEe0HRKX0k0lxeamT8aJkhjA3n3mCWmvWbNn3TJdYodIUUgFxGjqw0KRKcCHZhWzWFChosTAb5+6BtweJaaZsApo4yvFlujI3xGyR5R/GHcPYIBG6oC2h6GMPVllpQB9zgPZWNqT9wHdTrqfZjzGIonS9Bbm6gyCDueCXpW1sc04WbiLVfqPsZUCPhlnZbsSpYJ5Y9uYZnmGgp0ilAgt5WyJgSyQ6ORqT+RX6voJ2pYb3nzs/jeLNZHwYrlijZnPrXoy62R8Zrdwa5wNLOlgvI3zkeUK206Ve/J0ptCeumG+AfcA0ZxrjR5n9w59CrypHbiT8VYgwDRmHWBrwmMFeMxGT4+hJuOC9lYlBT5S65jND/jnp5PRl3kOPxu5ETWHgZQw9FtUZMZzyOwj/6Z2RscMb9IX+Mrg6KeIE3QPEtPIGkCEXRka0fgQ1JG8np8NeyYfqdrn8Ws4+F+Rbb/jF8hxGMCxLVfb/AVNYUTmsEOqWgAAAABJRU5ErkJggg==" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAUCAYAAACaq43EAAAACXBIWXMAAAsSAAALEgHS3X78AAACxUlEQVRIiWWWUXLcMAxDH2jf/2Q9RI/RSSKiH4RsbZuZHa8VyyBAgFp9//5lDCBwIYu5L6AwolUsXbTEquK7LizxdRVfl2jBd8FXwRL8yCw1TbO0WCzA2LMGcNfygBjKBgALMI0RmtsCeeqTpzZ5Pzt/8v4CnYIbP++aBy7A3PUF0Jys56aoefNsKLM029p5TEISLmEP89lhTD3XVmGbDiiYm+8O4K4790+Fpsq04dL7XxhQSmlPPa9ooOVcm0ZYjszz1M2ffqR6NY18EqihxH2FccOPRdUGjy9UoAp75qPd12teT0d6NuOzV/02VB7wC7C5JNaux5r6lL0BnoXxhW2swmG65f+H8X5LASu3mutVcMdYDdXgy6lt5AZhhCV8VxiPsK0GjcFexj9HT9FbhPoFjiEof7AUn1tF6oYxxMOlxpAB7ddcJ+MwRVCR2z1WLiN7mx57nlNNT0lnuEe0HRKX0k0lxeamT8aJkhjA3n3mCWmvWbNn3TJdYodIUUgFxGjqw0KRKcCHZhWzWFChosTAb5+6BtweJaaZsApo4yvFlujI3xGyR5R/GHcPYIBG6oC2h6GMPVllpQB9zgPZWNqT9wHdTrqfZjzGIonS9Bbm6gyCDueCXpW1sc04WbiLVfqPsZUCPhlnZbsSpYJ5Y9uYZnmGgp0ilAgt5WyJgSyQ6ORqT+RX6voJ2pYb3nzs/jeLNZHwYrlijZnPrXoy62R8Zrdwa5wNLOlgvI3zkeUK206Ve/J0ptCeumG+AfcA0ZxrjR5n9w59CrypHbiT8VYgwDRmHWBrwmMFeMxGT4+hJuOC9lYlBT5S65jND/jnp5PRl3kOPxu5ETWHgZQw9FtUZMZzyOwj/6Z2RscMb9IX+Mrg6KeIE3QPEtPIGkCEXRka0fgQ1JG8np8NeyYfqdrn8Ws4+F+Rbb/jF8hxGMCxLVfb/AVNYUTmsEOqWgAAAABJRU5ErkJggg=="/>
+  <path opacity="0.1" fill="url(#tz-mark-shade)" d="M27,20.1H3c-1.7,0-3-1.3-3-3v-14c0-1.7,1.3-3,3-3h24c1.7,0,3,1.3,3,3v14C30,18.7,28.7,20.1,27,20.1z"/>
+  <polygon fill="#FFFFFF" points="10.1,17.5 7.6,16.2 11.8,8 16.6,8 20,2.7 22.4,4.2 18.2,10.8 13.5,10.8"/>
+</svg>

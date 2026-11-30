@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import styles from "@/app/signup/_components/ChoiceGroup.module.css";
 
 type ChoiceGroupProps = {
   name: string;
@@ -10,8 +11,9 @@ type ChoiceGroupProps = {
   multiple: boolean;
 };
 
-// 선택 칩 묶음. 고른 칩을 어둡게 보여 주려고 선택 상태를 직접 들고 있는다.
+// 선택지 묶음(네모 선택지 버튼 .b-opt). 선택 상태를 직접 들고 있는다.
 // 실제 값은 숨긴 radio/checkbox가 들고 있어서 form으로 그대로 전송된다.
+// 고른 선택지는 그 입력이 checked일 때 공용 CSS(.b-opt:has(input:checked))가 보라색으로 칠한다.
 export default function ChoiceGroup({
   name,
   legend,
@@ -32,54 +34,24 @@ export default function ChoiceGroup({
   }
 
   return (
-    <fieldset style={{ border: "none" }}>
-      <legend style={{ fontSize: 14, fontWeight: 700 }}>
-        {legend} · {multiple ? "여러 개 선택" : "하나 선택"}
+    <fieldset>
+      <legend className="b-lab">
+        {legend} <span className="b-mut b-fw-normal">· {multiple ? "여러 개 선택" : "하나 선택"}</span>
       </legend>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "9px 8px",
-          marginTop: 10,
-        }}
-      >
+      <div className={`b-optg ${styles.options}`}>
         {options.map((option) => {
           const checked = selected.includes(option);
 
           return (
-            <label
-              key={option}
-              style={{
-                position: "relative",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                minWidth: 54,
-                height: 32,
-                padding: "0 16px",
-                border: checked ? "1px solid #222" : "1px solid #ccc",
-                borderRadius: 2,
-                background: checked ? "#222" : "#fff",
-                color: checked ? "#fff" : "#333",
-                fontSize: 12,
-                cursor: "pointer",
-              }}
-            >
+            <label key={option} className={`b-opt ${styles.option}`}>
               <input
                 type={multiple ? "checkbox" : "radio"}
                 name={name}
                 value={option}
                 checked={checked}
                 onChange={() => toggle(option)}
-                // 칩 모양으로만 보여 주고 입력 요소는 숨긴다.
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  margin: 0,
-                  opacity: 0,
-                  cursor: "pointer",
-                }}
+                // 선택지 모양으로만 보여 주고 입력 요소는 숨긴다.
+                className={styles.input}
               />
               {option}
             </label>

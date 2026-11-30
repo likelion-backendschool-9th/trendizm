@@ -1,7 +1,37 @@
 import type { ReactNode } from "react";
+import styles from "@/app/admin/_components/AdminParts.module.css";
+import Icon from "@/components/Icon";
 
 // 관리자 화면에서 반복되는 작은 부품들.
-// 현황 숫자 상자, 필터 버튼 줄, 검색창, 목록 표, 선택한 항목 상자.
+// 구역 제목, 세로 쌓기, 현황 숫자 상자, 필터 알약 줄, 검색창, 도구 줄, 목록 표, 상태 배지, 선택한 항목 카드.
+// 모양은 공용 클래스(.stat, .chip, .input, .table, .badge, .card)가, 배치는 AdminParts.module.css가 정한다.
+
+export function AdminHeading({
+  children,
+  description,
+  action,
+}: {
+  children: ReactNode;
+  // 제목 아래 한 줄 설명
+  description?: ReactNode;
+  // 제목 오른쪽 버튼 (예: 콘텐츠 등록)
+  action?: ReactNode;
+}) {
+  return (
+    <div className={styles.heading}>
+      <div>
+        <h2 className={styles.headingTitle}>{children}</h2>
+        {description && <p className={styles.headingDesc}>{description}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+// 구역 제목 아래의 부품들을 같은 간격으로 세로로 쌓는다.
+export function AdminStack({ children }: { children: ReactNode }) {
+  return <div className={styles.stack}>{children}</div>;
+}
 
 export function AdminStats({
   stats,
@@ -9,72 +39,34 @@ export function AdminStats({
   stats: { label: string; value: string }[];
 }) {
   return (
-    <dl
-      style={{
-        display: "grid",
-        gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))`,
-        gap: 12,
-      }}
-    >
+    <dl className={styles.stats}>
       {stats.map((stat) => (
-        <div
-          key={stat.label}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-            minHeight: 80,
-            padding: "10px 14px",
-            border: "1px solid #999",
-            background: "#f4f4f4",
-          }}
-        >
-          <dt style={{ fontSize: 12, color: "#555" }}>{stat.label}</dt>
-          <dd style={{ fontSize: 24, fontWeight: 700 }}>{stat.value}</dd>
+        <div key={stat.label} className="stat">
+          <dt className="stat-label">{stat.label}</dt>
+          <dd className="stat-value">{stat.value}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
+// 목록 위 도구 줄. 왼쪽에 필터 묶음, 오른쪽에 검색창을 한 줄로 놓고, 좁으면 줄을 바꾼다.
+export function AdminToolbar({ children }: { children: ReactNode }) {
+  return <div className={styles.toolbar}>{children}</div>;
+}
+
 export function AdminFilters({
   label,
   filters,
-  maxWidth,
 }: {
   label: string;
   filters: string[];
-  // 없으면 내용 상자 폭을 꽉 채운다.
-  maxWidth?: number;
 }) {
   return (
     // TODO: 필터 연결
-    <div
-      role="group"
-      aria-label={label}
-      style={{
-        display: "grid",
-        gridTemplateColumns: `repeat(${filters.length}, minmax(0, 1fr))`,
-        gap: 10,
-        maxWidth,
-      }}
-    >
+    <div role="group" aria-label={label} className={`chip-group ${styles.filters}`}>
       {filters.map((filter, index) => (
-        <button
-          key={filter}
-          type="button"
-          aria-pressed={index === 0}
-          style={{
-            height: 34,
-            padding: "0 10px",
-            border: "1px solid #999",
-            background: index === 0 ? "#f4f4f4" : "#fff",
-            fontSize: 12,
-            fontWeight: index === 0 ? 700 : 400,
-            textAlign: "left",
-            cursor: "pointer",
-          }}
-        >
+        <button key={filter} type="button" aria-pressed={index === 0} className="chip">
           {filter}
         </button>
       ))}
@@ -94,40 +86,24 @@ export function AdminSearch({
   // 검색이 아닌 입력(예: 영상 URL 등록)에도 같은 모양을 쓴다.
   type?: "search" | "url";
 }) {
+  const isSearch = type === "search";
+
   return (
     // TODO: 검색(또는 등록) 요청 연결
-    <form
-      role={type === "search" ? "search" : undefined}
-      style={{ display: "flex", gap: 12 }}
-    >
-      <input
-        type={type}
-        name={name}
-        aria-label={placeholder}
-        placeholder={placeholder}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          height: 38,
-          padding: "0 12px",
-          border: "1px solid #999",
-          fontSize: 12,
-        }}
-      />
-      <button
-        type="submit"
-        style={{
-          width: 164,
-          height: 38,
-          padding: "0 12px",
-          border: "1px solid #999",
-          background: "#fff",
-          fontSize: 12,
-          fontWeight: 700,
-          textAlign: "left",
-          cursor: "pointer",
-        }}
-      >
+    <form role={isSearch ? "search" : undefined} className={styles.search}>
+      <span className={styles.searchField}>
+        <Icon name={isSearch ? "search" : "link"} size={16} className={styles.searchIcon} />
+        <input
+          type={type}
+          name={name}
+          aria-label={placeholder}
+          placeholder={placeholder}
+          className="input input-sm"
+        />
+      </span>
+      {/* 검색은 보조 버튼, 등록은 그 구역의 주 버튼으로 둔다. */}
+      <button type="submit" className={isSearch ? "btn btn-secondary" : "btn btn-primary"}>
+        {!isSearch && <Icon name="plus" size={16} />}
         {button}
       </button>
     </form>
@@ -137,81 +113,45 @@ export function AdminSearch({
 export function AdminTable({
   columns,
   rows,
+  selectedId,
 }: {
   // width는 표 너비에 대한 비율(%)
   columns: { label: string; width: number }[];
   rows: { id: number; cells: ReactNode[] }[];
+  // 아래 '선택한 항목' 카드에 보이는 줄. 그 줄을 표에서도 표시한다.
+  selectedId?: number;
 }) {
   return (
-    <div style={{ overflowX: "auto", border: "1px solid #999" }}>
-      <table
-        style={{
-          width: "100%",
-          minWidth: 640,
-          borderCollapse: "collapse",
-          tableLayout: "fixed",
-          fontSize: 12,
-          textAlign: "left",
-        }}
-      >
+    <div className="table-wrap">
+      <table className={`table ${styles.table}`}>
         <colgroup>
           {columns.map((column) => (
             <col key={column.label} style={{ width: `${column.width}%` }} />
           ))}
-          <col style={{ width: 88 }} />
+          <col className={styles.manageCol} />
         </colgroup>
         <thead>
-          <tr style={{ background: "#f4f4f4" }}>
+          <tr>
             {[...columns.map((column) => column.label), "관리"].map((label) => (
-              <th
-                key={label}
-                style={{
-                  height: 40,
-                  padding: "0 14px",
-                  borderBottom: "1px solid #999",
-                  fontWeight: 700,
-                }}
-              >
+              <th key={label} scope="col">
                 {label}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, index) => (
-            <tr key={row.id}>
+          {rows.map((row) => (
+            <tr key={row.id} data-selected={row.id === selectedId ? "" : undefined}>
               {row.cells.map((cell, cellIndex) => (
-                <td
-                  key={cellIndex}
-                  style={{
-                    height: 48,
-                    padding: "0 14px",
-                    borderTop: index === 0 ? "none" : "1px solid #999",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
+                <td key={cellIndex} className="truncate">
                   {cell}
                 </td>
               ))}
-              <td
-                style={{
-                  padding: "0 14px",
-                  borderTop: index === 0 ? "none" : "1px solid #999",
-                }}
-              >
+              <td>
                 {/* TODO: 누르면 아래 '선택한 항목' 상자에 보여 주기 */}
-                <button
-                  type="button"
-                  style={{
-                    border: "none",
-                    background: "none",
-                    fontSize: 12,
-                    cursor: "pointer",
-                  }}
-                >
-                  보기 →
+                <button type="button" className="btn btn-sm btn-secondary">
+                  보기
+                  <Icon name="arrow-right" size={14} strokeWidth={2} />
                 </button>
               </td>
             </tr>
@@ -222,6 +162,20 @@ export function AdminTable({
   );
 }
 
+// 꺼졌거나 막힌 상태만 모양을 달리한다. 나머지(공개 중, 활성, 게시 중, 노출 등)는 기본 배지다.
+const STATUS_BADGE: Record<string, string> = {
+  숨김: "badge badge-outline",
+  "이용 제한": "badge badge-danger",
+};
+
+// 상태 값을 배지로 보인다. 표의 상태 칸과 '선택한 항목' 카드에 쓴다.
+export function AdminStatus({ status }: { status: string }) {
+  return <span className={STATUS_BADGE[status] ?? "badge"}>{status}</span>;
+}
+
+// 글자만 주면 보조 버튼이다. 저장 같은 주 행동은 primary, 삭제처럼 되돌리기 어려운 행동은 danger로 준다.
+type AdminAction = string | { label: string; variant: "primary" | "danger" };
+
 export function AdminDetail({
   title,
   rows,
@@ -230,59 +184,36 @@ export function AdminDetail({
 }: {
   title: string;
   rows: { label?: string; value: ReactNode }[];
-  actions: string[];
+  actions: AdminAction[];
   // rows 아래, 버튼 위에 넣을 내용 (예: 상태 선택)
   children?: ReactNode;
 }) {
   return (
-    <section style={{ padding: "14px 16px 18px", border: "1px solid #999" }}>
-      <h3 style={{ fontSize: 15, fontWeight: 700 }}>{title}</h3>
-      <dl
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: 12,
-          marginTop: 14,
-          fontSize: 12,
-        }}
-      >
-        {rows.map((row, index) => (
-          <div key={index} style={{ display: "flex", gap: 8 }}>
-            {row.label && <dt>{row.label}</dt>}
-            <dd>{row.value}</dd>
-          </div>
-        ))}
-      </dl>
-      {children}
+    <section className={`card card-pad ${styles.detail}`}>
+      <div className={styles.detailBody}>
+        <h3 className={styles.detailTitle}>{title}</h3>
+        <dl className={styles.detailRows}>
+          {rows.map((row, index) => (
+            <div key={index} className={styles.detailRow}>
+              {row.label && <dt>{row.label}</dt>}
+              <dd>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {children}
+      </div>
       {/* TODO: 각 동작 연결 */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 12,
-          marginTop: 20,
-          paddingRight: 14,
-        }}
-      >
-        {actions.map((action) => (
-          <button
-            key={action}
-            type="button"
-            style={{
-              width: 106,
-              height: 36,
-              padding: "0 12px",
-              border: "1px solid #999",
-              background: "#fff",
-              fontSize: 12,
-              fontWeight: 700,
-              textAlign: "left",
-              cursor: "pointer",
-            }}
-          >
-            {action}
-          </button>
-        ))}
+      <div className={styles.detailActions}>
+        {actions.map((action) => {
+          const label = typeof action === "string" ? action : action.label;
+          const variant = typeof action === "string" ? "secondary" : action.variant;
+
+          return (
+            <button key={label} type="button" className={`btn btn-${variant}`}>
+              {label}
+            </button>
+          );
+        })}
       </div>
     </section>
   );
@@ -290,29 +221,9 @@ export function AdminDetail({
 
 export function AdminNote({ children }: { children: ReactNode }) {
   return (
-    <p style={{ marginTop: 16, fontSize: 11, color: "#777" }}>{children}</p>
-  );
-}
-
-export function AdminHeading({
-  children,
-  action,
-}: {
-  children: ReactNode;
-  // 제목 오른쪽 버튼 (예: 콘텐츠 등록)
-  action?: ReactNode;
-}) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-start",
-        marginBottom: 16,
-      }}
-    >
-      <h2 style={{ fontSize: 19, fontWeight: 700 }}>{children}</h2>
-      {action}
-    </div>
+    <p className={styles.note}>
+      <Icon name="info" size={14} strokeWidth={2} className={styles.noteIcon} />
+      <span>{children}</span>
+    </p>
   );
 }

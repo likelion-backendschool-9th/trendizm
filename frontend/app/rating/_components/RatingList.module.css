@@ -1,0 +1,235 @@
+/* 평점 목록. 모양은 공용 b-* 클래스가 정하고, 여기에는 이 화면의 배치만 둔다. */
+/* 콘텐츠 한 줄: 포스터 + 정보 머리(.head) → 좋아한 사람들·싫어한 사람들 두 칸(.people) → 리뷰 전체 보기. */
+/* 콘텐츠는 하나씩 테두리 상자로 나눈다(트렌드 아이템 목록과 같은 모양). */
+
+/* 목록 화면은 구역 사이를 18px로 좁힌다(공용 .b-wrap은 36px) */
+:global(.b-wrap).wrap {
+  gap: 18px;
+}
+
+/* 도구 줄 오른쪽: 진행 상태 + 정렬 */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── 콘텐츠 한 개: 테두리 상자 ── 트렌드 아이템 목록과 같은 모양이다 */
+
+/* 상자 사이 */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-2);
+  transition: border-color var(--b-t-fast);
+}
+
+/* 올리면 테두리가 한 단계 짙어진다 */
+.card:hover {
+  border-color: var(--b-line-2);
+}
+
+/* 포스터 72px + 정보. 통째로 상세(좋아요 탭)로 가는 링크다 */
+.head {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.head:hover .title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--b-fs-small);
+}
+
+/* 공용 .b-age에 없는 등급(0·12·15·19 밖)은 회색으로 */
+.ageOther {
+  background: var(--b-ink-2);
+}
+
+/* ── 호·불호 비율: 글자 한 줄 + 막대 ── */
+
+.ratio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.ratioLine {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--b-fs-small);
+}
+
+.ratioLine b {
+  font-weight: 700;
+}
+
+.like {
+  color: var(--b-pink);
+}
+
+/* ── 좋아한 사람들 · 싫어한 사람들 ── */
+
+.people {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--b-line);
+}
+
+.panelHead h3 {
+  font-size: var(--b-fs-body);
+  font-weight: 700;
+}
+
+.panelLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.panelScore {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--b-fs-body);
+  font-weight: 700;
+}
+
+.panelEmpty {
+  padding: 12px 0;
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-small);
+}
+
+/* 후기 미리보기 한 줄 */
+.rv {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--b-line);
+}
+
+.rv:last-child {
+  border-bottom: 0;
+}
+
+.rvTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--b-fs-meta);
+}
+
+.rvTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rvTitle {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--b-fs-body);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rvBody {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* 작성자가 가린 후기: 경고문만 */
+.rvHidden {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+}
+
+.rvHidden :global(.icon) {
+  flex: none;
+  color: var(--b-yellow);
+}
+
+.rvFoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-label);
+}
+
+/* 리뷰 전체 보기: 오른쪽 끝 */
+.all {
+  align-self: flex-end;
+}
+
+@media (max-width: 900px) {
+  .card {
+    padding: 16px;
+  }
+
+  .people {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

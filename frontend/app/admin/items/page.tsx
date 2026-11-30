@@ -6,8 +6,11 @@ import {
   AdminHeading,
   AdminNote,
   AdminSearch,
+  AdminStack,
   AdminStats,
+  AdminStatus,
   AdminTable,
+  AdminToolbar,
 } from "@/app/admin/_components/AdminParts";
 
 // 와이어프레임: 관리자 · 트렌드 아이템 관리 (admin/items)
@@ -67,10 +70,12 @@ export default function AdminItemsPage() {
       description="아이템 게시글과 신고 내역을 확인하고 노출 상태를 관리합니다."
     >
       <AdminHeading>트렌드 아이템 게시글</AdminHeading>
-      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      <AdminStack>
         <AdminStats stats={STATS} />
-        <AdminFilters label="카테고리" filters={["전체", ...CATEGORIES]} />
-        <AdminSearch placeholder="게시글 제목 또는 작성자 검색" />
+        <AdminToolbar>
+          <AdminFilters label="카테고리" filters={["전체", ...CATEGORIES]} />
+          <AdminSearch placeholder="게시글 제목 또는 작성자 검색" />
+        </AdminToolbar>
         <AdminTable
           columns={[
             { label: "게시글", width: 29 },
@@ -81,8 +86,15 @@ export default function AdminItemsPage() {
           ]}
           rows={POSTS.map((post) => ({
             id: post.id,
-            cells: [post.title, post.category, post.author, post.reportCount, post.status],
+            cells: [
+              post.title,
+              post.category,
+              post.author,
+              post.reportCount,
+              <AdminStatus key="status" status={post.status} />,
+            ],
           }))}
+          selectedId={selected.id}
         />
         {/* TODO: 실제 현재 페이지와 전체 페이지 수 연결 */}
         <Pagination currentPage={1} totalPages={10} />
@@ -93,11 +105,11 @@ export default function AdminItemsPage() {
             {
               value: `추천 아이템 ${selected.recommendedCount}개 · 댓글 ${selected.commentCount}개 · 신고 ${selected.reportCount}건`,
             },
-            { label: "현재 상태", value: selected.status },
+            { label: "현재 상태", value: <AdminStatus status={selected.status} /> },
           ]}
-          actions={["상세 보기", "숨김", "삭제"]}
+          actions={["상세 보기", "숨김", { label: "삭제", variant: "danger" }]}
         />
-      </div>
+      </AdminStack>
       <AdminNote>카테고리·신고·노출 상태를 기준으로 게시글 관리 · 행과 수치는 예시</AdminNote>
     </AdminPage>
   );

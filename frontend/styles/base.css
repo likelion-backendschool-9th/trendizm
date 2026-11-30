@@ -1,0 +1,125 @@
+/* 모든 화면에 깔리는 기본 스타일. 태그 선택자만 둔다(클래스는 components.css). */
+
+* {
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+}
+
+html {
+  height: 100%;
+  /* 고정 헤더에 가리지 않게, #앵커로 이동할 때 헤더 높이만큼 띄운다 */
+  scroll-padding-top: calc(var(--header-height) + var(--space-4));
+  -webkit-text-size-adjust: 100%;
+}
+
+html,
+body {
+  max-width: 100vw;
+  /* hidden을 쓰면 body가 스크롤 영역이 되어 헤더의 position: sticky가 동작하지 않는다 */
+  overflow-x: clip;
+}
+
+body {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  color: var(--color-text);
+  background: var(--color-bg);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  letter-spacing: var(--tracking-normal);
+  /* 한글은 단어 중간에서 줄이 바뀌지 않게 하고, 긴 영문·주소만 넘칠 때 자른다 */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+img,
+video {
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  /* 브라우저(특히 iOS Safari)가 입력 요소에 주는 둥근 모서리를 지운다 */
+  border-radius: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--gray-900);
+}
+
+table {
+  border-collapse: collapse;
+}
+
+::placeholder {
+  color: var(--color-text-disabled);
+  opacity: 1;
+}
+
+::selection {
+  background: var(--gray-900);
+  color: var(--gray-0);
+}
+
+/* 키보드로 옮긴 초점만 테두리로 보인다 */
+:focus-visible {
+  outline: 2px solid var(--gray-900);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

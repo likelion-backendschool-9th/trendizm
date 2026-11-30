@@ -1,0 +1,25 @@
+/* 추천 아이템 등록 폼. 추천 아이템 구역 안에서 펼쳐지는 옅은 보라 상자다. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px;
+  border: 1px solid var(--b-purple-line);
+  border-radius: var(--b-r-2);
+  /* 흰 바탕에 보라를 아주 옅게 섞는다 */
+  background: color-mix(in srgb, var(--b-purple-50) 25%, var(--b-bg));
+}
+
+/* 짧은 입력칸 여섯 개는 칸이 들어가는 만큼 나란히 놓는다 */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

@@ -1,0 +1,35 @@
+/* 가입 후 추가정보 화면의 배치. 화면 틀과 머리는 공용 클래스(.b-page-auth, .b-auth-head)를 쓴다. */
+
+/* 가입 단계: 계정 생성 완료 ── ② 추가 정보 입력 */
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: var(--b-fs-small);
+}
+
+.stepLine {
+  width: 80px;
+  height: 1px;
+  background: var(--b-line-2);
+}
+
+/* 질문 구역. 구역마다 위에 가는 선을 긋는다 */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 0;
+  border-top: 1px solid var(--b-line);
+}
+
+/* 맨 아래: 저장 버튼 → 건너뛰기 → 안내 */
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--b-line);
+  text-align: center;
+}

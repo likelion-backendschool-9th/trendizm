@@ -5,6 +5,7 @@
 import { useState, type FormEvent } from "react";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
+import styles from "@/app/mypage/privacy/page.module.css";
 
 type FieldName = "currentPassword" | "newPassword" | "newPasswordConfirm";
 type Errors = Partial<Record<FieldName | "form", string>>;
@@ -101,64 +102,46 @@ export default function PasswordChangeForm() {
 
   return (
     // 브라우저 기본 말풍선 대신 입력칸 아래에 오류를 띄우려고 noValidate를 쓴다
-    <form noValidate onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 14 }}>
-      {errors.form && (
-        <p role="alert" style={{ fontSize: 13, color: "#c62828" }}>
-          {errors.form}
+    <form noValidate onSubmit={handleSubmit} className={`card ${styles.form}`}>
+      <div className={styles.fields}>
+        {errors.form && (
+          <p role="alert" className="notice notice-danger">
+            {errors.form}
+          </p>
+        )}
+        {FIELDS.map((field) => {
+          const error = errors[field.name];
+          const errorId = `${field.name}-error`;
+          return (
+            <label key={field.name} className="field">
+              <span className="field-label">{field.label}</span>
+              <input
+                type="password"
+                name={field.name}
+                placeholder={field.placeholder}
+                autoComplete={field.autoComplete}
+                maxLength={64}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? errorId : undefined}
+                className="input"
+              />
+              {error && (
+                <span id={errorId} className="field-error">
+                  {error}
+                </span>
+              )}
+            </label>
+          );
+        })}
+      </div>
+      <div className={styles.formFoot}>
+        <p className="field-hint">
+          8자 이상 64자 이하로 입력하세요. 변경하면 모든 기기에서 로그아웃되고 다시 로그인해야 합니다.
         </p>
-      )}
-      {FIELDS.map((field) => {
-        const error = errors[field.name];
-        const errorId = `${field.name}-error`;
-        return (
-          <label key={field.name} style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 14 }}>
-            {field.label}
-            <input
-              type="password"
-              name={field.name}
-              placeholder={field.placeholder}
-              autoComplete={field.autoComplete}
-              maxLength={64}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? errorId : undefined}
-              style={{
-                height: 42,
-                padding: "0 14px",
-                border: `1px solid ${error ? "#c62828" : "#999"}`,
-                background: "#f2f2f2",
-                fontSize: 13,
-              }}
-            />
-            {error && (
-              <span id={errorId} style={{ fontSize: 12, fontWeight: 400, color: "#c62828" }}>
-                {error}
-              </span>
-            )}
-          </label>
-        );
-      })}
-      <p style={{ fontSize: 12, color: "#555" }}>
-        8자 이상 64자 이하로 입력하세요. 변경하면 모든 기기에서 로그아웃되고 다시 로그인해야 합니다.
-      </p>
-      <button
-        type="submit"
-        disabled={submitting}
-        style={{
-          width: 170,
-          height: 42,
-          padding: "0 12px",
-          border: "none",
-          background: "#1b1b1b",
-          color: "#fff",
-          fontSize: 13,
-          fontWeight: 700,
-          textAlign: "left",
-          cursor: submitting ? "default" : "pointer",
-          opacity: submitting ? 0.6 : 1,
-        }}
-      >
-        {submitting ? "변경 중..." : "비밀번호 변경"}
-      </button>
+        <button type="submit" disabled={submitting} className="btn btn-primary">
+          {submitting ? "변경 중..." : "비밀번호 변경"}
+        </button>
+      </div>
     </form>
   );
 }

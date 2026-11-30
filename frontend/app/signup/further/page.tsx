@@ -1,7 +1,8 @@
 import Link from "next/link";
 import ChoiceGroup from "@/app/signup/_components/ChoiceGroup";
+import styles from "@/app/signup/further/page.module.css";
 
-// 와이어프레임: 회원가입 직후 추가정보 입력 (signup/further)
+// 와이어프레임: 회원가입 직후 추가정보 입력 (signup/further). 가운데 폼 720px, 구역마다 위에 가는 선을 긋는다.
 // 모든 항목은 선택 입력이다.
 
 type Question = {
@@ -315,116 +316,59 @@ const SECTIONS: Section[] = [
 
 export default function SignupFurtherPage() {
   return (
-    <main
-      style={{
-        width: "100%",
-        maxWidth: 800,
-        margin: "0 auto",
-        padding: "44px 80px 60px",
-        background: "#fff",
-        color: "#222",
-      }}
-    >
-      <h1 style={{ marginTop: 18, fontSize: 30, fontWeight: 700 }}>
-        나에게 맞는 트렌드를 설정해요
-      </h1>
-      <p style={{ marginTop: 20, fontSize: 13, lineHeight: 1.5, color: "#555" }}>
-        관심사와 콘텐츠 이용 방식을 알려주시면 탐색 경험을 조정할 수 있어요.
-        <br />
-        모든 항목은 선택 입력이며, 나중에 변경할 수 있습니다.
-      </p>
-
-      <ol
-        aria-label="가입 단계"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          marginTop: 44,
-          listStyle: "none",
-          fontSize: 12,
-          color: "#555",
-        }}
-      >
-        <li>계정 생성 완료</li>
-        <li aria-hidden style={{ width: 100, borderTop: "1px solid #555" }} />
-        <li aria-current="step" style={{ color: "#222" }}>
-          ② 추가 정보 입력
-        </li>
-      </ol>
-      <p style={{ marginTop: 20, fontSize: 11, color: "#777" }}>
-        정확한 생년월일·회사명·연락처 대신 구간과 관심 분야를 선택합니다.
-      </p>
-
-      {/* TODO: 취향 저장 요청 연결 후 첫 화면으로 이동 */}
-      <form style={{ marginTop: 28 }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-          {SECTIONS.map((section, index) => (
-            <section
-              key={section.title}
-              style={{ padding: 24, border: "1px solid #ccc" }}
-            >
-              <h2 style={{ fontSize: 18, fontWeight: 700 }}>
-                {String(index + 1).padStart(2, "0")} · {section.title}
-              </h2>
-              <p style={{ marginTop: 18, fontSize: 12, color: "#777" }}>
-                {section.description}
-              </p>
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 20,
-                  marginTop: 20,
-                }}
-              >
-                {section.questions.map((question) => (
-                  <ChoiceGroup
-                    key={question.name}
-                    name={question.name}
-                    legend={question.title}
-                    options={question.options}
-                    multiple={question.multiple}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
+    <main className="b-page b-page-auth">
+      <div className="b-authw b-authw-wide">
+        <div className="b-auth-head">
+          <span className="b-eyebrow">PROFILE SETUP · OPTIONAL</span>
+          <h1>나에게 맞는 트렌드를 설정해요</h1>
+          <p className="b-sub">
+            관심사와 콘텐츠 이용 방식을 알려주시면 탐색 경험을 조정할 수 있어요. 모든 항목은 선택 입력이며, 나중에 변경할 수
+            있습니다.
+          </p>
+          <ol aria-label="가입 단계" className={styles.steps}>
+            <li className="b-mut">계정 생성 완료</li>
+            <li aria-hidden className={styles.stepLine} />
+            <li aria-current="step">
+              <b>② 추가 정보 입력</b>
+            </li>
+          </ol>
+          <p className="b-mut b-fs-meta">정확한 생년월일·회사명·연락처 대신 구간과 관심 분야를 선택합니다.</p>
         </div>
 
-        <button
-          type="submit"
-          style={{
-            width: "100%",
-            height: 52,
-            marginTop: 34,
-            border: "none",
-            background: "#222",
-            color: "#fff",
-            fontSize: 15,
-            fontWeight: 700,
-            cursor: "pointer",
-          }}
-        >
-          취향 저장하고 시작하기
-        </button>
-      </form>
+        {/* TODO: 취향 저장 요청 연결 후 첫 화면으로 이동 */}
+        <form>
+          {SECTIONS.map((section, index) => (
+            <section key={section.title} className={styles.section}>
+              <div>
+                <h2 className="b-h-sec">
+                  {String(index + 1).padStart(2, "0")} · {section.title}
+                </h2>
+                <p className="b-mut b-fs-small">{section.description}</p>
+              </div>
+              {section.questions.map((question) => (
+                <ChoiceGroup
+                  key={question.name}
+                  name={question.name}
+                  legend={question.title}
+                  options={question.options}
+                  multiple={question.multiple}
+                />
+              ))}
+            </section>
+          ))}
 
-      {/* 저장하지 않고 첫 화면으로 간다. */}
-      <Link
-        href="/"
-        style={{
-          display: "block",
-          marginTop: 16,
-          textAlign: "center",
-          fontSize: 15,
-        }}
-      >
-        지금은 건너뛰기
-      </Link>
-      <p style={{ marginTop: 16, fontSize: 12, color: "#777", textAlign: "center" }}>
-        선택한 정보는 나중에 다시 확인하고 변경할 수 있습니다.
-      </p>
+          <div className={styles.actions}>
+            <button type="submit" className="b-btn b-btn-pri b-btn-lg b-btn-block">
+              취향 저장하고 시작하기
+            </button>
+            {/* 저장하지 않고 첫 화면으로 간다. */}
+            <Link href="/" className="b-sub">
+              지금은 건너뛰기
+            </Link>
+            <p className="b-mut b-fs-meta">선택한 정보는 나중에 다시 확인하고 변경할 수 있습니다.</p>
+          </div>
+        </form>
+      </div>
     </main>
   );
 }
