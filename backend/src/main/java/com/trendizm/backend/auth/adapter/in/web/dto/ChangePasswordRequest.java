@@ -1,5 +1,6 @@
 package com.trendizm.backend.auth.adapter.in.web.dto;
 
+import com.trendizm.backend.global.validation.BcryptPassword;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
