@@ -9,6 +9,7 @@ import com.trendizm.backend.rating.application.dto.RatingReviewResponse;
 import com.trendizm.backend.rating.application.dto.RatingReviewSaveResult;
 import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
 import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import java.util.Optional;
 
 /**
  * 호불호 평점 유스케이스 (in 포트). 콘텐츠 등록·숨김·조회, 후기 작성·조회, 후기 공감을 다룬다.
@@ -37,6 +38,12 @@ public interface RatingService {
 
     /** 공개 콘텐츠의 후기 목록. 호/불호로 거르고 정렬한다. 후기마다 공감 수와 보는 사람이 공감했는지를 담는다 */
     PageResponse<RatingReviewResponse> getReviews(RatingReviewQuery query);
+
+    /**
+     * 이 회원이 이 콘텐츠에 쓴 후기(호/불호와 상관없이 하나). 후기 목록의 정렬·페이지에 없어도 "내 후기 수정" 폼을 채우는 데 쓴다.
+     * 쓴 후기가 없으면 빈 값, 숨겼거나 없는 콘텐츠면 RATING_CONTENT_NOT_FOUND
+     */
+    Optional<RatingReviewResponse> getMyReview(Long contentId, Long userId);
 
     /**
      * 후기 작성·수정. 콘텐츠당 한 회원의 후기는 하나라서, 이미 있으면 수정한다.

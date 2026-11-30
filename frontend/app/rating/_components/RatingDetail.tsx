@@ -12,6 +12,8 @@ type RatingDetailProps = {
   content: RatingContentDetail;
   sentiment: Sentiment;
   reviews: PageResponse<RatingReviewItem>;
+  /** 로그인한 사람이 이 콘텐츠에 쓴 후기 (없거나 로그인하지 않았으면 null) */
+  myReview: RatingReviewItem | null;
   /** 액세스 토큰 없이(로그인하지 않은 사람 기준으로) 그렸는지. 재발급 뒤 값이 바뀌면 후기 영역을 새로 그린다 */
   asGuest: boolean;
 };
@@ -22,7 +24,7 @@ const SENTIMENT_NAME: Record<Sentiment, string> = { like: "좋아요", dislike: 
 // 콘텐츠 정보, 좋아요·싫어요 탭, 고른 쪽의 집계와 후기 목록·작성 폼을 보여 준다.
 // 와이어프레임의 사용자군 분석(연령·MBTI 등 TOP5)은 회원 프로필 조회(findProfiles)가 생기면 붙인다.
 // 와이어프레임의 상세 댓글 작성은 ERD에서 빠져서 넣지 않는다.
-export default function RatingDetail({ content, sentiment, reviews, asGuest }: RatingDetailProps) {
+export default function RatingDetail({ content, sentiment, reviews, myReview, asGuest }: RatingDetailProps) {
   const extras = extraLabels(content.extra);
   const count = sentiment === "like" ? content.stats.likeCount : content.stats.dislikeCount;
   const average =
@@ -186,6 +188,7 @@ export default function RatingDetail({ content, sentiment, reviews, asGuest }: R
         contentId={content.id}
         sentiment={sentiment}
         initialPage={reviews}
+        initialMyReview={myReview}
         askProgress={PROGRESS_SUBCATEGORIES.has(content.subcategory.slug)}
       />
     </main>

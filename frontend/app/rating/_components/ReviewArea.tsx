@@ -20,6 +20,8 @@ type ReviewAreaProps = {
   sentiment: Sentiment;
   /** 서버에서 받은 첫 페이지(최신순) */
   initialPage: PageResponse<RatingReviewItem>;
+  /** 서버에서 받은 내 후기 (GET /api/ratings/{id}/reviews/me). 없거나 로그인하지 않았으면 null */
+  initialMyReview: RatingReviewItem | null;
   /** "몇 화까지 봤는지"를 물어볼지 (회차가 있는 소분류) */
   askProgress: boolean;
 };
@@ -37,9 +39,14 @@ const SENTIMENT_NAME: Record<Sentiment, string> = { like: "좋아요", dislike: 
 
 // 고른 쪽(좋아요·싫어요) 후기 목록과 후기 작성·수정 폼.
 // 정렬·더 보기·공감은 apiFetch로 직접 부르고, 저장하면 목록을 다시 받고 위쪽 집계는 router.refresh()로 새로 그린다.
-// 저장 API는 이미 쓴 후기가 있으면 수정한다. 내 후기가 불러온 목록에 있으면 그 내용으로 폼을 채운다.
-// TODO(rating): "내 후기 조회" API가 생기면(개인화) 목록에 없을 때도 폼을 채운다.
-export default function ReviewArea({ contentId, sentiment, initialPage, askProgress }: ReviewAreaProps) {
+// 저장 API는 이미 쓴 후기가 있으면 수정한다. 내 후기는 불러온 목록이나, 서버에서 따로 받은 내 후기(initialMyReview)로 폼을 채운다.
+export default function ReviewArea({
+  contentId,
+  sentiment,
+  initialPage,
+  initialMyReview,
+  askProgress,
+}: ReviewAreaProps) {
   const router = useRouter();
   const [sort, setSort] = useState<ReviewSort>("latest");
   const [reviews, setReviews] = useState(initialPage.content);
@@ -116,7 +123,8 @@ export default function ReviewArea({ contentId, sentiment, initialPage, askProgr
     router.refresh();
   }
 
-  const myReview = reviews.find((review) => review.mine);
+  // 목록에 있으면 목록 쪽(공감 수 등이 최신), 없으면 따로 받은 내 후기로 폼을 채운다
+  const myReview = reviews.find((review) => review.mine) ?? initialMyReview ?? undefined;
 
   return (
     <>
