@@ -229,7 +229,7 @@ function RankingSections({ rankings }: { rankings: Ranking[] }) {
         </h2>
         {/* TODO: 차트 안에 채팅 들어감 */}
         {rankings.map((ranking, index) => {
-          // 펼친 카드는 요약 전체를, 접힌 카드는 한 줄만 보여 준다.
+          // 펼친 카드는 관련 링크까지, 접힌 카드는 순위와 키워드만 보여 준다.
           const open = index === openIndex;
 
           return (
@@ -260,42 +260,6 @@ function RankingSections({ rankings }: { rankings: Ranking[] }) {
                   </span>
                   <span aria-hidden style={{ fontSize: 18, color: "#ccc" }}>
                     {open ? "▲" : "▼"}
-                  </span>
-                </span>
-                <span
-                  style={{
-                    display: "flex",
-                    flexDirection: open ? "column" : "row",
-                    alignItems: open ? "flex-start" : "center",
-                    gap: open ? 14 : 10,
-                    marginTop: 10,
-                  }}
-                >
-                  <span
-                    style={{
-                      flexShrink: 0,
-                      padding: "2px 10px",
-                      border: "1px solid #111",
-                      fontSize: open ? 16 : 14,
-                    }}
-                  >
-                    AI 요약
-                  </span>
-                  <span
-                    style={{
-                      ...(open
-                        ? { fontSize: 18, lineHeight: 1.5 }
-                        : {
-                            minWidth: 0,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                            fontSize: 13,
-                          }),
-                      color: ranking.summary ? undefined : "#888",
-                    }}
-                  >
-                    {ranking.summary ?? "AI 요약을 준비하고 있습니다."}
                   </span>
                 </span>
               </summary>

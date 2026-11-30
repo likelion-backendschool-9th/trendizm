@@ -72,7 +72,6 @@ class RankingServiceTest {
                 TrendRanking.create(foodId, Platform.youtube, 2, "탕후루", LATEST_STARTED_AT, LATEST_COLLECTED_AT));
         latestFirst = rankingRepository.save(
                 TrendRanking.create(foodId, Platform.youtube, 1, "두쫀쿠", LATEST_STARTED_AT, LATEST_COLLECTED_AT));
-        latestFirst.changeSummary("두바이 쫀득 쿠키 줄임말");
         rankingRepository.save(TrendRanking.create(foodId, Platform.x, 1, "다른 플랫폼", null, LATEST_COLLECTED_AT));
         rankingRepository.save(TrendRanking.create(sportsId, Platform.youtube, 1, "다른 카테고리", null, LATEST_COLLECTED_AT));
 
@@ -93,8 +92,6 @@ class RankingServiceTest {
         assertThat(snapshot.collectedAt()).isEqualTo(LATEST_COLLECTED_AT);
         assertThat(snapshot.rankings()).extracting(RankingResponse::id)
                 .containsExactly(latestFirst.getId(), latestSecond.getId());
-        assertThat(snapshot.rankings()).extracting(RankingResponse::summary)
-                .containsExactly("두바이 쫀득 쿠키 줄임말", null);
     }
 
     @Test
