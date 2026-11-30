@@ -140,7 +140,7 @@ class AuthLoginTest {
     }
 
     @Test
-    @DisplayName("비밀번호가 틀려도, 없는 이메일이어도, 탈퇴 회원이어도 같은 401 LOGIN_FAILED")
+    @DisplayName("비밀번호가 틀려도, 없는 이메일이어도, 탈퇴 회원에 틀린 비밀번호여도 같은 401 LOGIN_FAILED")
     void 로그인_실패() throws Exception {
         login("login@test.com", "wrong-password", false)
                 .andExpect(status().isUnauthorized())
@@ -148,9 +148,17 @@ class AuthLoginTest {
         login("none@test.com", PASSWORD, false)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("LOGIN_FAILED"));
-        login("withdrawn@test.com", PASSWORD, false)
+        login("withdrawn@test.com", "wrong-password", false)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("LOGIN_FAILED"));
+    }
+
+    @Test
+    @DisplayName("탈퇴 30일 안인 회원이 맞는 비밀번호로 로그인하면 403 MEMBER_WITHDRAWN_RESTORABLE(복구 안내)")
+    void 탈퇴_회원_복구_안내() throws Exception {
+        login("withdrawn@test.com", PASSWORD, false)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MEMBER_WITHDRAWN_RESTORABLE"));
     }
 
     @Test

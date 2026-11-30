@@ -16,6 +16,7 @@ import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -77,7 +78,19 @@ public class AuthServiceImpl implements AuthService {
             passwordEncoder.matches(password, dummyPasswordHash);
             throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
         }
-        if (!passwordEncoder.matches(password, credentials.encodedPassword()) || credentials.withdrawn()) {
+        if (!passwordEncoder.matches(password, credentials.encodedPassword())) {
+            throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
+        }
+        // 비밀번호가 맞을 때만 탈퇴 처리 중임을 알려 준다(복구 안내). 복구 기간이 지났으면 없는 계정처럼 실패한다
+        if (credentials.withdrawn()) {
+            if (isRestorable(credentials)) {
+                // 이용 제한 회원은 복구해도 로그인할 수 없으니 복구 안내 대신 이용 제한을 알려 준다
+                if (credentials.suspended()) {
+                    throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
+                }
+                throw new BusinessException(AuthErrorCode.MEMBER_WITHDRAWN_RESTORABLE,
+                        "탈퇴 처리 중인 계정입니다. " + daysLeft(credentials) + "일 안에 복구하면 다시 이용할 수 있어요.");
+            }
             throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
         }
         // 비밀번호가 맞을 때만 알려 준다. 틀린 비밀번호로는 이용 제한 여부를 알 수 없다
@@ -163,6 +176,67 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(AuthErrorCode.SAME_AS_CURRENT_PASSWORD);
         }
         memberService.changePassword(memberId, passwordEncoder.encode(newPassword), now());
+    }
+
+    @Override
+    @Transactional
+    public void withdraw(Long memberId, String password) {
+        MemberCredentials credentials;
+        try {
+            credentials = memberService.getCredentials(memberId);
+        } catch (BusinessException e) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        if (credentials.withdrawn()) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        if (credentials.suspended()) {
+            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
+        }
+        if ("ADMIN".equals(credentials.role())) {
+            throw new BusinessException(AuthErrorCode.ADMIN_CANNOT_WITHDRAW);
+        }
+        if (!passwordEncoder.matches(password, credentials.encodedPassword())) {
+            throw new BusinessException(AuthErrorCode.WRONG_CURRENT_PASSWORD);
+        }
+        memberService.withdraw(memberId, now());
+    }
+
+    @Override
+    @Transactional
+    public LoginResponse restore(String email, String password, boolean rememberMe) {
+        // 로그인과 같은 이유로 로그인 시각을 비밀번호 확인 전에 잡는다
+        Instant loginAt = now();
+        MemberCredentials credentials = memberService.findCredentials(email).orElse(null);
+        if (credentials == null) {
+            passwordEncoder.matches(password, dummyPasswordHash);
+            throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
+        }
+        if (!passwordEncoder.matches(password, credentials.encodedPassword())) {
+            throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
+        }
+        if (credentials.withdrawn() && !isRestorable(credentials)) {
+            throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
+        }
+        // 이용 제한은 복구하기 전에 확인한다. 복구 뒤에 확인하면 탈퇴만 풀리고(트랜잭션이 되돌리긴 하지만) 로그인은 막히는 이상한 흐름이 된다
+        if (credentials.suspended()) {
+            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
+        }
+        if (credentials.withdrawn()) {
+            memberService.restore(credentials.id());
+        }
+        return issueTokens(memberService.getMember(credentials.id()), rememberMe, loginAt);
+    }
+
+    /** 탈퇴 후 복구 기간(30일)이 아직 남았는지 */
+    private boolean isRestorable(MemberCredentials credentials) {
+        return credentials.restoreDeadline() != null && now().isBefore(credentials.restoreDeadline());
+    }
+
+    /** 복구 기간이 며칠 남았는지. 하루가 안 남았어도 1일로 보여 준다 */
+    private long daysLeft(MemberCredentials credentials) {
+        long seconds = Duration.between(now(), credentials.restoreDeadline()).getSeconds();
+        return Math.max(1, (seconds + 86_399) / 86_400);
     }
 
     /** 리프레시 토큰에 밀리초까지만 저장하므로 비교할 시각도 밀리초로 맞춘다 */

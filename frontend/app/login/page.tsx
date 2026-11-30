@@ -9,6 +9,7 @@ import { sameOriginUrl } from "@/lib/safeRedirect";
 // 와이어프레임: 로그인 (login)
 // 오류 상태: 필수값 또는 이메일 형식 오류는 해당 입력 필드 아래에 표시한다.
 // 로그인에 실패하면(이메일·비밀번호 불일치, 이용 제한 등) 폼 위에 표시한다.
+// 탈퇴 처리 중(30일 안)인 계정이면 폼 위에 복구 안내와 "계정 복구하기" 버튼을 보여 준다.
 
 type FieldName = "email" | "password";
 type Errors = Partial<Record<FieldName | "form", string>>;
@@ -55,22 +56,50 @@ function validate(email: string, password: string): Errors {
   return errors;
 }
 
+/** 비밀번호 변경·탈퇴 후 로그아웃되어 로그인 화면으로 왔을 때 보여 줄 안내(?changed=…) */
+const CHANGED_NOTICES: Record<string, string> = {
+  password: "비밀번호가 바뀌었어요. 새 비밀번호로 다시 로그인해 주세요.",
+  withdrawn: "탈퇴했어요. 30일 안에 다시 로그인하면 계정을 복구할 수 있어요.",
+};
+
 /**
- * 주소의 ?changed=password(비밀번호를 바꾸고 로그아웃되어 온 경우)를 읽는다.
- * useSearchParams는 운영 빌드에서 Suspense가 필요해서, 서버 렌더링에서는 false로 두고 브라우저에서만 주소창을 읽는다.
+ * 주소의 ?changed=password|withdrawn을 읽어 안내 문구를 돌려준다. 없으면 빈 문자열.
+ * useSearchParams는 운영 빌드에서 Suspense가 필요해서, 서버 렌더링에서는 빈 문자열로 두고 브라우저에서만 주소창을 읽는다.
  */
-function usePasswordChanged(): boolean {
+function useChangedNotice(): string {
   return useSyncExternalStore(
     () => () => {},
-    () => new URLSearchParams(window.location.search).get("changed") === "password",
-    () => false,
+    () => CHANGED_NOTICES[new URLSearchParams(window.location.search).get("changed") ?? ""] ?? "",
+    () => "",
   );
 }
 
+/** 탈퇴 처리 중인 계정으로 로그인했을 때 복구 요청에 다시 쓸 값. 화면 메모리에만 두고 저장하지 않는다 */
+type RestoreTarget = { email: string; password: string; rememberMe: boolean; message: string };
+
 export default function LoginPage() {
-  const passwordChanged = usePasswordChanged();
+  const changedNotice = useChangedNotice();
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
+  const [restoreTarget, setRestoreTarget] = useState<RestoreTarget | null>(null);
+
+  async function handleRestore() {
+    if (!restoreTarget || submitting) {
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { email, password, rememberMe } = restoreTarget;
+      await apiFetch<LoginMember>("/api/auth/restore", { method: "POST", body: { email, password, rememberMe } });
+      window.location.assign(nextPath());
+    } catch (error) {
+      setSubmitting(false);
+      setRestoreTarget(null);
+      setErrors({
+        form: error instanceof ApiError ? error.message : "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      });
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -84,6 +113,7 @@ export default function LoginPage() {
 
     const found = validate(email, password);
     setErrors(found);
+    setRestoreTarget(null);
     if (Object.keys(found).length > 0) {
       return;
     }
@@ -98,7 +128,9 @@ export default function LoginPage() {
       window.location.assign(nextPath());
     } catch (error) {
       setSubmitting(false);
-      if (error instanceof ApiError) {
+      if (error instanceof ApiError && error.code === "MEMBER_WITHDRAWN_RESTORABLE") {
+        setRestoreTarget({ email, password, rememberMe, message: error.message });
+      } else if (error instanceof ApiError) {
         const emailError = error.fieldMessage("email");
         const passwordError = error.fieldMessage("password");
         setErrors(
@@ -133,16 +165,51 @@ export default function LoginPage() {
       <form
         noValidate
         onSubmit={handleSubmit}
+        // 복구 안내가 뜬 뒤 입력을 고치면 안내를 닫는다. 남겨 두면 "계정 복구하기"가 고치기 전 값(비밀번호 포함)으로 요청한다
+        onChange={() => setRestoreTarget(null)}
         style={{
           marginTop: 36,
           padding: "30px 32px 32px",
           border: "1px solid #ccc",
         }}
       >
-        {passwordChanged && !errors.form && (
+        {changedNotice && !errors.form && !restoreTarget && (
           <p role="status" style={{ marginBottom: 22, fontSize: 13, color: "#1b5e20" }}>
-            비밀번호가 바뀌었어요. 새 비밀번호로 다시 로그인해 주세요.
+            {changedNotice}
           </p>
+        )}
+        {restoreTarget && (
+          <div role="alert" style={{ marginBottom: 22, padding: "14px 16px", border: "1px solid #999", fontSize: 13 }}>
+            <p>{restoreTarget.message}</p>
+            <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+              <button
+                type="button"
+                onClick={handleRestore}
+                disabled={submitting}
+                style={{
+                  height: 36,
+                  padding: "0 14px",
+                  border: "none",
+                  background: "#1b1b1b",
+                  color: "#fff",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: submitting ? "default" : "pointer",
+                  opacity: submitting ? 0.6 : 1,
+                }}
+              >
+                {submitting ? "복구 중..." : "계정 복구하기"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRestoreTarget(null)}
+                disabled={submitting}
+                style={{ height: 36, padding: "0 14px", border: "1px solid #999", background: "#fff", fontSize: 13 }}
+              >
+                취소
+              </button>
+            </div>
+          </div>
         )}
         {errors.form && (
           <p role="alert" style={{ marginBottom: 22, fontSize: 13, color: "#c62828" }}>

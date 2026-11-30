@@ -38,4 +38,17 @@ public interface AuthService {
      * 회원이 없거나 탈퇴했으면 UNAUTHORIZED(401), 이용 제한이면 MEMBER_SUSPENDED(403)
      */
     void changePassword(Long memberId, String currentPassword, String newPassword);
+
+    /**
+     * 회원 탈퇴(소프트 삭제). 30일 안에는 로그인 화면에서 복구할 수 있다. 탈퇴 전에 로그인한 모든 기기의 재발급이 막힌다.
+     * 비밀번호가 틀리면 WRONG_CURRENT_PASSWORD(400), 관리자면 ADMIN_CANNOT_WITHDRAW(403),
+     * 이용 제한이면 MEMBER_SUSPENDED(403), 회원이 없거나 이미 탈퇴했으면 UNAUTHORIZED(401)
+     */
+    void withdraw(Long memberId, String password);
+
+    /**
+     * 탈퇴 취소 후 로그인. 로그인처럼 이메일·비밀번호를 다시 확인한다.
+     * 탈퇴하지 않은 계정이면 그냥 로그인한다. 틀리거나 복구 기간(30일)이 지났으면 LOGIN_FAILED(401)
+     */
+    LoginResponse restore(String email, String password, boolean rememberMe);
 }

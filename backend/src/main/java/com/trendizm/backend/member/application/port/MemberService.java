@@ -60,4 +60,10 @@ public interface MemberService {
      * 현재 비밀번호 확인 같은 검사는 auth가 먼저 한다. 없으면 MEMBER_NOT_FOUND
      */
     void changePassword(Long memberId, String encodedPassword, Instant changedAt);
+
+    /** 탈퇴(소프트 삭제). 비밀번호·이용 제한·관리자 확인은 auth가 먼저 한다. 없으면 MEMBER_NOT_FOUND */
+    void withdraw(Long memberId, Instant withdrawnAt);
+
+    /** 탈퇴 취소. 복구 기간 확인은 auth가 먼저 한다. 없으면 MEMBER_NOT_FOUND */
+    void restore(Long memberId);
 }

@@ -2,6 +2,7 @@ package com.trendizm.backend.auth.adapter.out.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
@@ -155,5 +156,22 @@ class SecurityConfigTest {
                         .content("{\"currentPassword\":\"password123\",\"newPassword\":\"newpassword456\"}"))
                 .andReturn().getResponse().getStatus();
         assertThat(status).as("PATCH /api/auth/password는 로그인 없이 막혀야 하는데 %d 응답", status).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/withdraw는 로그인을 요구하고, POST /api/auth/restore는 누구나 부를 수 있다")
+    void 탈퇴는_로그인_복구는_공개() throws Exception {
+        int withdraw = mockMvc.perform(post(AUTH + "/withdraw")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"password123\"}"))
+                .andReturn().getResponse().getStatus();
+        assertThat(withdraw).as("POST /api/auth/withdraw는 로그인 없이 막혀야 하는데 %d 응답", withdraw).isEqualTo(401);
+
+        int restore = mockMvc.perform(post(AUTH + "/restore")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@test.com\",\"password\":\"password123\",\"rememberMe\":false}"))
+                .andReturn().getResponse().getStatus();
+        assertThat(restore).as("POST /api/auth/restore는 공개라 401·403이면 안 되는데 %d 응답", restore)
+                .isNotIn(401, 403);
     }
 }
