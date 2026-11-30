@@ -6,6 +6,8 @@ import com.trendizm.backend.lookup.adapter.in.web.dto.ChangeVisibilityRequest;
 import com.trendizm.backend.lookup.adapter.in.web.dto.ChangeWordStatusRequest;
 import com.trendizm.backend.lookup.adapter.in.web.dto.DeleteCommentRequest;
 import com.trendizm.backend.lookup.application.dto.MemeAccuseSummary;
+import com.trendizm.backend.lookup.application.dto.MemeEmbeddingBackfillResult;
+import com.trendizm.backend.lookup.application.port.MemeEmbeddingService;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -34,6 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MemeAdminController {
 
     private final MemeModerationService moderationService;
+    private final MemeEmbeddingService embeddingService;
 
     /** 댓글·대댓글 삭제. 화면에는 "삭제된 댓글"로 남는다. 예: DELETE /api/admin/lookup/comments/9 { "reason": "hate" } */
     @DeleteMapping("/comments/{commentId}")
@@ -89,5 +92,19 @@ public class MemeAdminController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void dismissAccuses(@PathVariable String type, @PathVariable Long targetId) {
         moderationService.dismissAccuses(type, targetId);
+    }
+
+    /**
+     * 기존 문서 AI 검색용 임베딩 채우기. id가 afterId보다 큰 공개·경고 문서를 최대 limit개 처리하고,
+     * 응답의 nextAfterId를 다음 요청의 afterId로 넘긴다(null이면 끝). 예: POST /api/admin/lookup/embeddings/backfill?afterId=0&amp;limit=50
+     * AI 기능이 꺼져 있으면 503 MEME_EMBEDDING_DISABLED. 부하 테스트 데이터처럼 문서가 많을 때는 Gemini 호출 수(비용)에 주의한다
+     */
+    @PostMapping("/embeddings/backfill")
+    public MemeEmbeddingBackfillResult backfillEmbeddings(
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "afterId는 0 이상이어야 합니다.") Long afterId,
+            @RequestParam(defaultValue = "50")
+            @Min(value = 1, message = "limit는 1 이상이어야 합니다.")
+            @Max(value = 100, message = "limit는 100 이하여야 합니다.") int limit) {
+        return embeddingService.backfill(afterId, limit);
     }
 }

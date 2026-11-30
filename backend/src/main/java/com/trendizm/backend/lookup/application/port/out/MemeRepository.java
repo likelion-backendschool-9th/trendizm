@@ -38,6 +38,9 @@ public interface MemeRepository {
     /** 단어의 모든 문서(상태 무관). 관리자 단어 경고 걸기·풀기용. word는 Meme.normalizeWord로 바꿔서 넘긴다 */
     List<Meme> findByWord(String word);
 
+    /** id가 afterId보다 큰 문서를 id 순으로(관리자 임베딩 채우기에서 나눠 처리할 때). pageable의 정렬은 쓰지 않는다 */
+    List<Meme> findByIdGreaterThanAndStatusInOrderByIdAsc(Long afterId, Collection<MemeStatus> statuses, Pageable pageable);
+
     /** 단어에 이 상태의 문서가 있는지. 새 문서·숨김 해제 때 단어 경고를 이어받을지 확인한다 */
     boolean existsByWordAndStatus(String word, MemeStatus status);
 

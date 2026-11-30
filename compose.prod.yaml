@@ -78,7 +78,9 @@ services:
       TRENDIZM_JWT_SECRET: ${JWT_SECRET:?.env에 JWT_SECRET을 설정하세요}
       # 밈 문서 썸네일 저장 폴더. read_only라 아래 볼륨으로 붙인 곳에만 쓸 수 있다
       TRENDIZM_THUMBNAIL_DIR: /data/thumbnails
-      # Gemini API 키. 서버 .env의 GEMINI_API_KEY. 지금은 쓰는 곳이 없고 RAG 챗봇(#65)에서 다시 쓴다
+      # AI(Gemini) 호출 스위치. 서버 .env의 TRENDIZM_AI_ENABLED가 true이고 키도 있을 때만 호출한다 (docs/deploy.md 'AI 켜기')
+      TRENDIZM_AI_ENABLED: ${TRENDIZM_AI_ENABLED:-false}
+      # Gemini API 키. 서버 .env의 GEMINI_API_KEY. 밈 임베딩(#65)에 쓴다
       TRENDIZM_GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       TZ: Asia/Seoul
     volumes:

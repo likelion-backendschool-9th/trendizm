@@ -46,7 +46,10 @@ public enum MemeErrorCode implements ErrorCode {
     MEME_ACCUSE_NOT_FOUND(HttpStatus.NOT_FOUND, "처리 대기 중인 신고가 없습니다."),
 
     /** 관리자 숨김·삭제: 사유가 없거나 sexual, hate, ad, false_info, etc가 아님 */
-    MEME_INVALID_MODERATION_REASON(HttpStatus.BAD_REQUEST, "처리 사유는 sexual, hate, ad, false_info, etc 중 하나여야 합니다.");
+    MEME_INVALID_MODERATION_REASON(HttpStatus.BAD_REQUEST, "처리 사유는 sexual, hate, ad, false_info, etc 중 하나여야 합니다."),
+
+    /** 관리자 임베딩 채우기: AI 기능이 꺼져 있음(TRENDIZM_AI_ENABLED가 false이거나 Gemini API 키가 없음) */
+    MEME_EMBEDDING_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "AI 기능이 꺼져 있어 임베딩을 채울 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;

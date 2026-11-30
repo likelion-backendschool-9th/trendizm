@@ -22,6 +22,8 @@ import com.trendizm.backend.lookup.application.dto.MemeAccuseSummary;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import java.util.List;
 import java.util.Map;
+import com.trendizm.backend.lookup.application.dto.MemeEmbeddingBackfillResult;
+import com.trendizm.backend.lookup.application.port.MemeEmbeddingService;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,6 +48,9 @@ class MemeAdminControllerTest {
 
     @MockitoBean
     private MemeModerationService moderationService;
+
+    @MockitoBean
+    private MemeEmbeddingService embeddingService;
 
     @Test
     @DisplayName("관리자는 댓글을 지울 수 있다 (204)")
@@ -243,5 +248,34 @@ class MemeAdminControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"hidden\":true}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MEME_INVALID_MODERATION_REASON"));
+    }
+
+    @Test
+    @DisplayName("관리자는 기존 문서 임베딩을 채울 수 있다. afterId·limit 기본값은 0, 50이고 다음 시작점을 돌려준다")
+    void 임베딩_채우기() throws Exception {
+        when(embeddingService.backfill(0L, 50)).thenReturn(new MemeEmbeddingBackfillResult(50, 120L));
+        when(embeddingService.backfill(120L, 100)).thenReturn(new MemeEmbeddingBackfillResult(3, null));
+
+        mockMvc.perform(post("/api/admin/lookup/embeddings/backfill").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.processed").value(50))
+                .andExpect(jsonPath("$.nextAfterId").value(120));
+        mockMvc.perform(post("/api/admin/lookup/embeddings/backfill").param("afterId", "120").param("limit", "100")
+                        .with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nextAfterId").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("임베딩 채우기의 limit가 1~100을, afterId가 0 이상을 벗어나면 400이고 서비스를 부르지 않는다. 관리자가 아니면 403")
+    void 임베딩_채우기_잘못된_요청() throws Exception {
+        for (String[] params : new String[][] {{"limit", "0"}, {"limit", "101"}, {"afterId", "-1"}}) {
+            mockMvc.perform(post("/api/admin/lookup/embeddings/backfill").param(params[0], params[1]).with(ADMIN))
+                    .andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(post("/api/admin/lookup/embeddings/backfill").with(user("member").roles("USER")))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(embeddingService);
     }
 }

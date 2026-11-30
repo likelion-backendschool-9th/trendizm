@@ -181,7 +181,8 @@ cp backend/src/main/resources/data.example.sql backend/src/main/resources/data.s
 | --- | --- |
 | `DB_PASSWORD` | 사용할 PostgreSQL 비밀번호 |
 | `JWT_SECRET` | 32자 이상의 임의 문자열 |
-| `GEMINI_API_KEY` (선택) | Google AI Studio에서 발급한 Gemini API 키. 지금은 쓰는 곳이 없고 RAG 챗봇(#65)에서 쓸 예정입니다 |
+| `TRENDIZM_AI_ENABLED` (선택) | AI(Gemini) 호출 스위치. 기본 `false`이고, `true`이면서 `GEMINI_API_KEY`도 있을 때만 실제로 호출합니다. 유료라 AI 기능을 직접 확인할 때만 잠깐 켭니다 |
+| `GEMINI_API_KEY` (선택) | Google AI Studio에서 발급한 Gemini API 키. 밈 임베딩(#65)에 씁니다. 스위치가 꺼져 있으면 키가 있어도 호출하지 않습니다 |
 
 로컬의 5432 포트를 이미 쓰고 있다면 `DB_PORT`도 `5433` 등으로 바꿉니다.
 
