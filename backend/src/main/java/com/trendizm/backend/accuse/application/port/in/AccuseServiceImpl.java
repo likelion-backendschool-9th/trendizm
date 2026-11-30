@@ -1,17 +1,32 @@
 package com.trendizm.backend.accuse.application.port.in;
 
+import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseResponse;
+import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
+import com.trendizm.backend.accuse.application.dto.AccuseThresholdReachedEvent;
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.accuse.application.port.out.AccuseRepository;
+import com.trendizm.backend.accuse.application.port.out.OpenAccuseCount;
+import com.trendizm.backend.accuse.application.port.out.OpenReasonCount;
 import com.trendizm.backend.accuse.domain.entity.Accuse;
 import com.trendizm.backend.accuse.domain.enums.AccuseReason;
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
 import lombok.RequiredArgsConstructor;
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +37,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccuseServiceImpl implements AccuseService {
 
     private final AccuseRepository accuseRepository;
+    private final ApplicationEventPublisher eventPublisher;
+
+    /** 처리 대기 신고가 이 수에 처음 닿으면 AccuseThresholdReachedEvent를 발행한다. 모든 대상이 같은 값을 쓴다 */
+    @Value("${trendizm.accuse.threshold:3}")
+    private long threshold;
 
     /**
      * 내용 검사(제어 문자, 보이는 글자 없음)는 요청 DTO에서도 하지만, 어느 도메인에서 불러도 같은 결과가 나오도록 여기서 다시 한다.
@@ -53,9 +73,23 @@ public class AccuseServiceImpl implements AccuseService {
             Accuse saved = accuseRepository.saveAndFlush(
                     Accuse.create(command.target(), command.targetId(), command.targetUserId(), command.userId(),
                             reason, description));
+            publishIfThresholdReached(saved);
             return AccuseResponse.from(saved);
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(AccuseErrorCode.ACCUSE_ALREADY_EXISTS);
+        }
+    }
+
+    /**
+     * 방금 저장한 신고까지 세어 기준 수와 정확히 같을 때만 발행한다(그 뒤 신고로는 다시 발행하지 않는다).
+     * 같은 대상에 신고가 거의 동시에 들어오면 서로의 신고가 아직 커밋 전이라 둘 다 기준 수를 볼 수 있다(두 번 발행, 허용).
+     * 둘 다 못 보는 경우는 없다. 늦게 센 쪽은 먼저 커밋된 신고까지 본다
+     */
+    private void publishIfThresholdReached(Accuse saved) {
+        long open = accuseRepository.countByTargetAndTargetIdAndClosedAtIsNull(saved.getTarget(), saved.getTargetId());
+        if (open == threshold) {
+            eventPublisher.publishEvent(new AccuseThresholdReachedEvent(
+                    saved.getTarget(), saved.getTargetId(), saved.getTargetUserId(), open));
         }
     }
 
@@ -67,5 +101,44 @@ public class AccuseServiceImpl implements AccuseService {
         LocalDateTime now = LocalDateTime.now();
         open.forEach(accuse -> accuse.close(now));
         return open.size();
+    }
+
+    /** 대상 묶음을 먼저 페이지로 가져오고, 그 대상들의 사유별 건수를 한 번에 센다(쿼리 2번) */
+    @Override
+    public PageResponse<AccuseTargetSummary> getOpenAccuseSummaries(String target, int page, int size) {
+        Page<OpenAccuseCount> counts = accuseRepository.findOpenAccuseCounts(target, PageRequest.of(page, size));
+        List<Long> targetIds = counts.getContent().stream().map(OpenAccuseCount::targetId).toList();
+        Map<Long, Map<AccuseReason, Long>> reasonsByTarget = new HashMap<>();
+        if (!targetIds.isEmpty()) {
+            for (OpenReasonCount row : accuseRepository.findOpenReasonCounts(target, targetIds)) {
+                reasonsByTarget.computeIfAbsent(row.targetId(), id -> new EnumMap<>(AccuseReason.class))
+                        .put(row.reason(), row.count());
+            }
+        }
+        return PageResponse.from(counts, count -> new AccuseTargetSummary(
+                count.targetId(),
+                count.count(),
+                toSlugMap(reasonsByTarget.getOrDefault(count.targetId(), Map.of())),
+                count.lastAccusedAt()));
+    }
+
+    @Override
+    public List<AccuseDetailResponse> getOpenAccuses(String target, Long targetId) {
+        return accuseRepository.findByTargetAndTargetIdAndClosedAtIsNull(target, targetId).stream()
+                .sorted(Comparator.comparing(Accuse::getId))
+                .map(AccuseDetailResponse::from)
+                .toList();
+    }
+
+    /** 사유 enum 순서를 지키며 slug로 바꾼다 */
+    private static Map<String, Long> toSlugMap(Map<AccuseReason, Long> counts) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (AccuseReason reason : AccuseReason.values()) {
+            Long count = counts.get(reason);
+            if (count != null) {
+                result.put(reason.slug(), count);
+            }
+        }
+        return result;
     }
 }

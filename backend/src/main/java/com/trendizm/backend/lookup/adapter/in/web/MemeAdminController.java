@@ -1,16 +1,25 @@
 package com.trendizm.backend.lookup.adapter.in.web;
 
+import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
+import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.adapter.in.web.dto.ChangeVisibilityRequest;
 import com.trendizm.backend.lookup.adapter.in.web.dto.ChangeWordStatusRequest;
+import com.trendizm.backend.lookup.application.dto.MemeAccuseSummary;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -52,5 +61,32 @@ public class MemeAdminController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changeMemeVisibility(@PathVariable Long memeId, @Valid @RequestBody ChangeVisibilityRequest request) {
         moderationService.changeMemeVisibility(memeId, request.hidden());
+    }
+
+    /**
+     * 신고 목록. 처리 대기 신고가 많은 순. 예: GET /api/admin/lookup/accuses?type=comments&amp;page=0&amp;size=20
+     * type은 memes, interpretations, comments(대댓글 포함) 중 하나
+     */
+    @GetMapping("/accuses")
+    public PageResponse<MemeAccuseSummary> getAccusedTargets(
+            @RequestParam String type,
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
+            @RequestParam(defaultValue = "20")
+            @Min(value = 1, message = "size는 1 이상이어야 합니다.")
+            @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
+        return moderationService.getAccusedTargets(type, page, size);
+    }
+
+    /** 대상 하나의 처리 대기 신고. 예: GET /api/admin/lookup/accuses/memes/3 */
+    @GetMapping("/accuses/{type}/{targetId}")
+    public List<AccuseDetailResponse> getOpenAccuses(@PathVariable String type, @PathVariable Long targetId) {
+        return moderationService.getOpenAccuses(type, targetId);
+    }
+
+    /** 신고 기각. 대상은 그대로 두고 대기 신고만 닫는다. 예: POST /api/admin/lookup/accuses/memes/3/dismiss */
+    @PostMapping("/accuses/{type}/{targetId}/dismiss")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void dismissAccuses(@PathVariable String type, @PathVariable Long targetId) {
+        moderationService.dismissAccuses(type, targetId);
     }
 }

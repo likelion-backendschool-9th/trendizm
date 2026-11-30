@@ -1,5 +1,10 @@
 package com.trendizm.backend.lookup.application.port;
 
+import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
+import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeAccuseSummary;
+import java.util.List;
+
 /**
  * 관리자의 밈 단어·문서·의견·댓글 처리. 처리하면 그 대상의 처리 대기 신고를 닫는다(AccuseService.closeOpenAccuses).
  * 관리자 대시보드(admin 패키지)에서도 부를 수 있게 enum 대신 boolean을 받는다.
@@ -30,4 +35,20 @@ public interface MemeModerationService {
      * 숨김을 풀 때 같은 단어에 경고 문서가 있으면 경고 상태로, 없으면 공개로 돌린다. 없는 문서면 MEME_NOT_FOUND
      */
     void changeMemeVisibility(Long memeId, boolean hidden);
+
+    /**
+     * 관리자 신고 목록. type(memes, interpretations, comments)의 처리 대기 신고가 있는 대상을 신고 수가 많은 순으로,
+     * 대상이 속한 문서 정보를 붙여 준다. 숨김·경고·삭제된 대상도 대기 신고가 있으면 나온다.
+     * type이 그 밖의 값이면 MEME_INVALID_ACCUSE_TYPE
+     */
+    PageResponse<MemeAccuseSummary> getAccusedTargets(String type, int page, int size);
+
+    /** 대상 하나의 처리 대기 신고(신고한 회원 id, 사유, 내용)를 오래된 순으로. 없으면 빈 목록. type이 잘못되면 MEME_INVALID_ACCUSE_TYPE */
+    List<AccuseDetailResponse> getOpenAccuses(String type, Long targetId);
+
+    /**
+     * 신고 기각. 대상의 상태는 그대로 두고 처리 대기 신고만 닫는다. 그 뒤 들어오는 신고는 다시 0부터 센다.
+     * type이 잘못되면 MEME_INVALID_ACCUSE_TYPE, 대기 신고가 없으면 MEME_ACCUSE_NOT_FOUND
+     */
+    void dismissAccuses(String type, Long targetId);
 }

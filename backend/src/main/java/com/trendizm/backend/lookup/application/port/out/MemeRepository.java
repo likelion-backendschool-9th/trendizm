@@ -40,4 +40,7 @@ public interface MemeRepository {
 
     /** 단어에 이 상태의 문서가 있는지. 새 문서·숨김 해제 때 단어 경고를 이어받을지 확인한다 */
     boolean existsByWordAndStatus(String word, MemeStatus status);
+
+    /** 여러 개를 한 번에(상태 무관). 관리자 신고 목록에서 대상 정보를 붙일 때 쓴다 */
+    List<Meme> findByIdIn(Collection<Long> ids);
 }
