@@ -1,4 +1,4 @@
-package com.trendizm.backend.auth.adapter.in.web.dto;
+package com.trendizm.backend.global.validation;
 
 import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;

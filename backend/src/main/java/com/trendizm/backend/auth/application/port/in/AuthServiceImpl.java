@@ -84,6 +84,10 @@ public class AuthServiceImpl implements AuthService {
         // 비밀번호가 맞을 때만 탈퇴 처리 중임을 알려 준다(복구 안내). 복구 기간이 지났으면 없는 계정처럼 실패한다
         if (credentials.withdrawn()) {
             if (isRestorable(credentials)) {
+                // 이용 제한 회원은 복구해도 로그인할 수 없으니 복구 안내 대신 이용 제한을 알려 준다
+                if (credentials.suspended()) {
+                    throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
+                }
                 throw new BusinessException(AuthErrorCode.MEMBER_WITHDRAWN_RESTORABLE,
                         "탈퇴 처리 중인 계정입니다. " + daysLeft(credentials) + "일 안에 복구하면 다시 이용할 수 있어요.");
             }
@@ -211,14 +215,15 @@ public class AuthServiceImpl implements AuthService {
         if (!passwordEncoder.matches(password, credentials.encodedPassword())) {
             throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
         }
-        if (credentials.withdrawn()) {
-            if (!isRestorable(credentials)) {
-                throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
-            }
-            memberService.restore(credentials.id());
+        if (credentials.withdrawn() && !isRestorable(credentials)) {
+            throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
         }
+        // 이용 제한은 복구하기 전에 확인한다. 복구 뒤에 확인하면 탈퇴만 풀리고(트랜잭션이 되돌리긴 하지만) 로그인은 막히는 이상한 흐름이 된다
         if (credentials.suspended()) {
             throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
+        }
+        if (credentials.withdrawn()) {
+            memberService.restore(credentials.id());
         }
         return issueTokens(memberService.getMember(credentials.id()), rememberMe, loginAt);
     }
