@@ -34,7 +34,10 @@ public enum MemeErrorCode implements ErrorCode {
     MEME_SOURCE_URL_TOO_LONG(HttpStatus.BAD_REQUEST, "출처 주소가 너무 깁니다."),
 
     /** 같은 단어·출처로 거의 동시에 문서가 만들어져 (word, source_url) UNIQUE에 막힘. 다시 시도하면 만들어진 문서에 의견이 붙는다 */
-    MEME_ALREADY_EXISTS(HttpStatus.CONFLICT, "같은 단어의 문서가 방금 만들어졌습니다. 다시 시도해 주세요.");
+    MEME_ALREADY_EXISTS(HttpStatus.CONFLICT, "같은 단어의 문서가 방금 만들어졌습니다. 다시 시도해 주세요."),
+
+    /** 관리자 단어 경고: status가 public·warned가 아님 */
+    MEME_INVALID_WORD_STATUS(HttpStatus.BAD_REQUEST, "단어 상태는 public, warned 중 하나여야 합니다.");
 
     private final HttpStatus status;
     private final String message;

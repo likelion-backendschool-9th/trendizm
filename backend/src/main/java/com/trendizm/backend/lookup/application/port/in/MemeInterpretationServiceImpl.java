@@ -20,6 +20,7 @@ import com.trendizm.backend.lookup.application.port.out.MyVote;
 import com.trendizm.backend.lookup.application.port.out.VoteCounts;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
 import com.trendizm.backend.member.application.dto.MemberInfo;
@@ -103,8 +104,15 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
         return MemeInterpretationResponse.from(interpretation).withAuthor(nicknames(Set.of(userId)).get(userId));
     }
 
+    /**
+     * 같은 단어에 경고 문서가 있으면 새 문서도 경고 상태로 만든다(경고는 단어 단위).
+     * 관리자가 경고를 거는 순간과 겹치면 새 문서가 공개로 남을 수 있는데, 드물고 경고를 다시 걸면 해결되어 허용한다
+     */
     private Meme createMeme(CreateMemeInterpretationCommand command) {
         Meme meme = Meme.create(command.word(), command.userId(), command.sourceUrl(), command.title());
+        if (memeRepository.existsByWordAndStatus(meme.getWord(), MemeStatus.WARNED)) {
+            meme.warn();
+        }
         try {
             // 위 조회와 저장 사이에 다른 요청이 같은 단어·출처로 문서를 만들면 DB (word, source_url) UNIQUE에서 막힌다
             Meme saved = memeRepository.saveAndFlush(meme);

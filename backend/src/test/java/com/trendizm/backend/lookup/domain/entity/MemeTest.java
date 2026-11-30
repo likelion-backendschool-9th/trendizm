@@ -50,15 +50,46 @@ class MemeTest {
     }
 
     @Test
-    @DisplayName("숨김과 해제")
+    @DisplayName("숨김을 풀면 단어에 경고가 걸려 있을 때는 경고 상태로, 아니면 공개로 돌아간다")
     void 숨김_해제() {
         Meme meme = Meme.create("중꺾마", 1L, SOURCE, null);
 
         meme.hide();
         assertThat(meme.isHidden()).isTrue();
 
-        meme.show();
-        assertThat(meme.isHidden()).isFalse();
+        meme.show(false);
+        assertThat(meme.getStatus()).isEqualTo(MemeStatus.PUBLIC);
+
+        meme.hide();
+        meme.show(true);
+        assertThat(meme.getStatus()).isEqualTo(MemeStatus.WARNED);
+        assertThat(meme.isWarned()).isTrue();
+    }
+
+    @Test
+    @DisplayName("숨김이 아닌 문서는 show를 불러도 상태가 바뀌지 않는다")
+    void 숨김_아닌_문서_해제() {
+        Meme meme = Meme.create("중꺾마", 1L, SOURCE, null);
+
+        meme.show(true);
+        assertThat(meme.getStatus()).isEqualTo(MemeStatus.PUBLIC);
+    }
+
+    @Test
+    @DisplayName("경고는 공개 문서만 경고 상태로 바꾸고, 해제는 경고 문서만 공개로 돌린다. 숨긴 문서는 둘 다 그대로다")
+    void 경고_걸기_풀기() {
+        Meme meme = Meme.create("중꺾마", 1L, SOURCE, null);
+        meme.warn();
+        assertThat(meme.getStatus()).isEqualTo(MemeStatus.WARNED);
+        meme.unwarn();
+        assertThat(meme.getStatus()).isEqualTo(MemeStatus.PUBLIC);
+
+        Meme hidden = Meme.create("중꺾마", 1L, SOURCE, null);
+        hidden.hide();
+        hidden.warn();
+        assertThat(hidden.getStatus()).isEqualTo(MemeStatus.HIDDEN);
+        hidden.unwarn();
+        assertThat(hidden.getStatus()).isEqualTo(MemeStatus.HIDDEN);
     }
 
     @Test
