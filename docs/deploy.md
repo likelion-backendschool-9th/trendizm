@@ -79,6 +79,7 @@ sudo -u trendizm docker volume rm trendizm_postgres-data
 
 DB 이미지를 `postgres:17.11-alpine`에서 `pgvector/pgvector:0.8.7-pg17-bookworm`(PostgreSQL 17.12)으로 바꿨다. 같은 17 버전이라 데이터 폴더는 그대로 쓴다.
 다만 alpine(musl)과 Debian(glibc)은 문자열 정렬 규칙이 달라서, 텍스트 칼럼 인덱스(UNIQUE 포함)를 다시 만들어야 한다. 한 번만 하면 된다.
+alpine은 정렬 규칙 버전을 남기지 않아서 이미지를 바꿔도 PostgreSQL이 경고하지 않는다. 그대로 두면 인덱스 순서가 어긋나 같은 단어·출처가 중복 저장되거나 단어 조회가 문서를 못 찾을 수 있으니 반드시 한다.
 
 운영 (배포 전 백업 → 배포 → 인덱스 재생성):
 
@@ -92,8 +93,11 @@ sudo -u trendizm ls -l /home/trendizm/backup-before-pgvector.sql
 DB 사용자·이름은 컨테이너 안의 환경 변수(`POSTGRES_USER`, `POSTGRES_DB`)를 쓴다. 배포가 끝나면 DB 도구(DBeaver 등)로 접속해 아래를 실행한다.
 
 ```sql
--- 2. 인덱스 재생성 (DB 이름은 .env의 DB_NAME)
+-- 2. 인덱스 재생성 (DB 이름은 .env의 DB_NAME). 배포 직후 바로 한다
 REINDEX DATABASE trendizm;
+-- 확인: 오류 없이 끝나면 인덱스 순서가 정상이다 (REINDEX 전에는 "item order invariant violated"가 난다)
+CREATE EXTENSION IF NOT EXISTS amcheck;
+SELECT bt_index_check('uk_memes_word_source_url', true);
 -- 3. 벡터 확장 켜기 (#65 PR 1부터는 백엔드가 시작할 때 자동으로 한다)
 CREATE EXTENSION IF NOT EXISTS vector;
 -- 확인: 0.8.7이 나오면 된다
