@@ -172,6 +172,19 @@ class AuthWithdrawTest {
     }
 
     @Test
+    @DisplayName("이용 제한 회원이 탈퇴했으면 로그인은 복구 안내 대신 403 MEMBER_SUSPENDED이고, 복구를 불러도 탈퇴가 풀리지 않는다")
+    void 이용_제한_회원_복구() throws Exception {
+        withdraw(memberId, PASSWORD).andExpect(status().isNoContent());
+        member().suspend();
+
+        login("/api/auth/login", PASSWORD).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MEMBER_SUSPENDED"));
+        login("/api/auth/restore", PASSWORD).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MEMBER_SUSPENDED"));
+        assertThat(member().isWithdrawn()).isTrue();
+    }
+
+    @Test
     @DisplayName("탈퇴하지 않은 계정으로 복구를 부르면 그냥 로그인된다")
     void 탈퇴_안_한_계정_복구() throws Exception {
         login("/api/auth/restore", PASSWORD).andExpect(status().isOk());

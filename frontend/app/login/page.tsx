@@ -165,6 +165,8 @@ export default function LoginPage() {
       <form
         noValidate
         onSubmit={handleSubmit}
+        // 복구 안내가 뜬 뒤 입력을 고치면 안내를 닫는다. 남겨 두면 "계정 복구하기"가 고치기 전 값(비밀번호 포함)으로 요청한다
+        onChange={() => setRestoreTarget(null)}
         style={{
           marginTop: 36,
           padding: "30px 32px 32px",
