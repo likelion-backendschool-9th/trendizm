@@ -1,5 +1,6 @@
 package com.trendizm.backend.auth.adapter.in.web.dto;
 
+import com.trendizm.backend.global.validation.BcryptPassword;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -8,7 +9,7 @@ import jakarta.validation.constraints.Size;
 
 /**
  * 회원가입 요청. 비밀번호 확인 칸은 프론트에서만 비교한다.
- * 비밀번호 최대 64자: BCrypt는 72바이트 뒤를 무시하므로 그보다 짧게 제한한다.
+ * 비밀번호는 64자 이하이면서 UTF-8 72바이트 이하(@BcryptPassword). BCrypt는 72바이트를 넘으면 암호화하지 못한다.
  */
 public record SignupRequest(
         @NotBlank(message = "이메일을 입력해 주세요.")
@@ -18,6 +19,7 @@ public record SignupRequest(
 
         @NotBlank(message = "비밀번호를 입력해 주세요.")
         @Size(min = 8, max = 64, message = "비밀번호는 8자 이상 64자 이하여야 합니다.")
+        @BcryptPassword
         String password,
 
         @NotBlank(message = "닉네임을 입력해 주세요.")

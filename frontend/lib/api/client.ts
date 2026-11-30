@@ -37,12 +37,15 @@ function reissueOnce(): Promise<number> {
   return reissuing;
 }
 
-/** 로그인 회원 정보. /api/auth 아래지만 액세스 토큰이 필요해서 401이면 재발급을 시도한다 */
-const ME_PATH = "/api/auth/me";
+/**
+ * /api/auth 아래지만 액세스 토큰이 필요한 경로. 401이면 다른 API처럼 재발급을 시도한다.
+ * 내 정보(/me), 비밀번호 변경(/password)
+ */
+const TOKEN_REQUIRED_AUTH_PATHS = ["/api/auth/me", "/api/auth/password"];
 
 /** 로그인·가입·재발급·로그아웃 요청은 401을 받아도 재발급을 시도하지 않는다 */
 function isAuthRequest(path: string): boolean {
-  return path.startsWith("/api/auth/") && path !== ME_PATH;
+  return path.startsWith("/api/auth/") && !TOKEN_REQUIRED_AUTH_PATHS.includes(path);
 }
 
 function goToLogin() {

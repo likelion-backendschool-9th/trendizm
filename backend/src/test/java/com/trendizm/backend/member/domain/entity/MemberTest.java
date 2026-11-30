@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.trendizm.backend.member.domain.enums.MemberStatus;
 import com.trendizm.backend.member.domain.enums.Role;
 import java.time.LocalDateTime;
+import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -34,13 +35,15 @@ class MemberTest {
     }
 
     @Test
-    @DisplayName("비밀번호를 바꾸면 새 값으로 바뀐다")
+    @DisplayName("비밀번호를 바꾸면 새 값으로 바뀌고 바꾼 시각이 기록된다")
     void 비밀번호_변경() {
         Member member = Member.create("a@test.com", "old", "닉네임", false);
+        Instant changedAt = Instant.parse("2026-11-26T09:00:00Z");
 
-        member.changePassword("new");
+        member.changePassword("new", changedAt);
 
         assertThat(member.getPassword()).isEqualTo("new");
+        assertThat(member.getCredentialsChangedAt()).isEqualTo(changedAt);
     }
 
     @Test

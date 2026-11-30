@@ -11,6 +11,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import lombok.AccessLevel;
@@ -61,6 +62,12 @@ public class Member extends BaseTimeEntity {
 
     private LocalDateTime deletedAt;
 
+    /**
+     * 비밀번호를 바꾼 시각. 이 시각보다 먼저 로그인한 기기의 리프레시 토큰은 재발급을 막는다(모든 기기 로그아웃).
+     * 시간대 영향을 받지 않게 Instant(UTC 기준 시점)로 저장한다. 비밀번호를 바꾼 적이 없으면 null
+     */
+    private Instant credentialsChangedAt;
+
     private Member(String email, String password, String nickname, boolean marketingAgreed) {
         this.email = email;
         this.password = password;
@@ -87,9 +94,13 @@ public class Member extends BaseTimeEntity {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 
-    /** encodedPassword는 PasswordEncoder로 암호화한 값이어야 한다 */
-    public void changePassword(String encodedPassword) {
+    /**
+     * 비밀번호 변경. encodedPassword는 PasswordEncoder로 암호화한 값이어야 한다.
+     * changedAt 이전에 로그인한 기기는 재발급이 막혀 다시 로그인해야 한다
+     */
+    public void changePassword(String encodedPassword, Instant changedAt) {
         this.password = encodedPassword;
+        this.credentialsChangedAt = changedAt;
     }
 
     /** 탈퇴. 이미 탈퇴했으면 처음 탈퇴 시각을 그대로 둔다 */

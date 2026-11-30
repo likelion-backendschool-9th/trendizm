@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type LoginMember } from "@/lib/api/types";
 import { sameOriginUrl } from "@/lib/safeRedirect";
@@ -55,7 +55,20 @@ function validate(email: string, password: string): Errors {
   return errors;
 }
 
+/**
+ * 주소의 ?changed=password(비밀번호를 바꾸고 로그아웃되어 온 경우)를 읽는다.
+ * useSearchParams는 운영 빌드에서 Suspense가 필요해서, 서버 렌더링에서는 false로 두고 브라우저에서만 주소창을 읽는다.
+ */
+function usePasswordChanged(): boolean {
+  return useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(window.location.search).get("changed") === "password",
+    () => false,
+  );
+}
+
 export default function LoginPage() {
+  const passwordChanged = usePasswordChanged();
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -126,6 +139,11 @@ export default function LoginPage() {
           border: "1px solid #ccc",
         }}
       >
+        {passwordChanged && !errors.form && (
+          <p role="status" style={{ marginBottom: 22, fontSize: 13, color: "#1b5e20" }}>
+            비밀번호가 바뀌었어요. 새 비밀번호로 다시 로그인해 주세요.
+          </p>
+        )}
         {errors.form && (
           <p role="alert" style={{ marginBottom: 22, fontSize: 13, color: "#c62828" }}>
             {errors.form}

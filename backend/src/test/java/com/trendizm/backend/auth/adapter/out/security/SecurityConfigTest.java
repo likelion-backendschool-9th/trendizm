@@ -1,6 +1,7 @@
 package com.trendizm.backend.auth.adapter.out.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
@@ -144,5 +145,15 @@ class SecurityConfigTest {
     void 내_정보는_로그인을_요구한다() throws Exception {
         int status = mockMvc.perform(get(AUTH + "/me")).andReturn().getResponse().getStatus();
         assertThat(status).as("GET /api/auth/me는 로그인 없이 막혀야 하는데 %d 응답", status).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("/api/auth는 공개지만 PATCH /api/auth/password만은 로그인을 요구한다")
+    void 비밀번호_변경은_로그인을_요구한다() throws Exception {
+        int status = mockMvc.perform(patch(AUTH + "/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"password123\",\"newPassword\":\"newpassword456\"}"))
+                .andReturn().getResponse().getStatus();
+        assertThat(status).as("PATCH /api/auth/password는 로그인 없이 막혀야 하는데 %d 응답", status).isEqualTo(401);
     }
 }

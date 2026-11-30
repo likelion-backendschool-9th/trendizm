@@ -3,6 +3,7 @@ package com.trendizm.backend.member.application.port;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -47,4 +48,16 @@ public interface MemberService {
      * 탈퇴 회원도 반환하므로(withdrawn = true) 호출하는 쪽에서 거른다.
      */
     Optional<MemberCredentials> findCredentials(String email);
+
+    /**
+     * 비밀번호 변경 전 현재 비밀번호 확인용. auth에서만 호출한다.
+     * 탈퇴 회원도 반환한다(withdrawn = true). 없으면 MEMBER_NOT_FOUND
+     */
+    MemberCredentials getCredentials(Long memberId);
+
+    /**
+     * 비밀번호를 바꾸고 바꾼 시각을 기록한다. encodedPassword는 암호화한 값이어야 한다.
+     * 현재 비밀번호 확인 같은 검사는 auth가 먼저 한다. 없으면 MEMBER_NOT_FOUND
+     */
+    void changePassword(Long memberId, String encodedPassword, Instant changedAt);
 }

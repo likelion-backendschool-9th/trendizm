@@ -1,4 +1,6 @@
 // 와이어프레임: 개인정보 설정 (mypage/privacy)
+// 비밀번호 변경은 연결됨(PasswordChangeForm). 기본 정보·수신 설정·탈퇴는 아직 와이어프레임
+import PasswordChangeForm from "@/app/mypage/_components/PasswordChangeForm";
 
 const PROFILE = {
   nickname: "홍길동",
@@ -17,16 +19,6 @@ const NOTIFICATIONS = [
     title: "마케팅 정보",
     description: "이벤트 및 혜택 정보를 받습니다.",
     enabled: false,
-  },
-];
-
-const PASSWORD_FIELDS = [
-  { name: "currentPassword", label: "현재 비밀번호", placeholder: "현재 비밀번호 입력" },
-  { name: "newPassword", label: "새 비밀번호", placeholder: "새 비밀번호 입력" },
-  {
-    name: "newPasswordConfirm",
-    label: "새 비밀번호 확인",
-    placeholder: "새 비밀번호 다시 입력",
   },
 ];
 
@@ -96,49 +88,7 @@ export default function PrivacyPage() {
 
       <section style={{ padding: "22px 22px 28px", border: "1px solid #999" }}>
         <h2 style={{ fontSize: 20, fontWeight: 700 }}>비밀번호 변경</h2>
-        {/* TODO: 비밀번호 변경 요청 연결 */}
-        <form style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 14 }}>
-          {PASSWORD_FIELDS.map((field) => (
-            <label
-              key={field.name}
-              style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 14 }}
-            >
-              {field.label}
-              <input
-                type="password"
-                name={field.name}
-                placeholder={field.placeholder}
-                style={{
-                  height: 42,
-                  padding: "0 14px",
-                  border: "1px solid #999",
-                  background: "#f2f2f2",
-                  fontSize: 13,
-                }}
-              />
-            </label>
-          ))}
-          <p style={{ fontSize: 12, color: "#555" }}>
-            영문·숫자·특수문자를 조합해 8자 이상 입력하세요.
-          </p>
-          <button
-            type="submit"
-            style={{
-              width: 170,
-              height: 42,
-              padding: "0 12px",
-              border: "none",
-              background: "#1b1b1b",
-              color: "#fff",
-              fontSize: 13,
-              fontWeight: 700,
-              textAlign: "left",
-              cursor: "pointer",
-            }}
-          >
-            비밀번호 변경
-          </button>
-        </form>
+        <PasswordChangeForm />
       </section>
 
       <section style={{ padding: "22px 22px 20px", border: "1px solid #999" }}>
