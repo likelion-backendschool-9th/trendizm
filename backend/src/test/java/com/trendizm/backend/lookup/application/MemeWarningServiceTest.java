@@ -176,24 +176,24 @@ class MemeWarningServiceTest {
     void 문서_숨김() {
         accuseService.accuseMeme(new CreateMemeAccuseCommand(youtube.getId(), REPORTER, "sexual", null));
 
-        moderationService.changeMemeVisibility(youtube.getId(), true);
+        moderationService.changeMemeVisibility(youtube.getId(), true, "hate");
         assertThat(status(youtube)).isEqualTo(MemeStatus.HIDDEN);
         assertThat(status(instagram)).isEqualTo(MemeStatus.PUBLIC);
         assertThat(openAccuses(youtube)).isZero();
         assertError(() -> memeService.getMeme(youtube.getId()), MemeErrorCode.MEME_NOT_FOUND);
 
-        moderationService.changeMemeVisibility(youtube.getId(), false);
+        moderationService.changeMemeVisibility(youtube.getId(), false, null);
         assertThat(status(youtube)).isEqualTo(MemeStatus.PUBLIC);
 
         moderationService.changeWordStatus("tmi", "warned");
-        moderationService.changeMemeVisibility(hiddenSource.getId(), false);
+        moderationService.changeMemeVisibility(hiddenSource.getId(), false, null);
         assertThat(status(hiddenSource)).isEqualTo(MemeStatus.WARNED);
     }
 
     @Test
     @DisplayName("없는 문서면 MEME_NOT_FOUND")
     void 문서_숨김_없음() {
-        assertError(() -> moderationService.changeMemeVisibility(Long.MAX_VALUE, true), MemeErrorCode.MEME_NOT_FOUND);
+        assertError(() -> moderationService.changeMemeVisibility(Long.MAX_VALUE, true, "hate"), MemeErrorCode.MEME_NOT_FOUND);
     }
 
     private static void assertError(ThrowingCallable call, ErrorCode errorCode) {

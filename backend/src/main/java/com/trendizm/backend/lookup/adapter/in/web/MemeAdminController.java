@@ -4,6 +4,7 @@ import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.adapter.in.web.dto.ChangeVisibilityRequest;
 import com.trendizm.backend.lookup.adapter.in.web.dto.ChangeWordStatusRequest;
+import com.trendizm.backend.lookup.adapter.in.web.dto.DeleteCommentRequest;
 import com.trendizm.backend.lookup.application.dto.MemeAccuseSummary;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import jakarta.validation.Valid;
@@ -34,19 +35,19 @@ public class MemeAdminController {
 
     private final MemeModerationService moderationService;
 
-    /** 댓글·대댓글 삭제. 화면에는 "삭제된 댓글"로 남는다 */
+    /** 댓글·대댓글 삭제. 화면에는 "삭제된 댓글"로 남는다. 예: DELETE /api/admin/lookup/comments/9 { "reason": "hate" } */
     @DeleteMapping("/comments/{commentId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteComment(@PathVariable Long commentId) {
-        moderationService.deleteComment(commentId);
+    public void deleteComment(@PathVariable Long commentId, @Valid @RequestBody DeleteCommentRequest request) {
+        moderationService.deleteComment(commentId, request.reason());
     }
 
-    /** 의견 숨기기·숨김 해제. 예: PUT /api/admin/lookup/interpretations/3/visibility { "hidden": true } */
+    /** 의견 숨기기·숨김 해제. 예: PUT /api/admin/lookup/interpretations/3/visibility { "hidden": true, "reason": "hate" } */
     @PutMapping("/interpretations/{interpretationId}/visibility")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changeInterpretationVisibility(@PathVariable Long interpretationId,
                                                @Valid @RequestBody ChangeVisibilityRequest request) {
-        moderationService.changeInterpretationVisibility(interpretationId, request.hidden());
+        moderationService.changeInterpretationVisibility(interpretationId, request.hidden(), request.reason());
     }
 
     /** 단어 경고 걸기·풀기. 예: PUT /api/admin/lookup/words/status { "word": "알잘딱깔센", "status": "warned" } */
@@ -56,11 +57,11 @@ public class MemeAdminController {
         moderationService.changeWordStatus(request.word(), request.status());
     }
 
-    /** 문서 하나 숨기기·숨김 해제. 예: PUT /api/admin/lookup/memes/3/visibility { "hidden": true } */
+    /** 문서 하나 숨기기·숨김 해제. 예: PUT /api/admin/lookup/memes/3/visibility { "hidden": true, "reason": "ad" } */
     @PutMapping("/memes/{memeId}/visibility")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changeMemeVisibility(@PathVariable Long memeId, @Valid @RequestBody ChangeVisibilityRequest request) {
-        moderationService.changeMemeVisibility(memeId, request.hidden());
+        moderationService.changeMemeVisibility(memeId, request.hidden(), request.reason());
     }
 
     /**

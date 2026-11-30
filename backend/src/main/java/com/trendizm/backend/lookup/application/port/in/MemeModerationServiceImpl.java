@@ -6,6 +6,7 @@ import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.MemeAccuseSummary;
+import com.trendizm.backend.lookup.application.dto.MemeContentModeratedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
@@ -18,6 +19,7 @@ import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeAccuseType;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
+import com.trendizm.backend.lookup.domain.enums.ModerationReason;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -45,25 +47,36 @@ public class MemeModerationServiceImpl implements MemeModerationService {
     /** 작성자 삭제(MemeCommentServiceImpl.deleteComment)처럼 댓글을 잠가서 읽어, 같은 댓글의 수정·좋아요와 겹치지 않게 한다 */
     @Override
     @Transactional
-    public void deleteComment(Long commentId) {
+    public void deleteComment(Long commentId, String reason) {
+        ModerationReason moderationReason = parseReason(reason);
         MemeComment comment = commentRepository.findByIdForUpdate(commentId)
                 .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_COMMENT_NOT_FOUND));
         commentLikeRepository.deleteByCommentId(comment.getId());
         comment.markDeleted();
         accuseService.closeOpenAccuses(MemeComment.TABLE_NAME, comment.getId());
+        Long memeId = interpretationRepository.findById(comment.getInterpretationId())
+                .map(MemeInterpretation::getMemeId)
+                .orElse(null);
+        publishModerated(MemeComment.TABLE_NAME, comment.getId(), comment.getUserId(), memeId, "deleted",
+                moderationReason);
     }
 
     /** 상태가 실제로 바뀌면 신뢰도 상위 의견이 달라질 수 있어서 MemeOpinionsChangedEvent를 발행한다 */
     @Override
     @Transactional
-    public void changeInterpretationVisibility(Long interpretationId, boolean hidden) {
+    public void changeInterpretationVisibility(Long interpretationId, boolean hidden, String reason) {
+        ModerationReason moderationReason = hidden ? parseReason(reason) : null;
         MemeInterpretation interpretation = interpretationRepository.findById(interpretationId)
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
         boolean changed = interpretation.isHidden() != hidden;
         if (hidden) {
             interpretation.hide();
             accuseService.closeOpenAccuses(MemeInterpretation.TABLE_NAME, interpretation.getId());
+            if (changed) {
+                publishModerated(MemeInterpretation.TABLE_NAME, interpretation.getId(), interpretation.getUserId(),
+                        interpretation.getMemeId(), "hidden", moderationReason);
+            }
         } else {
             interpretation.show();
         }
@@ -101,12 +114,18 @@ public class MemeModerationServiceImpl implements MemeModerationService {
      */
     @Override
     @Transactional
-    public void changeMemeVisibility(Long memeId, boolean hidden) {
+    public void changeMemeVisibility(Long memeId, boolean hidden, String reason) {
+        ModerationReason moderationReason = hidden ? parseReason(reason) : null;
         Meme meme = memeRepository.findById(memeId)
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
         if (hidden) {
+            boolean changed = !meme.isHidden();
             meme.hide();
             accuseService.closeOpenAccuses(Meme.TABLE_NAME, meme.getId());
+            if (changed) {
+                publishModerated(Meme.TABLE_NAME, meme.getId(), meme.getUserId(), meme.getId(), "hidden",
+                        moderationReason);
+            }
         } else {
             meme.show(memeRepository.existsByWordAndStatus(meme.getWord(), MemeStatus.WARNED));
         }
@@ -137,6 +156,22 @@ public class MemeModerationServiceImpl implements MemeModerationService {
         if (accuseService.closeOpenAccuses(parseType(type).tableName(), targetId) == 0) {
             throw new BusinessException(MemeErrorCode.MEME_ACCUSE_NOT_FOUND);
         }
+    }
+
+    /** 사유는 대상을 찾기 전에 확인한다. 잘못된 요청이면 아무것도 바꾸지 않는다 */
+    private static ModerationReason parseReason(String reason) {
+        return ModerationReason.fromSlug(reason)
+                .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INVALID_MODERATION_REASON));
+    }
+
+    /** 작성자를 모르면(탈퇴 등) 알릴 사람이 없어 발행하지 않는다 */
+    private void publishModerated(String target, Long targetId, Long authorId, Long memeId, String action,
+                                  ModerationReason reason) {
+        if (authorId == null) {
+            return;
+        }
+        eventPublisher.publishEvent(new MemeContentModeratedEvent(target, targetId, authorId, memeId, action,
+                reason.slug(), reason.getLabel()));
     }
 
     private static MemeAccuseType parseType(String type) {

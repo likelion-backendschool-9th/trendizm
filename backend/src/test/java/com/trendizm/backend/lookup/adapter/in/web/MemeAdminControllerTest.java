@@ -50,20 +50,21 @@ class MemeAdminControllerTest {
     @Test
     @DisplayName("관리자는 댓글을 지울 수 있다 (204)")
     void 댓글_삭제() throws Exception {
-        mockMvc.perform(delete("/api/admin/lookup/comments/{id}", 9L).with(ADMIN))
+        mockMvc.perform(delete("/api/admin/lookup/comments/{id}", 9L).with(ADMIN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"hate\"}"))
                 .andExpect(status().isNoContent());
 
-        verify(moderationService).deleteComment(9L);
+        verify(moderationService).deleteComment(9L, "hate");
     }
 
     @Test
     @DisplayName("관리자는 의견을 숨기거나 숨김을 풀 수 있다 (204)")
     void 의견_숨김() throws Exception {
-        mockMvc.perform(visibility(5L, "{\"hidden\":true}").with(ADMIN)).andExpect(status().isNoContent());
+        mockMvc.perform(visibility(5L, "{\"hidden\":true,\"reason\":\"hate\"}").with(ADMIN)).andExpect(status().isNoContent());
         mockMvc.perform(visibility(5L, "{\"hidden\":false}").with(ADMIN)).andExpect(status().isNoContent());
 
-        verify(moderationService).changeInterpretationVisibility(5L, true);
-        verify(moderationService).changeInterpretationVisibility(5L, false);
+        verify(moderationService).changeInterpretationVisibility(5L, true, "hate");
+        verify(moderationService).changeInterpretationVisibility(5L, false, null);
     }
 
     @Test
@@ -103,10 +104,10 @@ class MemeAdminControllerTest {
     @DisplayName("관리자는 문서를 숨기거나 숨김을 풀 수 있다 (204)")
     void 문서_숨김() throws Exception {
         mockMvc.perform(put("/api/admin/lookup/memes/{id}/visibility", 3L).with(ADMIN)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"hidden\":true}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"hidden\":true,\"reason\":\"hate\"}"))
                 .andExpect(status().isNoContent());
 
-        verify(moderationService).changeMemeVisibility(3L, true);
+        verify(moderationService).changeMemeVisibility(3L, true, "hate");
     }
 
     @Test
@@ -116,7 +117,7 @@ class MemeAdminControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"word\":\"tmi\",\"status\":\"warned\"}"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(put("/api/admin/lookup/memes/{id}/visibility", 3L)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"hidden\":true}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"hidden\":true,\"reason\":\"hate\"}"))
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(moderationService);
@@ -128,8 +129,8 @@ class MemeAdminControllerTest {
         mockMvc.perform(delete("/api/admin/lookup/comments/{id}", 9L)).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/admin/lookup/comments/{id}", 9L).with(user("member").roles("USER")))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(visibility(5L, "{\"hidden\":true}")).andExpect(status().isUnauthorized());
-        mockMvc.perform(visibility(5L, "{\"hidden\":true}").with(user("member").roles("USER")))
+        mockMvc.perform(visibility(5L, "{\"hidden\":true,\"reason\":\"hate\"}")).andExpect(status().isUnauthorized());
+        mockMvc.perform(visibility(5L, "{\"hidden\":true,\"reason\":\"hate\"}").with(user("member").roles("USER")))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(moderationService);
@@ -217,5 +218,30 @@ class MemeAdminControllerTest {
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(moderationService);
+    }
+
+    @Test
+    @DisplayName("댓글 삭제에 사유가 없으면 400이고 서비스를 부르지 않는다")
+    void 댓글_삭제_사유_없음() throws Exception {
+        mockMvc.perform(delete("/api/admin/lookup/comments/{id}", 9L).with(ADMIN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        mockMvc.perform(delete("/api/admin/lookup/comments/{id}", 9L).with(ADMIN))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(moderationService);
+    }
+
+    @Test
+    @DisplayName("숨길 때 사유가 잘못되면 서비스의 MEME_INVALID_MODERATION_REASON이 400으로 나간다")
+    void 숨김_잘못된_사유() throws Exception {
+        doThrow(new BusinessException(MemeErrorCode.MEME_INVALID_MODERATION_REASON))
+                .when(moderationService).changeMemeVisibility(3L, true, null);
+
+        mockMvc.perform(put("/api/admin/lookup/memes/{id}/visibility", 3L).with(ADMIN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"hidden\":true}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MEME_INVALID_MODERATION_REASON"));
     }
 }

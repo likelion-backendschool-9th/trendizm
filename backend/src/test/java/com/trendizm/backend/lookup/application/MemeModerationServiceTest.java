@@ -110,7 +110,7 @@ class MemeModerationServiceTest {
         accuseService.accuseComment(accuse(comment.getId(), OTHER_REPORTER));
         accuseService.accuseComment(accuse(otherComment.getId(), REPORTER));
 
-        moderationService.deleteComment(comment.getId());
+        moderationService.deleteComment(comment.getId(), "hate");
 
         entityManager.flush();
         entityManager.clear();
@@ -128,10 +128,10 @@ class MemeModerationServiceTest {
     @Test
     @DisplayName("없거나 이미 삭제된 댓글을 지우면 MEME_COMMENT_NOT_FOUND")
     void 댓글_삭제_없음() {
-        moderationService.deleteComment(comment.getId());
+        moderationService.deleteComment(comment.getId(), "hate");
 
-        assertError(() -> moderationService.deleteComment(comment.getId()), MemeErrorCode.MEME_COMMENT_NOT_FOUND);
-        assertError(() -> moderationService.deleteComment(Long.MAX_VALUE), MemeErrorCode.MEME_COMMENT_NOT_FOUND);
+        assertError(() -> moderationService.deleteComment(comment.getId(), "hate"), MemeErrorCode.MEME_COMMENT_NOT_FOUND);
+        assertError(() -> moderationService.deleteComment(Long.MAX_VALUE, "hate"), MemeErrorCode.MEME_COMMENT_NOT_FOUND);
     }
 
     @Test
@@ -140,7 +140,7 @@ class MemeModerationServiceTest {
         accuseService.accuseInterpretation(accuse(opinion.getId(), REPORTER));
         accuseService.accuseInterpretation(accuse(other.getId(), REPORTER));
 
-        moderationService.changeInterpretationVisibility(opinion.getId(), true);
+        moderationService.changeInterpretationVisibility(opinion.getId(), true, "hate");
         entityManager.flush();
         entityManager.clear();
 
@@ -164,10 +164,10 @@ class MemeModerationServiceTest {
     @Test
     @DisplayName("숨김을 풀면 다시 보이고, 상태가 실제로 바뀔 때만 MemeOpinionsChangedEvent를 낸다")
     void 의견_숨김_해제() {
-        moderationService.changeInterpretationVisibility(opinion.getId(), true);
-        moderationService.changeInterpretationVisibility(opinion.getId(), true);
-        moderationService.changeInterpretationVisibility(opinion.getId(), false);
-        moderationService.changeInterpretationVisibility(opinion.getId(), false);
+        moderationService.changeInterpretationVisibility(opinion.getId(), true, "hate");
+        moderationService.changeInterpretationVisibility(opinion.getId(), true, "hate");
+        moderationService.changeInterpretationVisibility(opinion.getId(), false, null);
+        moderationService.changeInterpretationVisibility(opinion.getId(), false, null);
         entityManager.flush();
         entityManager.clear();
 
@@ -181,11 +181,11 @@ class MemeModerationServiceTest {
     void 의견_숨김_대상() {
         tmi.hide();
 
-        moderationService.changeInterpretationVisibility(opinion.getId(), true);
+        moderationService.changeInterpretationVisibility(opinion.getId(), true, "hate");
 
         assertThat(interpretationRepository.findById(opinion.getId())).get()
                 .satisfies(found -> assertThat(found.isHidden()).isTrue());
-        assertError(() -> moderationService.changeInterpretationVisibility(Long.MAX_VALUE, true),
+        assertError(() -> moderationService.changeInterpretationVisibility(Long.MAX_VALUE, true, "hate"),
                 MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND);
     }
 

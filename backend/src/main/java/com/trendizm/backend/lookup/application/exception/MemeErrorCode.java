@@ -43,7 +43,10 @@ public enum MemeErrorCode implements ErrorCode {
     MEME_INVALID_ACCUSE_TYPE(HttpStatus.BAD_REQUEST, "신고 대상 종류는 memes, interpretations, comments 중 하나여야 합니다."),
 
     /** 관리자 신고 기각: 그 대상에 처리 대기 중인 신고가 없음 (이미 처리됐거나 신고가 없는 대상) */
-    MEME_ACCUSE_NOT_FOUND(HttpStatus.NOT_FOUND, "처리 대기 중인 신고가 없습니다.");
+    MEME_ACCUSE_NOT_FOUND(HttpStatus.NOT_FOUND, "처리 대기 중인 신고가 없습니다."),
+
+    /** 관리자 숨김·삭제: 사유가 없거나 sexual, hate, ad, false_info, etc가 아님 */
+    MEME_INVALID_MODERATION_REASON(HttpStatus.BAD_REQUEST, "처리 사유는 sexual, hate, ad, false_info, etc 중 하나여야 합니다.");
 
     private final HttpStatus status;
     private final String message;
