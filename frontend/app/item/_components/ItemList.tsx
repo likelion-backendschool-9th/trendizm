@@ -28,7 +28,10 @@ export default function ItemList({ cate, subcate, questions }: ItemListProps) {
           <div>
             <h1 className="b-h-page b-h-page-lg">트렌드 아이템</h1>
           </div>
-          <Link href="/item/new" className="b-btn b-btn-pri">
+          <Link href="/item/new"
+            // 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게)
+            prefetch={false}
+            className="b-btn b-btn-pri">
             <Icon name="plus" size={16} />
             질문하기
           </Link>

@@ -8,7 +8,8 @@ import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
 // 와이어프레임에는 없고 WBS 11.2·11.6(헤더 알림 UI)으로 만든다. 로그인했을 때만 SiteHeader가 그린다.
-// - 종 아이콘 옆에 안 읽은 알림 수를 보이고, 누르면 최근 알림 10개를 펼친다. 알림을 누르면 읽음 처리하고 해당 밈 화면으로 간다.
+// - 🔔(종 아이콘) 옆에 안 읽은 알림 수를 보이고, 누르면 최근 알림 10개를 펼친다. 알림을 누르면 읽음 처리하고 관련 화면으로 간다
+//   (관리자 조치 알림은 글이 숨겨졌거나 지워져 갈 곳이 없으므로 읽음 처리만 한다).
 // - 안 읽은 수는 SSE(GET /api/notifications/stream)로 실시간으로 받는다. 서버는 수만 보내므로 목록은 펼칠 때 API로 부른다.
 // - SSE가 끊기면 apiFetch로 수를 한 번 다시 불러 토큰을 재발급받고(EventSource는 재발급을 못 한다) 다시 연결한다.
 //   그 요청이 401이면 로그아웃된 것이라 연결을 멈춘다. 401만 계속 반복해서 재연결하지 않게 하려는 것이다.
@@ -18,11 +19,19 @@ import { ApiError } from "@/lib/api/types";
 /** GET /api/notifications의 한 줄 (backend NotificationResponse) */
 type NotificationItem = {
   id: number;
-  /** "meme-vote"(내 해석에 동의) 또는 "meme-interpretation"(내 문서에 새 해석) */
+  /**
+   * "meme-vote"(내 해석에 동의), "meme-interpretation"(내 문서에 새 해석),
+   * "meme-hidden"·"interpretation-hidden"·"comment-deleted"(관리자가 내 글을 숨김·삭제),
+   * "accuse-reached"(관리자에게: 신고가 쌓임)
+   */
   type: string;
-  memeId: number;
-  interpretationId: number;
-  /** 밈 단어 */
+  /** 신고 알림은 null */
+  memeId: number | null;
+  /** 해석 관련 알림이 아니면 null */
+  interpretationId: number | null;
+  /** 관리자 조치·신고 대상 id. 밈 알림은 null */
+  targetId: number | null;
+  /** 밈 알림은 밈 단어, 관리자 조치 알림은 사유 이름, 신고 알림은 대상 이름 */
   subject: string;
   count: number;
   message: string;
@@ -40,11 +49,19 @@ const RETRY_MIN_MS = 2_000;
 const RETRY_MAX_MS = 60_000;
 
 /**
- * 알림을 누르면 갈 화면. 밈 화면 주소(/lookup/[slug]/[id])의 slug는 밈 단어다.
+ * 알림을 누르면 갈 화면. 갈 곳이 없으면 null. 밈 화면 주소(/lookup/[slug]/[id])의 slug는 밈 단어다.
  * 주소 규칙을 백엔드에 두지 않고 여기서 만든다. 밈 화면 주소가 바뀌면 여기만 고친다.
+ * - 관리자 조치 알림(숨김·삭제)은 글을 볼 수 없으므로 이동하지 않는다.
+ * - 신고 알림은 공용 신고 관리 화면(/admin/accuses)으로 간다. 신고 대상(밈·평점·아이템)은 그 화면의 탭으로 나눈다.
  */
-function notificationHref(item: NotificationItem): string {
-  return `/lookup/${encodeURIComponent(item.subject)}/${item.interpretationId}`;
+function notificationHref(item: NotificationItem): string | null {
+  if (item.type === "meme-vote" || item.type === "meme-interpretation") {
+    return `/lookup/${encodeURIComponent(item.subject)}/${item.interpretationId}`;
+  }
+  if (item.type === "accuse-reached") {
+    return "/admin/accuses";
+  }
+  return null;
 }
 
 /** "방금 전", "5분 전", "3시간 전", "2일 전", 그 이상은 날짜 */
@@ -228,7 +245,10 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
         () => {},
       );
     }
-    router.push(notificationHref(item));
+    const href = notificationHref(item);
+    if (href) {
+      router.push(href);
+    }
   }
 
   const badge = unreadCount === null || unreadCount === 0 ? null : unreadCount > 99 ? "99+" : String(unreadCount);

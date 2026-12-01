@@ -46,7 +46,10 @@ export default function VideoFeed({ variant, keywords, longs = [], shorts = [] }
         <header className={`page-head ${styles.head}`}>
           <div className={styles.titleRow}>
             <h1 className="page-title">알고리즘 키워드</h1>
-            <Link href="/mypage/clusters" aria-label="키워드 설정" className="btn btn-ghost btn-icon btn-pill">
+            <Link href="/mypage/clusters"
+              // 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게)
+              prefetch={false}
+              aria-label="키워드 설정" className="btn btn-ghost btn-icon btn-pill">
               <Icon name="settings" />
             </Link>
           </div>

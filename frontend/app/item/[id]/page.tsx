@@ -86,12 +86,14 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
               {question.subcategory.label}
             </Link>
           </nav>
-          <Link href="/item/new" className="b-btn b-btn-pri b-btn-sm">
+          <Link href="/item/new"
+            // 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게)
+            prefetch={false}
+            className="b-btn b-btn-pri b-btn-sm">
             <Icon name="plus" size={16} />
             질문하기
           </Link>
         </div>
-
         <div className="b-split">
           <div className={styles.body}>
             <article className={styles.question}>

@@ -27,4 +27,10 @@ public interface NotificationService {
      * 탈퇴·이용 제한 상태면 만들지 않는다. 다른 작업이 커밋된 뒤에 부르므로 새 트랜잭션에서 저장한다.
      */
     void notify(CreateNotificationCommand command);
+
+    /**
+     * 관리자 전원에게 같은 알림을 만든다(command의 receiverId는 무시한다). 받는 관리자마다 notify와 같은 규칙으로 거른다.
+     * 관리자가 없으면 아무것도 하지 않는다.
+     */
+    void notifyAdmins(CreateNotificationCommand command);
 }
