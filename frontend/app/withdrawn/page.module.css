@@ -1,0 +1,8 @@
+/* 탈퇴 완료 화면. 틀은 app/_components/auth.module.css를 쓰고, 여기서는 아이콘·제목·설명을 가운데에 놓는다. */
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}

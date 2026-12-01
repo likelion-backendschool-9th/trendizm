@@ -1,0 +1,195 @@
+/* 밈 검색 - 결과의 의견 카드 */
+
+.card {
+  padding: var(--space-8);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.headText {
+  min-width: 0;
+}
+
+/* 뜻. 카드에서 가장 크게 보인다 */
+.meaning {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-heavy);
+}
+
+.meaning a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.agree {
+  margin-top: var(--space-1);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.author {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.description {
+  margin-top: var(--space-4);
+  font-size: var(--text-lg);
+  line-height: var(--leading-relaxed);
+}
+
+.examples {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+  font-size: var(--text-base);
+}
+
+.votes {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+/* 신고는 동의/비동의와 떨어뜨려 줄 끝에 둔다 */
+.votes .report {
+  margin-left: auto;
+}
+
+/* ── 댓글 ── */
+
+.comments {
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+.commentsTitle {
+  font-size: var(--text-lg);
+}
+
+.commentForm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.commentForm textarea {
+  min-height: 88px;
+}
+
+.commentList {
+  margin-top: var(--space-4);
+}
+
+.comment {
+  padding-block: var(--space-4);
+}
+
+.comment:last-child {
+  padding-bottom: 0;
+}
+
+.commentBody {
+  display: flex;
+  flex: 1;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.commentText {
+  flex: 1;
+  min-width: 0;
+}
+
+.commentMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+}
+
+.commentAuthor {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.commentContent {
+  margin-top: var(--space-1);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+
+.commentActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+  margin-left: calc(var(--space-2) * -1);
+}
+
+/* 공감 수, 대댓글 수 (아직 누르는 동작이 없어 글자로만 둔다) */
+.replyCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* 대댓글: 들여쓰고 옅은 면에 놓는다 */
+.replies {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+  margin-left: calc(28px + var(--space-3));
+  padding: var(--space-4);
+}
+
+.reply {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.replyIcon {
+  margin-top: 6px;
+  color: var(--gray-400);
+}
+
+@media (max-width: 767px) {
+  .card {
+    padding: var(--space-5);
+  }
+
+  .meaning {
+    font-size: var(--text-xl);
+  }
+
+  .description {
+    font-size: var(--text-base);
+  }
+
+  .replies {
+    margin-left: 0;
+  }
+}

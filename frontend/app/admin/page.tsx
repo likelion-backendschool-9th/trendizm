@@ -1,6 +1,8 @@
 import Link from "next/link";
 import AdminPage from "@/app/admin/_components/AdminPage";
 import { AdminHeading, AdminStats } from "@/app/admin/_components/AdminParts";
+import styles from "@/app/admin/page.module.css";
+import Icon from "@/components/Icon";
 
 // 와이어프레임: 관리자 · 대시보드 (admin)
 
@@ -66,91 +68,46 @@ export default function AdminDashboardPage() {
       title="관리자 대시보드"
       description="서비스 현황을 확인하고 각 관리 메뉴로 이동합니다."
     >
-      <AdminHeading>운영 요약</AdminHeading>
-      <p style={{ marginTop: -12, fontSize: 12, color: "#555" }}>
-        주요 서비스 지표와 관리 영역을 한곳에서 확인합니다.
-      </p>
+      <AdminHeading description="주요 서비스 지표와 관리 영역을 한곳에서 확인합니다.">
+        운영 요약
+      </AdminHeading>
 
-      <h3 style={{ marginTop: 22, marginBottom: 12, fontSize: 16, fontWeight: 700 }}>
-        주요 지표
-      </h3>
-      <AdminStats stats={STATS} />
+      <section className={styles.section}>
+        <div className={styles.subhead}>
+          <h3 className={styles.subtitle}>주요 지표</h3>
+        </div>
+        <AdminStats stats={STATS} />
+      </section>
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "baseline",
-          marginTop: 20,
-        }}
-      >
-        <h3 style={{ fontSize: 16, fontWeight: 700 }}>관리 항목별 목록</h3>
-        <p style={{ fontSize: 11, color: "#555" }}>예시 목록 · 최대 5개</p>
-      </div>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-          gap: "12px 24px",
-          marginTop: 12,
-          marginBottom: 6,
-        }}
-      >
-        {SECTIONS.map((section) => (
-          <section
-            key={section.href}
-            style={{ padding: "12px 14px 24px", border: "1px solid #999" }}
-          >
-            <header
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                paddingBottom: 10,
-                borderBottom: "1px solid #999",
-              }}
-            >
-              <h4 style={{ fontSize: 14, fontWeight: 700 }}>{section.title}</h4>
-              <Link
-                href={section.href}
-                style={{ paddingRight: 16, fontSize: 12, fontWeight: 700 }}
-              >
-                전체 보기 →
-              </Link>
-            </header>
-            <ul style={{ marginTop: 8, listStyle: "none", fontSize: 11 }}>
-              {section.rows.map((row, index) => (
-                <li
-                  key={row.id}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    height: 29,
-                    padding: "0 6px",
-                    // 홀수 줄만 회색으로 칠해 줄을 구분한다.
-                    background: index % 2 === 0 ? "#f4f4f4" : "#fff",
-                  }}
-                >
-                  <span
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {row.name}
-                  </span>
-                  <span style={{ width: 76, color: "#777" }}>{row.meta}</span>
-                  <span style={{ color: "#777" }}>{row.date}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      <section className={styles.section}>
+        <div className={styles.subhead}>
+          <h3 className={styles.subtitle}>관리 항목별 목록</h3>
+          <p className={styles.hint}>예시 목록 · 최대 5개</p>
+        </div>
+        <div className={styles.grid}>
+          {SECTIONS.map((section) => (
+            <section key={section.href} className="card">
+              <header className={styles.listHead}>
+                <h4 className={styles.listTitle}>{section.title}</h4>
+                <Link href={section.href} className="section-more">
+                  전체 보기
+                  <Icon name="arrow-right" size={14} strokeWidth={2} />
+                </Link>
+              </header>
+              {/* 이름 · 보조 정보 · 날짜 세 칸. 줄 사이는 가로선으로 구분한다. */}
+              <ul className={styles.rows}>
+                {section.rows.map((row) => (
+                  <li key={row.id} className={styles.row}>
+                    <span className="truncate">{row.name}</span>
+                    <span className={`truncate ${styles.rowMeta}`}>{row.meta}</span>
+                    <span className={`num ${styles.rowDate}`}>{row.date}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </section>
     </AdminPage>
   );
 }

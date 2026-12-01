@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import RankingList from "@/app/ranking/_components/RankingList";
+import RankingSkeleton from "@/app/ranking/_components/RankingSkeleton";
 import type { RankingSnapshot, RankingTabs } from "@/app/ranking/_lib/types";
 import { serverFetch } from "@/lib/api/server";
 import { ApiError } from "@/lib/api/types";
@@ -12,7 +13,7 @@ export default function RankingCategoryPage({
   params,
 }: PageProps<"/ranking/[platform]/[category]">) {
   return (
-    <Suspense fallback={<p>불러오는 중...</p>}>
+    <Suspense fallback={<RankingSkeleton />}>
       <RankingCategory params={params} />
     </Suspense>
   );

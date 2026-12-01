@@ -1,0 +1,328 @@
+/* 플랫폼별 트렌드 순위. 위에서부터 제목 줄(RankingHead) → 플랫폼 탭 → 카테고리 알약 → 순위판(1~10위) → 순위별 상세 카드. */
+/* 모양은 공용 클래스(.tabs, .chip, .panel, .card, .rank)가 정하고 여기서는 배치와 크기만 잡는다. */
+
+/* ── 플랫폼 탭 ── */
+
+/* 탭의 li 배치, 밑줄, 초점 테두리는 공용 .tabs·.tab(styles/components.css)이 처리한다. */
+
+/* ── 카테고리 알약 ── */
+
+/* 위아래 여백은 초점 테두리가 잘리지 않게 두는 자리다(.chip-scroll도 좌우로 밀리는 상자다) */
+.categories {
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+  padding-block: var(--space-1);
+}
+
+.categories > li {
+  flex: none;
+}
+
+/* 카테고리가 하나도 없으면(/ranking/[platform]) 빈 줄의 자리를 남기지 않는다 */
+.categories:empty {
+  display: none;
+}
+
+/* 'AI'처럼 짧은 항목도 한글 항목과 비슷한 폭으로 보이게 한다 */
+.category {
+  min-width: 64px;
+}
+
+/* ── 순위판: 1~10위를 두 단으로 한눈에 ── */
+
+.boardSection {
+  margin-top: var(--space-5);
+}
+
+/* 위에서 아래로 채운다. 줄 수(--board-rows)는 순위 개수의 절반이고 RankingList.tsx가 넘긴다 */
+.board {
+  /* 순위 숫자 칸의 폭. 아래 카드(.card)와 같은 값이다 */
+  --rank-col: 56px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--board-rows), auto);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-12);
+  /* 왼쪽 여백은 아래 카드의 안쪽 여백(테두리 1px 포함)과 같게 해서 숫자와 키워드가 카드와 같은 세로선에 온다 */
+  padding: var(--space-2) var(--space-6) var(--space-2) calc(var(--space-6) + 1px);
+}
+
+.boardItem {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 48px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.boardItem[data-last] {
+  border-bottom: 0;
+}
+
+/* 4위부터는 숫자를 옅게, 키워드를 가늘게 해서 1~3위가 먼저 보이게 한다 */
+.boardItem .boardRank {
+  width: var(--rank-col);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-2xl);
+  white-space: nowrap;
+}
+
+.boardKeyword {
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-lg);
+}
+
+/* 1~3위 숫자는 포인트 색 */
+.boardItem[data-top] .boardRank {
+  color: var(--accent-peach);
+}
+
+.boardItem[data-top] .boardKeyword {
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+}
+
+/* ── 순위별 상세 카드 ── */
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-8);
+}
+
+.card {
+  /* 순위 숫자 칸의 폭. 관련 링크를 이만큼 들여 써서 키워드와 같은 세로선에 맞춘다 */
+  --rank-col: 56px;
+  --indent: var(--rank-col);
+  --card-pad: var(--space-6);
+  /* 순위 숫자 한 줄의 높이. 키워드가 여러 줄이어도 접고 펴는 화살표를 첫 줄 가운데에 맞춘다 */
+  --head-line: calc(var(--text-3xl) * var(--leading-tight));
+  border-radius: var(--radius-lg);
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+.card:not([data-open]):hover {
+  border-color: var(--gray-400);
+}
+
+/* 카드 안쪽 여백을 버튼에 두어, 접힌 카드는 어디를 눌러도 펼쳐진다 */
+.summary {
+  display: block;
+  width: 100%;
+  padding: var(--space-5) var(--card-pad);
+  /* 초점 테두리가 카드 모서리를 따라가게 한다 */
+  border-radius: var(--radius-lg);
+  text-align: left;
+  transition: padding-bottom var(--duration-slow) var(--ease);
+}
+
+/* 초점 테두리를 카드 테두리 안쪽에 그린다 */
+.summary:focus-visible {
+  outline-offset: -3px;
+}
+
+/* 펼친 카드는 다시 눌러도 접히지 않는다 */
+.card[data-open] .summary {
+  padding-bottom: var(--space-3);
+  cursor: default;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+}
+
+.card .cardRank {
+  width: var(--rank-col);
+  font-size: var(--text-3xl);
+  line-height: var(--leading-tight);
+}
+
+.card .cardRank[data-top] {
+  color: var(--accent-peach);
+}
+
+.keyword {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+}
+
+/* 펼쳐 둔 시간을 보이는 고리. 화살표 왼쪽에 놓고, 12시 방향에서 시계 방향으로 차오른다 */
+.ring {
+  flex: none;
+  align-self: flex-start;
+  margin-top: calc((var(--head-line) - 20px) / 2);
+  margin-left: var(--space-3);
+  transform: rotate(-90deg);
+}
+
+.ringTrack,
+.ringProgress {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+.ringTrack {
+  stroke: var(--color-border);
+}
+
+/* 둘레 길이를 1로 맞춰(pathLength) 선을 다 감췄다가 한 바퀴만큼 드러낸다. 걸리는 시간은 RankingList.tsx가 넘긴다 */
+.ringProgress {
+  stroke: var(--gray-900);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: ring-fill linear forwards;
+}
+
+@keyframes ring-fill {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 움직임을 줄이는 설정에서는 애니메이션이 바로 끝나 고리가 꽉 찬 것처럼 보이므로, 빈 고리만 둔다 */
+@media (prefers-reduced-motion: reduce) {
+  .ringProgress {
+    display: none;
+  }
+}
+
+.toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: flex-start;
+  height: var(--head-line);
+  margin-left: var(--space-3);
+  color: var(--color-text-tertiary);
+  transition: color var(--duration-fast) var(--ease);
+}
+
+.card:not([data-open]) .summary:hover .toggle {
+  color: var(--color-text);
+}
+
+/* ── 펼쳐지는 상자: 관련 링크 ── */
+
+/* 줄 높이를 0fr ↔ 1fr로 바꿔 내용 높이만큼 부드럽게 접고 편다.
+   접힌 동안에는 visibility로 감춰 안의 링크가 Tab으로 잡히지 않게 한다(접히는 전환이 끝난 뒤에 감춰진다) */
+.body {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--duration-slow) var(--ease),
+    visibility var(--duration-slow);
+}
+
+.card[data-open] .body {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+.bodyInner {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--duration-slow) var(--ease);
+}
+
+.card[data-open] .bodyInner {
+  opacity: 1;
+}
+
+/* 관련 링크. 순위·키워드 줄과 가로선으로 나눈다 */
+.links {
+  margin: 0 var(--card-pad) var(--card-pad) calc(var(--card-pad) + var(--indent));
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+/* ── 아직 수집 전 ── */
+
+.empty {
+  margin-top: var(--space-5);
+}
+
+/* ── 모바일 ── */
+
+@media (max-width: 767px) {
+  /* 탭 줄과 알약 줄을 화면 끝까지 닿게 좌우 여백만큼 밖으로 뺀다 */
+  .platforms,
+  .categories {
+    margin-inline: calc(var(--gutter) * -1);
+    padding-inline: var(--gutter);
+  }
+
+  /* 플랫폼 다섯 개가 한 화면에 들어오게 탭 사이를 좁힌다 */
+  .platforms {
+    gap: var(--space-5);
+  }
+
+  /* 알약은 한 줄로 두고 좌우로 민다 */
+  .categories {
+    flex-wrap: nowrap;
+  }
+
+  .boardSection {
+    margin-top: var(--space-4);
+  }
+
+  .board {
+    --rank-col: 30px;
+    column-gap: var(--space-5);
+    padding: var(--space-1) var(--space-4);
+  }
+
+  .boardItem {
+    height: 44px;
+  }
+
+  .boardItem .boardRank {
+    font-size: var(--text-lg);
+  }
+
+  .boardKeyword {
+    font-size: var(--text-md);
+  }
+
+  .cards {
+    margin-top: var(--space-6);
+  }
+
+  /* 좁은 화면에서는 들여 쓰지 않고 카드 폭을 다 쓴다 */
+  .card {
+    --rank-col: 40px;
+    --indent: 0px;
+    --card-pad: var(--space-4);
+    --head-line: calc(var(--text-2xl) * var(--leading-tight));
+  }
+
+  .summary {
+    padding-block: var(--space-4);
+  }
+
+  .card .cardRank {
+    font-size: var(--text-2xl);
+  }
+
+  .keyword {
+    font-size: var(--text-xl);
+  }
+
+  .ring,
+  .toggle {
+    margin-left: var(--space-2);
+  }
+
+  .links {
+    padding-top: var(--space-4);
+  }
+}

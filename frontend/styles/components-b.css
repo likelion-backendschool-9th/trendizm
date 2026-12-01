@@ -1,0 +1,1295 @@
+/* b- 공용 클래스. 메인, 호·불호 평점, 트렌드 아이템, 로그인·회원가입, 신고 모달, 사이드바가 쓴다. */
+/* 값은 tokens.css의 --b-* 토큰을 쓴다. */
+/* 기본 공용 클래스(components.css의 .btn, .chip, .input 등)와 섞이지 않게 모든 이름에 b-를 붙였다. */
+/* 한 화면에서는 한쪽 공용 클래스만 쓴다. 그 화면만의 배치는 컴포넌트 옆의 *.module.css에 쓴다. */
+
+/* ── 화면 틀 ─────────────────────────────────────────────── */
+
+/* 본문 한 장. 글자 크기·줄 간격·자간을 이 화면들의 값으로 바꾼다(body 기본값과 다르다) */
+.b-page {
+  padding: 28px var(--gutter) 64px 32px;
+  color: var(--b-ink);
+  font-size: var(--b-fs-body);
+  line-height: 1.55;
+  letter-spacing: -0.005em;
+}
+
+.b-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  max-width: var(--b-content);
+  margin: 0 auto;
+}
+
+/* 목록 화면(평점·아이템 목록)은 조금 좁게 */
+.b-wrap-list {
+  max-width: 960px;
+}
+
+/* 읽는 화면(평점 상세) */
+.b-wrap-read {
+  max-width: 860px;
+}
+
+/* 넓은 화면: /feed, /ranking(.page.container)과 같은 폭·같은 여백으로 맞춘다.
+   메인, 호·불호 평점, 트렌드 아이템이 쓴다. main에 b-page와 함께 붙이면 안쪽 .b-wrap의 최대 폭(목록 960px, 읽기 860px 포함)을 덮어쓴다 */
+.b-page.b-page-wide {
+  /* 위아래 여백도 .page와 같게 맞춰 제목이 같은 높이에서 시작한다(위 40px, 아래 80px) */
+  padding: var(--space-10) var(--gutter) var(--space-20);
+}
+
+/* 모바일 값도 .page와 같다 */
+@media (max-width: 767px) {
+  .b-page.b-page-wide {
+    padding-block: var(--space-6) var(--space-12);
+  }
+}
+
+.b-page-wide > .b-wrap {
+  max-width: var(--container);
+}
+
+.b-page h1,
+.b-page h2,
+.b-page h3,
+.b-modal h2 {
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* 키보드 초점은 보라색 테두리다 */
+.b-page :focus-visible,
+.b-layer :focus-visible,
+.b-pop :focus-visible {
+  outline: 2px solid var(--b-purple);
+  outline-offset: 2px;
+}
+
+.b-page ::placeholder,
+.b-layer ::placeholder {
+  color: var(--b-ink-3);
+}
+
+@media (max-width: 1023px) {
+  .b-page {
+    padding: 20px var(--gutter) 48px;
+  }
+}
+
+/* ── 글자 ─────────────────────────────────────────────────── */
+
+.b-eyebrow {
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-meta);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.b-h-page {
+  font-size: var(--b-fs-page);
+  font-weight: 700;
+}
+
+/* 목록 화면의 제목. /ranking, /feed의 제목(.page-title)과 같은 크기다 */
+.b-h-page-lg {
+  font-size: var(--text-3xl);
+}
+
+@media (max-width: 767px) {
+  .b-h-page-lg {
+    font-size: var(--text-2xl);
+  }
+}
+
+.b-h-sec {
+  font-size: var(--b-fs-section);
+  font-weight: 700;
+}
+
+.b-mut {
+  color: var(--b-ink-3);
+}
+
+/* 글자 크기·굵기만 바꾸는 보조 클래스 */
+.b-fs-small {
+  font-size: var(--b-fs-small);
+}
+
+.b-fs-meta {
+  font-size: var(--b-fs-meta);
+}
+
+.b-fw-normal {
+  font-weight: 400;
+}
+
+.b-sub {
+  color: var(--b-ink-2);
+}
+
+/* 가운뎃점 대신 쓰는 작은 점 */
+.b-dot {
+  display: inline-block;
+  flex: none;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--b-ink-3);
+}
+
+/* 글 정보 한 줄(작성자 · 날짜 · 댓글 수) */
+.b-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-meta);
+}
+
+/* 경로 */
+.b-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-meta);
+}
+
+.b-crumb a:hover {
+  color: var(--b-ink);
+}
+
+.b-crumb [aria-current="page"] {
+  color: var(--b-ink);
+  font-weight: 600;
+}
+
+/* ── 구역 머리 ────────────────────────────────────────────── */
+
+/* 제목 + 오른쪽 '더 보기', 아래 가는 선 */
+.b-secbar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--b-line);
+}
+
+.b-more {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-small);
+}
+
+.b-more:hover {
+  color: var(--b-ink);
+}
+
+/* 왼쪽 묶음 + 오른쪽 묶음을 양 끝에 놓는 줄 */
+.b-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* ── 버튼 ─────────────────────────────────────────────────── */
+
+.b-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--b-r-1);
+  font-size: var(--b-fs-body);
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    transform 0.1s ease-out,
+    background-color var(--b-t-fast),
+    color var(--b-t-fast),
+    border-color var(--b-t-fast);
+}
+
+.b-btn:active:not(:disabled, [aria-disabled="true"]) {
+  transform: scale(0.96);
+}
+
+.b-btn:disabled,
+.b-btn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 주 버튼: 검정 바탕 */
+.b-btn-pri {
+  background: var(--b-ink);
+  color: #fff;
+}
+
+.b-btn-pri:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--b-ink-hover);
+}
+
+/* 보조 버튼: 흰 바탕 + 테두리 */
+.b-btn-sec {
+  border-color: var(--b-line-2);
+  background: var(--b-bg);
+}
+
+.b-btn-sec:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--b-bg-2);
+}
+
+/* 글자만 */
+.b-btn-ghost {
+  color: var(--b-ink-2);
+}
+
+.b-btn-ghost:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--b-bg-2);
+  color: var(--b-ink);
+}
+
+/* 보라 바탕. 한 화면의 핵심 행동 하나에만 쓴다(100P로 열람하기 등) */
+.b-btn-brand {
+  background: var(--b-purple);
+  color: #fff;
+}
+
+/* 삭제·탈퇴 */
+.b-btn-danger {
+  background: var(--b-pink);
+  color: #fff;
+}
+
+.b-btn-lg {
+  height: 44px;
+  padding: 0 20px;
+  font-size: 15px;
+}
+
+.b-btn-sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: var(--b-fs-small);
+}
+
+.b-btn-block {
+  width: 100%;
+}
+
+/* 아이콘만 있는 버튼 */
+.b-ib {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--b-r-1);
+  color: var(--b-ink-2);
+}
+
+.b-ib:hover {
+  background: var(--b-bg-2);
+}
+
+.b-ib-sm {
+  width: 28px;
+  height: 28px;
+}
+
+/* ── 구간 선택 ─ 정렬, 좋아요/싫어요 ─────────────────────── */
+
+.b-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--b-r-2);
+  background: var(--b-bg-3);
+}
+
+.b-seg > button,
+.b-seg > a {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 7px;
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.b-seg > [aria-pressed="true"],
+.b-seg > [aria-current] {
+  background: var(--b-bg);
+  box-shadow: var(--b-shadow-seg);
+  color: var(--b-ink);
+}
+
+/* ── 칩 ─ 소분류, 해시태그, 인기 검색어 ──────────────────── */
+
+.b-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-pill);
+  background: var(--b-bg);
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+  white-space: nowrap;
+}
+
+a.b-chip:hover,
+button.b-chip:hover {
+  border-color: var(--b-line-2);
+  color: var(--b-ink);
+}
+
+/* 고른 칩 */
+.b-chip[aria-current],
+.b-chip[aria-pressed="true"] {
+  border-color: var(--b-ink);
+  background: var(--b-ink);
+  color: #fff;
+}
+
+.b-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ── 태그 ─ 누르지 않는 짧은 표시 ────────────────────────── */
+
+.b-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--b-bg-3);
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* 보라: 답변 대기중, 밈 문서 */
+.b-tag-p {
+  background: var(--b-purple-50);
+  color: var(--b-purple);
+}
+
+/* 분홍: 신고 수 */
+.b-tag-k {
+  background: var(--b-pink-50);
+  color: var(--b-pink);
+}
+
+/* 민트: 해결됨, 내돈내산 */
+.b-tag-m {
+  background: var(--b-mint-50);
+  color: var(--b-mint);
+}
+
+/* 노랑: 광고 */
+.b-tag-y {
+  background: var(--b-yellow-50);
+  color: var(--b-yellow-tag);
+}
+
+/* 검정: 운영자 확인 광고 */
+.b-tag-admin {
+  background: var(--b-ink);
+  color: #fff;
+}
+
+/* 관람 등급 */
+.b-age {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: var(--b-fs-label);
+  font-weight: 700;
+}
+
+.b-age-19 {
+  background: var(--b-age-19);
+}
+
+.b-age-15 {
+  background: var(--b-age-15);
+}
+
+.b-age-12 {
+  background: var(--b-age-12);
+}
+
+.b-age-all {
+  background: var(--b-age-all);
+}
+
+/* 플랫폼: 브랜드 로고 대신 색 점 + 이름 */
+.b-plat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-meta);
+  font-weight: 600;
+}
+
+.b-plat::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--plat, var(--b-ink-3));
+  content: "";
+}
+
+/* 플랫폼 slug를 data-platform으로 넘기면 그 플랫폼 색이 된다. 예: <span className="b-plat" data-platform="youtube">YouTube</span> */
+.b-plat[data-platform="youtube"] {
+  --plat: var(--b-plat-youtube);
+}
+
+.b-plat[data-platform="instagram"] {
+  --plat: var(--b-plat-instagram);
+}
+
+.b-plat[data-platform="tiktok"] {
+  --plat: var(--b-plat-tiktok);
+}
+
+.b-plat[data-platform="threads"] {
+  --plat: var(--b-plat-threads);
+}
+
+.b-plat[data-platform="x"] {
+  --plat: var(--b-plat-x);
+}
+
+.b-plat[data-platform="dailymotion"] {
+  --plat: var(--b-plat-dailymotion);
+}
+
+.b-plat[data-platform="vimeo"] {
+  --plat: var(--b-plat-vimeo);
+}
+
+/* ── 입력 ─────────────────────────────────────────────────── */
+
+.b-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.b-lab {
+  font-size: var(--b-fs-small);
+  font-weight: 600;
+}
+
+/* 필수 표시(*) */
+.b-req {
+  color: var(--b-pink);
+}
+
+.b-hint {
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-meta);
+}
+
+.b-err {
+  color: var(--b-pink);
+  font-size: var(--b-fs-meta);
+}
+
+.b-input,
+.b-select {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--b-line-2);
+  border-radius: var(--b-r-1);
+  outline: none;
+  background: var(--b-bg);
+}
+
+.b-textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 10px 12px;
+  border: 1px solid var(--b-line-2);
+  border-radius: var(--b-r-1);
+  outline: none;
+  background: var(--b-bg);
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.b-input:focus,
+.b-select:focus,
+.b-textarea:focus {
+  border-color: var(--b-purple);
+  box-shadow: var(--b-focus-ring);
+}
+
+/* 입력칸의 초점은 위의 테두리 + 옅은 보라 고리로 보인다. 공용 초점 테두리(.b-page :focus-visible)가 겹치지 않게 끈다 */
+.b-page .b-input:focus-visible,
+.b-page .b-select:focus-visible,
+.b-page .b-textarea:focus-visible,
+.b-layer .b-input:focus-visible,
+.b-layer .b-select:focus-visible,
+.b-layer .b-textarea:focus-visible {
+  outline: none;
+}
+
+.b-input[aria-invalid="true"],
+.b-textarea[aria-invalid="true"] {
+  border-color: var(--b-pink);
+}
+
+.b-input:disabled,
+.b-select:disabled,
+.b-textarea:disabled {
+  background: var(--b-bg-2);
+  color: var(--b-ink-3);
+}
+
+/* 목록 위 도구 줄에 놓는 작은 고르기 상자(정렬) */
+.b-select-sm {
+  width: auto;
+  height: 32px;
+}
+
+/* 고칠 수 없는 값(출처, 단어) */
+.b-ro {
+  padding: 9px 12px;
+  border-radius: var(--b-r-1);
+  background: var(--b-bg-2);
+  font-size: var(--b-fs-body);
+  word-break: break-all;
+}
+
+.b-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+}
+
+.b-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--b-purple);
+}
+
+/* 한 줄 폼 묶음(질문 작성, 후기 작성) */
+.b-formcol {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 640px;
+}
+
+/* 여러 개 중에 고르는 네모 버튼(광고 표시) */
+.b-optg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.b-opt {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--b-line-2);
+  border-radius: var(--b-r-1);
+  background: var(--b-bg);
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+}
+
+.b-opt[aria-pressed="true"],
+.b-opt:has(input:checked) {
+  border-color: var(--b-purple);
+  background: var(--b-purple-50);
+  color: var(--b-purple);
+  font-weight: 600;
+}
+
+/* 한두 줄 안내. 기본은 노랑(주의) */
+.b-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--b-r-1);
+  background: var(--b-yellow-50);
+  color: var(--b-yellow-ink);
+  font-size: var(--b-fs-small);
+}
+
+/* 오류 */
+.b-note-err {
+  background: var(--b-pink-50);
+  color: var(--b-pink);
+}
+
+/* 완료·안내 */
+.b-note-ok {
+  background: var(--b-mint-50);
+  color: var(--b-mint);
+}
+
+/* ── 탭 ─────────────────────────────────────────────────── */
+
+/* 밑줄 탭: 아이템 대분류 */
+.b-utabs {
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid var(--b-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.b-utabs a,
+.b-utabs button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--b-ink-3);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.b-utabs [aria-current="page"],
+.b-utabs [aria-selected="true"] {
+  border-color: var(--b-ink);
+  color: var(--b-ink);
+}
+
+/* ── 그림 ─────────────────────────────────────────────────── */
+
+.b-thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--b-r-2);
+  background: var(--b-bg-3);
+  overflow: hidden;
+}
+
+.b-thumb-v {
+  aspect-ratio: 9 / 16;
+}
+
+.b-thumb-sq {
+  aspect-ratio: 1 / 1;
+}
+
+.b-thumb-poster {
+  aspect-ratio: 3 / 4;
+}
+
+.b-thumb > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 그림이 없을 때 가운데에 놓는 아이콘 */
+.b-thumb > .icon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  color: var(--b-ink-3);
+}
+
+/* 영상 길이 */
+.b-dur {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgb(30 31 36 / 0.82);
+  color: #fff;
+  font-size: var(--b-fs-label);
+  font-weight: 600;
+}
+
+/* 프로필 기본 이미지: 브랜드 그라데이션 원 + 닉네임 첫 글자 */
+.b-av {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--b-grad);
+  color: var(--b-ink);
+  font-size: var(--b-fs-meta);
+  font-weight: 700;
+}
+
+.b-av-sm {
+  width: 24px;
+  height: 24px;
+  font-size: var(--b-fs-label);
+}
+
+/* ── 숫자를 보여 주는 것 ──────────────────────────────────── */
+
+/* 호·불호 비율 막대. 호는 분홍, 불호는 회색 */
+.b-ratio {
+  display: flex;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--b-bg-3);
+  overflow: hidden;
+}
+
+.b-ratio-l {
+  background: var(--b-pink);
+}
+
+.b-ratio-d {
+  background: var(--b-neutral-bar);
+}
+
+/* 별점. 채운 별은 노랑, 빈 별은 회색 */
+.b-stars {
+  display: inline-flex;
+  flex: none;
+  gap: 1px;
+  color: var(--b-yellow);
+  font-size: var(--b-fs-meta);
+  line-height: 1;
+}
+
+.b-stars > [data-empty] {
+  color: var(--b-star-empty);
+}
+
+/* ── 글 아래 행동 ─ 공감, 나도 궁금해요 ──────────────────── */
+
+.b-vote {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--b-line-2);
+  border-radius: var(--b-r-1);
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    transform 0.1s ease-out,
+    background-color var(--b-t-fast),
+    color var(--b-t-fast),
+    border-color var(--b-t-fast);
+}
+
+.b-vote:hover:not(:disabled) {
+  background: var(--b-bg-2);
+}
+
+.b-vote:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.b-vote:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 눌렀을 때: 공감·좋아요는 분홍, 동의는 민트 */
+.b-vote[aria-pressed="true"] {
+  border-color: var(--b-pink);
+  background: var(--b-pink-50);
+  color: var(--b-pink);
+}
+
+.b-vote-ag[aria-pressed="true"] {
+  border-color: var(--b-mint);
+  background: var(--b-mint-50);
+  color: var(--b-mint);
+}
+
+/* ── 댓글 ─────────────────────────────────────────────────── */
+
+.b-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.b-cm {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+/* 작성자 줄 */
+.b-cm-w {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--b-fs-small);
+  font-weight: 600;
+}
+
+.b-cm-w > time,
+.b-cm-w > .b-mut {
+  font-size: var(--b-fs-meta);
+  font-weight: 400;
+}
+
+.b-cm-body {
+  font-size: var(--b-fs-body);
+  white-space: pre-wrap;
+}
+
+/* 공감 · 답글 달기 · 신고 */
+.b-cm-m {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-meta);
+}
+
+.b-cm-m button:hover:not(:disabled) {
+  color: var(--b-ink);
+}
+
+.b-cm-m [aria-pressed="true"] {
+  color: var(--b-pink);
+  font-weight: 600;
+}
+
+/* 답글 */
+.b-cm-re {
+  margin-left: 20px;
+  padding-left: 12px;
+  border-left: 2px solid var(--b-bg-3);
+}
+
+/* 댓글 입력: 입력칸 + 등록 버튼 한 줄 */
+.b-cbox {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.b-cbox .b-textarea {
+  height: 40px;
+  min-height: 40px;
+}
+
+/* ── 본문 + 오른쪽 보조 영역 ──────────────────────────────── */
+
+.b-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--b-aside);
+  gap: 32px;
+  align-items: start;
+}
+
+.b-aside {
+  position: sticky;
+  top: calc(var(--header-height) + 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.b-aside > section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.b-aside h2,
+.b-aside h3 {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--b-line);
+  font-size: var(--b-fs-body);
+  font-weight: 700;
+}
+
+/* 이름 : 값 */
+.b-kv {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 6px 12px;
+  font-size: var(--b-fs-body);
+}
+
+.b-kv dt {
+  color: var(--b-ink-3);
+}
+
+.b-kv dd {
+  font-weight: 600;
+}
+
+/* 통째로 누르는 한 줄(이전 글·다음 글, 설정 항목) */
+.b-rowlink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--b-line);
+}
+
+a.b-rowlink:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .b-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .b-aside {
+    position: static;
+  }
+}
+
+/* ── 페이지 번호 ──────────────────────────────────────────── */
+
+.b-pager {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+
+.b-pager-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 4px;
+  border-radius: var(--b-r-1);
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+}
+
+a.b-pager-item:hover:not([aria-current]) {
+  background: var(--b-bg-2);
+}
+
+.b-pager-item[aria-current="page"] {
+  background: var(--b-ink);
+  color: #fff;
+}
+
+.b-pager-item[aria-disabled] {
+  color: var(--b-line-2);
+}
+
+/* ── 상태 ─────────────────────────────────────────────────── */
+
+/* 비어 있음: 점선 상자 + 무엇이 없는지 + 다음 행동 */
+.b-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 40px 24px;
+  border: 1px dashed var(--b-line-2);
+  border-radius: var(--b-r-3);
+  color: var(--b-ink-2);
+  text-align: center;
+}
+
+.b-empty-em {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--b-purple-50);
+  color: var(--b-purple);
+}
+
+.b-empty b {
+  color: var(--b-ink);
+}
+
+/* 불러오는 중: 점 3개 색이 차례로 바뀐다 */
+.b-loading {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px;
+}
+
+.b-loading i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--b-line-2);
+  animation: b-loading 1s infinite alternate;
+}
+
+.b-loading i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.b-loading i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes b-loading {
+  to {
+    background: var(--b-purple);
+  }
+}
+
+/* 실제 내용과 같은 자리에 놓는 회색 자리 표시 */
+.b-skel {
+  display: block;
+  border-radius: var(--b-r-1);
+  background: var(--b-bg-3);
+}
+
+/* 열람 전 추천 이유: 흐리게 */
+.b-blur {
+  filter: blur(5px);
+  user-select: none;
+}
+
+/* ── 팝업(모달) ───────────────────────────────────────────── */
+
+/* 브라우저 <dialog>를 화면 전체를 덮는 어두운 배경으로 쓴다(components/BModal.tsx) */
+.b-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: 24px 16px;
+  border: 0;
+  background: var(--b-dim);
+  color: var(--b-ink);
+  font-size: var(--b-fs-body);
+  line-height: 1.55;
+  letter-spacing: -0.005em;
+  animation: b-fade 0.16s ease-out;
+}
+
+.b-layer[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 배경은 .b-layer가 그린다 */
+.b-layer::backdrop {
+  background: transparent;
+}
+
+.b-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 430px;
+  max-height: calc(100dvh - 48px);
+  padding: 20px;
+  border-radius: var(--b-r-3);
+  background: var(--b-bg);
+  box-shadow: var(--b-shadow-pop);
+  overflow: auto;
+  animation: b-pop 0.2s ease-out;
+}
+
+.b-modal-wide {
+  max-width: 520px;
+}
+
+.b-modal-h {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.b-modal-h h2 {
+  font-size: var(--b-fs-section);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+/* 아래쪽 버튼: 오른쪽에 [취소][확인] */
+.b-m-act {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 신고 사유 한 줄 */
+.b-reason {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-1);
+  font-size: var(--b-fs-body);
+  cursor: pointer;
+}
+
+.b-reason:has(input:checked) {
+  border-color: var(--b-purple);
+  background: var(--b-purple-50);
+}
+
+.b-reason input {
+  accent-color: var(--b-purple);
+}
+
+/* 짧은 알림. 화면 아래 가운데에 잠깐 떴다 사라진다 */
+.b-toast {
+  position: fixed;
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  z-index: calc(var(--z-modal) + 5);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--b-r-2);
+  background: var(--b-ink);
+  color: #fff;
+  font-size: var(--b-fs-small);
+  font-weight: 500;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: b-toast 1.8s ease-out forwards;
+}
+
+@keyframes b-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes b-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
+@keyframes b-toast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 14px);
+  }
+
+  12%,
+  82% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+
+/* ── 로그인·회원가입 ──────────────────────────────────────── */
+
+/* 이 화면들에는 사이드바가 없다. .b-page의 왼쪽 여백(사이드바 옆에 붙을 때의 32px)을 오른쪽과 같게 맞춰 폼이 가운데에 오게 한다 */
+.b-page.b-page-auth {
+  padding-left: var(--gutter);
+}
+
+/* 가운데 좁은 폼 */
+.b-authw {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 440px;
+  margin: 24px auto 0;
+}
+
+.b-authw h1 {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.b-authbox {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-3);
+}
+
+/* 경로 → 제목 → 설명 */
+.b-auth-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 폼 아래의 다른 화면 안내("아직 계정이 없나요? 회원가입") */
+.b-auth-alt {
+  color: var(--b-ink-2);
+  text-align: center;
+}
+
+.b-auth-alt a {
+  margin-left: 4px;
+  color: var(--b-purple);
+  font-weight: 600;
+}

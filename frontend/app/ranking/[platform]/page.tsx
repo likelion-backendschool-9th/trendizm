@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import RankingList from "@/app/ranking/_components/RankingList";
+import RankingSkeleton from "@/app/ranking/_components/RankingSkeleton";
 import type { RankingTabs } from "@/app/ranking/_lib/types";
 import { serverFetch } from "@/lib/api/server";
 
@@ -10,7 +11,7 @@ export default function RankingPlatformPage(
   { params } : PageProps<"/ranking/[platform]">
 ) {
   return (
-    <Suspense fallback={<p>불러오는 중...</p>}>
+    <Suspense fallback={<RankingSkeleton />}>
       <RankingPlatform params={params} />
     </Suspense>
   );

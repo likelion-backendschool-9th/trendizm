@@ -6,8 +6,11 @@ import {
   AdminHeading,
   AdminNote,
   AdminSearch,
+  AdminStack,
   AdminStats,
+  AdminStatus,
   AdminTable,
+  AdminToolbar,
 } from "@/app/admin/_components/AdminParts";
 
 // 와이어프레임: 관리자 · 밈 등록 관리 (admin/memes)
@@ -34,10 +37,12 @@ export default function AdminMemesPage() {
       description="검색된 단어와 원문 링크, 등록된 의견을 확인하고 노출 상태를 관리합니다."
     >
       <AdminHeading>밈 등록 현황</AdminHeading>
-      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      <AdminStack>
         <AdminStats stats={STATS} />
-        <AdminFilters label="노출 상태" filters={["전체", "공개 중", "숨김"]} />
-        <AdminSearch placeholder="단어 또는 원문 URL 검색" />
+        <AdminToolbar>
+          <AdminFilters label="노출 상태" filters={["전체", "공개 중", "숨김"]} />
+          <AdminSearch placeholder="단어 또는 원문 URL 검색" />
+        </AdminToolbar>
         <AdminTable
           columns={[
             { label: "단어", width: 18 },
@@ -48,8 +53,15 @@ export default function AdminMemesPage() {
           ]}
           rows={MEMES.map((meme) => ({
             id: meme.id,
-            cells: [meme.word, meme.url, meme.opinionCount, meme.createdAt, meme.status],
+            cells: [
+              meme.word,
+              meme.url,
+              meme.opinionCount,
+              meme.createdAt,
+              <AdminStatus key="status" status={meme.status} />,
+            ],
           }))}
+          selectedId={selected.id}
         />
         {/* TODO: 실제 현재 페이지와 전체 페이지 수 연결 */}
         <Pagination currentPage={1} totalPages={10} />
@@ -61,11 +73,11 @@ export default function AdminMemesPage() {
               label: "등록 의견",
               value: `${selected.opinionCount}개 · 뜻 요약과 사용 예시 확인`,
             },
-            { label: "현재 상태", value: selected.status },
+            { label: "현재 상태", value: <AdminStatus status={selected.status} /> },
           ]}
           actions={["상세 보기", "수정", "숨김"]}
         />
-      </div>
+      </AdminStack>
       <AdminNote>
         의견 1개 이상인 문서는 별도 승인 없이 등록 · 관리자는 노출 상태와 내용을 관리
       </AdminNote>

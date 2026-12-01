@@ -1,0 +1,284 @@
+/* AI 검색: 단어 입력 → 질문(알약으로 답) → 사이트 주소 후보 */
+
+/* ── 단어를 넣기 전 ── */
+
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+}
+
+/* 큰 입력창 */
+.prompt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 68px;
+  padding: 0 14px 0 var(--space-5);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--color-bg);
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+.prompt:focus-within {
+  border-color: var(--color-border-ink);
+}
+
+/* AI 검색임을 알리는 포인트 색 */
+.promptIcon {
+  color: var(--accent-violet);
+}
+
+.prompt input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: var(--text-lg);
+}
+
+.popular {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.popularLabel {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+/* ── 대화 ── */
+
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  width: 100%;
+}
+
+/* 내가 넣은 단어: 오른쪽에 붙인 말풍선 */
+.mine {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+/* 말풍선: 내 쪽(오른쪽 아래) 모서리만 뾰족하게 둔다 */
+.bubble {
+  max-width: 80%;
+  padding: 10px var(--space-4);
+  border-radius: 18px 18px var(--radius-sm) 18px;
+  background: var(--gray-900);
+  color: var(--color-text-inverse);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+/* AI의 한 차례: 표시 → 질문 → 알약 */
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.aiLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.question {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-xl);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.loadingLine {
+  height: 84px;
+}
+
+/* ── 결과: 사이트 주소 후보 ── */
+
+.resultDesc {
+  margin-top: calc(var(--space-2) * -1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+}
+
+.candidates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.candidate {
+  padding: var(--space-5) var(--space-5) var(--space-2);
+}
+
+.candidateHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.candidateRank {
+  font-size: var(--text-2xl);
+  line-height: 1.1;
+}
+
+.candidateSite {
+  flex: 1;
+  min-width: 0;
+}
+
+.candidateTitle {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.candidateUrl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-1);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.candidateUrl > span:first-of-type {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-semibold);
+}
+
+.match {
+  flex: none;
+  text-align: right;
+}
+
+.matchValue {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-heavy);
+  line-height: 1.1;
+}
+
+.matchLabel {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+}
+
+.reason {
+  margin-top: var(--space-2);
+  padding-left: calc(24px + var(--space-3));
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+}
+
+/* 그 주소에 등록된 단어 */
+.words {
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.words > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.word {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) 1fr auto;
+  align-items: center;
+  gap: var(--space-4);
+  margin-inline: calc(var(--space-2) * -1);
+  padding: 14px var(--space-2);
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.word:hover {
+  background: var(--color-bg-subtle);
+}
+
+.wordName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-bold);
+}
+
+.wordMeaning {
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+}
+
+.wordCount {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.after {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+}
+
+.after > p {
+  margin-right: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  .prompt {
+    height: 60px;
+    padding-left: var(--space-4);
+  }
+
+  .prompt input {
+    font-size: var(--text-base);
+  }
+
+  .popular {
+    justify-content: flex-start;
+  }
+
+  .thread {
+    gap: var(--space-8);
+  }
+
+  .reason {
+    padding-left: 0;
+  }
+
+  /* 단어와 의견 수를 윗줄에, 뜻을 아랫줄에 놓는다 */
+  .word {
+    grid-template-columns: 1fr auto;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .wordMeaning {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}

@@ -1,4 +1,9 @@
+import styles from "@/app/mypage/clusters/page.module.css";
+import Icon, { type IconName } from "@/components/Icon";
+
 // 와이어프레임: 클러스터 설정
+// 클러스터는 손잡이(grip)가 붙은 알약으로 그린다. 끌어서 옮기는 동작은 아직 연결하지 않았다(아래 TODO).
+// 와이어프레임에 없던 것: "상자 밖으로 끌어 놓으면 삭제" 안내 문구(끌어서 지우는 방법을 화면에서 알 수 없어서 추가).
 
 const QUERY = "AI";
 
@@ -66,157 +71,93 @@ const CLUSTERS = [
   "전시 굿즈 완판",
 ];
 
+// 클러스터 설정의 버튼. 적용이 이 구역의 주 행동이다.
+const CLUSTER_ACTIONS: { label: string; icon: IconName; className: string }[] = [
+  { label: "추가", icon: "plus", className: "btn btn-secondary" },
+  { label: "삭제", icon: "trash", className: "btn btn-danger" },
+  { label: "적용", icon: "check", className: `btn btn-primary ${styles.apply}` },
+];
+
 export default function ClustersPage() {
   return (
-    <main style={{ display: "flex", flexDirection: "column", gap: 40 }}>
+    <main>
       <section>
-        <h1 style={{ fontSize: 24, fontWeight: 700 }}>클러스터 검색</h1>
+        <h1 className={styles.title}>클러스터 검색</h1>
         {/* TODO: 클러스터 검색 요청 연결 */}
-        <form style={{ display: "flex", gap: 12, marginTop: 12 }}>
+        <form className={`search-field ${styles.search}`}>
+          <Icon name="search" size={18} />
           <input
             type="search"
             name="query"
             placeholder="검색어"
             defaultValue={QUERY}
-            style={{
-              flex: "0 1 360px",
-              minWidth: 0,
-              height: 30,
-              padding: "0 10px",
-              border: "1px solid #111",
-              fontSize: 15,
-            }}
           />
-          <button
-            type="submit"
-            style={{
-              padding: "0 12px",
-              border: "1px solid #111",
-              borderRadius: 999,
-              background: "#fff",
-              fontSize: 15,
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
+          <button type="submit" className="btn btn-primary btn-sm btn-pill">
             검색
           </button>
         </form>
 
-        <div style={{ marginTop: 14, padding: "10px 14px 14px", border: "1px solid #111" }}>
-          <p style={{ fontSize: 13, fontWeight: 700 }}>
-            검색 결과 {SEARCH_RESULTS.length}개
+        {/* 검색 결과는 잠깐 보이는 목록이라 옅은 면에 두고, 내 설정(아래 카드)과 구분한다. */}
+        <div className={`panel card-pad ${styles.box}`}>
+          <p className={styles.boxTitle}>
+            검색 결과 <span className="num">{SEARCH_RESULTS.length}</span>개
           </p>
-          <ul
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 6,
-              marginTop: 12,
-              listStyle: "none",
-            }}
-          >
+          <ul className="chip-group">
             {SEARCH_RESULTS.map((cluster) => (
-              <li
-                key={cluster}
-                style={{
-                  padding: "4px 20px",
-                  border: "1px solid #111",
-                  borderRadius: 999,
-                  fontSize: 14,
-                  fontWeight: 700,
-                }}
-              >
+              <li key={cluster} className={`chip chip-outline ${styles.cluster}`}>
+                <Icon name="grip" size={14} />
                 {cluster}
               </li>
             ))}
           </ul>
-          <p style={{ marginTop: 10, fontSize: 11, textAlign: "center" }}>
+          <p className={styles.hint}>
+            <Icon name="info" size={14} strokeWidth={2} />
             클러스터 아이템을 아래 설정으로 끌어 추가
           </p>
         </div>
       </section>
 
-      <section>
-        <h2 style={{ fontSize: 24, fontWeight: 700 }}>클러스터 설정</h2>
+      <section className={styles.section}>
+        <h2 className={styles.title}>클러스터 설정</h2>
         {/* TODO: 추가/삭제/적용 연결 */}
-        <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
+        <div className={styles.toolbar}>
           <input
             type="text"
             name="cluster"
             aria-label="추가할 클러스터"
-            style={{
-              width: 140,
-              height: 30,
-              marginRight: 6,
-              padding: "0 10px",
-              border: "1px solid #111",
-              fontSize: 14,
-            }}
+            placeholder="추가할 클러스터"
+            className={`input input-sm ${styles.clusterInput}`}
           />
-          {["추가", "삭제", "적용"].map((action) => (
-            <button
-              key={action}
-              type="button"
-              style={{
-                padding: "0 12px",
-                border: "1px solid #111",
-                borderRadius: 999,
-                background: "#fff",
-                fontSize: 15,
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
-            >
-              {action}
+          {CLUSTER_ACTIONS.map((action) => (
+            <button key={action.label} type="button" className={action.className}>
+              <Icon name={action.icon} size={16} />
+              {action.label}
             </button>
           ))}
         </div>
 
-        <div style={{ marginTop: 18, padding: "10px 14px 20px", border: "1px solid #111" }}>
-          <p style={{ fontSize: 13, fontWeight: 700 }}>
-            설정된 클러스터 {CLUSTERS.length}개
+        <div className={`card card-pad ${styles.box}`}>
+          <p className={styles.boxTitle}>
+            설정된 클러스터 <span className="num">{CLUSTERS.length}</span>개
           </p>
           {/* TODO: 클러스터 하나를 박스 밖으로 끌어 놓으면 삭제 */}
-          <ul
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 6,
-              marginTop: 12,
-              listStyle: "none",
-            }}
-          >
+          <ul className="chip-group">
             {CLUSTERS.map((cluster) => (
-              <li
-                key={cluster}
-                style={{
-                  padding: "4px 14px",
-                  border: "1px solid #111",
-                  borderRadius: 999,
-                  fontSize: 14,
-                  fontWeight: 700,
-                }}
-              >
+              <li key={cluster} className={`chip ${styles.cluster}`}>
+                <Icon name="grip" size={14} />
                 {cluster}
               </li>
             ))}
           </ul>
+          <p className={styles.hint}>
+            <Icon name="info" size={14} strokeWidth={2} />
+            클러스터를 상자 밖으로 끌어 놓으면 삭제
+          </p>
 
           {/* TODO: 검색 결과가 1개 이상일 때만 표시. 끌어 놓으면 설정에 추가 */}
-          <div
-            style={{
-              marginTop: 20,
-              padding: "14px 0",
-              border: "1px solid #999",
-              background: "#f2f2f2",
-              color: "#555",
-              textAlign: "center",
-              fontSize: 14,
-              fontWeight: 700,
-            }}
-          >
-            + 검색 결과를 여기에 끌어 추가
+          <div className={`panel ${styles.dropzone}`}>
+            <Icon name="plus" size={16} strokeWidth={2} />
+            검색 결과를 여기에 끌어 추가
           </div>
         </div>
       </section>

@@ -1,0 +1,85 @@
+/* 평점 목록·상세를 불러오는 동안의 자리 표시. 실제 화면(RatingList, RatingDetail)과 비슷한 자리·높이로 회색 상자를 놓는다. */
+
+:global(.b-wrap).wrap {
+  gap: 18px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pageTitle {
+  width: 180px;
+  max-width: 100%;
+  height: 34px;
+}
+
+.cats {
+  display: flex;
+  gap: 6px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--b-line);
+  overflow: hidden;
+}
+
+.cat {
+  flex: none;
+  width: 84px;
+  height: 36px;
+}
+
+/* 포스터 + 글자 줄. 목록은 72px, 상세는 140px 포스터 */
+.card {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 16px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--b-line);
+}
+
+.cardDetail {
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 24px;
+  border-bottom: 0;
+}
+
+.poster {
+  aspect-ratio: 3 / 4;
+  border-radius: var(--b-r-2);
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lineShort {
+  width: 120px;
+  height: 14px;
+}
+
+.lineTitle {
+  width: 240px;
+  max-width: 100%;
+  height: 24px;
+}
+
+.line {
+  height: 14px;
+}
+
+.block {
+  height: 64px;
+  border-radius: var(--b-r-2);
+}
+
+@media (max-width: 600px) {
+  .cardDetail {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 16px;
+  }
+}

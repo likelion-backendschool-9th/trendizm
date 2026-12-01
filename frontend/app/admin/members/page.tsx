@@ -6,9 +6,13 @@ import {
   AdminHeading,
   AdminNote,
   AdminSearch,
+  AdminStack,
   AdminStats,
+  AdminStatus,
   AdminTable,
+  AdminToolbar,
 } from "@/app/admin/_components/AdminParts";
+import styles from "@/app/admin/members/page.module.css";
 
 // 와이어프레임: 관리자 · 회원 관리 (admin/members)
 // 비밀번호와 민감 정보는 목록에 표시하지 않는다.
@@ -61,10 +65,12 @@ export default function AdminMembersPage() {
       description="회원 계정과 활동 상태를 조회하고 이용 상태를 관리합니다."
     >
       <AdminHeading>회원 현황</AdminHeading>
-      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      <AdminStack>
         <AdminStats stats={STATS} />
-        <AdminFilters label="회원 상태" filters={["전체", ...STATUSES]} />
-        <AdminSearch placeholder="닉네임 또는 이메일 검색" />
+        <AdminToolbar>
+          <AdminFilters label="회원 상태" filters={["전체", ...STATUSES]} />
+          <AdminSearch placeholder="닉네임 또는 이메일 검색" />
+        </AdminToolbar>
         <AdminTable
           columns={[
             { label: "닉네임", width: 17 },
@@ -80,9 +86,10 @@ export default function AdminMembersPage() {
               member.email,
               member.joinedAt,
               member.activityCount,
-              member.status,
+              <AdminStatus key="status" status={member.status} />,
             ],
           }))}
+          selectedId={selected.id}
         />
         {/* TODO: 실제 현재 페이지와 전체 페이지 수 연결 */}
         <Pagination currentPage={1} totalPages={10} />
@@ -95,31 +102,11 @@ export default function AdminMembersPage() {
               value: `작성 글 ${selected.activity.posts}개 · 댓글 ${selected.activity.comments}개 · 평점 ${selected.activity.ratings}개`,
             },
           ]}
-          actions={["활동 보기", "상태 저장"]}
+          actions={["활동 보기", { label: "상태 저장", variant: "primary" }]}
         >
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 40,
-              marginTop: 14,
-              fontSize: 12,
-              fontWeight: 700,
-            }}
-          >
-            계정 상태
-            <select
-              name="status"
-              defaultValue={selected.status}
-              style={{
-                width: 174,
-                height: 32,
-                padding: "0 8px",
-                border: "1px solid #999",
-                background: "#f4f4f4",
-                fontSize: 12,
-              }}
-            >
+          <label className={`field ${styles.status}`}>
+            <span className="field-label">계정 상태</span>
+            <select name="status" defaultValue={selected.status} className="select select-sm">
               {STATUSES.map((status) => (
                 <option key={status} value={status}>
                   {status}
@@ -128,7 +115,7 @@ export default function AdminMembersPage() {
             </select>
           </label>
         </AdminDetail>
-      </div>
+      </AdminStack>
       <AdminNote>비밀번호와 민감 정보는 목록에 표시하지 않음 · 행과 수치는 예시</AdminNote>
     </AdminPage>
   );

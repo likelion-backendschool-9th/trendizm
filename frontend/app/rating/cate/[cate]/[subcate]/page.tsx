@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import RatingListSection from "@/app/rating/_components/RatingListSection";
+import RatingLoading from "@/app/rating/_components/RatingLoading";
 import { findCategory, findSubcategory } from "@/app/rating/_lib/categories";
 
 // 소분류별 콘텐츠 목록. 예: /rating/cate/media/drama
@@ -9,7 +10,7 @@ export default function RatingSubcategoryPage({
   searchParams,
 }: PageProps<"/rating/cate/[cate]/[subcate]">) {
   return (
-    <Suspense fallback={<p style={{ padding: 32 }}>불러오는 중...</p>}>
+    <Suspense fallback={<RatingLoading variant="list" />}>
       <RatingSubcategoryList params={params} searchParams={searchParams} />
     </Suspense>
   );

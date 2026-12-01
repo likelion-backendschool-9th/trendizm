@@ -1,0 +1,114 @@
+/* 관리자 화면의 뼈대. 왼쪽에 메뉴 단, 오른쪽에 본문을 둔다. */
+/* 공통 화면보다 촘촘하게 쓴다(본문 글자 --text-md). 767px 이하에서는 메뉴 단이 본문 위로 올라간다. */
+
+.shell {
+  display: flex;
+  min-height: 100dvh;
+  font-size: var(--text-md);
+}
+
+/* ── 메뉴 단 ── 회색 면은 화면 끝까지 내리고, 안의 로고·메뉴만 화면에 붙여 둔다 */
+
+.sidebar {
+  flex: none;
+  width: 232px;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+}
+
+.sidebarInner {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-height: 100dvh;
+  padding: var(--space-5) var(--space-3);
+  overflow-y: auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding-inline: var(--space-3);
+}
+
+.logo {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+/* ── 본문 ── */
+
+.main {
+  flex: 1;
+  min-width: 0;
+  max-width: 1280px;
+  padding: var(--space-8) var(--space-10) var(--space-20);
+}
+
+.head {
+  margin-bottom: var(--space-8);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* 공용 .page-title(30px)보다 한 단계 작게 쓴다 */
+.head .title {
+  margin-top: var(--space-4);
+  font-size: var(--text-2xl);
+}
+
+.head .desc {
+  margin-top: var(--space-1);
+  font-size: var(--text-md);
+}
+
+@media (max-width: 1023px) {
+  .main {
+    padding: var(--space-6) var(--space-6) var(--space-16);
+  }
+}
+
+/* ── 모바일 ── 메뉴 단을 위로 올린다: 로고 줄 + 좌우로 미는 메뉴 한 줄 */
+
+@media (max-width: 767px) {
+  .shell {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .sidebarInner {
+    position: static;
+    gap: 0;
+    max-height: none;
+    padding: 0 0 var(--space-3);
+    overflow: visible;
+  }
+
+  .brand {
+    height: 52px;
+    padding-inline: var(--gutter);
+  }
+
+  .main {
+    padding: var(--space-5) var(--gutter) var(--space-12);
+  }
+
+  .head {
+    margin-bottom: var(--space-6);
+    padding-bottom: var(--space-5);
+  }
+
+  .head .title {
+    margin-top: var(--space-3);
+  }
+}

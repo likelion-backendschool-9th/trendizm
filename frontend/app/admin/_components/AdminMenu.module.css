@@ -1,0 +1,105 @@
+/* 관리자 메뉴. 넓은 화면에서는 세로 목록, 767px 이하에서는 드롭다운 하나다. */
+
+.title {
+  margin-bottom: var(--space-2);
+  padding-inline: var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.link:hover {
+  background: var(--color-bg-strong);
+  color: var(--color-text);
+}
+
+/* 지금 보는 화면: 회색 단 위에 흰 면으로 띄운다 */
+.link[aria-current="page"] {
+  border-color: var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+}
+
+/* 모바일 드롭다운. 넓은 화면에서는 숨긴다 */
+.dropdown {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  /* 드롭다운에서는 제목을 화면에서 숨기고 스크린 리더만 읽게 한다 */
+  .title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .list {
+    display: none;
+  }
+
+  .dropdown {
+    position: relative;
+    display: block;
+    margin-inline: var(--gutter);
+  }
+
+  /* 브라우저 기본 화살표를 지우고, 왼쪽 아이콘과 오른쪽 화살표 자리만큼 안쪽을 띄운다 */
+  .dropdown .select {
+    height: 40px;
+    padding-inline: 42px 36px;
+    font-size: var(--text-md);
+    font-weight: var(--weight-bold);
+    /* 기본 화살표가 우리 화살표와 겹치지 않게 지운다. 접두사 붙은 속성과 배경 그림까지 같이 지워야 브라우저마다 빠짐없이 사라진다 */
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: none;
+    cursor: pointer;
+  }
+
+  /* 아이콘과 화살표는 select 위에 얹고 누름은 select가 받게 한다 */
+  .dropdownIcon,
+  .dropdownArrow {
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    pointer-events: none;
+  }
+
+  .dropdownIcon {
+    left: 14px;
+  }
+
+  .dropdownArrow {
+    right: 14px;
+    color: var(--color-text-tertiary);
+  }
+}

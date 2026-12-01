@@ -3,6 +3,8 @@ import ProfileSummary from "@/app/mypage/_components/ProfileSummary";
 import SavedContentCard, {
   type SavedContent,
 } from "@/app/mypage/_components/SavedContentCard";
+import styles from "@/app/mypage/page.module.css";
+import Icon from "@/components/Icon";
 
 // 와이어프레임: 마이페이지. 프로필 요약(ProfileSummary)만 연결됨
 
@@ -71,157 +73,55 @@ const SETTINGS = [
 
 export default function MypagePage() {
   return (
-    <main style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      <section
-        aria-label="프로필 요약"
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: 28,
-          padding: "28px 28px",
-          border: "1px solid #999",
-        }}
-      >
-        <div
-          aria-hidden
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: 104,
-            height: 104,
-            borderRadius: "50%",
-            background: "#ddd",
-            fontSize: 13,
-            color: "#555",
-          }}
-        >
-          이미지
-        </div>
+    <main>
+      <section aria-label="프로필 요약" className={`card card-pad ${styles.profile}`}>
         <ProfileSummary />
-        <Link
-          href="/mypage/privacy"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: 128,
-            height: 42,
-            border: "1px solid #999",
-            background: "#fff",
-            fontSize: 13,
-            fontWeight: 700,
-          }}
-        >
+        <Link href="/mypage/privacy" className={`btn btn-secondary ${styles.edit}`}>
+          <Icon name="edit" size={16} />
           프로필 편집
         </Link>
       </section>
 
-      <section aria-label="활동 요약" style={{ marginTop: 8 }}>
-        <dl
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-            gap: 16,
-          }}
-        >
+      <section aria-label="활동 요약" className={styles.summary}>
+        <dl className={styles.stats}>
           {SUMMARY.map((item) => (
-            <div
-              key={item.label}
-              style={{
-                display: "flex",
-                flexDirection: "column-reverse",
-                gap: 24,
-                padding: "24px 20px 34px",
-                background: "#f2f2f2",
-              }}
-            >
-              <dt style={{ fontSize: 13, color: "#555" }}>{item.label}</dt>
-              <dd style={{ fontSize: 24, fontWeight: 700 }}>{item.value}</dd>
+            <div key={item.label} className={`stat ${styles.stat}`}>
+              <dt className="stat-label">{item.label}</dt>
+              <dd className="stat-value">{item.value}</dd>
             </div>
           ))}
         </dl>
       </section>
 
-      <section
-        style={{
-          marginTop: 18,
-          padding: "20px 24px 42px",
-          border: "1px solid #999",
-        }}
-      >
-        <header
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700 }}>최근 활동</h2>
+      <section className={styles.section}>
+        <header className="section-head">
+          <h2 className="section-title">최근 활동</h2>
           {/* TODO: 최근 활동 전체 화면이 생기면 링크 연결 */}
-          <span style={{ paddingRight: 20, fontSize: 12 }}>전체 보기 →</span>
+          <span className={`section-more ${styles.moreOff}`}>
+            전체 보기 <Icon name="chevron-right" size={14} strokeWidth={2} />
+          </span>
         </header>
-        <ul
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 10,
-            marginTop: 22,
-            listStyle: "none",
-          }}
-        >
+        <ul className={`card list-divided ${styles.list}`}>
           {RECENT_ACTIVITIES.map((activity) => (
-            <li
-              key={activity.id}
-              style={{
-                position: "relative",
-                minHeight: 96,
-                padding: "20px 16px",
-                border: "1px solid #999",
-              }}
-            >
-              <p style={{ fontSize: 14, fontWeight: 700 }}>{activity.title}</p>
-              <p style={{ marginTop: 14, fontSize: 13, color: "#555" }}>
-                {activity.body}
-              </p>
-              <time
-                style={{
-                  position: "absolute",
-                  top: 16,
-                  right: 56,
-                  fontSize: 11,
-                  color: "#555",
-                }}
-              >
-                {activity.date}
-              </time>
+            <li key={activity.id} className={styles.activity}>
+              <div className={styles.activityText}>
+                <p className={styles.activityTitle}>{activity.title}</p>
+                <p className={styles.activityBody}>{activity.body}</p>
+              </div>
+              <time className={`num ${styles.activityDate}`}>{activity.date}</time>
             </li>
           ))}
         </ul>
       </section>
 
-      <section style={{ padding: "20px 24px 20px", border: "1px solid #999" }}>
-        <header
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700 }}>저장한 콘텐츠</h2>
-          <Link href="/mypage/saved" style={{ paddingRight: 20, fontSize: 12 }}>
-            전체 보기 →
+      <section className={styles.section}>
+        <header className="section-head">
+          <h2 className="section-title">저장한 콘텐츠</h2>
+          <Link href="/mypage/saved" className="section-more">
+            전체 보기 <Icon name="chevron-right" size={14} strokeWidth={2} />
           </Link>
         </header>
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 12,
-            marginTop: 22,
-          }}
-        >
+        <div className={`card list-divided ${styles.list}`}>
           {SAVED_CONTENTS.map((content) => (
             <SavedContentCard
               key={`${content.type}-${content.id}`}
@@ -231,45 +131,28 @@ export default function MypagePage() {
         </div>
       </section>
 
-      <section style={{ padding: "20px 24px 20px", border: "1px solid #999" }}>
-        <h2 style={{ fontSize: 20, fontWeight: 700 }}>계정 설정</h2>
-        <ul
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 6,
-            marginTop: 22,
-            listStyle: "none",
-          }}
-        >
+      <section className={styles.section}>
+        <header className="section-head">
+          <h2 className="section-title">계정 설정</h2>
+        </header>
+        <ul className={`card list-divided ${styles.settings}`}>
           {SETTINGS.map((setting) => {
             const row = (
               <>
-                <span style={{ width: 204, fontSize: 14 }}>{setting.name}</span>
-                <span style={{ flex: 1, fontSize: 12, color: "#555" }}>
-                  {setting.value}
-                </span>
-                <span aria-hidden style={{ fontSize: 18 }}>
-                  ›
-                </span>
+                <span className={styles.settingName}>{setting.name}</span>
+                <span className={styles.settingValue}>{setting.value}</span>
+                <Icon name="chevron-right" size={16} strokeWidth={2} className={styles.settingArrow} />
               </>
             );
-            const rowStyle = {
-              display: "flex",
-              alignItems: "center",
-              height: 60,
-              padding: "0 18px 0 16px",
-              border: "1px solid #999",
-            };
 
             return (
               <li key={setting.name}>
                 {setting.href ? (
-                  <Link href={setting.href} style={rowStyle}>
+                  <Link href={setting.href} className={styles.setting}>
                     {row}
                   </Link>
                 ) : (
-                  <div style={rowStyle}>{row}</div>
+                  <div className={styles.setting}>{row}</div>
                 )}
               </li>
             );

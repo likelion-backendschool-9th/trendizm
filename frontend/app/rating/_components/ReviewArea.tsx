@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import styles from "@/app/rating/_components/ReviewArea.module.css";
 import Stars from "@/app/rating/_components/Stars";
 import { formatDate } from "@/app/rating/_lib/format";
 import {
@@ -12,6 +13,9 @@ import {
   type ReviewSort,
   type Sentiment,
 } from "@/app/rating/_lib/types";
+import { useBToast } from "@/components/BToast";
+import Icon from "@/components/Icon";
+import ReportModal, { type ReportTarget } from "@/components/ReportModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type PageResponse } from "@/lib/api/types";
 
@@ -40,6 +44,7 @@ const SENTIMENT_NAME: Record<Sentiment, string> = { like: "좋아요", dislike: 
 // 고른 쪽(좋아요·싫어요) 후기 목록과 후기 작성·수정 폼.
 // 정렬·더 보기·공감은 apiFetch로 직접 부르고, 저장하면 목록을 다시 받고 위쪽 집계는 router.refresh()로 새로 그린다.
 // 저장 API는 이미 쓴 후기가 있으면 수정한다. 내 후기는 불러온 목록이나, 서버에서 따로 받은 내 후기(initialMyReview)로 폼을 채운다.
+// 후기는 가는 선으로 나눈 줄이고, 줄 아래 오른쪽에 신고·공감 버튼을 둔다. 배치는 ReviewArea.module.css.
 export default function ReviewArea({
   contentId,
   sentiment,
@@ -114,8 +119,12 @@ export default function ReviewArea({
     }
   }
 
-  // 저장 후 안내. 폼은 저장하면 새 내용으로 다시 그려지므로 안내는 여기 둔다
-  const [notice, setNotice] = useState<{ text: string; moved?: Sentiment } | null>(null);
+  // 저장 후 안내. 폼은 저장하면 새 내용으로 다시 그려지므로 안내는 여기 둔다.
+  // invalid는 저장 전에 막은 것(별점·경고문 누락)이라 오류 색으로 보인다
+  const [notice, setNotice] = useState<{ text: string; moved?: Sentiment; invalid?: boolean } | null>(null);
+  /** 신고 모달에 넘길 대상. null이면 닫혀 있다 */
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [toast, showToast] = useBToast();
 
   async function afterSave(text: string, moved?: Sentiment) {
     setNotice({ text, moved });
@@ -128,182 +137,99 @@ export default function ReviewArea({
 
   return (
     <>
-      <section style={{ marginTop: 28 }}>
-        <header
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-            marginBottom: 16,
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700 }}>
-            {SENTIMENT_NAME[sentiment]} 후기 {totalElements}
+      <section className={styles.section}>
+        <header className="b-toolbar">
+          <h2 className="b-h-sec">
+            {SENTIMENT_NAME[sentiment]} 후기 <span className="num">{totalElements}</span>
           </h2>
-          <div role="group" aria-label="정렬" style={{ display: "flex", gap: 6 }}>
+          <select
+            aria-label="정렬"
+            className="b-select b-select-sm"
+            value={sort}
+            onChange={(event) => changeSort(event.target.value as ReviewSort)}
+            disabled={loading}
+          >
             {REVIEW_SORTS.map((option) => (
-              <button
-                key={option.slug}
-                type="button"
-                onClick={() => changeSort(option.slug)}
-                aria-pressed={sort === option.slug}
-                disabled={loading}
-                style={{
-                  padding: "6px 10px",
-                  border: "1px solid #222",
-                  borderRadius: 6,
-                  background: sort === option.slug ? "#111" : "#fff",
-                  color: sort === option.slug ? "#fff" : "#111",
-                  fontSize: 12,
-                  cursor: loading ? "wait" : "pointer",
-                }}
-              >
+              <option key={option.slug} value={option.slug}>
                 {option.name}
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
         </header>
 
         {reviews.length === 0 ? (
-          <p
-            style={{
-              padding: "40px 0",
-              border: "1px solid #ddd",
-              borderRadius: 12,
-              textAlign: "center",
-              fontSize: 14,
-              color: "#777",
-            }}
-          >
-            아직 {SENTIMENT_NAME[sentiment]} 후기가 없어요. 첫 후기를 남겨 보세요.
-          </p>
+          <div className={`b-empty ${styles.empty}`}>
+            <span className="b-empty-em" aria-hidden>
+              <Icon name="comment" />
+            </span>
+            <p>아직 {SENTIMENT_NAME[sentiment]} 후기가 없어요. 첫 후기를 남겨 보세요.</p>
+          </div>
         ) : (
-          <ul style={{ display: "flex", flexDirection: "column", gap: 12, listStyle: "none" }}>
+          <ul>
             {reviews.map((review) => (
-              <li
-                key={review.id}
-                style={{
-                  padding: "16px 18px",
-                  border: review.mine ? "2px solid #111" : "1px solid #222",
-                  borderRadius: 8,
-                }}
-              >
-                <p style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-                  <strong>{review.authorNickname}</strong>
-                  {review.mine && (
-                    <span
-                      style={{
-                        padding: "1px 6px",
-                        border: "1px solid #111",
-                        borderRadius: 3,
-                        fontSize: 11,
-                      }}
-                    >
-                      내 후기
-                    </span>
-                  )}
-                  <span style={{ marginLeft: "auto", fontSize: 11, color: "#777" }}>
-                    {formatDate(review.createdAt)}
-                    {review.updatedAt !== review.createdAt && " (수정됨)"}
-                  </span>
+              <li key={review.id} className={styles.rv}>
+                <p className={styles.who}>
+                  <b>{review.authorNickname}</b>
+                  {review.mine && <span className="b-tag b-tag-p">내 후기</span>}
+                </p>
+                <p className={styles.score}>
+                  <Stars score={review.score} />
+                  <span className="num b-fs-meta">{review.score.toFixed(1)}</span>
+                  {review.progress !== null && <span className="b-tag">{review.progress}화까지 시청</span>}
                 </p>
                 {/* 작성자가 가린 후기는 제목·본문 대신 경고문과 "눌러서 보기"를 보여 준다. 내 후기는 가리지 않는다 */}
                 {review.warning && !review.mine && !revealed.has(review.id) ? (
-                  <>
-                    <p style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
-                      <Stars score={review.score} size={12} />
-                      <span style={{ fontSize: 12 }}>{review.score.toFixed(1)}</span>
+                  <div className={`b-note ${styles.hidden}`}>
+                    <Icon name="alert" size={16} />
+                    <p className={styles.hiddenText}>
+                      <strong>작성자가 가린 후기예요</strong>
+                      <br />
+                      {review.warning}
                     </p>
-                    <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 10,
-                        marginTop: 10,
-                        padding: "14px 16px",
-                        border: "1px dashed #999",
-                        borderRadius: 8,
-                        background: "#f5f5f5",
-                      }}
-                    >
-                      <p style={{ fontSize: 13, lineHeight: 1.5 }}>
-                        <strong>⚠ 작성자가 가린 후기예요</strong>
-                        <br />
-                        <span style={{ color: "#555" }}>{review.warning}</span>
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => reveal(review.id)}
-                        style={{
-                          padding: "6px 12px",
-                          border: "1px solid #222",
-                          borderRadius: 4,
-                          background: "#fff",
-                          fontSize: 12,
-                          cursor: "pointer",
-                        }}
-                      >
-                        눌러서 보기
-                      </button>
-                    </div>
-                  </>
+                    <button type="button" className="b-btn b-btn-sec b-btn-sm" onClick={() => reveal(review.id)}>
+                      눌러서 보기
+                    </button>
+                  </div>
                 ) : (
                   <>
-                    <p style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
-                      <Stars score={review.score} size={12} />
-                      <span style={{ fontSize: 12 }}>{review.score.toFixed(1)}</span>
-                      <strong style={{ fontSize: 15 }}>{review.title}</strong>
-                    </p>
+                    <strong className={styles.title}>{review.title}</strong>
                     {review.warning && (
-                      <p style={{ marginTop: 8, fontSize: 12, color: "#555" }}>⚠ {review.warning}</p>
+                      <p className={styles.warning}>
+                        <Icon name="alert" size={14} strokeWidth={2} />
+                        {review.warning}
+                      </p>
                     )}
-                    <p style={{ marginTop: 10, fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
-                      {review.body}
-                    </p>
+                    <p className={styles.body}>{review.body}</p>
                   </>
                 )}
-                <p
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginTop: 12,
-                    fontSize: 12,
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleLike(review)}
-                    aria-pressed={review.likedByMe}
-                    style={{
-                      padding: "4px 10px",
-                      border: "1px solid #222",
-                      borderRadius: 4,
-                      background: review.likedByMe ? "#111" : "#fff",
-                      color: review.likedByMe ? "#fff" : "#111",
-                      fontSize: 12,
-                      cursor: "pointer",
-                    }}
-                  >
-                    {review.likedByMe ? "♥" : "♡"} 공감 {review.likeCount}
-                  </button>
-                  {review.progress !== null && (
-                    <span
-                      style={{
-                        padding: "1px 8px",
-                        border: "1px solid #222",
-                        borderRadius: 3,
-                        fontSize: 11,
-                      }}
+                <div className={`b-toolbar ${styles.foot}`}>
+                  <span className="b-mut b-fs-meta num">
+                    {formatDate(review.createdAt)}
+                    {review.updatedAt !== review.createdAt && " (수정됨)"}
+                  </span>
+                  <div className={styles.actions}>
+                    {/* 내 후기는 신고할 수 없다 */}
+                    {!review.mine && (
+                      <button
+                        type="button"
+                        className="b-btn b-btn-ghost b-btn-sm"
+                        // TODO(rating): 후기 신고 API가 생기면 path를 같이 넘긴다. 지금은 모달이 준비 중이라고 알린다
+                        onClick={() => setReportTarget({ label: `${review.authorNickname} 님의 후기` })}
+                      >
+                        신고
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="b-vote"
+                      onClick={() => toggleLike(review)}
+                      aria-pressed={review.likedByMe}
                     >
-                      {review.progress}화까지 봄
-                    </span>
-                  )}
-                </p>
+                      <Icon name={review.likedByMe ? "heart-fill" : "heart"} size={16} />
+                      공감 <span className="num">{review.likeCount}</span>
+                    </button>
+                  </div>
+                </div>
               </li>
             ))}
           </ul>
@@ -312,45 +238,41 @@ export default function ReviewArea({
         {hasNext && (
           <button
             type="button"
+            className={`b-btn b-btn-sec ${styles.more}`}
             onClick={loadMore}
             disabled={loading}
-            style={{
-              display: "block",
-              width: "100%",
-              marginTop: 12,
-              padding: "12px 0",
-              border: "1px solid #222",
-              borderRadius: 8,
-              background: "#fff",
-              fontSize: 14,
-              cursor: loading ? "wait" : "pointer",
-            }}
+            aria-busy={loading || undefined}
           >
-            {loading ? "불러오는 중..." : "후기 더 보기"}
+            {/* 불러오는 동안에는 글자 자리에 점 3개를 보인다. 버튼 폭은 그대로 둔다 */}
+            {loading ? (
+              <>
+                <span className="b-loading" aria-hidden>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="sr-only">불러오는 중...</span>
+              </>
+            ) : (
+              "후기 더 보기"
+            )}
           </button>
         )}
       </section>
 
       {notice && (
-        <p
-          role="status"
-          style={{
-            marginTop: 32,
-            padding: "10px 14px",
-            border: "1px solid #111",
-            borderRadius: 6,
-            fontSize: 13,
-          }}
-        >
-          {notice.text}
-          {notice.moved && (
-            <>
-              {" "}
-              <Link href={`/rating/${contentId}/${notice.moved}`} style={{ fontWeight: 700 }}>
-                {SENTIMENT_NAME[notice.moved]} 탭에서 보기 ›
-              </Link>
-            </>
-          )}
+        <p role="status" className={`b-note ${notice.invalid ? "b-note-err" : "b-note-ok"}`}>
+          <span>
+            {notice.text}
+            {notice.moved && (
+              <>
+                {" "}
+                <Link href={`/rating/${contentId}/${notice.moved}`} className={styles.noticeLink}>
+                  {SENTIMENT_NAME[notice.moved]} 탭에서 보기 ›
+                </Link>
+              </>
+            )}
+          </span>
         </p>
       )}
 
@@ -362,8 +284,15 @@ export default function ReviewArea({
         myReview={myReview}
         askProgress={askProgress}
         onSaved={afterSave}
-        onInvalid={(text) => setNotice({ text })}
+        onInvalid={(text) => setNotice({ text, invalid: true })}
       />
+
+      <ReportModal
+        target={reportTarget}
+        onClose={() => setReportTarget(null)}
+        onDone={() => showToast("신고를 접수했어요")}
+      />
+      {toast}
     </>
   );
 }
@@ -437,123 +366,104 @@ function ReviewForm({
   }
 
   const fieldError = (name: string) =>
-    error?.fieldMessage(name) && (
-      <span style={{ color: "#c00", fontSize: 12 }}>{error.fieldMessage(name)}</span>
-    );
+    error?.fieldMessage(name) && <span className="b-err">{error.fieldMessage(name)}</span>;
+  /** 서버가 그 칸의 오류를 알려 줬으면 입력칸 테두리를 오류 색으로 바꾼다 */
+  const invalid = (name: string) => (error?.fieldMessage(name) ? true : undefined);
 
   return (
-    <section
-      aria-label="후기 남기기"
-      style={{ marginTop: 32, padding: 24, border: "1px solid #222", borderRadius: 12 }}
-    >
-      <h2 style={{ fontSize: 19, fontWeight: 700 }}>{myReview ? "내 후기 수정" : "후기 남기기"}</h2>
-      <p style={{ marginTop: 6, fontSize: 12, color: "#777" }}>
-        콘텐츠마다 후기는 하나예요. 이미 쓴 후기가 있으면 수정돼요. 처음 쓰면 10P를 드려요.
-      </p>
+    <section aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
+      <div>
+        <h2 className="b-h-sec">{myReview ? "내 후기 수정" : "후기 남기기"}</h2>
+        <p className="b-mut b-fs-small">콘텐츠마다 후기는 하나예요. 이미 쓴 후기가 있으면 수정돼요.</p>
+      </div>
 
       {error && error.errors.length === 0 && (
-        <p role="alert" style={{ marginTop: 14, fontSize: 13, color: "#c00" }}>
+        <p role="alert" className="b-note b-note-err">
           {error.message}
         </p>
       )}
 
-      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 20 }}>
-        <div role="radiogroup" aria-label="좋아요/싫어요" style={{ display: "flex", gap: 8 }}>
-          {(["like", "dislike"] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={choice === option}
-              onClick={() => setChoice(option)}
-              style={{
-                flex: 1,
-                padding: "10px 0",
-                border: "1px solid #222",
-                borderRadius: 6,
-                background: choice === option ? "#111" : "#fff",
-                color: choice === option ? "#fff" : "#111",
-                fontSize: 14,
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
-            >
-              {option === "like" ? "👍" : "👎"} {SENTIMENT_NAME[option]}
-            </button>
-          ))}
+      <form onSubmit={submit} className={styles.fields}>
+        <div className="b-field">
+          <span className="b-lab">이 콘텐츠, 어땠나요?</span>
+          <div role="radiogroup" aria-label="좋아요/싫어요" className={`b-seg ${styles.choices}`}>
+            {(["like", "dislike"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={choice === option}
+                onClick={() => setChoice(option)}
+                className={styles.choice}
+              >
+                {SENTIMENT_NAME[option]}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div role="radiogroup" aria-label="별점" style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          {[1, 2, 3, 4, 5].map((star) => (
-            <button
-              key={star}
-              type="button"
-              role="radio"
-              aria-checked={score === star}
-              aria-label={`${star}점`}
-              onClick={() => setScore(star)}
-              style={{
-                border: "none",
-                background: "none",
-                fontSize: 26,
-                lineHeight: 1,
-                color: star <= score ? "#111" : "#ccc",
-                cursor: "pointer",
-              }}
-            >
-              ★
-            </button>
-          ))}
-          <span style={{ marginLeft: 8, fontSize: 13, color: "#555" }}>
-            {score > 0 ? `${score}점` : "별점을 골라 주세요"}
-          </span>
-          {fieldError("score")}
-        </div>
+        <div className={askProgress ? styles.pair : undefined}>
+          <div className="b-field">
+            <span className="b-lab">별점</span>
+            <div role="radiogroup" aria-label="별점" className={styles.starpick}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  role="radio"
+                  aria-checked={score === star}
+                  aria-label={`${star}점`}
+                  onClick={() => setScore(star)}
+                  className={styles.star}
+                  data-on={star <= score ? "" : undefined}
+                >
+                  ★
+                </button>
+              ))}
+              <span className={styles.starHint}>{score > 0 ? `${score}점` : "별을 눌러 주세요"}</span>
+            </div>
+            {fieldError("score")}
+          </div>
 
-        <fieldset style={{ display: "flex", flexDirection: "column", gap: 8, border: "none" }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              checked={hide}
-              onChange={(event) => setHide(event.target.checked)}
-              style={{ width: 16, height: 16 }}
-            />
-            내용 가리기 (스포일러·결말 등이 있으면 다른 사람이 눌러야 보이게 해요)
-          </label>
-          {hide && (
-            <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-              가린 후기 위에 보여 줄 경고문
-              <input
-                value={warning}
-                onChange={(event) => setWarning(event.target.value)}
-                required
-                maxLength={WARNING_MAX}
-                placeholder="예: 12화 결말 포함"
-                style={{ height: 40, padding: "0 10px", border: "1px solid #999", borderRadius: 6, fontSize: 14 }}
-              />
-              <span style={{ alignSelf: "flex-end", fontSize: 11, color: "#777" }}>
-                {warning.length} / {WARNING_MAX}
+          {askProgress && (
+            <label className="b-field">
+              <span className="b-lab">
+                시청 회차 <span className="b-mut b-fw-normal">(선택)</span>
               </span>
-              {fieldError("warning")}
+              <span className={styles.progress}>
+                <input
+                  type="number"
+                  min={0}
+                  inputMode="numeric"
+                  value={progress}
+                  onChange={(event) => setProgress(event.target.value)}
+                  placeholder="예: 8"
+                  aria-invalid={invalid("progress")}
+                  className={`b-input ${styles.progressInput}`}
+                />
+                <span className="b-sub">화까지 시청</span>
+              </span>
+              {fieldError("progress")}
             </label>
           )}
-        </fieldset>
+        </div>
 
-        <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-          한줄 제목
+        <label className="b-field">
+          <span className="b-lab">한줄 제목</span>
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             required
             maxLength={100}
             placeholder="예: 연출이 정말 좋아요"
-            style={{ height: 40, padding: "0 10px", border: "1px solid #999", borderRadius: 6, fontSize: 14 }}
+            aria-invalid={invalid("title")}
+            className="b-input"
           />
           {fieldError("title")}
         </label>
 
-        <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-          후기
+        <label className="b-field">
+          <span className="b-lab">후기</span>
           <textarea
             value={body}
             onChange={(event) => setBody(event.target.value)}
@@ -561,48 +471,46 @@ function ReviewForm({
             maxLength={BODY_MAX}
             rows={5}
             placeholder="어떤 점이 좋았는지, 아쉬웠는지 알려 주세요"
-            style={{ padding: 10, border: "1px solid #999", borderRadius: 6, fontSize: 14, resize: "vertical" }}
+            aria-invalid={invalid("body")}
+            className="b-textarea"
           />
-          <span style={{ alignSelf: "flex-end", fontSize: 11, color: "#777" }}>
+          <span className={`b-hint num ${styles.counter}`}>
             {body.length} / {BODY_MAX}
           </span>
           {fieldError("body")}
         </label>
 
-        {askProgress && (
-          <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-            몇 화까지 봤나요? (선택)
-            <input
-              type="number"
-              min={0}
-              inputMode="numeric"
-              value={progress}
-              onChange={(event) => setProgress(event.target.value)}
-              placeholder="예: 8"
-              style={{ width: 120, height: 40, padding: "0 10px", border: "1px solid #999", borderRadius: 6, fontSize: 14 }}
-            />
-            {fieldError("progress")}
+        <fieldset className="b-field">
+          <label className="b-check">
+            <input type="checkbox" checked={hide} onChange={(event) => setHide(event.target.checked)} />
+            내용 가리기 (스포일러·결말 등이 있으면 다른 사람이 눌러야 보이게 해요)
           </label>
-        )}
+          {hide && (
+            <label className="b-field">
+              <span className="b-lab">가린 후기 위에 보여 줄 경고문</span>
+              <input
+                value={warning}
+                onChange={(event) => setWarning(event.target.value)}
+                required
+                maxLength={WARNING_MAX}
+                placeholder="예: 12화 결말 포함"
+                aria-invalid={invalid("warning")}
+                className="b-input"
+              />
+              <span className={`b-hint num ${styles.counter}`}>
+                {warning.length} / {WARNING_MAX}
+              </span>
+              {fieldError("warning")}
+            </label>
+          )}
+        </fieldset>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          style={{
-            alignSelf: "flex-end",
-            padding: "12px 28px",
-            border: "none",
-            borderRadius: 6,
-            background: "#111",
-            color: "#fff",
-            fontSize: 14,
-            fontWeight: 700,
-            cursor: submitting ? "wait" : "pointer",
-            opacity: submitting ? 0.6 : 1,
-          }}
-        >
-          {submitting ? "저장 중..." : myReview ? "수정하기" : "등록하기"}
-        </button>
+        <div className="b-toolbar">
+          <span className="b-mut b-fs-small">처음 쓰면 10P를 드려요</span>
+          <button type="submit" className="b-btn b-btn-pri" disabled={submitting}>
+            {submitting ? "저장 중..." : myReview ? "수정하기" : "등록하기"}
+          </button>
+        </div>
       </form>
     </section>
   );

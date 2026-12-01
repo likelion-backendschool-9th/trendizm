@@ -1,0 +1,13 @@
+/* 회원 관리 화면의 배치 */
+
+/* '선택한 회원' 카드 안의 계정 상태 선택. 고를 값이 짧아서 폭을 줄인다 */
+.status {
+  max-width: 240px;
+  margin-top: var(--space-5);
+}
+
+@media (max-width: 767px) {
+  .status {
+    max-width: none;
+  }
+}

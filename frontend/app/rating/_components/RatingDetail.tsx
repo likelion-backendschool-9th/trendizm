@@ -1,4 +1,5 @@
 import Link from "next/link";
+import styles from "@/app/rating/_components/RatingDetail.module.css";
 import RatingImage from "@/app/rating/_components/RatingImage";
 import { AgeBadge, RatioBar } from "@/app/rating/_components/RatingList";
 import ReviewArea from "@/app/rating/_components/ReviewArea";
@@ -6,6 +7,7 @@ import Stars from "@/app/rating/_components/Stars";
 import { PROGRESS_SUBCATEGORIES } from "@/app/rating/_lib/categories";
 import { extraLabels, formatDate, formatScore } from "@/app/rating/_lib/format";
 import type { RatingContentDetail, RatingReviewItem, Sentiment } from "@/app/rating/_lib/types";
+import Icon from "@/components/Icon";
 import type { PageResponse } from "@/lib/api/types";
 
 type RatingDetailProps = {
@@ -19,9 +21,13 @@ type RatingDetailProps = {
 };
 
 const SENTIMENT_NAME: Record<Sentiment, string> = { like: "좋아요", dislike: "싫어요" };
+/** 탭 이름과 사용자군 문구에 쓰는 말 */
+const SENTIMENT_PEOPLE: Record<Sentiment, string> = { like: "좋아한 사람들", dislike: "싫어한 사람들" };
+const SENTIMENT_DID: Record<Sentiment, string> = { like: "좋아했어요", dislike: "싫어했어요" };
 
 // 와이어프레임: 컨텐츠 별 호/불호 평점 - 상세 (rating/[id]/like, rating/[id]/dislike)
 // 콘텐츠 정보, 좋아요·싫어요 탭, 고른 쪽의 집계와 후기 목록·작성 폼을 보여 준다.
+// 배치: 포스터 + 정보 머리(숫자 3칸, 비율 막대) → 좋아한/싫어한 사람들 두 칸 탭 → 사용자군·평균 별점 줄 → 후기.
 // 와이어프레임의 사용자군 분석(연령·MBTI 등 TOP5)은 회원 프로필 조회(findProfiles)가 생기면 붙인다.
 // 와이어프레임의 상세 댓글 작성은 ERD에서 빠져서 넣지 않는다.
 export default function RatingDetail({ content, sentiment, reviews, myReview, asGuest }: RatingDetailProps) {
@@ -29,168 +35,121 @@ export default function RatingDetail({ content, sentiment, reviews, myReview, as
   const count = sentiment === "like" ? content.stats.likeCount : content.stats.dislikeCount;
   const average =
     sentiment === "like" ? content.stats.likeAverageScore : content.stats.dislikeAverageScore;
+  const likeRatio = content.stats.likeRatio;
+  const ratios: Record<Sentiment, number | null> = {
+    like: likeRatio,
+    dislike: likeRatio === null ? null : 100 - likeRatio,
+  };
+  // 공개일과 추가 정보를 가운뎃점으로 이어 한 줄로 보인다. 예: 2026.10.28 공개 · 시즌 2 · 에피소드당 60분
+  const facts = [content.releasedAt && `${formatDate(content.releasedAt)} 공개`, ...extras].filter(Boolean);
 
   return (
-    <main
-      style={{
-        width: "100%",
-        maxWidth: 800,
-        margin: "0 auto",
-        padding: "32px 48px 64px",
-        background: "#fff",
-        color: "#111",
-      }}
-    >
-      <nav aria-label="경로" style={{ fontSize: 12, color: "#555" }}>
-        <Link href="/rating">평점</Link>
-        <span style={{ margin: "0 6px" }}>&gt;</span>
-        <Link href={`/rating/cate/${content.category.slug}`}>{content.category.label}</Link>
-        <span style={{ margin: "0 6px" }}>&gt;</span>
-        <Link
-          href={`/rating/cate/${content.category.slug}/${content.subcategory.slug}`}
-          style={{ fontWeight: 700, color: "#111" }}
-        >
-          {content.subcategory.label}
-        </Link>
-      </nav>
+    <main className="b-page b-page-wide">
+      <div className={`b-wrap b-wrap-read ${styles.wrap}`}>
+        <nav aria-label="경로" className="b-crumb">
+          <Link href="/rating">호·불호 평점</Link>
+          <span aria-hidden>›</span>
+          <Link href={`/rating/cate/${content.category.slug}`}>{content.category.label}</Link>
+          <span aria-hidden>›</span>
+          <Link href={`/rating/cate/${content.category.slug}/${content.subcategory.slug}`}>
+            {content.subcategory.label}
+          </Link>
+          <span aria-hidden>›</span>
+          <span aria-current="page">{content.title}</span>
+        </nav>
 
-      <section
-        aria-label="콘텐츠 기본 정보"
-        style={{
-          display: "flex",
-          gap: 24,
-          marginTop: 16,
-          padding: 24,
-          border: "1px solid #222",
-          borderRadius: 12,
-        }}
-      >
-        <RatingImage src={content.imageUrl} alt={content.title} width={140} height={200} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h1
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 14,
-              fontSize: 26,
-              fontWeight: 700,
-            }}
-          >
-            {content.title}
-            {content.ageRating !== null && <AgeBadge age={content.ageRating} />}
-          </h1>
-          <p
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: 14,
-              marginTop: 10,
-              fontSize: 12,
-              color: "#444",
-            }}
-          >
-            <span
-              style={{
-                padding: "2px 6px",
-                border: "1px solid #222",
-                borderRadius: 3,
-                color: "#111",
-                fontWeight: 700,
-              }}
-            >
-              {content.status.label}
-            </span>
-            {content.releasedAt && <span>{formatDate(content.releasedAt)} 공개</span>}
-            {extras.map((label) => (
-              <span key={label}>{label}</span>
-            ))}
-          </p>
-          {content.description && (
-            <p
-              style={{
-                marginTop: 14,
-                fontSize: 14,
-                lineHeight: 1.6,
-                whiteSpace: "pre-wrap",
-              }}
-            >
-              {content.description}
+        <section aria-label="콘텐츠 기본 정보" className={styles.head}>
+          <RatingImage src={content.imageUrl} alt={content.title} />
+          <div className={styles.info}>
+            <div className={styles.titleRow}>
+              <h1 className="b-h-page">{content.title}</h1>
+              {content.ageRating !== null && <AgeBadge age={content.ageRating} />}
+            </div>
+            <p className={styles.meta}>
+              <span className="b-tag">{content.status.label}</span>
+              {facts.length > 0 && <span className="b-mut num">{facts.join(" · ")}</span>}
             </p>
-          )}
-          <RatioBar stats={content.stats} />
-        </div>
-      </section>
+            {content.description && <p className={styles.description}>{content.description}</p>}
 
-      <nav
-        aria-label="반응 선택"
-        style={{ display: "flex", gap: 8, marginTop: 24 }}
-      >
-        {(["like", "dislike"] as const).map((option) => {
-          const selected = option === sentiment;
-          const optionCount =
-            option === "like" ? content.stats.likeCount : content.stats.dislikeCount;
-          return (
+            <dl className={styles.statline}>
+              <div>
+                <dt>전체 평가</dt>
+                <dd className="num">{content.stats.likeCount + content.stats.dislikeCount}명</dd>
+              </div>
+              <div>
+                <dt>좋아요 평균 별점</dt>
+                <dd className="num">
+                  <span aria-hidden className={styles.statStar}>
+                    ★
+                  </span>{" "}
+                  {formatScore(content.stats.likeAverageScore)}
+                </dd>
+              </div>
+              <div>
+                <dt>싫어요 평균 별점</dt>
+                <dd className="num">
+                  <span aria-hidden className={styles.statStar}>
+                    ★
+                  </span>{" "}
+                  {formatScore(content.stats.dislikeAverageScore)}
+                </dd>
+              </div>
+            </dl>
+            <RatioBar stats={content.stats} />
+          </div>
+        </section>
+
+        <nav aria-label="반응 선택" className={styles.sent}>
+          {(["like", "dislike"] as const).map((option) => (
             <Link
               key={option}
               href={`/rating/${content.id}/${option}`}
-              aria-current={selected ? "page" : undefined}
-              style={{
-                flex: 1,
-                padding: "12px 0",
-                border: "1px solid #222",
-                borderRadius: 8,
-                background: selected ? "#111" : "#fff",
-                color: selected ? "#fff" : "#111",
-                textAlign: "center",
-                fontSize: 14,
-                fontWeight: 700,
-              }}
+              aria-current={option === sentiment ? "page" : undefined}
+              // 탭의 폭을 실제 비율만큼 나눈다(75% : 25%). 평가가 없으면 반반이다. 글자가 잘리지 않는 최소 폭은 CSS가 지킨다
+              style={{ flexBasis: `${ratios[option] ?? 50}%` }}
             >
-              {option === "like" ? "👍" : "👎"} {SENTIMENT_NAME[option]} {optionCount}
+              {SENTIMENT_PEOPLE[option]}
+              <span className={`num ${styles.sentNum}`}>
+                {ratios[option] === null ? "-" : `${ratios[option]}%`}
+              </span>
             </Link>
-          );
-        })}
-      </nav>
+          ))}
+        </nav>
 
-      <section
-        aria-label={`${SENTIMENT_NAME[sentiment]}한 사람들`}
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 12,
-          marginTop: 16,
-          padding: 20,
-          border: "1px solid #222",
-          borderRadius: 12,
-        }}
-      >
-        <div>
-          <h2 style={{ fontSize: 17, fontWeight: 700 }}>
-            {SENTIMENT_NAME[sentiment]}한 사람들 {count}명
-          </h2>
-          <p style={{ marginTop: 6, fontSize: 12, color: "#777" }}>
-            어떤 사람들이 {SENTIMENT_NAME[sentiment]}했는지(연령대 등) 분석은 준비 중이에요
-          </p>
-        </div>
-        <p style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 18, fontWeight: 700 }}>
-          <Stars score={average ?? 0} color="#111" size={16} />
-          {formatScore(average)}
-        </p>
-      </section>
+        <section aria-label={`${SENTIMENT_NAME[sentiment]}한 사람들`} className={`b-toolbar ${styles.audience}`}>
+          <div className={styles.audienceText}>
+            <h2 className={styles.audienceTitle}>주로 이런 사람들이 {SENTIMENT_DID[sentiment]}</h2>
+            <p className="b-mut b-fs-meta">
+              어떤 사람들이 {SENTIMENT_NAME[sentiment]}했는지(연령대 등) 분석은 준비 중이에요
+            </p>
+          </div>
+          <div className={styles.average}>
+            <p className="b-mut b-fs-meta">
+              <span className="num">{count}</span>명의 평균 별점
+            </p>
+            <p className={styles.averageScore}>
+              <Stars score={average ?? 0} />
+              <b className="num">{formatScore(average)}</b>
+            </p>
+          </div>
+        </section>
 
-      <ReviewArea
-        // 탭을 바꾸면 목록·폼 상태를 새로 시작한다.
-        // 토큰 재발급 뒤에도 새로 시작해야 내 후기·공감 여부가 반영된다(목록을 처음 받은 값으로 상태에 담아 두므로).
-        key={`${content.id}-${sentiment}-${asGuest ? "guest" : "viewer"}`}
-        contentId={content.id}
-        sentiment={sentiment}
-        initialPage={reviews}
-        initialMyReview={myReview}
-        askProgress={PROGRESS_SUBCATEGORIES.has(content.subcategory.slug)}
-      />
+        <ReviewArea
+          // 탭을 바꾸면 목록·폼 상태를 새로 시작한다.
+          // 토큰 재발급 뒤에도 새로 시작해야 내 후기·공감 여부가 반영된다(목록을 처음 받은 값으로 상태에 담아 두므로).
+          key={`${content.id}-${sentiment}-${asGuest ? "guest" : "viewer"}`}
+          contentId={content.id}
+          sentiment={sentiment}
+          initialPage={reviews}
+          initialMyReview={myReview}
+          askProgress={PROGRESS_SUBCATEGORIES.has(content.subcategory.slug)}
+        />
+
+        <Link href="/rating" className={`b-btn b-btn-sec ${styles.back}`}>
+          <Icon name="list" size={16} />
+          목록으로
+        </Link>
+      </div>
     </main>
   );
 }

@@ -1,0 +1,18 @@
+/* 질문 작성 폼의 배치 */
+
+/* 대분류·소분류를 나란히 */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.content:global(.b-textarea) {
+  min-height: 180px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

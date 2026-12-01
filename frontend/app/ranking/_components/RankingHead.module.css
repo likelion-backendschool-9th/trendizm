@@ -1,0 +1,20 @@
+/* 순위 화면의 제목 줄. 제목의 모양은 공용 .page-head가 정하고, 여기서는 아래 여백과 수집 시각만 다룬다. */
+
+/* 제목 바로 아래에 플랫폼 탭이 오므로 공용 값(32px)보다 좁게 붙인다. 공용 .page-head를 덮어쓰려고 태그까지 적는다 */
+header.head {
+  margin-bottom: var(--space-2);
+}
+
+/* 글자가 없어도 한 줄 높이를 남겨 아래 탭 위치가 바뀌지 않게 한다 */
+.collected {
+  min-height: 1.5em;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 767px) {
+  /* 제목 아래로 내려온 수집 시각을 제목에 붙인다 */
+  .collected {
+    margin-top: calc(var(--space-2) * -1);
+  }
+}
