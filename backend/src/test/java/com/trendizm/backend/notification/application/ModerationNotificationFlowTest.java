@@ -185,7 +185,7 @@ class ModerationNotificationFlowTest {
         assertThat(notification.targetId()).isEqualTo(interpretationId);
         assertThat(notification.memeId()).isNull();
         assertThat(notification.count()).isEqualTo(3);
-        assertThat(notification.message()).isEqualTo("해석 신고가 3건 쌓였어요. 확인해 주세요.");
+        assertThat(notification.message()).isEqualTo("밈 해석 신고가 3건 쌓였어요. 확인해 주세요.");
         assertThat(notificationsOf(writer)).isEmpty();
         for (Long reporter : reporters) {
             assertThat(notificationsOf(reporter)).isEmpty();
