@@ -8,6 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import lombok.AccessLevel;
@@ -80,6 +81,9 @@ public class Item extends BaseTimeEntity {
     @Column(nullable = false)
     private int unlockPrice;
 
+    /** 관리자가 "운영자 확인 광고"로 표시한 시각. null이면 표시 없음. 작성자는 끌 수 없다 */
+    private LocalDateTime adminAdMarkedAt;
+
     private Item(Long questionId, Long userId, String title, String seller, Integer price, List<String> tags,
                  String description, String imageUrl, String linkUrl) {
         this.questionId = Objects.requireNonNull(questionId, "questionId");
@@ -101,5 +105,21 @@ public class Item extends BaseTimeEntity {
 
     public boolean isOwnedBy(Long memberId) {
         return memberId != null && memberId.equals(userId);
+    }
+
+    /** 관리자가 운영자 확인 광고로 표시했는지 */
+    public boolean isAdminAd() {
+        return adminAdMarkedAt != null;
+    }
+
+    /** 운영자 확인 광고로 표시한다. 이미 표시했으면 처음 표시한 시각을 그대로 둔다 */
+    public void markAdminAd(LocalDateTime now) {
+        if (!isAdminAd()) {
+            this.adminAdMarkedAt = Objects.requireNonNull(now, "now");
+        }
+    }
+
+    public void unmarkAdminAd() {
+        this.adminAdMarkedAt = null;
     }
 }

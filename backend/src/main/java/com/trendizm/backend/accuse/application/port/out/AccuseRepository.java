@@ -3,7 +3,6 @@ package com.trendizm.backend.accuse.application.port.out;
 import com.trendizm.backend.accuse.domain.entity.Accuse;
 import java.util.Collection;
 import java.util.List;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 /** 구현체는 adapter/out/persistence/JpaAccuseRepository (Spring Data가 자동 구현) */
@@ -20,12 +19,28 @@ public interface AccuseRepository {
     /** 대상의 처리 대기 신고 수. 신고를 저장한 뒤 기준 수에 닿았는지 볼 때 쓴다 */
     long countByTargetAndTargetIdAndClosedAtIsNull(String target, Long targetId);
 
-    /**
-     * 처리 대기 신고가 있는 대상들을 신고 수가 많은 순(같으면 마지막 신고가 최근인 순, 그다음 대상 id 큰 순)으로.
-     * 집계라서 메서드 이름으로 만들 수 없어 JpaAccuseRepository에 쿼리를 쓴다. pageable의 정렬은 쓰지 않는다
-     */
-    Page<OpenAccuseCount> findOpenAccuseCounts(String target, Pageable pageable);
+    /** 대상의 처리된 신고(closed_at이 있음) */
+    List<Accuse> findByTargetAndTargetIdAndClosedAtIsNotNull(String target, Long targetId);
 
-    /** 대상들의 처리 대기 신고를 사유별로 센다 */
-    List<OpenReasonCount> findOpenReasonCounts(String target, Collection<Long> targetIds);
+    /** 여러 대상 테이블·id의 처리된 신고. 다른 테이블의 같은 id도 섞여 오므로 호출하는 쪽에서 (target, targetId)로 거른다 */
+    List<Accuse> findByTargetInAndTargetIdInAndClosedAtIsNotNull(Collection<String> targets, Collection<Long> targetIds);
+
+    /**
+     * 여러 대상 테이블의 처리 대기 신고가 있는 대상을 신고 수가 많은 순(같으면 마지막 신고가 최근인 순, 그다음 테이블 이름 순,
+     * 대상 id 큰 순)으로. 집계라서 메서드 이름으로 만들 수 없어 JpaAccuseRepository에 쿼리를 쓴다.
+     * pageable은 offset·limit만 쓰고 정렬은 쓰지 않는다
+     */
+    List<OpenAccuseCount> findOpenAccuseCounts(Collection<String> targets, Pageable pageable);
+
+    /** 처리 대기 신고가 있는 대상 수를 테이블별로 센다. 합이 전체 대상 수다 */
+    List<Long> countOpenTargetsGroupByTarget(Collection<String> targets);
+
+    /** 대상들의 처리 대기 신고를 사유별로 센다. 다른 테이블의 같은 id도 섞여 오므로 호출하는 쪽에서 거른다 */
+    List<OpenReasonCount> findOpenReasonCounts(Collection<String> targets, Collection<Long> targetIds);
+
+    /** 처리된 신고가 있는 대상을 최근 처리 순(같으면 테이블 이름 순, 대상 id 큰 순)으로. pageable 정렬은 쓰지 않는다 */
+    List<ClosedAccuseCount> findClosedAccuseCounts(Collection<String> targets, Pageable pageable);
+
+    /** 처리된 신고가 있는 대상 수를 테이블별로 센다 */
+    List<Long> countClosedTargetsGroupByTarget(Collection<String> targets);
 }

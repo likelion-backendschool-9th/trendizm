@@ -30,15 +30,16 @@ public interface JpaItemRepository extends JpaRepository<Item, Long>, ItemReposi
     @Query(value = """
             SELECT ranked.id AS "id", ranked.question_id AS "questionId",
                    ranked.target_age_group AS "targetAgeGroup", ranked.target_gender AS "targetGender",
-                   ranked.like_count AS "likeCount"
+                   ranked.like_count AS "likeCount", ranked.admin_ad AS "adminAd"
             FROM (
                 SELECT i.id, i.question_id, i.target_age_group, i.target_gender,
+                       CASE WHEN i.admin_ad_marked_at IS NULL THEN FALSE ELSE TRUE END AS admin_ad,
                        COUNT(l.id) AS like_count,
                        ROW_NUMBER() OVER (PARTITION BY i.question_id ORDER BY COUNT(l.id) DESC, i.id ASC) AS rn
                 FROM items i
                 LEFT JOIN item_likes l ON l.item_id = i.id
                 WHERE i.question_id IN (:questionIds)
-                GROUP BY i.id, i.question_id, i.target_age_group, i.target_gender
+                GROUP BY i.id, i.question_id, i.target_age_group, i.target_gender, i.admin_ad_marked_at
             ) ranked
             WHERE ranked.rn <= :limit
             ORDER BY ranked.question_id, ranked.rn

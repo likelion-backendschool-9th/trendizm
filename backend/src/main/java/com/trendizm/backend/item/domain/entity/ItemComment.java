@@ -8,6 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -44,6 +45,9 @@ public class ItemComment extends BaseTimeEntity {
     @Column(nullable = false, length = 500)
     private String content;
 
+    /** 관리자가 지운 시각. null이면 정상. 지워도 행은 남긴다(논리 삭제, 신고 기록이 가리키는 대상이라) */
+    private LocalDateTime deletedAt;
+
     private ItemComment(Long questionId, Long parentId, Long userId, String content) {
         this.questionId = Objects.requireNonNull(questionId, "questionId");
         this.parentId = parentId;
@@ -58,5 +62,16 @@ public class ItemComment extends BaseTimeEntity {
 
     public boolean isReply() {
         return parentId != null;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    /** 삭제 표시만 한다. 목록에서는 살아 있는 대댓글이 있는 댓글만 "삭제된 댓글"로 남기고, 삭제된 대댓글은 뺀다 */
+    public void markDeleted(LocalDateTime now) {
+        if (!isDeleted()) {
+            this.deletedAt = Objects.requireNonNull(now, "now");
+        }
     }
 }

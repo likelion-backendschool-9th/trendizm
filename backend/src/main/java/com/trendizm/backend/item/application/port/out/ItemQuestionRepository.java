@@ -4,6 +4,8 @@ import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import com.trendizm.backend.item.domain.enums.ItemCategory;
 import com.trendizm.backend.item.domain.enums.ItemQuestionStatus;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,6 +16,9 @@ public interface ItemQuestionRepository {
     ItemQuestion save(ItemQuestion question);
 
     Optional<ItemQuestion> findById(Long id);
+
+    /** 관리자 신고 목록에 붙일 질문 글. 숨긴 글도 준다 */
+    List<ItemQuestion> findByIdIn(Collection<Long> ids);
 
     Page<ItemQuestion> findByStatus(ItemQuestionStatus status, Pageable pageable);
 

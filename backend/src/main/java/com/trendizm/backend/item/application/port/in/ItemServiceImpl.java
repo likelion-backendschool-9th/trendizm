@@ -1,5 +1,6 @@
 package com.trendizm.backend.item.application.port.in;
 
+import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.item.application.dto.CreateItemCommand;
@@ -73,6 +74,8 @@ public class ItemServiceImpl implements ItemService {
     private final ItemLikeRepository itemLikeRepository;
     private final MemberService memberService;
     private final PointService pointService;
+    /** 호출 방향은 item → accuse만이다 */
+    private final AccuseService accuseService;
 
     @Override
     public PageResponse<ItemQuestionSummaryResponse> getQuestions(ItemQuestionQuery query) {
@@ -128,6 +131,9 @@ public class ItemServiceImpl implements ItemService {
         ItemQuestion question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_QUESTION_NOT_FOUND));
         question.changeStatus(visible ? ItemQuestionStatus.PUBLIC : ItemQuestionStatus.HIDDEN);
+        if (!visible) {
+            accuseService.closeOpenAccuses(ItemQuestion.TABLE_NAME, question.getId(), "hidden");
+        }
     }
 
     @Override
@@ -135,13 +141,14 @@ public class ItemServiceImpl implements ItemService {
                                                          int page, int size) {
         getPublicQuestion(questionId);
         Page<ItemComment> comments = sort == ItemCommentSort.LIKES
-                ? commentRepository.findByQuestionIdAndParentIdIsNullOrderByLikes(questionId, PageRequest.of(page, size))
-                : commentRepository.findByQuestionIdAndParentIdIsNull(
+                ? commentRepository.findVisibleCommentsOrderByLikes(questionId, PageRequest.of(page, size))
+                : commentRepository.findVisibleComments(
                         questionId, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
 
         List<ItemComment> replies = comments.isEmpty()
                 ? List.of()
-                : commentRepository.findByParentIdInOrderByIdAsc(comments.map(ItemComment::getId).getContent());
+                : commentRepository.findByParentIdInAndDeletedAtIsNullOrderByIdAsc(
+                        comments.map(ItemComment::getId).getContent());
 
         List<ItemComment> all = new ArrayList<>(comments.getContent());
         all.addAll(replies);
@@ -163,6 +170,7 @@ public class ItemServiceImpl implements ItemService {
             boolean validParent = commentRepository.findById(command.parentId())
                     .filter(parent -> parent.getQuestionId().equals(command.questionId()))
                     .filter(parent -> !parent.isReply())
+                    .filter(parent -> !parent.isDeleted())
                     .isPresent();
             if (!validParent) {
                 throw new BusinessException(ItemErrorCode.ITEM_INVALID_PARENT_COMMENT);
@@ -177,6 +185,7 @@ public class ItemServiceImpl implements ItemService {
     @Transactional
     public void likeComment(Long commentId, Long userId) {
         ItemComment comment = commentRepository.findById(commentId)
+                .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
         if (!isPublicQuestion(comment.getQuestionId())) {
             throw new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
@@ -316,7 +325,7 @@ public class ItemServiceImpl implements ItemService {
         return ItemQuestionResponse.from(question)
                 .withAuthor(nickname(question.getUserId()))
                 .withMine(question.getUserId().equals(viewerId))
-                .withCounts(commentRepository.countByQuestionId(question.getId()),
+                .withCounts(commentRepository.countByQuestionIdAndDeletedAtIsNull(question.getId()),
                         itemRepository.countByQuestionId(question.getId()));
     }
 

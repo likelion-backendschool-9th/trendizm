@@ -18,18 +18,33 @@ public interface JpaItemCommentRepository extends JpaRepository<ItemComment, Lon
     @Query("""
             select new com.trendizm.backend.item.application.port.out.CountByKey(c.questionId, count(c))
             from ItemComment c
-            where c.questionId in :questionIds
+            where c.questionId in :questionIds and c.deletedAt is null
             group by c.questionId
             """)
     List<CountByKey> countGroupByQuestionId(@Param("questionIds") Collection<Long> questionIds);
 
     @Override
+    @Query("""
+            select c from ItemComment c
+            where c.questionId = :questionId and c.parentId is null
+              and (c.deletedAt is null
+                   or exists (select 1 from ItemComment r where r.parentId = c.id and r.deletedAt is null))
+            """)
+    Page<ItemComment> findVisibleComments(@Param("questionId") Long questionId, Pageable pageable);
+
+    @Override
     @Query(value = """
             select c from ItemComment c
             where c.questionId = :questionId and c.parentId is null
+              and (c.deletedAt is null
+                   or exists (select 1 from ItemComment r where r.parentId = c.id and r.deletedAt is null))
             order by (select count(l) from ItemCommentLike l where l.commentId = c.id) desc, c.id desc
             """,
-            countQuery = "select count(c) from ItemComment c where c.questionId = :questionId and c.parentId is null")
-    Page<ItemComment> findByQuestionIdAndParentIdIsNullOrderByLikes(@Param("questionId") Long questionId,
-                                                                     Pageable pageable);
+            countQuery = """
+            select count(c) from ItemComment c
+            where c.questionId = :questionId and c.parentId is null
+              and (c.deletedAt is null
+                   or exists (select 1 from ItemComment r where r.parentId = c.id and r.deletedAt is null))
+            """)
+    Page<ItemComment> findVisibleCommentsOrderByLikes(@Param("questionId") Long questionId, Pageable pageable);
 }

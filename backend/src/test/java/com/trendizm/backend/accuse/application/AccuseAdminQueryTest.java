@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
+import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.response.PageResponse;
@@ -45,10 +46,10 @@ class AccuseAdminQueryTest {
         accuse(TARGET, 1L, 3L, "hate", null);
         accuse(TARGET, 2L, 1L, "ad", null);
         accuse(TARGET, 3L, 1L, "hate", null);
-        accuseService.closeOpenAccuses(TARGET, 3L);
+        accuseService.closeOpenAccuses(TARGET, 3L, "hidden");
         accuse("meme_comments", 1L, 1L, "hate", null);
 
-        PageResponse<AccuseTargetSummary> page = accuseService.getOpenAccuseSummaries(TARGET, 0, 20);
+        PageResponse<AccuseTargetSummary> page = accuseService.getOpenAccuseSummaries(List.of(TARGET), 0, 20);
 
         assertThat(page.totalElements()).isEqualTo(2);
         assertThat(page.content()).extracting(AccuseTargetSummary::targetId).containsExactly(1L, 2L);
@@ -69,8 +70,8 @@ class AccuseAdminQueryTest {
         setCreatedAt(recent, LocalDateTime.of(2026, 11, 3, 9, 0));
         setCreatedAt(middle, LocalDateTime.of(2026, 11, 2, 9, 0));
 
-        PageResponse<AccuseTargetSummary> first = accuseService.getOpenAccuseSummaries(TARGET, 0, 2);
-        PageResponse<AccuseTargetSummary> second = accuseService.getOpenAccuseSummaries(TARGET, 1, 2);
+        PageResponse<AccuseTargetSummary> first = accuseService.getOpenAccuseSummaries(List.of(TARGET), 0, 2);
+        PageResponse<AccuseTargetSummary> second = accuseService.getOpenAccuseSummaries(List.of(TARGET), 1, 2);
 
         assertThat(first.content()).extracting(AccuseTargetSummary::targetId).containsExactly(2L, 3L);
         assertThat(first.hasNext()).isTrue();
@@ -80,13 +81,15 @@ class AccuseAdminQueryTest {
     }
 
     @Test
-    @DisplayName("대기 신고가 없으면 빈 목록")
+    @DisplayName("대기 신고가 없거나 대상 테이블을 하나도 주지 않으면 빈 목록")
     void 빈_목록() {
         accuse(TARGET, 1L, 1L, "hate", null);
-        accuseService.closeOpenAccuses(TARGET, 1L);
+        accuseService.closeOpenAccuses(TARGET, 1L, "dismissed");
 
-        assertThat(accuseService.getOpenAccuseSummaries(TARGET, 0, 20).content()).isEmpty();
+        assertThat(accuseService.getOpenAccuseSummaries(List.of(TARGET), 0, 20).content()).isEmpty();
         assertThat(accuseService.getOpenAccuses(TARGET, 1L)).isEmpty();
+        assertThat(accuseService.getOpenAccuseSummaries(List.of(), 0, 20).totalElements()).isZero();
+        assertThat(accuseService.getClosedAccuseSummaries(List.of(), 0, 20).content()).isEmpty();
     }
 
     @Test
@@ -102,5 +105,78 @@ class AccuseAdminQueryTest {
         assertThat(details.get(0).reason()).isEqualTo("etc");
         assertThat(details.get(0).description()).isEqualTo("욕설이 섞여 있어요");
         assertThat(details.get(0).createdAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("여러 대상 테이블을 한 목록으로 준다. 같은 id라도 테이블이 다르면 다른 대상이고, 사유별 건수도 따로 센다")
+    void 여러_종류_목록() {
+        accuse(TARGET, 1L, 1L, "hate", null);
+        accuse("meme_comments", 1L, 1L, "ad", null);
+        accuse("meme_comments", 1L, 2L, "ad", null);
+        accuse("ratings", 5L, 1L, "etc", "기타 사유");
+        accuse("items", 9L, 1L, "hate", null);
+
+        PageResponse<AccuseTargetSummary> page =
+                accuseService.getOpenAccuseSummaries(List.of(TARGET, "meme_comments", "ratings"), 0, 20);
+
+        assertThat(page.totalElements()).isEqualTo(3);
+        assertThat(page.content()).extracting(AccuseTargetSummary::target).first().isEqualTo("meme_comments");
+        AccuseTargetSummary comment = page.content().get(0);
+        assertThat(comment.targetId()).isEqualTo(1L);
+        assertThat(comment.openCount()).isEqualTo(2);
+        assertThat(comment.reasonCounts()).containsExactly(Map.entry("ad", 2L));
+        AccuseTargetSummary meme = page.content().stream().filter(s -> s.target().equals(TARGET)).findFirst().orElseThrow();
+        assertThat(meme.reasonCounts()).containsExactly(Map.entry("hate", 1L));
+        assertThat(page.content()).extracting(AccuseTargetSummary::target).doesNotContain("items");
+    }
+
+    @Test
+    @DisplayName("처리됨 목록: 처리된 신고가 있는 대상을 최근 처리 순으로, 처리된 신고 수·사유별 건수·마지막 처리를 준다")
+    void 처리됨_목록() {
+        Long a = accuse(TARGET, 1L, 1L, "hate", null);
+        Long b = accuse(TARGET, 1L, 2L, "ad", null);
+        accuse(TARGET, 2L, 1L, "hate", null);
+        accuse("ratings", 3L, 1L, "hate", null);
+        accuseService.closeOpenAccuses(TARGET, 1L, "dismissed");
+        accuseService.closeOpenAccuses(TARGET, 2L, "hidden");
+        accuseService.closeOpenAccuses("ratings", 3L, "dismissed");
+        jdbcTemplate.update("UPDATE accuses SET closed_at = ? WHERE id IN (?, ?)",
+                LocalDateTime.of(2026, 11, 1, 9, 0), a, b);
+        accuse(TARGET, 1L, 3L, "etc", "다시 신고");
+        accuseService.closeOpenAccuses(TARGET, 1L, "warned");
+        accuse(TARGET, 1L, 4L, "hate", null);
+
+        PageResponse<ClosedAccuseSummary> page = accuseService.getClosedAccuseSummaries(List.of(TARGET), 0, 20);
+
+        assertThat(page.totalElements()).isEqualTo(2);
+        ClosedAccuseSummary warned = page.content().stream().filter(s -> s.targetId().equals(1L)).findFirst().orElseThrow();
+        assertThat(warned.closedCount()).isEqualTo(3);
+        assertThat(warned.closeAction()).isEqualTo("warned");
+        assertThat(warned.reasonCounts())
+                .containsExactly(Map.entry("hate", 1L), Map.entry("ad", 1L), Map.entry("etc", 1L));
+        assertThat(page.content().stream().filter(s -> s.targetId().equals(2L)).findFirst().orElseThrow().closeAction())
+                .isEqualTo("hidden");
+        assertThat(accuseService.getClosedAccuses(TARGET, 1L))
+                .extracting(AccuseDetailResponse::closeAction).containsExactly("dismissed", "dismissed", "warned");
+        assertThat(accuseService.getOpenAccuses(TARGET, 1L)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("처리됨 목록은 마지막 처리 시각이 최근인 대상이 먼저다. 처리 결과를 남기기 전 신고는 closeAction이 null")
+    void 처리됨_정렬() {
+        Long old = accuse(TARGET, 1L, 1L, "hate", null);
+        Long recent = accuse(TARGET, 2L, 1L, "hate", null);
+        jdbcTemplate.update("UPDATE accuses SET closed_at = ? WHERE id = ?", LocalDateTime.of(2026, 11, 1, 9, 0), old);
+        jdbcTemplate.update("UPDATE accuses SET closed_at = ?, close_action = 'HIDDEN' WHERE id = ?",
+                LocalDateTime.of(2026, 11, 2, 9, 0), recent);
+
+        PageResponse<ClosedAccuseSummary> first = accuseService.getClosedAccuseSummaries(List.of(TARGET), 0, 1);
+
+        assertThat(first.content()).extracting(ClosedAccuseSummary::targetId).containsExactly(2L);
+        assertThat(first.hasNext()).isTrue();
+        assertThat(first.content().get(0).lastClosedAt()).isEqualTo(LocalDateTime.of(2026, 11, 2, 9, 0));
+        ClosedAccuseSummary legacy = accuseService.getClosedAccuseSummaries(List.of(TARGET), 1, 1).content().get(0);
+        assertThat(legacy.targetId()).isEqualTo(1L);
+        assertThat(legacy.closeAction()).isNull();
     }
 }

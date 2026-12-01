@@ -14,6 +14,9 @@ public interface ItemRepository {
 
     List<Item> findByQuestionIdOrderByIdAsc(Long questionId);
 
+    /** 관리자 신고 목록에 붙일 추천 아이템 */
+    List<Item> findByIdIn(Collection<Long> ids);
+
     /**
      * 여러 질문 글의 추천 아이템 미리보기. 질문마다 "추천해요" 많은 순(같으면 먼저 등록한 순) 상위 limit개만,
      * 미리보기에 쓰는 칼럼만 DB에서 골라 온다. 결과는 질문 id, 순위 순서다

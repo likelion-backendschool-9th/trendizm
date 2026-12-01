@@ -18,6 +18,9 @@ public interface RatingRepository {
 
     Optional<Rating> findById(Long id);
 
+    /** 관리자 신고 목록에 붙일 후기 */
+    List<Rating> findByIdIn(Collection<Long> ids);
+
     Optional<Rating> findByContentIdAndUserId(Long contentId, Long userId);
 
     /** 바뀐 내용을 DB에 바로 반영한다. updated_at(@LastModifiedDate)은 이때 채워진다 (JpaRepository가 구현) */

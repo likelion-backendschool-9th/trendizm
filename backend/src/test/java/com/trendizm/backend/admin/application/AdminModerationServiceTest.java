@@ -1,0 +1,180 @@
+package com.trendizm.backend.admin.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.port.AccuseService;
+import com.trendizm.backend.admin.application.exception.AdminErrorCode;
+import com.trendizm.backend.admin.application.port.AdminModerationService;
+import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.error.ErrorCode;
+import com.trendizm.backend.item.application.dto.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.exception.ItemErrorCode;
+import com.trendizm.backend.item.application.port.ItemService;
+import com.trendizm.backend.item.domain.entity.Item;
+import com.trendizm.backend.item.domain.entity.ItemComment;
+import com.trendizm.backend.item.domain.entity.ItemQuestion;
+import com.trendizm.backend.item.domain.enums.ItemSubcategory;
+import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
+import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
+import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
+import com.trendizm.backend.lookup.application.port.out.MemeRepository;
+import com.trendizm.backend.lookup.domain.entity.Meme;
+import com.trendizm.backend.lookup.domain.entity.MemeComment;
+import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.port.MemberService;
+import jakarta.persistence.EntityManager;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 관리자 처리. 대상 종류에 맞는 도메인으로 나눠 주는지와, 처리하면 신고가 그 처리로 닫히는지를 본다.
+ * 각 처리의 자세한 규칙은 도메인 테스트(MemeModerationServiceTest, ItemModerationServiceTest)에서 본다.
+ */
+@SpringBootTest
+@Transactional
+class AdminModerationServiceTest {
+
+    @Autowired private AdminModerationService moderationService;
+    @Autowired private AccuseService accuseService;
+    @Autowired private MemberService memberService;
+    @Autowired private MemeRepository memeRepository;
+    @Autowired private MemeInterpretationRepository interpretationRepository;
+    @Autowired private MemeCommentRepository memeCommentRepository;
+    @Autowired private ItemService itemService;
+    @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private EntityManager entityManager;
+
+    private Long writer;
+    private Long reporter;
+    private Meme meme;
+    private MemeInterpretation opinion;
+    private MemeComment memeComment;
+    private Long questionId;
+    private Long itemId;
+    private Long itemCommentId;
+
+    @BeforeEach
+    void setUp() {
+        writer = memberService.register(new RegisterMemberCommand("writer@test.com", "encoded", "작성자", false));
+        reporter = memberService.register(new RegisterMemberCommand("reporter@test.com", "encoded", "신고자", false));
+        meme = memeRepository.save(Meme.create("TMI", writer, "https://youtu.be/tmi01", "TMI 뜻"));
+        opinion = interpretationRepository.save(MemeInterpretation.create(meme.getId(), writer, "너무 많은 정보", "설명"));
+        memeComment = memeCommentRepository.save(MemeComment.create(opinion.getId(), null, writer, "밈 댓글"));
+        questionId = itemService.createQuestion(
+                new CreateItemQuestionCommand(writer, ItemSubcategory.CLOTHING, "양말 추천해주세요", "따뜻한 양말")).id();
+        itemId = itemService.createRecommendation(new CreateItemCommand(questionId, writer, "울 양말", null, null,
+                List.of(), "설명", null, null)).id();
+        itemCommentId = itemService.createComment(new CreateItemCommentCommand(questionId, null, writer, "댓글")).id();
+    }
+
+    private void accuse(String target, Long targetId) {
+        accuseService.accuse(new CreateAccuseCommand(target, targetId, null, reporter, "hate", null));
+    }
+
+    private String closeAction(String target, Long targetId) {
+        entityManager.flush();
+        return jdbcTemplate.queryForObject("SELECT close_action FROM accuses WHERE target = ? AND target_id = ?",
+                String.class, target, targetId);
+    }
+
+    private static void assertError(Runnable call, ErrorCode code) {
+        assertThatThrownBy(call::run).isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(code);
+    }
+
+    @Test
+    @DisplayName("숨김: 밈 문서·의견, 질문 글을 숨기면 대기 신고가 숨김으로 닫히고, 숨김을 풀 수도 있다")
+    void 숨김() {
+        accuse(Meme.TABLE_NAME, meme.getId());
+        accuse(MemeInterpretation.TABLE_NAME, opinion.getId());
+        accuse(ItemQuestion.TABLE_NAME, questionId);
+
+        moderationService.changeVisibility("memes", meme.getId(), true, "hate");
+        moderationService.changeVisibility("meme-interpretations", opinion.getId(), true, "hate");
+        moderationService.changeVisibility("item-questions", questionId, true, null);
+
+        assertThat(closeAction(Meme.TABLE_NAME, meme.getId())).isEqualTo("HIDDEN");
+        assertThat(closeAction(MemeInterpretation.TABLE_NAME, opinion.getId())).isEqualTo("HIDDEN");
+        assertThat(closeAction(ItemQuestion.TABLE_NAME, questionId)).isEqualTo("HIDDEN");
+        assertThat(memeRepository.findById(meme.getId())).get().extracting(Meme::isHidden).isEqualTo(true);
+
+        moderationService.changeVisibility("memes", meme.getId(), false, null);
+        moderationService.changeVisibility("item-questions", questionId, false, null);
+
+        assertThat(memeRepository.findById(meme.getId())).get().extracting(Meme::isHidden).isEqualTo(false);
+        assertThat(itemService.getQuestion(questionId, null).id()).isEqualTo(questionId);
+    }
+
+    @Test
+    @DisplayName("밈을 숨길 때 사유가 잘못되면 lookup의 MEME_INVALID_MODERATION_REASON이 그대로 나간다")
+    void 숨김_사유() {
+        assertError(() -> moderationService.changeVisibility("memes", meme.getId(), true, null),
+                MemeErrorCode.MEME_INVALID_MODERATION_REASON);
+    }
+
+    @Test
+    @DisplayName("숨김이 없는 종류(추천 아이템·댓글·후기)는 ADMIN_ACTION_NOT_SUPPORTED, 잘못된 종류는 ADMIN_INVALID_ACCUSE_TYPE")
+    void 숨김_없는_종류() {
+        for (String type : new String[] {"item-recommendations", "item-comments", "meme-comments", "rating-reviews"}) {
+            assertError(() -> moderationService.changeVisibility(type, 1L, true, "hate"),
+                    AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
+        }
+        assertError(() -> moderationService.changeVisibility("items", 1L, true, "hate"),
+                AdminErrorCode.ADMIN_INVALID_ACCUSE_TYPE);
+    }
+
+    @Test
+    @DisplayName("경고: 문서의 단어에 경고를 걸면 대기 신고가 경고로 닫히고, 풀 수도 있다. 없는 문서면 ADMIN_TARGET_NOT_FOUND")
+    void 경고() {
+        accuse(Meme.TABLE_NAME, meme.getId());
+
+        moderationService.changeWarning(meme.getId(), true);
+
+        assertThat(closeAction(Meme.TABLE_NAME, meme.getId())).isEqualTo("WARNED");
+        assertThat(memeRepository.findById(meme.getId())).get().extracting(Meme::isWarned).isEqualTo(true);
+
+        moderationService.changeWarning(meme.getId(), false);
+
+        assertThat(memeRepository.findById(meme.getId())).get().extracting(Meme::isWarned).isEqualTo(false);
+        assertError(() -> moderationService.changeWarning(-1L, true), AdminErrorCode.ADMIN_TARGET_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("댓글 삭제: 밈 댓글·아이템 댓글을 지우면 대기 신고가 삭제로 닫힌다. 댓글이 아닌 종류는 ADMIN_ACTION_NOT_SUPPORTED")
+    void 댓글_삭제() {
+        accuse(MemeComment.TABLE_NAME, memeComment.getId());
+        accuse(ItemComment.TABLE_NAME, itemCommentId);
+
+        moderationService.deleteComment("meme-comments", memeComment.getId(), "hate");
+        moderationService.deleteComment("item-comments", itemCommentId, "hate");
+
+        assertThat(closeAction(MemeComment.TABLE_NAME, memeComment.getId())).isEqualTo("DELETED");
+        assertThat(closeAction(ItemComment.TABLE_NAME, itemCommentId)).isEqualTo("DELETED");
+        assertError(() -> moderationService.deleteComment("item-comments", itemCommentId, "hate"),
+                ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+        assertError(() -> moderationService.deleteComment("memes", meme.getId(), "hate"),
+                AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
+    }
+
+    @Test
+    @DisplayName("광고 표시: 추천 아이템을 광고로 표시하면 대기 신고가 광고 표시로 닫힌다")
+    void 광고_표시() {
+        accuse(Item.TABLE_NAME, itemId);
+
+        moderationService.changeAdminAd(itemId, true);
+
+        assertThat(closeAction(Item.TABLE_NAME, itemId)).isEqualTo("AD_MARKED");
+        assertThat(itemService.getRecommendations(questionId, reporter).get(0).adminAd()).isTrue();
+    }
+}

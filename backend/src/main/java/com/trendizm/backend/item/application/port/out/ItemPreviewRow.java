@@ -16,4 +16,7 @@ public interface ItemPreviewRow {
     String getTargetGender();
 
     Long getLikeCount();
+
+    /** 관리자가 운영자 확인 광고로 표시했는지 */
+    Boolean getAdminAd();
 }

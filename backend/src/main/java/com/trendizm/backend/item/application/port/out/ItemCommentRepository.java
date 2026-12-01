@@ -14,18 +14,24 @@ public interface ItemCommentRepository {
 
     Optional<ItemComment> findById(Long id);
 
-    /** 댓글(대댓글 제외) 목록 */
-    Page<ItemComment> findByQuestionIdAndParentIdIsNull(Long questionId, Pageable pageable);
+    /** 관리자 신고 목록에 붙일 댓글·대댓글. 삭제된 댓글도 준다 */
+    List<ItemComment> findByIdIn(Collection<Long> ids);
 
-    /** 댓글(대댓글 제외) 목록, 공감 많은 순. 같으면 최신 댓글 먼저. pageable의 정렬은 쓰지 않는다 */
-    Page<ItemComment> findByQuestionIdAndParentIdIsNullOrderByLikes(Long questionId, Pageable pageable);
+    /**
+     * 댓글(대댓글 제외) 목록. 삭제된 댓글은 살아 있는 대댓글이 있을 때만 넣는다("삭제된 댓글"로 보여 준다).
+     * 정렬은 pageable로 받는다
+     */
+    Page<ItemComment> findVisibleComments(Long questionId, Pageable pageable);
 
-    /** 여러 댓글의 대댓글을 오래된 순으로 */
-    List<ItemComment> findByParentIdInOrderByIdAsc(Collection<Long> parentIds);
+    /** findVisibleComments와 같은 댓글을 공감 많은 순으로. 같으면 최신 댓글 먼저. pageable의 정렬은 쓰지 않는다 */
+    Page<ItemComment> findVisibleCommentsOrderByLikes(Long questionId, Pageable pageable);
 
-    /** 대댓글 포함 댓글 수 */
-    long countByQuestionId(Long questionId);
+    /** 여러 댓글의 살아 있는 대댓글을 오래된 순으로 */
+    List<ItemComment> findByParentIdInAndDeletedAtIsNullOrderByIdAsc(Collection<Long> parentIds);
 
-    /** 질문 id별 댓글 수 (대댓글 포함). 댓글이 없는 질문은 결과에 없다 */
+    /** 삭제되지 않은 댓글 수 (대댓글 포함) */
+    long countByQuestionIdAndDeletedAtIsNull(Long questionId);
+
+    /** 질문 id별 삭제되지 않은 댓글 수 (대댓글 포함). 댓글이 없는 질문은 결과에 없다 */
     List<CountByKey> countGroupByQuestionId(Collection<Long> questionIds);
 }

@@ -1,0 +1,113 @@
+package com.trendizm.backend.item.application.port.in;
+
+import com.trendizm.backend.accuse.application.port.AccuseService;
+import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.item.application.dto.ItemAccuseTarget;
+import com.trendizm.backend.item.application.exception.ItemErrorCode;
+import com.trendizm.backend.item.application.port.ItemModerationService;
+import com.trendizm.backend.item.application.port.out.ItemCommentLikeRepository;
+import com.trendizm.backend.item.application.port.out.ItemCommentRepository;
+import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
+import com.trendizm.backend.item.application.port.out.ItemRepository;
+import com.trendizm.backend.item.domain.entity.Item;
+import com.trendizm.backend.item.domain.entity.ItemComment;
+import com.trendizm.backend.item.domain.entity.ItemQuestion;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ItemModerationServiceImpl implements ItemModerationService {
+
+    private final ItemQuestionRepository questionRepository;
+    private final ItemRepository itemRepository;
+    private final ItemCommentRepository commentRepository;
+    private final ItemCommentLikeRepository commentLikeRepository;
+    /** 호출 방향은 item → accuse만이다 */
+    private final AccuseService accuseService;
+
+    @Override
+    public List<ItemAccuseTarget> getQuestionTargets(Collection<Long> questionIds) {
+        if (questionIds.isEmpty()) {
+            return List.of();
+        }
+        return questionRepository.findByIdIn(questionIds).stream()
+                .map(question -> new ItemAccuseTarget(question.getId(), question.getUserId(), question.getTitle(),
+                        question.getContent(), question.getStatus().name().toLowerCase(Locale.ROOT),
+                        question.getId(), question.getTitle()))
+                .toList();
+    }
+
+    @Override
+    public List<ItemAccuseTarget> getRecommendationTargets(Collection<Long> itemIds) {
+        if (itemIds.isEmpty()) {
+            return List.of();
+        }
+        List<Item> items = itemRepository.findByIdIn(itemIds);
+        Map<Long, ItemQuestion> questions = questionsById(items.stream().map(Item::getQuestionId).toList());
+        return items.stream()
+                .map(item -> new ItemAccuseTarget(item.getId(), item.getUserId(), item.getTitle(),
+                        item.getDescription(), item.isAdminAd() ? "ad_marked" : "public", item.getQuestionId(),
+                        titleOf(questions.get(item.getQuestionId()))))
+                .toList();
+    }
+
+    @Override
+    public List<ItemAccuseTarget> getCommentTargets(Collection<Long> commentIds) {
+        if (commentIds.isEmpty()) {
+            return List.of();
+        }
+        List<ItemComment> comments = commentRepository.findByIdIn(commentIds);
+        Map<Long, ItemQuestion> questions = questionsById(comments.stream().map(ItemComment::getQuestionId).toList());
+        return comments.stream()
+                .map(comment -> new ItemAccuseTarget(comment.getId(), comment.getUserId(), null, comment.getContent(),
+                        comment.isDeleted() ? "deleted" : "public", comment.getQuestionId(),
+                        titleOf(questions.get(comment.getQuestionId()))))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void deleteComment(Long commentId) {
+        ItemComment comment = commentRepository.findById(commentId)
+                .filter(found -> !found.isDeleted())
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
+        commentLikeRepository.deleteByCommentId(comment.getId());
+        comment.markDeleted(LocalDateTime.now());
+        accuseService.closeOpenAccuses(ItemComment.TABLE_NAME, comment.getId(), "deleted");
+    }
+
+    @Override
+    @Transactional
+    public void changeAdminAd(Long itemId, boolean marked) {
+        Item item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
+        if (marked) {
+            item.markAdminAd(LocalDateTime.now());
+            accuseService.closeOpenAccuses(Item.TABLE_NAME, item.getId(), "ad_marked");
+        } else {
+            item.unmarkAdminAd();
+        }
+    }
+
+    private Map<Long, ItemQuestion> questionsById(Collection<Long> questionIds) {
+        if (questionIds.isEmpty()) {
+            return Map.of();
+        }
+        return questionRepository.findByIdIn(questionIds.stream().distinct().toList()).stream()
+                .collect(Collectors.toMap(ItemQuestion::getId, Function.identity()));
+    }
+
+    private static String titleOf(ItemQuestion question) {
+        return question == null ? null : question.getTitle();
+    }
+}

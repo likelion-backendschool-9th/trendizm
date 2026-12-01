@@ -3,5 +3,5 @@ package com.trendizm.backend.accuse.application.port.out;
 import java.time.LocalDateTime;
 
 /** 대상별 처리 대기 신고 수와 마지막 신고 시각 (묶음 조회 결과) */
-public record OpenAccuseCount(Long targetId, long count, LocalDateTime lastAccusedAt) {
+public record OpenAccuseCount(String target, Long targetId, long count, LocalDateTime lastAccusedAt) {
 }
