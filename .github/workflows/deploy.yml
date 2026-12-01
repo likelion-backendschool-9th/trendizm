@@ -46,10 +46,10 @@ jobs:
       # setup-java 대신 백엔드 Dockerfile과 같은 고정 JDK 이미지에서 돌린다 (Java4Shell 플래그 포함)
       - name: 백엔드 테스트
         run: |
-          docker run --rm -v "$PWD/backend:/app" -w /app \
+          docker run --rm -v "$PWD/backend:/app" -v "$PWD/.github/scripts:/ci:ro" -w /app \
             -e JAVA_TOOL_OPTIONS=-XX:-UseBASE64Intrinsics \
             eclipse-temurin:21.0.13_9-jdk-alpine@sha256:82801f9dcdcbad5a05082aba8c86d1da5b72ccb498e71318b1f91b5a477887b3 \
-            ./gradlew --no-daemon -Dorg.gradle.java.installations.auto-detect=false test
+            sh /ci/backend-test.sh
 
       - name: GHCR 로그인
         env:
