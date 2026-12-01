@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -25,6 +26,9 @@ import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -95,7 +99,16 @@ class MemeEmbeddingServiceTest {
 
     /** 이벤트를 트랜잭션 안에서 발행하고 커밋한 뒤, 임베딩 스레드가 일을 다 끝낼 때까지 기다린다(최대 5초) */
     private void publishAndAwait(Object event) {
+        publish(event);
+        awaitIdle();
+    }
+
+    /** 이벤트를 트랜잭션 안에서 발행하고 커밋한다. 처리는 기다리지 않는다 */
+    private void publish(Object event) {
         transactionTemplate.executeWithoutResult(status -> eventPublisher.publishEvent(event));
+    }
+
+    private void awaitIdle() {
         long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
         while (!memeEmbeddingServiceImpl.isIdle()) {
             if (System.nanoTime() > deadline) {
@@ -140,6 +153,54 @@ class MemeEmbeddingServiceTest {
                 - 긍정적으로 생각하기: 안 좋은 일도 좋게 보는 말
                 - 운이 좋다: 럭키에서 왔다
                 - 아이돌 말투: 원영이 쓴 말""");
+    }
+
+    @Test
+    @DisplayName("의견은 신뢰도 상위 3개를 id 순으로 적어서, 투표로 순위만 바뀌면 임베딩 글이 그대로다(Gemini를 다시 부르지 않게)")
+    void 순위만_바뀌면_글은_그대로() {
+        MemeInterpretation first = opinion(lucky, "첫 의견", "먼저 씀", 1);
+        opinion(lucky, "둘째 의견", "다음에 씀", 5);
+        opinion(lucky, "셋째 의견", "마지막에 씀", 3);
+
+        memeEmbeddingService.refresh(lucky.getId());
+        transactionTemplate.executeWithoutResult(status -> interpretationRepository.addVoteCounts(first.getId(), 10, 0));
+        memeEmbeddingService.refresh(lucky.getId());
+
+        ArgumentCaptor<SaveEmbeddingCommand> captor = ArgumentCaptor.forClass(SaveEmbeddingCommand.class);
+        verify(embeddingService, times(2)).save(captor.capture());
+        String expected = """
+                단어: 럭키비키
+                제목: 원영적 사고 모음
+                의견:
+                - 첫 의견: 먼저 씀
+                - 둘째 의견: 다음에 씀
+                - 셋째 의견: 마지막에 씀""";
+        assertThat(captor.getAllValues()).extracting(SaveEmbeddingCommand::text).containsExactly(expected, expected);
+    }
+
+    @Test
+    @DisplayName("같은 문서의 이벤트 작업이 이미 기다리고 있으면 새로 넣지 않는다. 처리 중에 온 변경은 한 번 더 처리한다")
+    void 같은_문서_작업은_하나만_대기() throws InterruptedException {
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger saves = new AtomicInteger();
+        doAnswer(invocation -> {
+            saves.incrementAndGet();
+            started.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return null;
+        }).when(embeddingService).save(any());
+
+        publish(new MemeOpinionsChangedEvent(lucky.getId()));
+        assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+        // 첫 작업이 처리 중(Gemini 호출 중)일 때 같은 문서 변경이 세 번 더 온다
+        publish(new MemeOpinionsChangedEvent(lucky.getId()));
+        publish(new MemeOpinionsChangedEvent(lucky.getId()));
+        publish(new MemeOpinionsChangedEvent(lucky.getId()));
+        release.countDown();
+        awaitIdle();
+
+        assertThat(saves).hasValue(2);
     }
 
     @Test

@@ -14,7 +14,10 @@ import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import jakarta.annotation.PreDestroy;
 import java.util.List;
+import java.util.Comparator;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -37,6 +40,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *   작업은 실행할 때 DB를 읽으므로 마지막 작업이 최신 상태를 저장한다.
  * - 관리자 채우기(backfill)도 문서마다 이 스레드에 맡기고 끝나기를 기다린다. 요청 스레드에서 바로 처리하면 이벤트와 겹쳐,
  *   숨김으로 지운 임베딩을 채우기가 다시 만들 수 있다(채우기는 공개 문서만 다루므로 다시 돌려도 지워지지 않는다).
+ * - 같은 문서의 이벤트 작업이 이미 대기 중이면 새로 넣지 않는다. 작업은 실행할 때 DB를 읽으므로 하나만 있어도 결과가 같고,
+ *   투표가 몰린 문서 하나가 대기열을 채워 다른 문서의 작업이 버려지는 것을 막는다.
  * - 대기열이 차면(MAX_QUEUE) 그 작업은 버리고(취소) 로그만 남긴다. 이벤트 작업은 채우기로 다시 맞추고, 채우기는 MEME_EMBEDDING_BUSY로 끝난다.
  * - 실행기를 Spring 빈(Executor)으로 등록하지 않는다. 등록하면 Spring Boot가 기본 실행기(applicationTaskExecutor)를
  *   만들지 않아 다른 비동기 기능까지 이 스레드 하나를 쓰게 된다.
@@ -63,6 +68,8 @@ public class MemeEmbeddingServiceImpl implements MemeEmbeddingService {
     private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
     /** 맡겼지만 아직 끝나지 않은 작업 수. 실행기의 작업 수는 대기열에서 꺼낸 직후 잠깐 0으로 보여서 따로 센다 */
     private final AtomicInteger pending = new AtomicInteger();
+    /** 대기 중인(아직 시작하지 않은) 이벤트 작업의 문서 id. 작업이 시작되면 지운다 */
+    private final Set<Long> queued = ConcurrentHashMap.newKeySet();
 
     public MemeEmbeddingServiceImpl(MemeRepository memeRepository,
                                     MemeInterpretationRepository interpretationRepository,
@@ -121,13 +128,21 @@ public class MemeEmbeddingServiceImpl implements MemeEmbeddingService {
 
     /** 다른 스레드라 호출한 쪽에 오류가 전달되지 않는다. 임베딩은 없어도 글은 정상이므로 기록만 한다 */
     private void refreshLater(Long memeId) {
-        submit(() -> {
+        if (!queued.add(memeId)) {
+            return;
+        }
+        Future<?> task = submit(() -> {
+            // 시작할 때 지워야, 처리 중에 들어온 변경이 다음 작업으로 한 번 더 예약된다
+            queued.remove(memeId);
             try {
                 refresh(memeId);
             } catch (RuntimeException e) {
                 log.warn("밈 임베딩 저장 실패 memeId={}", memeId, e);
             }
         });
+        if (task.isCancelled()) {
+            queued.remove(memeId);
+        }
     }
 
     /** 채우기용. 전용 스레드에서 refresh하고 끝날 때까지 기다린다. refresh의 오류는 그대로 던진다 */
@@ -201,6 +216,8 @@ public class MemeEmbeddingServiceImpl implements MemeEmbeddingService {
     }
 
     /**
+     * 의견은 신뢰도 상위 3개를 고른 뒤 id 순으로 적는다. 신뢰도 순으로 적으면 투표로 순위만 바뀌어도 글이 달라져
+     * Gemini를 다시 부르게 된다. id 순이면 상위 3개가 바뀌거나 내용이 고쳐졌을 때만 부른다.
      * 예:
      * 단어: 럭키비키
      * 제목: 원영적 사고 모음
@@ -214,7 +231,7 @@ public class MemeEmbeddingServiceImpl implements MemeEmbeddingService {
         }
         if (!opinions.isEmpty()) {
             text.append("\n의견:");
-            for (MemeInterpretation opinion : opinions) {
+            for (MemeInterpretation opinion : opinions.stream().sorted(Comparator.comparing(MemeInterpretation::getId)).toList()) {
                 text.append("\n- ").append(opinion.getMeaning().strip());
                 if (opinion.getContent() != null && !opinion.getContent().isBlank()) {
                     text.append(": ").append(opinion.getContent().strip());
