@@ -19,6 +19,7 @@ import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.notification.application.port.NotificationService;
 import com.trendizm.backend.point.application.port.PointService;
 import com.trendizm.backend.ranking.application.port.RankingService;
+import com.trendizm.backend.rating.application.port.RatingAccuseService;
 import com.trendizm.backend.rating.application.port.RatingService;
 import java.util.List;
 import java.util.Map;
@@ -87,6 +88,7 @@ class SecurityConfigTest {
     @MockitoBean private PointService pointService;
     @MockitoBean private RankingService rankingService;
     @MockitoBean private RatingService ratingService;
+    @MockitoBean private RatingAccuseService ratingAccuseService;
     @MockitoBean private MemberService memberService;
 
     @Test
