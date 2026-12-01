@@ -26,11 +26,6 @@ public class PgVectorStore implements VectorStore {
     }
 
     @Override
-    public void delete(String target, Long targetId) {
-        jdbcTemplate.update("UPDATE embeddings SET embedding = NULL WHERE target = ? AND target_id = ?", target, targetId);
-    }
-
-    @Override
     public List<EmbeddingMatch> search(String target, String model, float[] query, int limit) {
         String literal = toLiteral(query);
         return jdbcTemplate.query("""

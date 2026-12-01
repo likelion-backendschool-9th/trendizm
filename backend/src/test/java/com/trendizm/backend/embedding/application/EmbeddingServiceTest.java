@@ -149,7 +149,7 @@ class EmbeddingServiceTest {
     }
 
     @Test
-    @DisplayName("지우면 행과 벡터가 함께 지워지고, 없는 대상을 지워도 오류가 없다")
+    @DisplayName("지우면 행이 지워지고(벡터는 그 행의 칼럼이라 함께 없어진다), 없는 대상을 지워도 오류가 없다")
     void 삭제() {
         embeddingService.save(new SaveEmbeddingCommand(TARGET, 1L, "단어: 럭키비키"));
 
@@ -157,7 +157,6 @@ class EmbeddingServiceTest {
         embeddingService.delete(TARGET, 99L);
 
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM embeddings", Long.class)).isZero();
-        assertThat(vectorStore.get(TARGET, 1L)).isNull();
     }
 
     @Test

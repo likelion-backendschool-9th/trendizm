@@ -48,7 +48,13 @@ public class EmbeddingServiceImpl implements EmbeddingService {
     @Value("${trendizm.ai.enabled:${TRENDIZM_AI_ENABLED:false}}")
     private boolean aiEnabled;
 
+    /**
+     * 설정만 보므로 트랜잭션을 열지 않는다(SUPPORTS). 클래스의 readOnly 트랜잭션을 따르면 DB 연결을 빌리는데,
+     * 커밋 직후 이벤트 리스너(요청 스레드가 아직 연결을 쥔 상태)에서 부르면 요청 하나가 연결 두 개를 쓰게 되어
+     * 투표가 연결 풀 크기만큼 몰릴 때 모두 멈춘다
+     */
     @Override
+    @Transactional(propagation = Propagation.SUPPORTS)
     public boolean isEnabled() {
         return aiEnabled && embeddingGenerator.isConfigured();
     }
@@ -94,7 +100,6 @@ public class EmbeddingServiceImpl implements EmbeddingService {
     @Override
     @Transactional
     public void delete(String target, Long targetId) {
-        vectorStore.delete(target, targetId);
         embeddingRepository.deleteByTargetAndTargetId(target, targetId);
     }
 

@@ -12,9 +12,6 @@ public interface VectorStore {
     /** 이미 있는 embeddings 행(target, targetId)의 벡터를 바꾼다. 행은 EmbeddingRepository가 먼저 만든다 */
     void save(String target, Long targetId, float[] vector);
 
-    /** 벡터를 지운다. 행이 없으면 아무것도 하지 않는다 */
-    void delete(String target, Long targetId);
-
     /** target 중 model로 만든 벡터에서 query와 가까운 순으로 limit개 */
     List<EmbeddingMatch> search(String target, String model, float[] query, int limit);
 }

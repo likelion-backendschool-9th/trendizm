@@ -49,7 +49,10 @@ public enum MemeErrorCode implements ErrorCode {
     MEME_INVALID_MODERATION_REASON(HttpStatus.BAD_REQUEST, "처리 사유는 sexual, hate, ad, false_info, etc 중 하나여야 합니다."),
 
     /** 관리자 임베딩 채우기: AI 기능이 꺼져 있음(TRENDIZM_AI_ENABLED가 false이거나 Gemini API 키가 없음) */
-    MEME_EMBEDDING_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "AI 기능이 꺼져 있어 임베딩을 채울 수 없습니다.");
+    MEME_EMBEDDING_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "AI 기능이 꺼져 있어 임베딩을 채울 수 없습니다."),
+
+    /** 관리자 임베딩 채우기: 임베딩 작업 대기열이 가득 찼거나 서버가 꺼지는 중이라 작업이 취소됨 */
+    MEME_EMBEDDING_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "임베딩 작업이 밀려 있습니다. 잠시 후 다시 시도해 주세요.");
 
     private final HttpStatus status;
     private final String message;

@@ -25,11 +25,6 @@ public class InMemoryVectorStore implements VectorStore {
     }
 
     @Override
-    public void delete(String target, Long targetId) {
-        vectors.remove(key(target, targetId));
-    }
-
-    @Override
     public List<EmbeddingMatch> search(String target, String model, float[] query, int limit) {
         return vectors.entrySet().stream()
                 .filter(entry -> entry.getKey().startsWith(target + ":"))

@@ -22,6 +22,12 @@ public interface MemeInterpretationRepository {
     /** 문서의 공개 의견을 신뢰도순(찬성 - 반대 내림차순, 같으면 최신순)으로. 숨긴 의견은 빠진다. pageable의 정렬은 쓰지 않는다 */
     Page<MemeInterpretation> findByMemeIdOrderByTrust(Long memeId, Pageable pageable);
 
+    /**
+     * findByMemeIdOrderByTrust와 같은 순서로 pageable 크기만큼만 목록으로. 전체 개수(count 쿼리)가 필요 없을 때 쓴다.
+     * 예: 임베딩 텍스트에 넣을 상위 의견(투표마다 불린다)
+     */
+    List<MemeInterpretation> findTopByMemeIdOrderByTrust(Long memeId, Pageable pageable);
+
     /** 여러 개를 한 번에(상태 무관). 관리자 신고 목록에서 대상 정보를 붙일 때 쓴다 */
     List<MemeInterpretation> findByIdIn(Collection<Long> ids);
 }

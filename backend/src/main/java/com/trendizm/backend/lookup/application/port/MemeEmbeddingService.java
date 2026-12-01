@@ -13,7 +13,9 @@ public interface MemeEmbeddingService {
 
     /**
      * 기존 문서 임베딩 채우기(관리자). id가 afterId보다 큰 공개·경고 문서를 id 순으로 최대 limit개(1~100) refresh한다.
-     * AI 기능이 꺼져 있으면 MEME_EMBEDDING_DISABLED. Gemini 오류(한도 초과 등)가 나면 그 자리에서 멈추고 오류를 그대로 던진다
+     * 이벤트 처리와 같은 임베딩 전용 스레드에서 문서마다 차례로 처리하고, 끝날 때까지 기다린다(같은 문서를 동시에 다루지 않게).
+     * AI 기능이 꺼져 있으면 MEME_EMBEDDING_DISABLED. Gemini 오류(한도 초과 등)가 나면 그 자리에서 멈추고 오류를 그대로 던진다.
+     * 대기열이 가득 찼거나 서버가 꺼지는 중이면 MEME_EMBEDDING_BUSY
      */
     MemeEmbeddingBackfillResult backfill(Long afterId, int limit);
 }
