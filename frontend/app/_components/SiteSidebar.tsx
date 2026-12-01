@@ -108,6 +108,8 @@ export default function SiteSidebar() {
                 {item.href ? (
                   <Link
                     href={item.href}
+                    // 로그인 전에도 보이는 로그인 필요 화면 링크라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게)
+                    prefetch={false}
                     // 마이페이지 첫 화면은 하위 화면(저장한 콘텐츠, 내 포인트)에서는 고른 것으로 치지 않는다
                     aria-current={pathname === item.href ? "page" : undefined}
                     className={styles.menu}

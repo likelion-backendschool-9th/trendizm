@@ -57,7 +57,12 @@ export default function ItemList({ cate, subcate, questions }: ItemListProps) {
             </span>
             <b>아직 질문이 없어요</b>
             <p>첫 질문을 올려 보세요.</p>
-            <Link href="/item/new" className="b-btn b-btn-sec b-btn-sm">
+            <Link
+              href="/item/new"
+              // 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게)
+              prefetch={false}
+              className="b-btn b-btn-sec b-btn-sm"
+            >
               질문하기
             </Link>
           </div>
