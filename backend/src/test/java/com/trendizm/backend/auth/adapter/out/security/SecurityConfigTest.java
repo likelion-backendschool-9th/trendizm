@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 import com.trendizm.backend.auth.application.port.AuthService;
+import com.trendizm.backend.chat.application.port.ChatService;
 import com.trendizm.backend.feed.application.port.FeedService;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.ItemService;
@@ -59,6 +60,7 @@ class SecurityConfigTest {
             Map.entry("/api/lookup/memes", true),
             Map.entry("/api/rankings", true),
             Map.entry("/api/ratings", true),
+            Map.entry("/api/chat", false),
             Map.entry("/api/notifications", false),
             Map.entry("/api/points", false),
             Map.entry("/api/members/me", false),
@@ -92,6 +94,7 @@ class SecurityConfigTest {
     @MockitoBean private PointService pointService;
     @MockitoBean private RankingService rankingService;
     @MockitoBean private RatingService ratingService;
+    @MockitoBean private ChatService chatService;
     @MockitoBean private RatingAccuseService ratingAccuseService;
     @MockitoBean private MemberService memberService;
 

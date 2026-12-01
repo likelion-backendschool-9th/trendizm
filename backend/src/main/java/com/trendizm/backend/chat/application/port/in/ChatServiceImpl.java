@@ -1,0 +1,89 @@
+package com.trendizm.backend.chat.application.port.in;
+
+import com.trendizm.backend.chat.application.dto.ChatConversationResponse;
+import com.trendizm.backend.chat.application.dto.ChatMessageResponse;
+import com.trendizm.backend.chat.application.dto.ChatMessagesResult;
+import com.trendizm.backend.chat.application.dto.ChatSourceResponse;
+import com.trendizm.backend.chat.application.exception.ChatErrorCode;
+import com.trendizm.backend.chat.application.port.ChatService;
+import com.trendizm.backend.chat.application.port.out.ChatConversationRepository;
+import com.trendizm.backend.chat.application.port.out.ChatMessageRepository;
+import com.trendizm.backend.chat.application.port.out.ChatMessageSourceRepository;
+import com.trendizm.backend.chat.domain.entity.ChatConversation;
+import com.trendizm.backend.chat.domain.entity.ChatMessage;
+import com.trendizm.backend.chat.domain.entity.ChatMessageSource;
+import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.response.PageResponse;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ChatServiceImpl implements ChatService {
+
+    private final ChatConversationRepository conversationRepository;
+    private final ChatMessageRepository messageRepository;
+    private final ChatMessageSourceRepository sourceRepository;
+
+    @Override
+    public PageResponse<ChatConversationResponse> getConversations(Long userId, int page, int size) {
+        return PageResponse.from(
+                conversationRepository.findByUserIdOrderByLastMessageAtDescIdDesc(userId, PageRequest.of(page, size)),
+                ChatConversationResponse::from);
+    }
+
+    /**
+     * 한 개 더(size + 1) 읽어서 더 먼저 쓴 메시지가 있는지(hasMore) 안다. count 쿼리를 따로 내지 않는다.
+     * 근거는 메시지마다 조회하지 않고, 이번 묶음의 답변 근거를 쿼리 하나로 모아 메시지에 나눠 붙인다
+     */
+    @Override
+    public ChatMessagesResult getMessages(Long userId, Long conversationId, Long beforeId, int size) {
+        ChatConversation conversation = findOwn(userId, conversationId);
+        List<ChatMessage> newestFirst = messageRepository.findByConversationIdAndIdLessThanOrderByIdDesc(
+                conversation.getId(), beforeId == null ? Long.MAX_VALUE : beforeId, PageRequest.of(0, size + 1));
+        boolean hasMore = newestFirst.size() > size;
+        List<ChatMessage> messages = new ArrayList<>(newestFirst.subList(0, Math.min(size, newestFirst.size())));
+        Collections.reverse(messages);
+        return new ChatMessagesResult(withSources(messages), hasMore);
+    }
+
+    private List<ChatMessageResponse> withSources(List<ChatMessage> messages) {
+        if (messages.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<ChatSourceResponse>> sourcesByMessage = sourceRepository
+                .findByMessageIdIn(messages.stream().map(ChatMessage::getId).toList()).stream()
+                .sorted(Comparator.comparingDouble(ChatMessageSource::getSimilarity).reversed()
+                        .thenComparing(ChatMessageSource::getId))
+                .collect(Collectors.groupingBy(ChatMessageSource::getMessageId,
+                        Collectors.mapping(ChatSourceResponse::from, Collectors.toList())));
+        return messages.stream()
+                .map(message -> ChatMessageResponse.from(message)
+                        .withSources(sourcesByMessage.getOrDefault(message.getId(), List.of())))
+                .toList();
+    }
+
+    /** 근거 → 메시지 → 대화 순서로, 근거와 메시지는 대화 단위 쿼리 하나씩으로 지운다 */
+    @Override
+    @Transactional
+    public void deleteConversation(Long userId, Long conversationId) {
+        ChatConversation conversation = findOwn(userId, conversationId);
+        sourceRepository.deleteByConversationId(conversation.getId());
+        messageRepository.deleteByConversationId(conversation.getId());
+        conversationRepository.delete(conversation);
+    }
+
+    private ChatConversation findOwn(Long userId, Long conversationId) {
+        return conversationRepository.findByIdAndUserId(conversationId, userId)
+                .orElseThrow(() -> new BusinessException(ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND));
+    }
+}
