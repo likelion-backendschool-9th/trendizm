@@ -29,3 +29,16 @@ export function sameOriginUrl(next: string | null, origin: string): string {
   url.password = "";
   return url.href;
 }
+
+/**
+ * sameOriginUrl의 결과를 출처 없는 경로(예: "/mypage?tab=1")로 돌려준다. 서버의 리다이렉트 Location에 쓴다.
+ * Next 서버는 배포에서 nginx 뒤에 있어 자기 주소(request.nextUrl)를 내부 주소로 알기 때문에, 절대 주소 대신 경로만 보낸다.
+ * 경로만 꺼내면 "/.//evil.com" → "//evil.com"처럼 다른 사이트로 읽힐 수 있어서,
+ * 꺼낸 경로를 브라우저처럼 다시 해석해 원래 주소와 같을 때만 쓴다. 다르면 "/"
+ */
+export function sameOriginPath(next: string | null, origin: string): string {
+  const href = sameOriginUrl(next, origin);
+  const url = new URL(href);
+  const path = url.pathname + url.search + url.hash;
+  return new URL(path, origin).href === href ? path : "/";
+}
