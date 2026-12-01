@@ -5,6 +5,7 @@ import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.item.adapter.in.web.dto.CreateItemCommentRequest;
 import com.trendizm.backend.item.adapter.in.web.dto.CreateItemQuestionRequest;
 import com.trendizm.backend.item.adapter.in.web.dto.CreateItemRequest;
+import com.trendizm.backend.item.adapter.in.web.dto.UpdateItemCommentRequest;
 import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
 import com.trendizm.backend.item.application.dto.ItemCommentResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
@@ -25,6 +26,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -117,6 +119,22 @@ public class ItemController {
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateItemCommentRequest request) {
         return itemService.createComment(request.toCommand(itemId, userId));
+    }
+
+    /** 내 댓글 수정(내용만) */
+    @PatchMapping("/comments/{commentId}")
+    public ItemCommentResponse updateComment(
+            @PathVariable Long commentId,
+            @AuthenticationPrincipal(expression = "id") Long userId,
+            @Valid @RequestBody UpdateItemCommentRequest request) {
+        return itemService.updateComment(request.toCommand(commentId, userId));
+    }
+
+    /** 내 댓글 삭제. 대댓글이 남아 있으면 "삭제된 댓글"로 흔적만 남는다 */
+    @DeleteMapping("/comments/{commentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteComment(@PathVariable Long commentId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.deleteComment(commentId, userId);
     }
 
     @PostMapping("/comments/{commentId}/likes")

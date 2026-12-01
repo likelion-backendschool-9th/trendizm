@@ -8,7 +8,10 @@ public enum ItemErrorCode implements ErrorCode {
 
     /** 없거나 관리자가 숨긴 질문 글 */
     ITEM_QUESTION_NOT_FOUND(HttpStatus.NOT_FOUND, "질문 글을 찾을 수 없습니다."),
+    /** 없거나 삭제됐거나, 숨긴 질문 글의 댓글 */
     ITEM_COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
+    /** 다른 사람이 쓴 댓글을 수정·삭제하려고 한 경우 */
+    ITEM_COMMENT_FORBIDDEN(HttpStatus.FORBIDDEN, "내가 쓴 댓글만 수정·삭제할 수 있습니다."),
     /** 없거나 숨긴 질문 글의 추천 아이템 */
     ITEM_RECOMMENDATION_NOT_FOUND(HttpStatus.NOT_FOUND, "추천 아이템을 찾을 수 없습니다."),
     /** 다른 글의 댓글이거나 대댓글에 답글을 달려고 한 경우 */

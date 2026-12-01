@@ -59,6 +59,7 @@ public class ItemAccuseServiceImpl implements ItemAccuseService {
     @Transactional
     public AccuseResponse accuseComment(CreateItemAccuseCommand command) {
         ItemComment comment = commentRepository.findById(command.targetId())
+                .filter(found -> !found.isDeleted())
                 .filter(found -> isPublicQuestion(found.getQuestionId()))
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
         return accuse(ItemComment.TABLE_NAME, comment.getId(), comment.getUserId(), command);
