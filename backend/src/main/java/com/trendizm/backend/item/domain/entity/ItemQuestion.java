@@ -25,10 +25,13 @@ import lombok.NoArgsConstructor;
  * 관리자가 숨기면 status가 HIDDEN이 되고, 일반 조회(목록·상세·댓글·추천)에서 보이지 않는다.
  */
 @Entity
-@Table(name = "item_questions", indexes = @Index(columnList = "category, subcategory"))
+@Table(name = ItemQuestion.TABLE_NAME, indexes = @Index(columnList = "category, subcategory"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ItemQuestion extends BaseTimeEntity {
+
+    /** 테이블 이름. 신고(accuses.target)에 질문 글 대상으로 저장한다 */
+    public static final String TABLE_NAME = "item_questions";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

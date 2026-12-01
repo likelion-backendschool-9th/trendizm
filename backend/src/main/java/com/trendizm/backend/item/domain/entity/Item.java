@@ -22,10 +22,13 @@ import org.hibernate.type.SqlTypes;
  * 등록자 본인에게는 처음부터 열린 상태로 보여 준다.
  */
 @Entity
-@Table(name = "items", indexes = @Index(columnList = "question_id"))
+@Table(name = Item.TABLE_NAME, indexes = @Index(columnList = "question_id"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Item extends BaseTimeEntity {
+
+    /** 테이블 이름. 신고(accuses.target)에 추천 아이템 대상으로 저장한다 */
+    public static final String TABLE_NAME = "items";
 
     /** 열람 가격 기본값 (ERD items.unlock_price default 100) */
     public static final int DEFAULT_UNLOCK_PRICE = 100;
