@@ -107,7 +107,7 @@
 | 기본 | `<main className="page container">` | 1440px | 기본 묶음의 모든 화면 |
 | 기본 | `.container-medium` / `.container-narrow` | 1040px / 760px | 한 줄이 길면 안 되는 고르기·읽기 화면, 입력 폼 |
 | b | `<main className="b-page b-page-wide"><div className="b-wrap">` | 1440px | 메인, 호·불호 평점, 트렌드 아이템 |
-| b | `<main className="b-page b-page-auth"><div className="b-authw">` | 440px(`.b-authw-wide` 720px), 가운데 | 로그인, 회원가입, 가입 후 추가정보 |
+| b | `<main className="b-page b-page-auth"><div className="b-authw">` | 440px, 가운데 | 로그인, 회원가입 |
 
 - `.b-wrap`은 구역을 세로로 쌓는 상자다(구역 사이 36px. 목록·상세 화면은 모듈에서 18~20px로 줄인다).
 - `.b-page-wide`가 없으면 `.b-wrap`은 1120px(`.b-wrap-list` 960px, `.b-wrap-read` 860px)이다. `.b-page-wide`가 있으면 이 값들을 덮어써서 모두 1440px가 된다.
@@ -307,7 +307,7 @@ b 묶음 화면의 뼈대:
 
 | 종류 | 클래스 | 쓰임 |
 | --- | --- | --- |
-| 틀 | `.b-page`(+ `.b-page-wide`, `.b-page-auth`), `.b-wrap`, `.b-authw`(+ `-wide`), `.b-authbox`, `.b-auth-head`, `.b-auth-alt` | [3. 틀](#본문-폭) 참고 |
+| 틀 | `.b-page`(+ `.b-page-wide`, `.b-page-auth`), `.b-wrap`, `.b-authw`, `.b-authbox`, `.b-auth-head`, `.b-auth-alt` | [3. 틀](#본문-폭) 참고 |
 | 글자 | `.b-h-page`(+ `.b-h-page-lg`), `.b-h-sec`, `.b-eyebrow`, `.b-sub`, `.b-mut`, `.b-fs-small`, `.b-fs-meta`, `.b-fw-normal` | 제목, 보조 글자(`--b-ink-2`), 옅은 글자(`--b-ink-3`) |
 | 구역 머리 | `.b-secbar`(+ `.b-more`), `.b-toolbar` | 제목 + 더 보기 + 아래 선 / 양 끝에 놓는 줄 |
 | 버튼 | `.b-btn` + `.b-btn-pri`(검정) / `-sec`(흰 면 + 테두리) / `-ghost`(글자만) / `-brand`(보라. 핵심 행동 하나에만) / `-danger`(분홍) | 높이 34px(`.b-btn-sm` 28 / `.b-btn-lg` 44), `.b-btn-block`. 아이콘만 있는 버튼은 `.b-ib`(`-sm`) |
@@ -427,6 +427,7 @@ b 묶음 화면의 뼈대:
 
 - 로그인·회원가입: 가운데 좁은 폼(`.b-authw` 440px) 안에 테두리 상자(`.b-authbox`). 경로 → 제목 → 폼 상자 → 다른 화면 안내.
 - 질문 작성: 한 줄 폼(`.b-formcol`, 최대 640px).
+- 가입 후 추가정보: 한 화면에 질문 하나씩 묻는다(`.container-medium`). 진행 막대 → 질문 → 조건 안내 → 알약(`.chip-lg`) → 아래에 이전 / 건너뛰기 / 다음. 질문 목록은 `app/signup/further/questions.ts`에 있다.
 - 마이페이지 설정: 카드 위쪽에 입력칸, 아래 띠에 안내와 저장 버튼.
 - 되돌리기 어려운 일(회원 탈퇴)은 설정 화면 안에서 펼치지 않고 따로 둔 화면에서 한다. 설정 화면에는 그 화면으로 가는 링크만 두고, 끝나면 완료 화면을 보인다. 메뉴에 없는 하위 화면은 `app/mypage/layout.tsx`의 `subpages`에 적어 경로와 고른 메뉴가 맞게 보이게 한다.
 - 완료·안내 화면(메일 발송, 탈퇴 완료)은 가운데 좁은 폭에 아이콘 → 제목 → 한 줄 설명 → 안내 상자 → 다음 행동 순서로 놓는다(`app/_components/auth.module.css`).
@@ -488,7 +489,8 @@ AI 검색 결과에는 `.badge-ai`를 붙이고, AI 입력창에는 `--accent-vi
 | `/feed`, `/feed/short`, `/feed/long` | 트렌드 피드(전체, 숏폼, 롱폼) | 기본 |
 | `/rating`, `/rating/cate/…`, `/rating/[id]/like·dislike` | 호·불호 평점 | b (카테고리 선택만 기본) |
 | `/item`, `/item/cate/…`, `/item/[id]`, `/item/new` | 트렌드 아이템 | b |
-| `/login`, `/signup`, `/signup/further` | 로그인, 회원가입 | b |
+| `/login`, `/signup` | 로그인, 회원가입 | b |
+| `/signup/further` | 가입 후 추가정보(한 화면에 질문 하나) | 기본 |
 | `/forgot-password`, `/forgot-password/sent` | 비밀번호 찾기 | 기본 |
 | `/mypage`, `/mypage/saved`, `/mypage/privacy`, `/mypage/clusters` | 마이페이지 | 기본 |
 | `/mypage/withdrawal` | 회원 탈퇴(개인정보 설정에서 들어온다) | 기본 |

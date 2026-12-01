@@ -1261,10 +1261,6 @@ a.b-pager-item:hover:not([aria-current]) {
   margin: 24px auto 0;
 }
 
-.b-authw-wide {
-  max-width: 720px;
-}
-
 .b-authw h1 {
   font-size: 26px;
   font-weight: 700;
