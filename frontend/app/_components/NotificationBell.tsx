@@ -60,14 +60,14 @@ const VISUALLY_HIDDEN: CSSProperties = {
  * 알림을 누르면 갈 화면. 갈 곳이 없으면 null. 밈 화면 주소(/lookup/[slug]/[id])의 slug는 밈 단어다.
  * 주소 규칙을 백엔드에 두지 않고 여기서 만든다. 밈 화면 주소가 바뀌면 여기만 고친다.
  * - 관리자 조치 알림(숨김·삭제)은 글을 볼 수 없으므로 이동하지 않는다.
- * - 신고 알림은 관리자 밈 관리 화면으로 간다. 신고 처리 화면이 생기면 그쪽으로 바꾼다.
+ * - 신고 알림은 공용 신고 관리 화면(/admin/accuses)으로 간다. 신고 대상(밈·평점·아이템)은 그 화면의 탭으로 나눈다.
  */
 function notificationHref(item: NotificationItem): string | null {
   if (item.type === "meme-vote" || item.type === "meme-interpretation") {
     return `/lookup/${encodeURIComponent(item.subject)}/${item.interpretationId}`;
   }
   if (item.type === "accuse-reached") {
-    return "/admin/memes";
+    return "/admin/accuses";
   }
   return null;
 }
