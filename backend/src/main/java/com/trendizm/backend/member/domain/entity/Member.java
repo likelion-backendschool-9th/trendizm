@@ -23,7 +23,8 @@ import lombok.NoArgsConstructor;
 /**
  * users 테이블. 스프링 시큐리티의 User 클래스와 헷갈리지 않게 클래스 이름은 Member로 한다.
  * 탈퇴는 소프트 삭제다: deletedAt이 비어 있으면 활동 중, 값이 있으면 탈퇴 시각.
- * 탈퇴 후 RESTORE_PERIOD(30일) 안에는 로그인해서 복구할 수 있다. 30일 뒤 이메일·닉네임 익명화는 따로 추가한다.
+ * 탈퇴 후 RESTORE_PERIOD(30일) 안에는 로그인해서 복구할 수 있다. 30일이 지나면 스케줄러가 이메일·닉네임·비밀번호를
+ * 익명값으로 바꾼다(anonymize). 행은 남겨서 작성한 글·포인트 내역의 user_id가 그대로 이어진다.
  */
 @Entity
 @Table(name = "users")
@@ -33,6 +34,17 @@ public class Member extends BaseTimeEntity {
 
     /** 탈퇴 후 복구할 수 있는 기간 */
     public static final Duration RESTORE_PERIOD = Duration.ofDays(30);
+
+    /**
+     * 익명화한 회원의 이메일·닉네임 앞부분. 뒤에 회원 id를 붙여 겹치지 않게 한다.
+     * 이메일은 @가 없고 닉네임은 공백이 있어서, 회원가입·닉네임 변경 검증(@Email, NicknamePattern)으로는 만들 수 없는 값이다.
+     * 그래서 실제 회원의 이메일·닉네임과 겹칠 일이 없다
+     */
+    public static final String ANONYMIZED_EMAIL_PREFIX = "withdrawn-";
+    public static final String ANONYMIZED_NICKNAME_PREFIX = "탈퇴회원 ";
+
+    /** 익명화한 회원의 비밀번호. BCrypt 형식이 아니라 어떤 비밀번호와도 일치하지 않는다(로그인 불가) */
+    static final String UNUSABLE_PASSWORD = "!anonymized";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -72,6 +84,9 @@ public class Member extends BaseTimeEntity {
      * 시간대 영향을 받지 않게 Instant(UTC 기준 시점)로 저장한다. 비밀번호를 바꾼 적이 없으면 null
      */
     private Instant credentialsChangedAt;
+
+    /** 탈퇴 30일 뒤 개인정보를 익명값으로 바꾼 시각. 익명화하지 않았으면 null */
+    private Instant anonymizedAt;
 
     private Member(String email, String password, String nickname, boolean marketingAgreed) {
         this.email = email;
@@ -154,6 +169,27 @@ public class Member extends BaseTimeEntity {
 
     public boolean isWithdrawn() {
         return deletedAt != null;
+    }
+
+    /**
+     * 탈퇴 30일 뒤 개인정보를 지운다. 이메일·닉네임은 id를 붙인 익명값으로, 비밀번호는 로그인할 수 없는 값으로 바꾸고
+     * 알림·마케팅 수신을 끈다. 이메일이 바뀌어 로그인할 수 없으므로 복구도 할 수 없다.
+     * 탈퇴하지 않았거나 이미 익명화했으면 아무것도 바꾸지 않는다. 저장된 회원(id 있음)에만 쓴다
+     */
+    public void anonymize(Instant anonymizedAt) {
+        if (deletedAt == null || this.anonymizedAt != null) {
+            return;
+        }
+        this.email = ANONYMIZED_EMAIL_PREFIX + id;
+        this.nickname = ANONYMIZED_NICKNAME_PREFIX + id;
+        this.password = UNUSABLE_PASSWORD;
+        this.notify = false;
+        this.marketingAgreed = false;
+        this.anonymizedAt = anonymizedAt;
+    }
+
+    public boolean isAnonymized() {
+        return anonymizedAt != null;
     }
 
     /** 관리자 이용 제한. 제한을 거는 API와 해제는 관리자 기능(12.x)에서 만든다 */
