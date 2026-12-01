@@ -112,6 +112,29 @@ com.trendizm.backend.feed
   - 테스트에 필요한 데이터를 직접 만들면, 테스트 코드만 봐도 어떤 데이터로 무엇을 검사하는지 바로 보인다.
   - 테스트가 서로 영향을 주지 않아서, 순서나 다른 사람의 작업과 상관없이 항상 같은 결과가 나온다.
 
+## 업로드 파일
+
+사용자가 올린 이미지와 파일은 저장소와 컨테이너 밖의 폴더에 저장한다. 다시 배포해도 파일이 남게 하기 위해서다.
+
+| 환경 | 저장 폴더 (`upload.image.dir`, `upload.file.dir`) | 내보내는 곳 | 주소 |
+| --- | --- | --- | --- |
+| 운영 | 컨테이너 `/data/images`, `/data/files` (서버 `/home/trendizm/images`, `/home/trendizm/files`를 `compose.prod.yaml` `volumes`로 연결) | 서버 nginx | `/images/**`, `/files/**` |
+| 로컬 | `frontend/public/images`, `frontend/public/files` (gitignore) | `next dev` | `/images/**`, `/files/**` |
+| 테스트 | `build/test-uploads/images`, `build/test-uploads/files` | 없음 | - |
+
+- 백엔드는 폴더를 `@Value("${upload.image.dir:/data/images}")`, `@Value("${upload.file.dir:/data/files}")`로 읽는다. 기본값은 운영 컨테이너 경로로 둔다.
+  - 이유: 운영 이미지에는 `application.yml`이 없어서(gitignore) Java 기본값과 `compose.prod.yaml`의 환경 변수만 쓰인다. 기본값을 운영 경로로 두면 compose에 환경 변수를 따로 넣지 않아도 된다.
+- 로컬은 각자 `application.yml` 또는 `application-local.yml`(둘 다 gitignore)에 적는다. 값은 `application-example.yml`을 따른다. 상대 경로는 실행 위치(`backend/`) 기준이다.
+  - 빠뜨리면 기본값 `/data/images`에 쓰려다 권한 오류가 난다.
+- 테스트는 `src/test/resources/application.properties`에 `build/` 아래 폴더를 적는다. 썸네일의 `trendizm.thumbnail.dir`과 같은 방식이다.
+- 업로드 폴더를 새로 추가하면 아래를 함께 바꾼다.
+  - `compose.prod.yaml` backend의 `volumes`에 서버 폴더 연결. backend는 `read_only: true`라서 연결하지 않은 폴더에는 쓰지 못한다
+  - 서버 폴더에 컨테이너 사용자(uid 100)의 쓰기 권한: `setfacl -m u:100:rwx,d:u:100:rwx <폴더>`
+  - 서버 nginx의 `location` 추가 (`docs/deploy.md`)
+  - 로컬 폴더를 루트 `.gitignore`와 `frontend/.dockerignore`에 추가
+- 백엔드 컨테이너 사용자의 uid는 100으로 고정한다(`backend/Dockerfile`의 `adduser -u 100`). 서버 폴더의 ACL이 이 번호를 기준으로 한다.
+- 이 섹션의 규칙은 테스트로 검사하지 않는다.
+
 ## 의존성
 
 npm·pnpm 패키지와 Gradle 의존성도 공급망 공격 대상이다. 정상 패키지의 새 버전이나, 그 패키지가 실행 중에 받아오는 파일이 변조될 수 있다.

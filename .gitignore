@@ -45,5 +45,9 @@ certs/
 /backend/src/main/resources/data.sql
 /backend/src/test/resources/test.sql
 
+# 로컬 업로드 파일. 운영에서는 서버 nginx가 /home/trendizm/images, /home/trendizm/files에서 내보낸다
+/frontend/public/images/
+/frontend/public/files/
+
 # Python
 python/

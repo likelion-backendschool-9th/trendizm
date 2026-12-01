@@ -85,6 +85,9 @@ services:
       TZ: Asia/Seoul
     volumes:
       - thumbnail-data:/data/thumbnails
+      # 사용자 업로드 폴더. 서버 nginx가 /images/, /files/로 내보낸다
+      - /home/trendizm/images:/data/images
+      - /home/trendizm/files:/data/files
     depends_on:
       postgres:
         condition: service_healthy
