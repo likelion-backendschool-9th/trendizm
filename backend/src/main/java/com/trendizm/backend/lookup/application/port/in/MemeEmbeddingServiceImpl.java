@@ -175,12 +175,12 @@ public class MemeEmbeddingServiceImpl implements MemeEmbeddingService {
     }
 
     /**
-     * 트랜잭션을 열지 않는다(NOT_SUPPORTED). 열면 Gemini를 부르는 동안 DB 연결을 쥐고 있게 된다.
-     * 삭제·저장은 EmbeddingService가 각자 짧은 트랜잭션으로 하고, Gemini 호출은 그 트랜잭션 밖에서 한다
+     * 문서의 임베딩을 지금 상태로 맞춘다. 공개·경고 문서면 저장(텍스트가 그대로면 Gemini를 부르지 않음), 숨겼거나 없으면 지운다.
+     * 임베딩 전용 스레드에서만 부른다(refreshLater, refreshAndWait). 다른 곳에서 바로 부르면 같은 문서를 동시에 다루게 되므로
+     * 포트에 두지 않고 private으로 막는다. 이 스레드에는 트랜잭션이 없어서 Gemini를 부르는 동안 DB 연결을 쥐지 않는다.
+     * 삭제·저장은 EmbeddingService가 각자 짧은 트랜잭션으로 한다
      */
-    @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public void refresh(Long memeId) {
+    private void refresh(Long memeId) {
         Optional<Meme> meme = memeRepository.findById(memeId).filter(found -> !found.isHidden());
         if (meme.isEmpty()) {
             embeddingService.delete(Meme.TABLE_NAME, memeId);

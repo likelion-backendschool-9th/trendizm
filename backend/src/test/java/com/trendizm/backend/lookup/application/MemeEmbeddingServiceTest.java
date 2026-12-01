@@ -141,7 +141,7 @@ class MemeEmbeddingServiceTest {
         hidden.hide();
         interpretationRepository.save(hidden);
 
-        memeEmbeddingService.refresh(lucky.getId());
+        publishAndAwait(new MemeOpinionsChangedEvent(lucky.getId()));
 
         SaveEmbeddingCommand command = savedCommand();
         assertThat(command.target()).isEqualTo(Meme.TABLE_NAME);
@@ -162,9 +162,9 @@ class MemeEmbeddingServiceTest {
         opinion(lucky, "둘째 의견", "다음에 씀", 5);
         opinion(lucky, "셋째 의견", "마지막에 씀", 3);
 
-        memeEmbeddingService.refresh(lucky.getId());
+        publishAndAwait(new MemeOpinionsChangedEvent(lucky.getId()));
         transactionTemplate.executeWithoutResult(status -> interpretationRepository.addVoteCounts(first.getId(), 10, 0));
-        memeEmbeddingService.refresh(lucky.getId());
+        publishAndAwait(new MemeOpinionsChangedEvent(lucky.getId()));
 
         ArgumentCaptor<SaveEmbeddingCommand> captor = ArgumentCaptor.forClass(SaveEmbeddingCommand.class);
         verify(embeddingService, times(2)).save(captor.capture());
@@ -208,8 +208,8 @@ class MemeEmbeddingServiceTest {
     void 숨김_문서는_삭제() {
         hide(lucky);
 
-        memeEmbeddingService.refresh(lucky.getId());
-        memeEmbeddingService.refresh(-1L);
+        publishAndAwait(new MemeVisibilityChangedEvent(lucky.getId()));
+        publishAndAwait(new MemeVisibilityChangedEvent(-1L));
 
         verify(embeddingService).delete(Meme.TABLE_NAME, lucky.getId());
         verify(embeddingService).delete(Meme.TABLE_NAME, -1L);
@@ -223,9 +223,10 @@ class MemeEmbeddingServiceTest {
         Meme hidden = memeRepository.save(Meme.create("숨김", 1L, "https://youtu.be/hidden", null));
         hide(hidden);
 
-        memeEmbeddingService.refresh(hidden.getId());
-        memeEmbeddingService.refresh(-1L);
-        memeEmbeddingService.refresh(lucky.getId());
+        // 숨김 이벤트는 AI 기능이 꺼져 있어도 refresh까지 가므로, 공개 문서에서 저장 직전의 스위치 확인도 볼 수 있다
+        publishAndAwait(new MemeVisibilityChangedEvent(hidden.getId()));
+        publishAndAwait(new MemeVisibilityChangedEvent(-1L));
+        publishAndAwait(new MemeVisibilityChangedEvent(lucky.getId()));
 
         verify(embeddingService).delete(Meme.TABLE_NAME, hidden.getId());
         verify(embeddingService).delete(Meme.TABLE_NAME, -1L);
