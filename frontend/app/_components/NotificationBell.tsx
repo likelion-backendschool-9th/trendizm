@@ -1,12 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
+import styles from "@/app/_components/NotificationBell.module.css";
+import Icon from "@/components/Icon";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
 // 와이어프레임에는 없고 WBS 11.2·11.6(헤더 알림 UI)으로 만든다. 로그인했을 때만 SiteHeader가 그린다.
-// - 🔔 옆에 안 읽은 알림 수를 보이고, 누르면 최근 알림 10개를 펼친다. 알림을 누르면 읽음 처리하고 해당 밈 화면으로 간다.
+// - 🔔(종 아이콘) 옆에 안 읽은 알림 수를 보이고, 누르면 최근 알림 10개를 펼친다. 알림을 누르면 읽음 처리하고 관련 화면으로 간다
+//   (관리자 조치 알림은 글이 숨겨졌거나 지워져 갈 곳이 없으므로 읽음 처리만 한다).
 // - 안 읽은 수는 SSE(GET /api/notifications/stream)로 실시간으로 받는다. 서버는 수만 보내므로 목록은 펼칠 때 API로 부른다.
 // - SSE가 끊기면 apiFetch로 수를 한 번 다시 불러 토큰을 재발급받고(EventSource는 재발급을 못 한다) 다시 연결한다.
 //   그 요청이 401이면 로그아웃된 것이라 연결을 멈춘다. 401만 계속 반복해서 재연결하지 않게 하려는 것이다.
@@ -16,11 +19,19 @@ import { ApiError } from "@/lib/api/types";
 /** GET /api/notifications의 한 줄 (backend NotificationResponse) */
 type NotificationItem = {
   id: number;
-  /** "meme-vote"(내 해석에 동의) 또는 "meme-interpretation"(내 문서에 새 해석) */
+  /**
+   * "meme-vote"(내 해석에 동의), "meme-interpretation"(내 문서에 새 해석),
+   * "meme-hidden"·"interpretation-hidden"·"comment-deleted"(관리자가 내 글을 숨김·삭제),
+   * "accuse-reached"(관리자에게: 신고가 쌓임)
+   */
   type: string;
-  memeId: number;
-  interpretationId: number;
-  /** 밈 단어 */
+  /** 신고 알림은 null */
+  memeId: number | null;
+  /** 해석 관련 알림이 아니면 null */
+  interpretationId: number | null;
+  /** 관리자 조치·신고 대상 id. 밈 알림은 null */
+  targetId: number | null;
+  /** 밈 알림은 밈 단어, 관리자 조치 알림은 사유 이름, 신고 알림은 대상 이름 */
   subject: string;
   count: number;
   message: string;
@@ -37,22 +48,20 @@ const LIST_SIZE = 10;
 const RETRY_MIN_MS = 2_000;
 const RETRY_MAX_MS = 60_000;
 
-/** 화면에는 안 보이고 스크린 리더만 읽는 글자 */
-const VISUALLY_HIDDEN: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-};
-
 /**
- * 알림을 누르면 갈 화면. 밈 화면 주소(/lookup/[slug]/[id])의 slug는 밈 단어다.
+ * 알림을 누르면 갈 화면. 갈 곳이 없으면 null. 밈 화면 주소(/lookup/[slug]/[id])의 slug는 밈 단어다.
  * 주소 규칙을 백엔드에 두지 않고 여기서 만든다. 밈 화면 주소가 바뀌면 여기만 고친다.
+ * - 관리자 조치 알림(숨김·삭제)은 글을 볼 수 없으므로 이동하지 않는다.
+ * - 신고 알림은 공용 신고 관리 화면(/admin/accuses)으로 간다. 신고 대상(밈·평점·아이템)은 그 화면의 탭으로 나눈다.
  */
-function notificationHref(item: NotificationItem): string {
-  return `/lookup/${encodeURIComponent(item.subject)}/${item.interpretationId}`;
+function notificationHref(item: NotificationItem): string | null {
+  if (item.type === "meme-vote" || item.type === "meme-interpretation") {
+    return `/lookup/${encodeURIComponent(item.subject)}/${item.interpretationId}`;
+  }
+  if (item.type === "accuse-reached") {
+    return "/admin/accuses";
+  }
+  return null;
 }
 
 /** "방금 전", "5분 전", "3시간 전", "2일 전", 그 이상은 날짜 */
@@ -80,7 +89,7 @@ export type UnreadState = {
 
 /**
  * 안 읽은 알림 수. SSE로 받고, 끊기면 재발급을 거쳐 다시 연결한다.
- * 헤더(SiteHeader)에서 한 번만 부르고 값을 🔔(데스크톱·모바일)에 넘긴다. 🔔마다 부르면 탭 하나가 연결을 2개 연다.
+ * 헤더(SiteHeader)에서 한 번만 부르고 값을 알림 버튼(데스크톱·모바일)에 넘긴다. 버튼마다 부르면 탭 하나가 연결을 2개 연다.
  * - 연결마다 지역 변수(current)로 닫는다. 공유 변수(source)는 "지금 살아 있는 연결"을 가리킬 때만 쓴다.
  * - 다시 연결하는 중(refreshing)이거나 이미 연결돼 있으면 또 연결하지 않는다. 재연결을 기다리는 동안 탭을 오가도
  *   연결이 하나만 남는다.
@@ -178,7 +187,7 @@ export function useUnreadCount(enabled: boolean): UnreadState {
   return state;
 }
 
-/** 🔔와 펼친 알림 목록. 안 읽은 수(unread)는 헤더가 useUnreadCount로 받아 넘긴다 */
+/** 알림 버튼과 펼친 알림 목록. 안 읽은 수(unread)는 헤더가 useUnreadCount로 받아 넘긴다 */
 export default function NotificationBell({ unread }: { unread: UnreadState }) {
   const router = useRouter();
   const unreadCount = unread.count;
@@ -236,117 +245,58 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
         () => {},
       );
     }
-    router.push(notificationHref(item));
+    const href = notificationHref(item);
+    if (href) {
+      router.push(href);
+    }
   }
 
   const badge = unreadCount === null || unreadCount === 0 ? null : unreadCount > 99 ? "99+" : String(unreadCount);
 
   return (
-    <div ref={containerRef} style={{ position: "relative" }}>
+    <div ref={containerRef} className={styles.root}>
       <button
         type="button"
+        className={`btn btn-ghost btn-icon btn-pill ${styles.trigger}`}
         aria-label={badge ? `알림, 안 읽은 알림 ${unreadCount}개` : "알림"}
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        style={{
-          position: "relative",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          width: 32,
-          height: 32,
-          border: "none",
-          background: "none",
-          fontSize: 18,
-          cursor: "pointer",
-        }}
       >
-        <span aria-hidden="true">🔔</span>
+        <Icon name="bell" />
         {badge && (
-          <span
-            aria-hidden="true"
-            style={{
-              position: "absolute",
-              top: 0,
-              right: -4,
-              minWidth: 16,
-              height: 16,
-              padding: "0 4px",
-              borderRadius: 8,
-              background: "#c62828",
-              color: "#fff",
-              fontSize: 10,
-              fontWeight: 700,
-              lineHeight: "16px",
-              textAlign: "center",
-            }}
-          >
+          <span aria-hidden="true" className={`num ${styles.count}`}>
             {badge}
           </span>
         )}
       </button>
 
       {open && (
-        <div
-          role="region"
-          aria-label="알림 목록"
-          style={{
-            position: "absolute",
-            top: 40,
-            right: 0,
-            zIndex: 20,
-            width: 300,
-            maxWidth: "calc(100vw - 20px)",
-            border: "1px solid #999",
-            borderRadius: 3,
-            background: "#fff",
-            color: "#111",
-            boxShadow: "0 4px 12px rgba(0, 0, 0, 0.12)",
-          }}
-        >
-          <p style={{ padding: "12px 14px", borderBottom: "1px solid #ddd", fontSize: 13, fontWeight: 700 }}>알림</p>
+        <div role="region" aria-label="알림 목록" className={`popover ${styles.panel}`}>
+          <p className={styles.title}>알림</p>
           {error ? (
-            <p style={{ padding: "16px 14px", fontSize: 12, color: "#c62828" }}>알림을 불러오지 못했습니다.</p>
+            <p className={`text-danger ${styles.status}`}>알림을 불러오지 못했습니다.</p>
           ) : items === null ? (
-            <p style={{ padding: "16px 14px", fontSize: 12, color: "#555" }}>불러오는 중…</p>
+            <p className={styles.status}>불러오는 중…</p>
           ) : items.length === 0 ? (
-            <p style={{ padding: "16px 14px", fontSize: 12, color: "#555" }}>새 알림이 없습니다.</p>
+            <p className={styles.status}>새 알림이 없습니다.</p>
           ) : (
-            <ul style={{ maxHeight: 360, overflowY: "auto", listStyle: "none" }}>
+            <ul className={styles.list}>
               {items.map((item) => (
-                <li key={item.id} style={{ borderBottom: "1px solid #eee" }}>
+                <li key={item.id}>
                   <button
                     type="button"
+                    className={styles.item}
+                    data-unread={item.read ? undefined : ""}
                     onClick={() => openNotification(item)}
-                    style={{
-                      display: "flex",
-                      gap: 8,
-                      width: "100%",
-                      padding: "12px 14px",
-                      border: "none",
-                      background: item.read ? "#fff" : "#f5f7ff",
-                      textAlign: "left",
-                      cursor: "pointer",
-                    }}
                   >
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        flex: "none",
-                        width: 6,
-                        height: 6,
-                        marginTop: 6,
-                        borderRadius: 3,
-                        background: item.read ? "transparent" : "#1a56db",
-                      }}
-                    />
-                    <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                      <span style={{ fontSize: 13, lineHeight: 1.5, color: item.read ? "#555" : "#111" }}>
-                        {item.read ? null : <span style={VISUALLY_HIDDEN}>안 읽음: </span>}
+                    <span aria-hidden="true" className={styles.dot} />
+                    <span className={styles.text}>
+                      <span className={styles.message}>
+                        {item.read ? null : <span className="sr-only">안 읽음: </span>}
                         {item.message}
                       </span>
-                      <span style={{ fontSize: 11, color: "#777" }}>{timeAgo(item.occurredAt, loadedAt)}</span>
+                      <span className={styles.time}>{timeAgo(item.occurredAt, loadedAt)}</span>
                     </span>
                   </button>
                 </li>

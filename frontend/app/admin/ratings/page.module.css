@@ -1,0 +1,132 @@
+/* 호불호 평점 콘텐츠 관리 화면의 배치 */
+
+/* ── 참여도 순위 카드 ── 위: 순위별 콘텐츠와 이전·다음 버튼, 아래: 좋아요·싫어요한 사람의 특성 두 단 */
+
+.ranking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+.rankingText {
+  min-width: 0;
+}
+
+.rankingLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.rankingTitle {
+  margin-top: var(--space-3);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-heavy);
+}
+
+.rankingCount {
+  margin-top: var(--space-1);
+  color: var(--color-text-secondary);
+}
+
+.rankingBasis {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.rankingNav {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.traits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--color-border);
+}
+
+.trait {
+  padding: var(--space-5) var(--space-6) var(--space-3);
+}
+
+.trait + .trait {
+  border-left: 1px solid var(--color-border);
+}
+
+.traitTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-base);
+}
+
+.traitBasis {
+  margin-top: var(--space-1);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.traitList {
+  margin-top: var(--space-3);
+}
+
+.traitRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 40px;
+}
+
+.traitRow + .traitRow {
+  border-top: 1px solid var(--color-border);
+}
+
+.traitRank {
+  width: 16px;
+  font-weight: var(--weight-bold);
+}
+
+.traitName {
+  flex: 1;
+  min-width: 0;
+}
+
+.traitCount {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 767px) {
+  .ranking {
+    padding: var(--space-4);
+  }
+
+  /* 이전·다음 버튼을 글 아래 한 줄로 내리고 반씩 나눈다 */
+  .rankingNav {
+    flex: 1 1 100%;
+  }
+
+  .rankingNav > * {
+    flex: 1;
+  }
+
+  .traits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .trait {
+    padding: var(--space-4) var(--space-4) var(--space-2);
+  }
+
+  .trait + .trait {
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+  }
+}

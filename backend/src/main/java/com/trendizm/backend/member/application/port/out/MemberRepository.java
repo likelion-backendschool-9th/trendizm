@@ -1,6 +1,7 @@
 package com.trendizm.backend.member.application.port.out;
 
 import com.trendizm.backend.member.domain.entity.Member;
+import com.trendizm.backend.member.domain.enums.Role;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,4 +27,7 @@ public interface MemberRepository {
     boolean existsByEmail(String email);
 
     boolean existsByNickname(String nickname);
+
+    /** 탈퇴 회원 포함 */
+    List<Member> findByRole(Role role);
 }

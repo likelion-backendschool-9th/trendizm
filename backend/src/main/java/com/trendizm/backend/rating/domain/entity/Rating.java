@@ -23,13 +23,16 @@ import lombok.NoArgsConstructor;
  * API 경로에서는 "review"라고 부른다.
  */
 @Entity
-@Table(name = "ratings",
+@Table(name = Rating.TABLE_NAME,
         uniqueConstraints = @UniqueConstraint(columnNames = {"content_id", "user_id"}),
         // 호/불호별 목록·개수와 평균 별점을 인덱스만으로 구할 수 있도록 score까지 넣는다
         indexes = @Index(columnList = "content_id, sentiment, score"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Rating extends BaseTimeEntity {
+
+    /** 테이블 이름. 신고(accuses.target)에 후기 대상으로 저장한다 */
+    public static final String TABLE_NAME = "ratings";
 
     public static final int MIN_SCORE = 1;
     public static final int MAX_SCORE = 5;

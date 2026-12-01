@@ -28,25 +28,18 @@ export default function SortSelect({ basePath, status, sort }: SortSelectProps) 
   }
 
   return (
-    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-      정렬
-      <select
-        value={sort}
-        onChange={(event) => change(event.target.value as ContentSort)}
-        style={{
-          padding: "5px 8px",
-          border: "1px solid #222",
-          borderRadius: 6,
-          background: "#fff",
-          fontSize: 12,
-        }}
-      >
-        {CONTENT_SORTS.map((option) => (
-          <option key={option.slug} value={option.slug}>
-            {option.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    // 정렬 상자 옆에 글자를 두지 않는다. 이름은 스크린 리더에만 알린다
+    <select
+      aria-label="정렬"
+      className="b-select b-select-sm"
+      value={sort}
+      onChange={(event) => change(event.target.value as ContentSort)}
+    >
+      {CONTENT_SORTS.map((option) => (
+        <option key={option.slug} value={option.slug}>
+          {option.name}
+        </option>
+      ))}
+    </select>
   );
 }

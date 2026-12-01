@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useState, type FocusEvent, type FormEvent } from "react";
+import styles from "@/app/signup/page.module.css";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type LoginMember } from "@/lib/api/types";
 import { isValidNicknameFormat, NICKNAME_FORMAT_MESSAGE } from "@/lib/nickname";
 
-// 와이어프레임: 회원가입
+// 와이어프레임: 회원가입. 가운데 좁은 폼이다(styles/components-b.css의 b-authw·b-authbox).
 // 오류는 해당 입력칸 아래에, 입력칸과 관계없는 오류는 폼 위에 표시한다.
+// 이메일·닉네임은 칸을 벗어날 때 이미 쓰이는지 확인하고, 쓸 수 있으면 칸 아래에 민트색으로 알린다.
 // 가입하면 바로 로그인 상태가 되고 추가 정보 입력(/signup/further)으로 간다.
 
 type FieldName = "email" | "nickname" | "password" | "passwordConfirm";
@@ -62,6 +64,13 @@ const TERMS: { name: TermName; label: string; required: boolean }[] = [
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** 중복 확인을 하는 입력칸과, 쓸 수 있을 때 칸 아래에 보일 문구 */
+type CheckedName = "email" | "nickname";
+const AVAILABLE_MESSAGE: Record<CheckedName, string> = {
+  email: "사용할 수 있는 이메일이에요.",
+  nickname: "사용할 수 있는 닉네임이에요.",
+};
+
 /** 가입 응답의 중복 오류 코드 → 표시할 입력칸. 백엔드는 이 오류에 필드 정보(errors)를 주지 않는다 */
 const DUPLICATE_FIELD: Record<string, FieldName> = {
   DUPLICATE_EMAIL: "email",
@@ -109,6 +118,8 @@ function readValues(form: HTMLFormElement): Values {
 
 export default function SignupPage() {
   const [errors, setErrors] = useState<Errors>({});
+  /** 중복 확인에서 쓸 수 있다고 나온 칸. 그 칸을 고치기 시작하면 지운다 */
+  const [available, setAvailable] = useState<Partial<Record<CheckedName, boolean>>>({});
   const [agreed, setAgreed] = useState<Record<TermName, boolean>>({
     agreeTerms: false,
     agreePrivacy: false,
@@ -139,6 +150,7 @@ export default function SignupPage() {
       return;
     }
 
+    const input = event.target;
     const query = `${name}=${encodeURIComponent(values[name])}`;
     try {
       const { available } = await apiFetch<{ available: boolean }>(`/api/auth/check-${name}?${query}`);
@@ -147,6 +159,9 @@ export default function SignupPage() {
           name,
           name === "email" ? "이미 가입했거나 탈퇴 후 30일이 지나지 않은 이메일입니다." : "이미 사용 중인 닉네임입니다.",
         );
+      } else if (input.form && readValues(input.form)[name] === values[name]) {
+        // 확인하는 사이에 값을 고쳤으면 알리지 않는다(고친 값은 아직 확인하지 않았다)
+        setAvailable((prev) => ({ ...prev, [name]: true }));
       }
     } catch (error) {
       // 중복 확인을 못 해도 가입할 때 서버가 다시 확인하므로 넘어간다. 형식 오류만 보여 준다
@@ -232,77 +247,51 @@ export default function SignupPage() {
     }
   }
 
-  /** 입력칸을 고치기 시작하면 그 칸의 오류를 지운다. 칸을 벗어날 때 다시 검사한다 */
+  /** 입력칸을 고치기 시작하면 그 칸의 오류와 "쓸 수 있어요" 안내를 지운다. 칸을 벗어날 때 다시 검사한다 */
   function clearError(name: FieldName) {
     if (errors[name]) {
       setFieldError(name, undefined);
     }
+    if ((name === "email" || name === "nickname") && available[name]) {
+      setAvailable((prev) => ({ ...prev, [name]: false }));
+    }
   }
 
   return (
-    <main
-      style={{
-        width: "100%",
-        maxWidth: 552,
-        margin: "0 auto",
-        padding: "36px 16px 64px",
-        background: "#fff",
-        color: "#111",
-      }}
-    >
-      <nav aria-label="경로" style={{ fontSize: 14, color: "#555" }}>
-        <Link href="/">홈</Link>
-        <span style={{ margin: "0 8px" }}>/</span>
-        회원가입
-      </nav>
-      <h1
-        style={{
-          position: "absolute",
-          width: 1,
-          height: 1,
-          overflow: "hidden",
-          clip: "rect(0 0 0 0)",
-          whiteSpace: "nowrap",
-        }}
-      >
-        회원가입
-      </h1>
-      <p style={{ marginTop: 18, fontSize: 14, color: "#555" }}>
-        계정을 만들고 관심 있는 트렌드를 저장해 보세요.
-      </p>
+    <main className="b-page b-page-auth">
+      <div className="b-authw">
+        <div className="b-auth-head">
+          <nav aria-label="경로" className="b-crumb">
+            <Link href="/">홈</Link>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">회원가입</span>
+          </nav>
+          <h1>회원가입</h1>
+          <p className="b-sub">계정을 만들고 관심 있는 트렌드를 저장해 보세요.</p>
+        </div>
 
-      {/* 브라우저 기본 말풍선 대신 입력칸 아래에 오류를 띄우려고 noValidate를 쓴다 */}
-      <form
-        noValidate
-        onSubmit={handleSubmit}
-        style={{
-          marginTop: 38,
-          padding: "30px 32px 14px",
-          border: "1px solid #ccc",
-        }}
-      >
-        {errors.form && (
-          <p role="alert" style={{ marginBottom: 22, fontSize: 13, color: "#c62828" }}>
-            {errors.form}
-          </p>
-        )}
-        <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+        {/* 브라우저 기본 말풍선 대신 입력칸 아래에 오류를 띄우려고 noValidate를 쓴다 */}
+        <form noValidate onSubmit={handleSubmit} className="b-authbox">
+          {errors.form && (
+            <p role="alert" className="b-note b-note-err">
+              {errors.form}
+            </p>
+          )}
           {FIELDS.map((field) => {
             const error = errors[field.name];
+            const inputId = `signup-${field.name}`;
             const errorId = `${field.name}-error`;
+            const availableMessage =
+              (field.name === "email" || field.name === "nickname") && available[field.name]
+                ? AVAILABLE_MESSAGE[field.name]
+                : undefined;
             return (
-              <label
-                key={field.name}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 10,
-                  fontSize: 15,
-                  fontWeight: 700,
-                }}
-              >
-                {field.label}
+              <div key={field.name} className="b-field">
+                <label htmlFor={inputId} className="b-lab">
+                  {field.label}
+                </label>
                 <input
+                  id={inputId}
                   type={field.type}
                   name={field.name}
                   placeholder={field.placeholder}
@@ -312,139 +301,77 @@ export default function SignupPage() {
                   onChange={() => clearError(field.name)}
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? errorId : undefined}
-                  style={{
-                    height: 52,
-                    padding: "0 16px",
-                    border: `1px solid ${error ? "#c62828" : "#ccc"}`,
-                    borderRadius: 3,
-                    fontSize: 14,
-                    fontWeight: 400,
-                  }}
+                  className="b-input"
                 />
-                {error && (
-                  <span id={errorId} style={{ fontSize: 12, fontWeight: 400, color: "#c62828" }}>
+                {error ? (
+                  <span id={errorId} className="b-err">
                     {error}
                   </span>
+                ) : (
+                  availableMessage && (
+                    <span role="status" className={`b-hint ${styles.available}`}>
+                      {availableMessage}
+                    </span>
+                  )
                 )}
-              </label>
-            );
-          })}
-        </div>
-        <p style={{ marginTop: 24, fontSize: 12, color: "#666" }}>
-          * 비밀번호는 8자 이상으로 설정해 주세요.
-        </p>
-
-        <hr
-          style={{
-            margin: "34px 0 18px",
-            border: "none",
-            borderTop: "1px solid #aaa",
-          }}
-        />
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 34 }}>
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              fontSize: 13,
-            }}
-          >
-            <input
-              type="checkbox"
-              name="agreeAll"
-              checked={allAgreed}
-              onChange={(event) => toggleAll(event.target.checked)}
-              style={{ width: 20, height: 20 }}
-            />
-            전체 약관에 동의합니다
-          </label>
-          {TERMS.map((term) => {
-            const error = errors[term.name];
-            return (
-              <div key={term.name}>
-                <div style={{ display: "flex", alignItems: "center" }}>
-                  <label
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 12,
-                      flex: 1,
-                      fontSize: 13,
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      name={term.name}
-                      required={term.required}
-                      checked={agreed[term.name]}
-                      onChange={(event) => toggleTerm(term.name, event.target.checked)}
-                      aria-invalid={error ? true : undefined}
-                      aria-describedby={error ? `${term.name}-error` : undefined}
-                      style={{ width: 20, height: 20 }}
-                    />
-                    {term.label}
-                  </label>
-                  {/* TODO: 약관 내용 보기 연결 */}
-                  <button
-                    type="button"
-                    style={{
-                      width: 86,
-                      border: "none",
-                      background: "none",
-                      color: "#555",
-                      fontSize: 12,
-                      textAlign: "left",
-                      cursor: "pointer",
-                    }}
-                  >
-                    보기
-                  </button>
-                </div>
-                {error && (
-                  <p id={`${term.name}-error`} style={{ marginTop: 8, fontSize: 12, color: "#c62828" }}>
-                    {error}
-                  </p>
+                {field.name === "passwordConfirm" && (
+                  <span className="b-hint">* 비밀번호는 8자 이상으로 설정해 주세요.</span>
                 )}
               </div>
             );
           })}
-        </div>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          style={{
-            width: "100%",
-            height: 52,
-            marginTop: 34,
-            border: "none",
-            background: "#1b1b1b",
-            color: "#fff",
-            fontSize: 16,
-            fontWeight: 700,
-            cursor: submitting ? "default" : "pointer",
-            opacity: submitting ? 0.6 : 1,
-          }}
-        >
-          {submitting ? "가입 중…" : "가입하기"}
-        </button>
-      </form>
+          <div className={styles.terms}>
+            <label className="b-check">
+              <input
+                type="checkbox"
+                name="agreeAll"
+                checked={allAgreed}
+                onChange={(event) => toggleAll(event.target.checked)}
+              />
+              <b className={styles.agreeAll}>전체 약관에 동의합니다</b>
+            </label>
+            {TERMS.map((term) => {
+              const error = errors[term.name];
+              return (
+                <div key={term.name} className={styles.term}>
+                  <div className="b-toolbar">
+                    <label className="b-check">
+                      <input
+                        type="checkbox"
+                        name={term.name}
+                        required={term.required}
+                        checked={agreed[term.name]}
+                        onChange={(event) => toggleTerm(term.name, event.target.checked)}
+                        aria-invalid={error ? true : undefined}
+                        aria-describedby={error ? `${term.name}-error` : undefined}
+                      />
+                      {term.label}
+                    </label>
+                    {/* TODO: 약관 내용 보기 연결 */}
+                    <button type="button" className="b-mut b-fs-meta">
+                      보기
+                    </button>
+                  </div>
+                  {error && (
+                    <p id={`${term.name}-error`} className="b-err">
+                      {error}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
 
-      <p
-        style={{
-          marginTop: 36,
-          textAlign: "center",
-          fontSize: 14,
-          color: "#555",
-        }}
-      >
-        이미 계정이 있나요?{" "}
-        <Link href="/login" style={{ marginLeft: 4 }}>
-          로그인
-        </Link>
-      </p>
+          <button type="submit" disabled={submitting} className="b-btn b-btn-pri b-btn-lg b-btn-block">
+            {submitting ? "가입 중…" : "가입하기"}
+          </button>
+        </form>
+
+        <p className="b-auth-alt">
+          이미 계정이 있나요? <Link href="/login">로그인</Link>
+        </p>
+      </div>
     </main>
   );
 }

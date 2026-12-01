@@ -1,0 +1,50 @@
+/* 마이페이지 첫 화면의 프로필 요약: 프로필 사진(닉네임 첫 글자) + 닉네임·이메일·가입일 */
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+}
+
+.email {
+  /* 불러오는 동안에도 한 줄 높이를 지켜 화면이 밀리지 않게 한다 */
+  min-height: calc(var(--text-base) * var(--leading-normal));
+  margin-top: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-base);
+}
+
+.joined {
+  margin-top: var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.failed {
+  flex: 1;
+  font-size: var(--text-md);
+}
+
+@media (max-width: 767px) {
+  .avatar {
+    width: 64px;
+    height: 64px;
+    font-size: var(--text-xl);
+  }
+
+  .name {
+    font-size: var(--text-xl);
+  }
+
+  .email {
+    font-size: var(--text-md);
+  }
+
+  .joined {
+    margin-top: var(--space-1);
+  }
+}

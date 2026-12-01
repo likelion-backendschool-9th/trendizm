@@ -21,3 +21,21 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 로그인 후 돌아갈 주소(`/login?next=...`)는 `lib/safeRedirect.ts`의 `sameOriginUrl`로 같은 사이트 주소인지 확인해서 쓴다. 다른 사이트로 보내는 열린 리다이렉트를 막기 위해서다. 문자열 규칙(`//`로 시작하면 막기 등)으로 직접 검사하지 않는다. 탭·줄바꿈, `/.//` 같은 경로로 우회된다.
 - 목록 API의 `page`는 0부터, 화면의 페이지 번호는 1부터다. `toApiPage`, `toUiPage`로 바꾼다.
 - 응답·에러 형식과 에러 코드는 노션 WBS 1.7 "API 명세 작성" 페이지를 따른다.
+
+## 화면 스타일
+
+- 화면을 만들거나 고칠 때는 [STYLEGUIDE.md](STYLEGUIDE.md)를 따른다. 아래는 자주 틀리는 것만 추린 요약이다.
+- 화면에 따라 쓰는 토큰과 공용 클래스가 다르다. 고치는 화면이 어느 묶음을 쓰는지 먼저 확인하고 그 묶음만 쓴다. 한 화면에 두 묶음을 섞지 않는다.
+
+  | 모양 | 화면 | 토큰 (`styles/tokens.css`) | 공용 클래스 |
+  | --- | --- | --- | --- |
+  | 회색 톤, 각진 모서리 | 헤더, 푸터, `/lookup`, `/ranking`, `/feed`, `/mypage`, `/admin`, `/signup/further`, `/forgot-password`, `/withdrawn`, 404 | 앞머리 없음 (`--color-*`, `--gray-*`, `--accent-*`) | `styles/components.css` (`.btn`, `.chip`, `.card` 등) |
+  | 보라 강조, 둥근 모서리 | 사이드바, `/`, `/rating`, `/item`, `/login`, `/signup`(추가정보 제외), 신고 모달 | `--b-*` | `styles/components-b.css` (`.b-btn`, `.b-chip`, `.b-tag` 등) |
+  | 보라색 면, 큰 둥근 모서리 | `/mypage/points` | `--c-*` | 없음(그 화면의 CSS Module) |
+
+- 색·글자·간격 값은 `styles/tokens.css`의 토큰으로 쓰고, 그 화면만의 배치는 컴포넌트 옆의 `*.module.css`에 쓴다. 인라인 `style`은 데이터로 계산한 값(막대 폭 등)에만 쓴다.
+- 아이콘은 `components/Icon.tsx`, 로고는 `components/Logo.tsx`를 쓴다. 이모지를 아이콘으로 쓰지 않는다.
+- 모달은 `styles/components.css`를 쓰는 화면이면 `components/Modal.tsx`, `styles/components-b.css`를 쓰는 화면이면 `components/BModal.tsx`를 쓴다. 신고는 어느 화면에서나 `components/ReportButton.tsx`를 쓴다.
+- 페이지 번호는 `components/Pagination.tsx`를 쓰고 `styles/components-b.css`를 쓰는 화면에서는 `variant="b"`를 넘긴다.
+- 틀: 헤더(`app/_components/SiteHeader.tsx`)는 화면 폭을 다 쓰고, 1024px 이상에서 그 아래 왼쪽에 사이드바(`SiteSidebar.tsx`)가 붙는다. 관리자와 로그인·회원가입·비밀번호 찾기·탈퇴 완료 화면에는 사이드바가 없다. 헤더·사이드바의 크기와 여백은 서로 맞춰 정한 값이라 바꿀 때 두 CSS 파일(`SiteHeader.module.css`, `SiteSidebar.module.css`)의 머리말을 먼저 읽는다.
+- 글꼴은 Pretendard(npm 패키지) 하나다. 외부 CDN 글꼴이나 다른 웹폰트 파일을 넣지 않는다.

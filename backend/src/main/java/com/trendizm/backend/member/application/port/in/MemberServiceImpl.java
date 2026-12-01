@@ -11,8 +11,10 @@ import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
+import com.trendizm.backend.member.domain.enums.Role;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -41,6 +43,14 @@ public class MemberServiceImpl implements MemberService {
         return memberRepository.findById(memberId)
                 .map(member -> member.isNotify() && !member.isWithdrawn() && !member.isSuspended())
                 .orElse(false);
+    }
+
+    @Override
+    public List<Long> getAdminIds() {
+        return memberRepository.findByRole(Role.ADMIN).stream()
+                .filter(member -> !member.isWithdrawn())
+                .map(Member::getId)
+                .toList();
     }
 
     @Override

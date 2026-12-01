@@ -1,0 +1,36 @@
+/* 아이템 화면을 불러오는 동안의 자리 표시(실제 배치와 같은 모양의 회색 상자) */
+
+.wrap:global(.b-wrap) {
+  gap: 18px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.title {
+  width: 180px;
+  height: 36px;
+}
+
+.line {
+  height: 20px;
+}
+
+.tabs {
+  height: 40px;
+}
+
+.row {
+  height: 108px;
+}
+
+.short {
+  width: 40%;
+}
+
+.article {
+  height: 220px;
+}

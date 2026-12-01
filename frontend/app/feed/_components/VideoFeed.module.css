@@ -1,0 +1,320 @@
+/* 트렌드 피드(전체·숏폼·롱폼). 위에 알고리즘 키워드, 아래에 영상 격자를 둔다. */
+
+/* ── 제목 줄 ── */
+
+/* 공용 클래스(.page-head, .chip)의 값을 덮어쓰는 곳은 선택자를 한 단계 더 구체적으로 적는다(불러오는 순서에 기대지 않게) */
+header.head {
+  align-items: center;
+  margin-bottom: var(--space-5);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* ── 키워드 ── */
+
+/* 아래 줄로 갈수록 흐려진다. 첫 줄은 그대로 두고 그 아래부터 옅어진다 */
+.keywords {
+  -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0) 0%, rgb(0 0 0) 32%, rgb(0 0 0 / 0.3) 100%);
+  mask-image: linear-gradient(to bottom, rgb(0 0 0) 0%, rgb(0 0 0) 32%, rgb(0 0 0 / 0.3) 100%);
+}
+
+.keywordList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* 누르는 것이 아니라서 알약의 손가락 커서와 올림 효과를 끈다 */
+.keywordList .keyword {
+  cursor: default;
+}
+
+.keywordList .keyword:hover {
+  background: var(--color-bg-muted);
+}
+
+/* ── 영상 격자 ── */
+
+.feed {
+  margin-top: var(--space-10);
+}
+
+.grid {
+  display: grid;
+}
+
+/* 롱폼: 1440px에서 4열, 좁아지면 3 → 2 → 1열 */
+.gridLong {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-8) var(--space-5);
+}
+
+/* 숏폼: 1440px에서 6열, 좁아지면 5 → 4 → 3열, 모바일은 2열 */
+.gridShort {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-8) var(--space-4);
+}
+
+.card {
+  min-width: 0;
+}
+
+/* ── 전체 탭 ── 숏폼과 롱폼을 위아래로 쌓는다. 구역 사이는 36px이다 */
+
+.all {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  margin-top: var(--space-10);
+  /* 아래 격자의 칸 수를 화면 폭이 아니라 이 상자의 폭으로 정한다(사이드바가 있으면 본문이 그만큼 좁다) */
+  container: feed-all / inline-size;
+}
+
+/* 칸 수는 본문 폭(.all)에 맞춰 정하고, 정해진 줄 수를 넘는 영상은 숨긴다: 숏폼은 두 줄, 롱폼은 네 줄까지.
+   auto-fill로는 한 줄에 몇 칸이 놓이는지 CSS가 알 수 없어서, 폭 구간마다 칸 수를 적고 (칸 수 × 줄 수)번째 뒤를 숨긴다.
+   구간의 경계는 칸 크기에서 나온 값이다: 숏폼은 한 칸 170px 이상·사이 16px, 롱폼은 한 칸 300px 이상·세로 28px·가로 20px. */
+
+.gridShort[data-preview] {
+  gap: 16px;
+}
+
+.gridLong[data-preview] {
+  gap: 28px 20px;
+}
+
+/* 숏폼: 두 줄까지 */
+@container feed-all (width < 356px) {
+  .gridShort[data-preview] {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+
+  .gridShort[data-preview] > li:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@container feed-all (356px <= width < 542px) {
+  .gridShort[data-preview] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gridShort[data-preview] > li:nth-child(n + 5) {
+    display: none;
+  }
+}
+
+@container feed-all (542px <= width < 728px) {
+  .gridShort[data-preview] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .gridShort[data-preview] > li:nth-child(n + 7) {
+    display: none;
+  }
+}
+
+@container feed-all (728px <= width < 914px) {
+  .gridShort[data-preview] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .gridShort[data-preview] > li:nth-child(n + 9) {
+    display: none;
+  }
+}
+
+@container feed-all (914px <= width < 1100px) {
+  .gridShort[data-preview] {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .gridShort[data-preview] > li:nth-child(n + 11) {
+    display: none;
+  }
+}
+
+@container feed-all (1100px <= width < 1286px) {
+  .gridShort[data-preview] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .gridShort[data-preview] > li:nth-child(n + 13) {
+    display: none;
+  }
+}
+
+@container feed-all (width >= 1286px) {
+  .gridShort[data-preview] {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .gridShort[data-preview] > li:nth-child(n + 15) {
+    display: none;
+  }
+}
+
+/* 롱폼: 네 줄까지 */
+@container feed-all (width < 620px) {
+  .gridLong[data-preview] {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+
+  .gridLong[data-preview] > li:nth-child(n + 5) {
+    display: none;
+  }
+}
+
+@container feed-all (620px <= width < 940px) {
+  .gridLong[data-preview] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gridLong[data-preview] > li:nth-child(n + 9) {
+    display: none;
+  }
+}
+
+@container feed-all (940px <= width < 1260px) {
+  .gridLong[data-preview] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .gridLong[data-preview] > li:nth-child(n + 13) {
+    display: none;
+  }
+}
+
+@container feed-all (width >= 1260px) {
+  .gridLong[data-preview] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .gridLong[data-preview] > li:nth-child(n + 17) {
+    display: none;
+  }
+}
+
+/* 영상 썸네일 */
+.thumb {
+  border-radius: var(--radius-md);
+}
+
+/* 가운데 재생 표시. 올리면 색만 뒤집는다(크기·위치는 그대로) */
+.play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  color: var(--color-text);
+  translate: -50% -50%;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.gridShort .play {
+  width: 44px;
+  height: 44px;
+}
+
+.card:hover .play {
+  background: var(--gray-900);
+  color: var(--color-text-inverse);
+}
+
+.platform {
+  top: var(--space-2);
+  right: var(--space-2);
+}
+
+.duration {
+  right: var(--space-2);
+  bottom: var(--space-2);
+}
+
+.title {
+  margin-top: var(--space-3);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.gridShort .title {
+  font-size: var(--text-md);
+}
+
+.meta {
+  margin-top: var(--space-1);
+}
+
+/* ── 더보기 ── */
+
+.more {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-12);
+}
+
+/* 태블릿 이하: 키워드를 3줄로 두고 좌우로 민다. 화면 양 끝까지 밀리도록 여백만큼 바깥으로 뺀다 */
+@media (max-width: 1023px) {
+  .keywords {
+    margin-inline: calc(var(--gutter) * -1);
+    padding-inline: var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .keywords::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 한 줄에 놓을 개수(--keywords-per-row)는 VideoFeed.tsx가 키워드 수로 계산해 넘긴다 */
+  .keywordList {
+    display: grid;
+    grid-template-columns: repeat(var(--keywords-per-row), max-content);
+    width: max-content;
+  }
+}
+
+@media (max-width: 767px) {
+  header.head {
+    margin-bottom: var(--space-4);
+  }
+
+  .feed {
+    margin-top: var(--space-8);
+  }
+
+  .gridLong {
+    gap: var(--space-6);
+  }
+
+  .gridShort,
+  .gridShort[data-preview] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6) var(--space-3);
+  }
+
+  /* 모바일의 숏폼은 늘 2칸이라 두 줄이면 네 개다 */
+  .gridShort[data-preview] > li:nth-child(n + 5) {
+    display: none;
+  }
+
+  .all {
+    margin-top: var(--space-8);
+  }
+
+  .more {
+    margin-top: var(--space-10);
+  }
+}

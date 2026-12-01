@@ -1,0 +1,120 @@
+/* 순위 카드 안의 관련 링크. 제목 줄(제목 + 뒤로가기·더보기) 아래에 링크 카드 3개를 놓는다. */
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  /* 버튼이 없을 때(링크 3개 이하)도 제목 줄 높이를 같게 둔다 */
+  min-height: 32px;
+}
+
+.title {
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pageNumber {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+/* 넘길 쪽이 없는 버튼. 자리는 남기고 화면·키보드·스크린 리더에서 뺀다 */
+.pageButton[data-invisible] {
+  visibility: hidden;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin-top: var(--space-3);
+}
+
+.link {
+  display: block;
+}
+
+/* 썸네일이 없을 때 회색 면 가운데에 놓는 아이콘 */
+.thumbIcon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+}
+
+/* 캡션에 섞인 줄바꿈은 살리지 않고 이어서 두 줄까지만 보인다 */
+.linkTitle {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+}
+
+.link:hover .linkTitle {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.date {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+}
+
+.description {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+/* 태블릿: 칸이 좁아져 간격과 글자를 줄인다 */
+@media (max-width: 1023px) {
+  .list {
+    gap: var(--space-4);
+  }
+
+  .linkTitle {
+    font-size: var(--text-md);
+  }
+}
+
+/* 모바일: 세 칸으로는 글자가 들어가지 않아, 썸네일을 왼쪽에 둔 줄 세 개로 쌓는다 */
+@media (max-width: 767px) {
+  .list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .link {
+    display: grid;
+    grid-template-columns: 124px minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
+  }
+
+  .body {
+    margin-top: 0;
+  }
+
+  /* 손가락으로 누르는 크기(40px)를 맞춘다 */
+  .head {
+    min-height: 40px;
+  }
+
+  .pager .pageButton {
+    height: 40px;
+    padding-inline: 14px;
+    font-size: var(--text-md);
+  }
+}

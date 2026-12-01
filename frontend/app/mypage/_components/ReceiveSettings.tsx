@@ -5,6 +5,8 @@
 import { useState } from "react";
 import { ApiError } from "@/lib/api/types";
 import { updateProfile, useMyProfile, type MemberProfile } from "@/app/mypage/_components/useMyProfile";
+import styles from "@/app/mypage/privacy/page.module.css";
+import Icon from "@/components/Icon";
 
 type SettingKey = "notificationEnabled" | "marketingAgreed";
 
@@ -19,10 +21,10 @@ export default function ReceiveSettings() {
   const [error, setError] = useState<string>();
 
   if (failed) {
-    return <p style={{ marginTop: 14, fontSize: 13, color: "#c62828" }}>수신 설정을 불러오지 못했습니다.</p>;
+    return <p className={`card text-danger ${styles.state}`}>수신 설정을 불러오지 못했습니다.</p>;
   }
   if (!profile) {
-    return <p style={{ marginTop: 14, fontSize: 13, color: "#555" }}>불러오는 중…</p>;
+    return <p className={`card ${styles.state}`}>불러오는 중…</p>;
   }
 
   async function toggle(key: SettingKey) {
@@ -42,46 +44,29 @@ export default function ReceiveSettings() {
   }
 
   return (
-    <>
+    <div className={`card ${styles.consent}`}>
       {error && (
-        <p role="alert" style={{ marginTop: 14, fontSize: 13, color: "#c62828" }}>
+        <p role="alert" className={`text-danger ${styles.state}`}>
           {error}
         </p>
       )}
-      <ul style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 14, listStyle: "none" }}>
+      <ul className="list-divided">
         {SETTINGS.map((setting) => {
           const enabled = profile[setting.key];
           return (
-            <li
-              key={setting.key}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "6px 26px 8px 16px",
-                border: "1px solid #999",
-              }}
-            >
-              <div>
-                <p style={{ fontSize: 14 }}>{setting.title}</p>
-                <p style={{ marginTop: 4, fontSize: 11, color: "#555" }}>{setting.description}</p>
+            <li key={setting.key} className={styles.row}>
+              <div className={styles.rowText}>
+                <p className={styles.rowTitle}>{setting.title}</p>
+                <p className={styles.rowDesc}>{setting.description}</p>
               </div>
+              {/* 켜짐/꺼짐 스위치. 모양은 .switch가 aria-pressed를 보고 그린다 */}
               <button
                 type="button"
                 aria-pressed={enabled}
                 aria-label={`${setting.title} ${enabled ? "끄기" : "켜기"}`}
                 disabled={saving !== null}
                 onClick={() => toggle(setting.key)}
-                style={{
-                  width: 86,
-                  height: 28,
-                  padding: "0 12px",
-                  border: "1px solid #999",
-                  background: enabled ? "#f2f2f2" : "#fff",
-                  fontSize: 12,
-                  textAlign: "left",
-                  cursor: saving ? "default" : "pointer",
-                }}
+                className={styles.switch}
               >
                 {saving === setting.key ? "저장 중" : enabled ? "켜짐" : "꺼짐"}
               </button>
@@ -89,6 +74,11 @@ export default function ReceiveSettings() {
           );
         })}
       </ul>
-    </>
+      {/* TODO: 개인정보 처리방침 화면이 생기면 링크 연결 */}
+      <p className={styles.policy}>
+        개인정보 처리방침 보기
+        <Icon name="arrow-right" size={14} strokeWidth={2} />
+      </p>
+    </div>
   );
 }

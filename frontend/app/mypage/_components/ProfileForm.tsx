@@ -6,6 +6,7 @@ import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { ApiError } from "@/lib/api/types";
 import { isValidNicknameFormat, NICKNAME_FORMAT_MESSAGE } from "@/lib/nickname";
 import { updateProfile, useMyProfile } from "@/app/mypage/_components/useMyProfile";
+import styles from "@/app/mypage/privacy/page.module.css";
 
 const SAVED_QUERY = "saved=profile";
 
@@ -43,13 +44,6 @@ function toMessage(error: unknown): { nickname?: string; form?: string } {
   return nickname ? { nickname } : { form: error.message };
 }
 
-const inputStyle = {
-  height: 42,
-  padding: "0 14px",
-  border: "1px solid #999",
-  fontSize: 13,
-} as const;
-
 export default function ProfileForm() {
   const { profile, failed } = useMyProfile();
   const [errors, setErrors] = useState<{ nickname?: string; form?: string }>({});
@@ -60,10 +54,10 @@ export default function ProfileForm() {
   const showSaved = saved ?? savedAfterReload;
 
   if (failed) {
-    return <p style={{ marginTop: 14, fontSize: 13, color: "#c62828" }}>내 정보를 불러오지 못했습니다.</p>;
+    return <p className={`card text-danger ${styles.state}`}>내 정보를 불러오지 못했습니다.</p>;
   }
   if (!profile) {
-    return <p style={{ marginTop: 14, fontSize: 13, color: "#555" }}>불러오는 중…</p>;
+    return <p className={`card ${styles.state}`}>불러오는 중…</p>;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -96,61 +90,48 @@ export default function ProfileForm() {
 
   return (
     // 브라우저 기본 말풍선 대신 입력칸 아래에 오류를 띄우려고 noValidate를 쓴다
-    <form noValidate onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 14 }}>
-      {errors.form && (
-        <p role="alert" style={{ fontSize: 13, color: "#c62828" }}>
-          {errors.form}
-        </p>
-      )}
-      <label style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 14 }}>
-        닉네임
-        <input
-          type="text"
-          name="nickname"
-          defaultValue={profile.nickname}
-          autoComplete="nickname"
-          maxLength={30}
-          aria-invalid={errors.nickname ? true : undefined}
-          aria-describedby={errors.nickname ? "nickname-error" : undefined}
-          style={{ ...inputStyle, border: `1px solid ${errors.nickname ? "#c62828" : "#999"}`, background: "#fff" }}
-        />
-        {errors.nickname && (
-          <span id="nickname-error" style={{ fontSize: 12, fontWeight: 400, color: "#c62828" }}>
-            {errors.nickname}
-          </span>
+    <form noValidate onSubmit={handleSubmit} className={`card ${styles.form}`}>
+      <div className={styles.fields}>
+        {errors.form && (
+          <p role="alert" className="notice notice-danger">
+            {errors.form}
+          </p>
         )}
-      </label>
-      <label style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 14 }}>
-        이메일
-        <input type="email" name="email" value={profile.email} readOnly style={{ ...inputStyle, background: "#f2f2f2" }} />
-      </label>
-      <p style={{ fontSize: 12, color: "#555" }}>
-        닉네임은 2자 이상 30자 이하, 공백 없이 입력하세요. 이메일은 변경할 수 없습니다.
-      </p>
-      {showSaved && (
-        <p role="status" style={{ fontSize: 13, color: "#2e7d32" }}>
-          저장했습니다.
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={submitting}
-        style={{
-          width: 170,
-          height: 42,
-          padding: "0 12px",
-          border: "none",
-          background: "#1b1b1b",
-          color: "#fff",
-          fontSize: 13,
-          fontWeight: 700,
-          textAlign: "left",
-          cursor: submitting ? "default" : "pointer",
-          opacity: submitting ? 0.6 : 1,
-        }}
-      >
-        {submitting ? "저장 중…" : "변경사항 저장"}
-      </button>
+        <label className="field">
+          <span className="field-label">닉네임</span>
+          <input
+            type="text"
+            name="nickname"
+            defaultValue={profile.nickname}
+            autoComplete="nickname"
+            maxLength={30}
+            aria-invalid={errors.nickname ? true : undefined}
+            aria-describedby={errors.nickname ? "nickname-error" : undefined}
+            className="input"
+          />
+          {errors.nickname && (
+            <span id="nickname-error" className="field-error">
+              {errors.nickname}
+            </span>
+          )}
+        </label>
+        <label className="field">
+          <span className="field-label">이메일</span>
+          {/* 이메일은 여기서 바꾸지 못한다. 누르거나 고를 수 없게 막는 것은 .locked가 한다. */}
+          <input type="email" name="email" value={profile.email} readOnly tabIndex={-1} className={`input ${styles.locked}`} />
+        </label>
+        {showSaved && (
+          <p role="status" className={`text-mint ${styles.saved}`}>
+            저장했습니다.
+          </p>
+        )}
+      </div>
+      <div className={styles.formFoot}>
+        <p className="field-hint">닉네임은 2자 이상 30자 이하, 공백 없이 입력하세요. 이메일은 변경할 수 없습니다.</p>
+        <button type="submit" disabled={submitting} className="btn btn-primary">
+          {submitting ? "저장 중…" : "변경사항 저장"}
+        </button>
+      </div>
     </form>
   );
 }

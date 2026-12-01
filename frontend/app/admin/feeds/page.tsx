@@ -6,8 +6,13 @@ import {
   AdminHeading,
   AdminNote,
   AdminSearch,
+  AdminStack,
+  AdminStatus,
   AdminTable,
+  AdminToolbar,
 } from "@/app/admin/_components/AdminParts";
+import styles from "@/app/admin/feeds/page.module.css";
+import Icon from "@/components/Icon";
 
 // 와이어프레임: 관리자 · 피드 리스트 관리 (admin/feeds)
 
@@ -66,16 +71,9 @@ export default function AdminFeedsPage() {
       description="롱폼·숏폼 영상의 링크와 플랫폼, 목록 노출 상태를 관리합니다."
     >
       <AdminHeading>피드 영상 목록</AdminHeading>
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-        <AdminFilters
-          label="영상 구분"
-          filters={["전체 영상", "롱폼", "숏폼"]}
-          maxWidth={425}
-        />
-        <section>
-          <h3 style={{ marginBottom: 12, fontSize: 15, fontWeight: 700 }}>
-            영상 URL 등록
-          </h3>
+      <AdminStack>
+        <section className="card card-pad">
+          <h3 className={styles.registerTitle}>영상 URL 등록</h3>
           <AdminSearch
             type="url"
             name="url"
@@ -83,8 +81,11 @@ export default function AdminFeedsPage() {
             button="영상 추가"
           />
         </section>
-        <AdminFilters label="플랫폼" filters={["전체 플랫폼", ...PLATFORMS]} />
-        <AdminSearch placeholder="영상 제목 또는 채널 검색" />
+        <AdminToolbar>
+          <AdminFilters label="영상 구분" filters={["전체 영상", "롱폼", "숏폼"]} />
+          <AdminFilters label="플랫폼" filters={["전체 플랫폼", ...PLATFORMS]} />
+          <AdminSearch placeholder="영상 제목 또는 채널 검색" />
+        </AdminToolbar>
         <AdminTable
           columns={[
             { label: "영상 제목", width: 25 },
@@ -102,9 +103,10 @@ export default function AdminFeedsPage() {
               video.form,
               video.duration,
               video.cluster,
-              video.status,
+              <AdminStatus key="status" status={video.status} />,
             ],
           }))}
+          selectedId={selected.id}
         />
         {/* TODO: 실제 현재 페이지와 전체 페이지 수 연결 */}
         <Pagination currentPage={1} totalPages={10} />
@@ -118,15 +120,16 @@ export default function AdminFeedsPage() {
             {
               value: (
                 <strong>
-                  노출 클러스터 {selected.cluster} → 이 클러스터를 선택한 회원의
-                  피드에 표시
+                  노출 클러스터 {selected.cluster}{" "}
+                  <Icon name="arrow-right" size={14} strokeWidth={2} /> 이 클러스터를 선택한
+                  회원의 피드에 표시
                 </strong>
               ),
             },
           ]}
-          actions={["원본 보기", "숨김", "목록 제외"]}
+          actions={["원본 보기", "숨김", { label: "목록 제외", variant: "danger" }]}
         />
-      </div>
+      </AdminStack>
       <AdminNote>
         노출 클러스터가 회원의 설정 클러스터와 일치할 때 목록에 표시 · 행은 예시
       </AdminNote>

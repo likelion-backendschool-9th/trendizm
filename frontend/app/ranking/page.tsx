@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import RankingSkeleton from "@/app/ranking/_components/RankingSkeleton";
 import type { RankingTabs } from "@/app/ranking/_lib/types";
 import { serverFetch } from "@/lib/api/server";
 
@@ -7,7 +8,7 @@ import { serverFetch } from "@/lib/api/server";
 // 카테고리가 하나도 없으면 플랫폼 주소로 보내고, 거기서 빈 순위를 보여 준다.
 export default function RankingPage() {
   return (
-    <Suspense fallback={<p>불러오는 중...</p>}>
+    <Suspense fallback={<RankingSkeleton />}>
       <RedirectToFirstTab />
     </Suspense>
   );

@@ -2,8 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import styles from "@/app/item/[id]/_components/Comments.module.css";
 import { formatDate } from "@/app/item/_lib/format";
 import type { ItemComment, ItemCommentSort } from "@/app/item/_lib/types";
+import { useBToast } from "@/components/BToast";
+import ReportModal, { type ReportTarget } from "@/components/ReportModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type PageResponse } from "@/lib/api/types";
 
@@ -18,6 +21,9 @@ type CommentsProps = {
 // 댓글 목록(최신순·공감순, 대댓글은 오래된 순)과 작성·답글·공감.
 // 첫 페이지는 서버에서 받고, "더 보기"와 작성 후 새로 고침은 apiFetch로 직접 부른다.
 // 쓰기 요청에서 로그인하지 않았으면 apiFetch가 로그인 화면으로 보낸다.
+// 댓글·답글마다 "신고"를 두고, 신고 모달(components/ReportModal.tsx) 하나를 같이 쓴다.
+// TODO(accuse): 아이템 댓글 신고 API가 생기면 신고 대상에 path를 넣는다. 지금은 모달이 '준비 중'이라고 알린다.
+// TODO(item): 댓글 응답에 내가 쓴 댓글인지(mine)가 생기면 내 댓글에는 신고를 보이지 않는다.
 export default function Comments({
   questionId,
   commentCount,
@@ -30,6 +36,9 @@ export default function Comments({
   const [hasNext, setHasNext] = useState(initialPage.hasNext);
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<ItemCommentSort>("latest");
+  /** 신고 모달에 넘길 대상. null이면 닫혀 있다 */
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [toast, showToast] = useBToast();
 
   function fetchPage(nextSort: ItemCommentSort, nextPage: number) {
     return apiFetch<PageResponse<ItemComment>>(
@@ -81,18 +90,17 @@ export default function Comments({
     }
   }
 
+  function report(comment: ItemComment) {
+    setReportTarget({ label: `${comment.authorNickname} 님의 댓글` });
+  }
+
   return (
-    <section id="comments" style={{ marginTop: 12 }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: 20,
-        }}
-      >
-        <h2 style={{ fontSize: 20, fontWeight: 700 }}>댓글 {commentCount}</h2>
-        <div role="group" aria-label="댓글 정렬" style={{ display: "flex", padding: 3, border: "1px solid #111" }}>
+    <section id="comments" className={styles.section}>
+      <div className={`b-secbar ${styles.head}`}>
+        <h2 className="b-h-sec">
+          댓글 <span className="num">{commentCount}</span>
+        </h2>
+        <div role="group" aria-label="댓글 정렬" className="b-seg">
           {([
             { slug: "likes", name: "공감순" },
             { slug: "latest", name: "최신순" },
@@ -102,14 +110,6 @@ export default function Comments({
               type="button"
               onClick={() => loadFirst(option.slug)}
               aria-pressed={sort === option.slug}
-              style={{
-                padding: "6px 14px",
-                border: "none",
-                background: sort === option.slug ? "#111" : "#fff",
-                color: sort === option.slug ? "#fff" : "#111",
-                fontSize: 12,
-                cursor: "pointer",
-              }}
             >
               {option.name}
             </button>
@@ -117,59 +117,53 @@ export default function Comments({
         </div>
       </div>
 
-      <div style={{ border: "1px solid #111" }}>
-        <CommentForm
-          questionId={questionId}
-          placeholder="궁금한 점이나 의견을 남겨 주세요"
-          onDone={reload}
-        />
+      <CommentForm questionId={questionId} placeholder="궁금한 점이나 의견을 남겨 주세요" onDone={reload} />
 
-        {comments.length === 0 ? (
-          <p
-            style={{
-              padding: "32px 0",
-              textAlign: "center",
-              fontSize: 14,
-              color: "#777",
-            }}
-          >
-            첫 댓글을 남겨 보세요.
-          </p>
-        ) : (
-          <ul style={{ listStyle: "none" }}>
-            {comments.map((comment, index) => (
-              <CommentItem
-                key={comment.id}
-                questionId={questionId}
-                comment={comment}
-                first={index === 0}
-                onLike={toggleLike}
-                onReplied={reload}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
+      {comments.length === 0 ? (
+        <div className="b-empty">
+          <b>아직 댓글이 없어요</b>
+          <p>첫 댓글을 남겨 보세요.</p>
+        </div>
+      ) : (
+        <ul className={`b-thread ${styles.thread}`}>
+          {comments.map((comment) => (
+            <CommentItem
+              key={comment.id}
+              questionId={questionId}
+              comment={comment}
+              onLike={toggleLike}
+              onReport={report}
+              onReplied={reload}
+            />
+          ))}
+        </ul>
+      )}
 
       {hasNext && (
         <button
           type="button"
           onClick={loadMore}
           disabled={loadingMore}
-          style={{
-            display: "block",
-            width: "100%",
-            marginTop: 12,
-            padding: "12px 0",
-            border: "1px solid #111",
-            background: "#fff",
-            fontSize: 14,
-            cursor: loadingMore ? "wait" : "pointer",
-          }}
+          className={`b-btn b-btn-sec b-btn-block ${styles.more}`}
         >
-          {loadingMore ? "불러오는 중..." : "댓글 더 보기"}
+          {loadingMore ? (
+            <span className="b-loading" role="status" aria-label="불러오는 중">
+              <i />
+              <i />
+              <i />
+            </span>
+          ) : (
+            "댓글 더 보기"
+          )}
         </button>
       )}
+
+      <ReportModal
+        target={reportTarget}
+        onClose={() => setReportTarget(null)}
+        onDone={() => showToast("신고를 접수했어요")}
+      />
+      {toast}
     </section>
   );
 }
@@ -191,104 +185,60 @@ function applyLike(comment: ItemComment, targetId: number, liked: boolean): Item
 function CommentItem({
   questionId,
   comment,
-  first,
   onLike,
+  onReport,
   onReplied,
 }: {
   questionId: number;
   comment: ItemComment;
-  first: boolean;
   onLike: (comment: ItemComment) => void;
+  onReport: (comment: ItemComment) => void;
   onReplied: () => Promise<void>;
 }) {
   const [replying, setReplying] = useState(false);
 
   return (
-    <li
-      style={{
-        display: "flex",
-        gap: 14,
-        padding: "22px 24px",
-        borderTop: first ? "none" : "1px solid #ddd",
-      }}
-    >
-      <span
-        aria-hidden
-        style={{ flexShrink: 0, width: 40, height: 40, background: "#e5e5e5" }}
-      />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <CommentBody comment={comment} />
-        <div
-          style={{
-            display: "flex",
-            gap: 24,
-            marginTop: 12,
-            fontSize: 12,
-            color: "#777",
-          }}
-        >
-          <LikeButton comment={comment} onLike={onLike} />
-          <button
-            type="button"
-            onClick={() => setReplying((open) => !open)}
-            aria-expanded={replying}
-            style={{
-              border: "none",
-              background: "none",
-              color: "inherit",
-              cursor: "pointer",
-            }}
-          >
-            {replying ? "답글 취소" : "답글 달기"}
-          </button>
-        </div>
-
-        {replying && (
-          <div style={{ marginTop: 12, border: "1px solid #ddd" }}>
-            <CommentForm
-              questionId={questionId}
-              parentId={comment.id}
-              placeholder="답글을 입력해 주세요"
-              onDone={async () => {
-                setReplying(false);
-                await onReplied();
-              }}
-            />
-          </div>
-        )}
-
-        {comment.replies.length > 0 && (
-          <ul
-            style={{
-              marginTop: 18,
-              listStyle: "none",
-              border: "1px solid #ddd",
-              background: "#f7f7f7",
-            }}
-          >
-            {comment.replies.map((reply) => (
-              <li key={reply.id} style={{ display: "flex", gap: 12, padding: 16 }}>
-                <span style={{ color: "#777" }}>↳</span>
-                <span
-                  aria-hidden
-                  style={{
-                    flexShrink: 0,
-                    width: 32,
-                    height: 32,
-                    background: "#e5e5e5",
-                  }}
-                />
-                <div style={{ minWidth: 0 }}>
-                  <CommentBody comment={reply} />
-                  <div style={{ marginTop: 10, fontSize: 12, color: "#777" }}>
-                    <LikeButton comment={reply} onLike={onLike} />
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+    <li className="b-cm">
+      <CommentBody comment={comment} />
+      <div className="b-cm-m">
+        <LikeButton comment={comment} onLike={onLike} />
+        <button type="button" onClick={() => setReplying((open) => !open)} aria-expanded={replying}>
+          {replying ? "답글 취소" : "답글 달기"}
+        </button>
+        <button type="button" onClick={() => onReport(comment)}>
+          신고
+        </button>
       </div>
+
+      {replying && (
+        <div className={styles.replyForm}>
+          <CommentForm
+            questionId={questionId}
+            parentId={comment.id}
+            placeholder="답글을 입력해 주세요"
+            onDone={async () => {
+              setReplying(false);
+              await onReplied();
+            }}
+          />
+        </div>
+      )}
+
+      {comment.replies.length > 0 && (
+        <ul className={styles.replies}>
+          {comment.replies.map((reply) => (
+            <li key={reply.id} className="b-cm b-cm-re">
+              <CommentBody comment={reply} />
+              <div className="b-cm-m">
+                <LikeButton comment={reply} onLike={onLike} />
+                <button type="button" onClick={() => onReport(reply)}>
+                  신고
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
   );
 }
@@ -296,13 +246,11 @@ function CommentItem({
 function CommentBody({ comment }: { comment: ItemComment }) {
   return (
     <>
-      <p style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-        <span style={{ fontWeight: 700 }}>{comment.authorNickname}</span>
-        <span style={{ color: "#777" }}>{formatDate(comment.createdAt)}</span>
+      <p className="b-cm-w">
+        <span>{comment.authorNickname}</span>
+        <time className="b-mut num">{formatDate(comment.createdAt)}</time>
       </p>
-      <p style={{ marginTop: 8, fontSize: 14, whiteSpace: "pre-wrap" }}>
-        {comment.content}
-      </p>
+      <p className="b-cm-body">{comment.content}</p>
     </>
   );
 }
@@ -315,19 +263,8 @@ function LikeButton({
   onLike: (comment: ItemComment) => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={() => onLike(comment)}
-      aria-pressed={comment.likedByMe}
-      style={{
-        border: "none",
-        background: "none",
-        color: comment.likedByMe ? "#111" : "inherit",
-        fontWeight: comment.likedByMe ? 700 : 400,
-        cursor: "pointer",
-      }}
-    >
-      {comment.likedByMe ? "♥" : "♡"} 공감 {comment.likeCount}
+    <button type="button" onClick={() => onLike(comment)} aria-pressed={comment.likedByMe}>
+      공감 <span className="num">{comment.likeCount}</span>
     </button>
   );
 }
@@ -371,8 +308,9 @@ function CommentForm({
   }
 
   return (
-    <form onSubmit={submit} style={{ padding: 16, borderBottom: "1px solid #ddd" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+    <form onSubmit={submit} className={styles.form}>
+      <div className="b-cbox">
+        {/* 한 줄 입력이라 Enter로 바로 등록된다 */}
         <input
           type="text"
           value={content}
@@ -380,35 +318,15 @@ function CommentForm({
           placeholder={placeholder}
           maxLength={500}
           aria-label={parentId ? "답글 내용" : "댓글 내용"}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            height: 44,
-            padding: "0 14px",
-            border: "1px solid #111",
-            fontSize: 14,
-          }}
+          aria-invalid={error ? true : undefined}
+          className={`b-input ${styles.input}`}
         />
-        <button
-          type="submit"
-          disabled={submitting || !content.trim()}
-          style={{
-            height: 44,
-            padding: "0 20px",
-            border: "none",
-            background: "#111",
-            color: "#fff",
-            fontSize: 14,
-            fontWeight: 700,
-            cursor: submitting ? "wait" : "pointer",
-            opacity: submitting || !content.trim() ? 0.5 : 1,
-          }}
-        >
+        <button type="submit" disabled={submitting || !content.trim()} className="b-btn b-btn-pri">
           등록
         </button>
       </div>
       {error && (
-        <p role="alert" style={{ marginTop: 8, fontSize: 12, color: "#c00" }}>
+        <p role="alert" className="b-err">
           {error}
         </p>
       )}

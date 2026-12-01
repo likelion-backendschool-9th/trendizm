@@ -1,0 +1,26 @@
+/* 회원가입 화면의 배치. 폼 상자·입력칸·버튼 모양은 styles/components-b.css의 b-* 클래스가 정한다. */
+
+/* 중복 확인을 통과한 칸의 안내("사용할 수 있는 이메일이에요."). 공용 .b-hint의 회색을 바꾸려고 태그까지 적는다 */
+span.available {
+  color: var(--b-mint);
+}
+
+/* 약관 동의 묶음. 입력칸들과 가는 선으로 나눈다 */
+.terms {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--b-line);
+}
+
+.agreeAll {
+  color: var(--b-ink);
+}
+
+/* 약관 한 줄 + 그 아래 오류 */
+.term {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

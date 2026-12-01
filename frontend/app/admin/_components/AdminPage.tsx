@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import AdminMenu from "@/app/admin/_components/AdminMenu";
+import styles from "@/app/admin/_components/AdminPage.module.css";
+import Logo from "@/components/Logo";
 
 type AdminPageProps = {
   title: string;
@@ -10,7 +12,9 @@ type AdminPageProps = {
   children: ReactNode;
 };
 
-// 관리자 화면 공통 틀: 경로, 제목, 설명, 왼쪽 관리자 메뉴, 오른쪽 내용 상자.
+// 관리자 화면 공통 틀: 왼쪽 메뉴 단(로고, 관리자 메뉴), 오른쪽 본문(경로, 제목, 설명, 내용).
+// /admin 아래에서는 공통 헤더·푸터가 숨으므로 이 틀이 화면 전체를 채운다.
+// 767px 이하에서는 메뉴 단이 본문 위로 올라가 드롭다운 메뉴가 된다(AdminPage.module.css, AdminMenu.module.css).
 export default function AdminPage({
   title,
   description,
@@ -18,50 +22,31 @@ export default function AdminPage({
   children,
 }: AdminPageProps) {
   return (
-    <main
-      style={{
-        width: "100%",
-        maxWidth: 1076,
-        margin: "0 auto",
-        padding: "30px 48px 48px",
-        background: "#fff",
-        color: "#222",
-      }}
-    >
-      <nav aria-label="경로" style={{ fontSize: 12, color: "#555" }}>
-        <Link href="/">홈</Link>
-        <span style={{ margin: "0 6px" }}>/</span>
-        {current ? <Link href="/admin">관리자</Link> : "관리자"}
-        {current && (
-          <>
-            <span style={{ margin: "0 6px" }}>/</span>
-            {current}
-          </>
-        )}
-      </nav>
-      <h1 style={{ marginTop: 18, fontSize: 28, fontWeight: 700 }}>{title}</h1>
-      <p style={{ marginTop: 14, fontSize: 13, color: "#555" }}>{description}</p>
-
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 24,
-          marginTop: 30,
-        }}
-      >
-        <AdminMenu />
-        <div
-          style={{
-            flex: "1 1 600px",
-            minWidth: 0,
-            padding: "20px 24px 18px",
-            border: "1px solid #999",
-          }}
-        >
-          {children}
+    <div className={styles.shell}>
+      <div className={styles.sidebar}>
+        <div className={styles.sidebarInner}>
+          <div className={styles.brand}>
+            <Link href="/admin" className={styles.logo}>
+              <Logo size={22} priority />
+            </Link>
+            <span className="badge">관리자</span>
+          </div>
+          <AdminMenu />
         </div>
       </div>
-    </main>
+
+      <main className={styles.main}>
+        <header className={styles.head}>
+          <nav aria-label="경로" className="breadcrumb">
+            <Link href="/">홈</Link>
+            {current ? <Link href="/admin">관리자</Link> : <span aria-current="page">관리자</span>}
+            {current && <span aria-current="page">{current}</span>}
+          </nav>
+          <h1 className={`page-title ${styles.title}`}>{title}</h1>
+          <p className={`page-desc ${styles.desc}`}>{description}</p>
+        </header>
+        {children}
+      </main>
+    </div>
   );
 }

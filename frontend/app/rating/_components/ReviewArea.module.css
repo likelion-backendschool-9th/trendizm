@@ -1,0 +1,184 @@
+/* 평점 상세의 후기 목록과 작성 폼. 모양은 공용 b-* 클래스가 정하고, 여기에는 배치만 둔다. */
+
+/* ── 후기 목록 ── */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.empty {
+  margin-top: 8px;
+}
+
+/* 후기 한 줄. 줄 사이는 가는 선으로 나눈다 */
+.rv {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--b-line);
+}
+
+/* 마지막 줄 아래에는 작성 폼의 위쪽 선이 오므로 선을 겹쳐 긋지 않는다 */
+.rv:last-child {
+  border-bottom: 0;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--b-fs-meta);
+}
+
+.score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.body {
+  color: var(--b-ink-2);
+  white-space: pre-wrap;
+}
+
+/* 가린 후기를 펼친 뒤에도 남겨 두는 경고문 */
+.warning {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--b-yellow-ink);
+  font-size: var(--b-fs-meta);
+}
+
+.warning :global(.icon) {
+  flex: none;
+}
+
+/* 작성자가 가린 후기: 경고문 + 눌러서 보기 */
+.hidden {
+  align-items: center;
+  margin: 4px 0;
+}
+
+.hidden :global(.icon) {
+  flex: none;
+}
+
+.hiddenText {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 날짜 | 신고 · 공감 */
+.foot {
+  margin-top: 4px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 후기 더 보기: 가운데. 불러오는 동안 점 3개로 바뀌어도 폭이 줄지 않게 한다 */
+.more {
+  align-self: center;
+  min-width: 132px;
+  margin-top: 12px;
+}
+
+.more :global(.b-loading) {
+  padding: 0;
+}
+
+.noticeLink {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── 작성 폼 ── */
+
+/* 폼은 본문 폭을 다 쓰고, 위쪽 가는 선으로 목록과 나눈다(공용 .b-formcol은 640px까지) */
+:global(.b-formcol).form {
+  max-width: none;
+  padding-top: 20px;
+  border-top: 1px solid var(--b-line);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* 좋아요/싫어요: 구간 선택. 폭은 내용만큼 */
+:global(.b-seg).choices {
+  align-self: flex-start;
+}
+
+/* 공용 .b-seg는 aria-pressed·aria-current로 고른 것을 표시한다. 여기는 라디오라서 aria-checked에 같은 모양을 건다 */
+:global(.b-seg) > .choice[aria-checked="true"] {
+  background: var(--b-bg);
+  box-shadow: var(--b-shadow-seg);
+  color: var(--b-ink);
+}
+
+/* 별점 + 시청 회차 두 칸 */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.starpick {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.star {
+  color: var(--b-star-empty);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.star[data-on] {
+  color: var(--b-yellow);
+}
+
+.starHint {
+  margin-left: 8px;
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-small);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+:global(.b-input).progressInput {
+  width: 90px;
+}
+
+/* 글자 수: 입력칸 오른쪽 아래 */
+.counter {
+  align-self: flex-end;
+}
+
+@media (max-width: 600px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

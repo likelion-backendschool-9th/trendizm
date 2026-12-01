@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.trendizm.backend.auth.application.port.AuthService;
 import com.trendizm.backend.feed.application.port.FeedService;
+import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
@@ -20,6 +21,7 @@ import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.notification.application.port.NotificationService;
 import com.trendizm.backend.point.application.port.PointService;
 import com.trendizm.backend.ranking.application.port.RankingService;
+import com.trendizm.backend.rating.application.port.RatingAccuseService;
 import com.trendizm.backend.rating.application.port.RatingService;
 import java.util.List;
 import java.util.Map;
@@ -78,6 +80,7 @@ class SecurityConfigTest {
     @MockitoBean private AuthService authService;
     @MockitoBean private FeedService feedService;
     @MockitoBean private ItemService itemService;
+    @MockitoBean private ItemAccuseService itemAccuseService;
     @MockitoBean private MemeService memeService;
     @MockitoBean private MemeAccuseService memeAccuseService;
     @MockitoBean private MemeModerationService memeModerationService;
@@ -89,6 +92,7 @@ class SecurityConfigTest {
     @MockitoBean private PointService pointService;
     @MockitoBean private RankingService rankingService;
     @MockitoBean private RatingService ratingService;
+    @MockitoBean private RatingAccuseService ratingAccuseService;
     @MockitoBean private MemberService memberService;
 
     @Test

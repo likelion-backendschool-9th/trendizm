@@ -1,0 +1,83 @@
+/* 추천 아이템 구역. 추천 아이템만 테두리 상자(이미지 + 내용)로 보인다. */
+/* 모양은 styles/components-b.css의 b-* 클래스가 정하고, 여기에는 이 구역의 배치만 둔다. */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 제목 줄: 제목·설명 + 추천하기 버튼을 세로 가운데로 맞춘다 */
+.head:global(.b-secbar) {
+  align-items: center;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 추천 아이템 한 장 */
+.rec {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 20px;
+  padding: 16px;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-2);
+  /* 목록 캐러셀에서 이 카드로 이동했을 때 헤더 바로 아래에 딱 붙지 않게 조금 띄운다 */
+  scroll-margin-top: 8px;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.name {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.price {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.desc {
+  white-space: pre-wrap;
+}
+
+/* 추천해요 버튼(또는 내 추천 안내) 한 줄 */
+.likeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 카드 안의 주 버튼: 폭을 채우지 않고 왼쪽에 둔다 */
+.cta {
+  align-self: flex-start;
+}
+
+@media (max-width: 900px) {
+  .rec {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 한 단으로 쌓이면 이미지가 화면 폭만큼 커지므로 폭을 묶는다 */
+  .thumb {
+    max-width: 240px;
+  }
+}

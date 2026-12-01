@@ -3,17 +3,33 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
+import Icon from "@/components/Icon";
+
+/** 모양. a: styles/components.css의 .pagination, b: styles/components-b.css의 .b-pager */
+type PaginationVariant = "a" | "b";
+
+type PaginationClassNames = { nav: string; item: string };
+
+const VARIANT_CLASSES: Record<PaginationVariant, PaginationClassNames> = {
+  a: { nav: "pagination", item: "pagination-item" },
+  b: { nav: "b-pager", item: "b-pager-item" },
+};
 
 type PaginationProps = {
   // 1부터 시작하는 현재 페이지
   currentPage: number;
   totalPages: number;
+  /** 기본은 a(.pagination)다 */
+  variant?: PaginationVariant;
+  /** 한 화면만 다른 모양일 때(포인트 내역) 그 화면의 CSS Module 클래스를 넘긴다 */
+  classNames?: PaginationClassNames;
 };
 
 // 한 번에 이어서 보여 줄 페이지 번호 개수
 const WINDOW_SIZE = 5;
 
 // 공용 페이지네이션. 예: ‹ 1 2 3 4 5 … 10 ›
+// 모양은 화면에 맞춰 variant로 고른다(기본은 .pagination, .pagination-item).
 // 지금 주소의 다른 쿼리(정렬·필터·검색어)는 그대로 두고 page만 바꾼 링크로 이동한다.
 // TODO: 각 페이지에서 searchParams의 page 값을 읽어 목록을 바꾸도록 연결
 export default function Pagination(props: PaginationProps) {
@@ -34,11 +50,15 @@ function PaginationWithQuery(props: PaginationProps) {
 function PaginationLinks({
   currentPage,
   totalPages,
+  variant = "a",
+  classNames,
   query,
 }: PaginationProps & { query: string }) {
   if (totalPages < 1) {
     return null;
   }
+
+  const classes = classNames ?? VARIANT_CLASSES[variant];
 
   // 현재 페이지가 가운데 오도록 번호 묶음을 정하고, 양 끝은 범위 안으로 맞춘다.
   const start = Math.max(
@@ -49,55 +69,47 @@ function PaginationLinks({
   const pages = Array.from({ length: end - start + 1 }, (_, index) => start + index);
 
   return (
-    <nav
-      aria-label="페이지네이션"
-      style={{
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        gap: 8,
-        marginTop: 24,
-        fontSize: 13,
-      }}
-    >
+    <nav aria-label="페이지네이션" className={classes.nav}>
       <PageLink
+        itemClass={classes.item}
         query={query}
         page={currentPage - 1}
         disabled={currentPage <= 1}
         label="이전 페이지"
       >
-        ‹
+        <Icon name="chevron-left" size={16} strokeWidth={2} />
       </PageLink>
 
       {start > 1 && (
         <>
-          <PageLink query={query} page={1}>
+          <PageLink itemClass={classes.item} query={query} page={1}>
             1
           </PageLink>
-          {start > 2 && <Gap />}
+          {start > 2 && <Gap itemClass={classes.item} />}
         </>
       )}
       {pages.map((page) => (
-        <PageLink key={page} query={query} page={page} current={page === currentPage}>
+        <PageLink key={page} itemClass={classes.item} query={query} page={page} current={page === currentPage}>
           {page}
         </PageLink>
       ))}
       {end < totalPages && (
         <>
-          {end < totalPages - 1 && <Gap />}
-          <PageLink query={query} page={totalPages}>
+          {end < totalPages - 1 && <Gap itemClass={classes.item} />}
+          <PageLink itemClass={classes.item} query={query} page={totalPages}>
             {totalPages}
           </PageLink>
         </>
       )}
 
       <PageLink
+        itemClass={classes.item}
         query={query}
         page={currentPage + 1}
         disabled={currentPage >= totalPages}
         label="다음 페이지"
       >
-        ›
+        <Icon name="chevron-right" size={16} strokeWidth={2} />
       </PageLink>
     </nav>
   );
@@ -111,6 +123,7 @@ function pageHref(query: string, page: number) {
 }
 
 function PageLink({
+  itemClass,
   query,
   page,
   current = false,
@@ -118,6 +131,7 @@ function PageLink({
   label,
   children,
 }: {
+  itemClass: string;
   // 지금 주소의 쿼리 문자열 (? 없이)
   query: string;
   page: number;
@@ -127,22 +141,10 @@ function PageLink({
   label?: string;
   children: ReactNode;
 }) {
-  const style = {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    width: 32,
-    height: 32,
-    borderRadius: 4,
-    background: current ? "#222" : "transparent",
-    color: current ? "#fff" : disabled ? "#bbb" : "#111",
-    fontWeight: current ? 700 : 400,
-  };
-
   // 첫 페이지의 '이전', 마지막 페이지의 '다음'은 누를 수 없게 글자만 둔다.
   if (disabled) {
     return (
-      <span aria-label={label} aria-disabled style={style}>
+      <span aria-label={label} aria-disabled className={itemClass}>
         {children}
       </span>
     );
@@ -153,16 +155,16 @@ function PageLink({
       href={pageHref(query, page)}
       aria-label={label}
       aria-current={current ? "page" : undefined}
-      style={style}
+      className={itemClass}
     >
       {children}
     </Link>
   );
 }
 
-function Gap() {
+function Gap({ itemClass }: { itemClass: string }) {
   return (
-    <span aria-hidden style={{ width: 32, textAlign: "center" }}>
+    <span aria-hidden className={itemClass}>
       …
     </span>
   );

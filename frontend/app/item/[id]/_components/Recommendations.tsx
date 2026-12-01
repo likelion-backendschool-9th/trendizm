@@ -3,8 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import RecommendForm from "@/app/item/[id]/_components/RecommendForm";
+import styles from "@/app/item/[id]/_components/Recommendations.module.css";
 import { formatPrice } from "@/app/item/_lib/format";
 import type { ItemRecommendation } from "@/app/item/_lib/types";
+import BModal from "@/components/BModal";
+import Icon from "@/components/Icon";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
@@ -18,12 +21,15 @@ type RecommendationsProps = {
 // 누르면 그 자리에서 버튼·수만 바꾸고 순서는 그대로 둔다(다시 받아 정렬하면 누른 카드가 움직여서). 새 순서는 다음에 열 때 반영된다.
 // 카드마다 id(recommendation-{id})를 달아 목록 캐러셀에서 누른 카드로 바로 이동할 수 있게 한다.
 // 로그인하지 않았으면 apiFetch가 로그인 화면으로 보낸다.
+// 추천 아이템 카드는 한 장씩 넘기지 않고 전부 세로로 늘어놓는다. 위 이동(#recommendation-{id})으로 카드에 바로 갈 수 있어야 해서다.
 export default function Recommendations({
   questionId,
   recommendations,
 }: RecommendationsProps) {
   const router = useRouter();
   const [unlockingId, setUnlockingId] = useState<number | null>(null);
+  /** 열기 전에 확인 팝업으로 묻고 있는 카드 */
+  const [confirming, setConfirming] = useState<ItemRecommendation | null>(null);
   /** "추천해요" 요청 중인 카드들. 여러 카드를 연달아 눌러도 각각 응답이 올 때까지 막는다 */
   const [likingIds, setLikingIds] = useState<ReadonlySet<number>>(() => new Set());
   /** 이 화면에서 누른 "추천해요" 결과. 서버에서 다시 받지 않고 이 값으로 버튼·수를 보여 준다 */
@@ -32,10 +38,9 @@ export default function Recommendations({
   const [message, setMessage] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
 
+  /** 확인 팝업에서 "사용하기"를 누르면 포인트를 쓰고 연다 */
   async function unlock(item: ItemRecommendation) {
-    if (!window.confirm(`${item.unlockPrice}P를 써서 이 추천 아이템을 열까요?`)) {
-      return;
-    }
+    setConfirming(null);
     setUnlockingId(item.id);
     setMessage(null);
     try {
@@ -81,20 +86,13 @@ export default function Recommendations({
   }
 
   return (
-    <section id="recommendations">
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: 20,
-        }}
-      >
+    <section id="recommendations" className={styles.section}>
+      <div className={`b-secbar ${styles.head}`}>
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 700 }}>
-            추천 아이템 {recommendations.length}
+          <h2 className="b-h-sec">
+            추천 아이템 <span className="num">{recommendations.length}</span>
           </h2>
-          <p style={{ marginTop: 4, fontSize: 12, color: "#777" }}>
+          <p className="b-mut b-fs-meta">
             잠긴 아이템은 100P로 열 수 있고, 낸 포인트는 추천한 사람에게 가요. 추천 많은 순이에요
           </p>
         </div>
@@ -102,23 +100,23 @@ export default function Recommendations({
           type="button"
           onClick={() => setFormOpen((open) => !open)}
           aria-expanded={formOpen}
-          style={{
-            padding: "10px 16px",
-            border: "1px solid #111",
-            background: formOpen ? "#111" : "#fff",
-            color: formOpen ? "#fff" : "#111",
-            fontSize: 13,
-            fontWeight: 700,
-            cursor: "pointer",
-          }}
+          className={`b-btn b-btn-sm ${formOpen ? "b-btn-sec" : "b-btn-pri"}`}
         >
-          {formOpen ? "추천 닫기" : "+ 아이템 추천하기"}
+          {formOpen ? (
+            "추천 닫기"
+          ) : (
+            <>
+              <Icon name="plus" size={16} />
+              아이템 추천하기
+            </>
+          )}
         </button>
       </div>
 
       {formOpen && (
         <RecommendForm
           questionId={questionId}
+          onCancel={() => setFormOpen(false)}
           onDone={() => {
             setFormOpen(false);
             router.refresh();
@@ -127,60 +125,34 @@ export default function Recommendations({
       )}
 
       {message && (
-        <p
-          role="alert"
-          style={{
-            marginBottom: 16,
-            padding: "12px 16px",
-            border: "1px solid #c00",
-            color: "#c00",
-            fontSize: 13,
-          }}
-        >
-          {message}
+        <p role="alert" className="b-note b-note-err">
+          <Icon name="alert" size={16} />
+          <span>{message}</span>
         </p>
       )}
 
       {recommendations.length === 0 ? (
-        <p
-          style={{
-            padding: "40px 0",
-            border: "1px solid #ddd",
-            textAlign: "center",
-            fontSize: 14,
-            color: "#777",
-          }}
-        >
-          아직 추천이 없어요. 아는 아이템이 있다면 추천해 주세요.
-        </p>
+        <div className="b-empty">
+          <span className="b-empty-em" aria-hidden="true">
+            <Icon name="item" />
+          </span>
+          <b>아직 추천이 없어요</b>
+          <p>아는 아이템이 있다면 추천해 주세요.</p>
+          {!formOpen && (
+            <button type="button" className="b-btn b-btn-sec b-btn-sm" onClick={() => setFormOpen(true)}>
+              아이템 추천하기
+            </button>
+          )}
+        </div>
       ) : (
-        <ul
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 16,
-            listStyle: "none",
-          }}
-        >
+        <ul className={styles.list}>
           {shown.map((item) => (
-            <li
-              key={item.id}
-              id={`recommendation-${item.id}`}
-              style={{
-                // 목록 캐러셀에서 이 카드로 이동했을 때 화면 맨 위에 딱 붙지 않게 조금 띄운다
-                scrollMarginTop: 24,
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 28,
-                padding: 20,
-                border: "1px solid #111",
-              }}
-            >
+            <li key={item.id} id={`recommendation-${item.id}`} className={styles.rec}>
               {item.locked ? (
                 <LockedCard
                   item={item}
                   unlocking={unlockingId === item.id}
-                  onUnlock={() => unlock(item)}
+                  onUnlock={() => setConfirming(item)}
                 />
               ) : (
                 <OpenCard
@@ -193,6 +165,34 @@ export default function Recommendations({
           ))}
         </ul>
       )}
+
+      <BModal
+        open={confirming !== null}
+        onClose={() => setConfirming(null)}
+        title="추천 아이템을 열까요?"
+        actions={
+          <>
+            <button type="button" className="b-btn b-btn-sec" onClick={() => setConfirming(null)}>
+              취소
+            </button>
+            <button
+              type="button"
+              className="b-btn b-btn-pri"
+              onClick={() => {
+                if (confirming) {
+                  void unlock(confirming);
+                }
+              }}
+            >
+              {confirming?.unlockPrice}P 사용하기
+            </button>
+          </>
+        }
+      >
+        <p className="b-sub b-fs-small">
+          {confirming?.unlockPrice}P를 쓰면 이름·가격·판매처와 추천 이유를 볼 수 있어요. 한 번 연 아이템은 다시 결제하지 않아요.
+        </p>
+      </BModal>
     </section>
   );
 }
@@ -208,55 +208,22 @@ function LockedCard({
 }) {
   return (
     <>
-      <div
-        aria-hidden
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          width: 160,
-          height: 160,
-          background: "#eee",
-          border: "1px solid #ddd",
-          fontSize: 32,
-          filter: "blur(0.5px)",
-        }}
-      >
-        🔒
-      </div>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          gap: 12,
-          flex: "1 1 240px",
-        }}
-      >
-        <p style={{ fontSize: 13, color: "#777" }}>
-          {item.authorNickname}님의 추천 · 👍 추천해요 {item.likeCount}
+      <span className={`b-thumb b-thumb-sq ${styles.thumb}`} aria-hidden="true">
+        <Icon name="lock" size={28} />
+      </span>
+      <div className={styles.info}>
+        <p className="b-mut b-fs-meta">
+          {item.authorNickname}님의 추천 · 추천해요 <span className="num">{item.likeCount}</span>
         </p>
-        <p style={{ fontSize: 16, fontWeight: 700 }}>
-          이름·가격·판매처가 가려져 있어요
+        <b className={styles.name}>이름·가격·판매처가 가려져 있어요</b>
+        {/* 가려진 추천 이유 자리. 흐린 글자로 두되, 실제 내용이 아니라서 스크린 리더에서는 뺀다 */}
+        <p className={`b-sub b-blur ${styles.desc}`} aria-hidden="true">
+          추천한 이유와 어떤 점이 질문과 잘 맞는지는 아이템을 연 뒤에 볼 수 있어요.
         </p>
-        <p style={{ fontSize: 12, color: "#777" }}>열어 보면 이 아이템을 추천할 수 있어요</p>
-        <button
-          type="button"
-          onClick={onUnlock}
-          disabled={unlocking}
-          style={{
-            alignSelf: "flex-start",
-            padding: "12px 20px",
-            border: "none",
-            background: "#111",
-            color: "#fff",
-            fontSize: 14,
-            fontWeight: 700,
-            cursor: unlocking ? "wait" : "pointer",
-            opacity: unlocking ? 0.6 : 1,
-          }}
-        >
-          {unlocking ? "여는 중..." : `🔓 ${item.unlockPrice}P로 열기`}
+        <p className="b-mut b-fs-meta">열어 보면 이 아이템을 추천할 수 있어요</p>
+        <button type="button" onClick={onUnlock} disabled={unlocking} className={`b-btn b-btn-brand ${styles.cta}`}>
+          <Icon name="unlock" size={16} />
+          {unlocking ? "여는 중..." : `${item.unlockPrice}P로 열기`}
         </button>
       </div>
     </>
@@ -275,86 +242,41 @@ function OpenCard({
   return (
     <>
       {item.imageUrl ? (
-        // 사용자가 입력한 외부 이미지 주소라 next/image의 허용 도메인 설정을 쓸 수 없다
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={item.imageUrl}
-          alt={item.title ?? "추천 아이템"}
-          width={160}
-          height={160}
-          style={{
-            display: "block",
-            width: 160,
-            height: 160,
-            objectFit: "cover",
-            border: "1px solid #ddd",
-          }}
-        />
+        <span className={`b-thumb b-thumb-sq ${styles.thumb}`}>
+          {/* 사용자가 입력한 외부 이미지 주소라 next/image의 허용 도메인 설정을 쓸 수 없다 */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={item.imageUrl} alt={item.title ?? "추천 아이템"} width={200} height={200} />
+        </span>
       ) : (
-        <div
-          aria-hidden
-          style={{
-            width: 160,
-            height: 160,
-            background: "#f3f3f3",
-            border: "1px solid #ddd",
-          }}
-        />
+        <span className={`b-thumb b-thumb-sq ${styles.thumb}`} aria-hidden="true">
+          <Icon name="image" size={28} />
+        </span>
       )}
-      <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-        <p style={{ fontSize: 11, color: "#777" }}>
+      <div className={styles.info}>
+        <p className="b-mut b-fs-meta">
           {item.authorNickname}님의 추천
           {item.mine && " (내 추천)"}
           {item.seller && ` · ${item.seller}`}
         </p>
-        <h3 style={{ marginTop: 10, fontSize: 20, fontWeight: 700 }}>
-          {item.title}
-        </h3>
-        {item.price !== null && (
-          <p style={{ marginTop: 8, fontSize: 18, fontWeight: 700 }}>
-            {formatPrice(item.price)}
-          </p>
-        )}
+        <h3 className={styles.name}>{item.title}</h3>
+        {item.price !== null && <b className={`num ${styles.price}`}>{formatPrice(item.price)}</b>}
         {item.tags && item.tags.length > 0 && (
-          <ul
-            aria-label="아이템 특징"
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 6,
-              marginTop: 12,
-              listStyle: "none",
-            }}
-          >
+          <ul aria-label="아이템 특징" className={styles.tags}>
             {item.tags.map((tag) => (
-              <li
-                key={tag}
-                style={{
-                  padding: "4px 8px",
-                  border: "1px solid #111",
-                  fontSize: 11,
-                }}
-              >
+              <li key={tag} className="b-tag">
                 {tag}
               </li>
             ))}
           </ul>
         )}
-        <p
-          style={{
-            marginTop: 12,
-            fontSize: 14,
-            lineHeight: 1.7,
-            whiteSpace: "pre-wrap",
-          }}
-        >
-          {item.description}
-        </p>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 16 }}>
+        <p className={`b-sub ${styles.desc}`}>{item.description}</p>
+        <div className={styles.likeRow}>
           {item.mine ? (
             <>
-              <span style={{ fontSize: 13, color: "#555" }}>👍 추천해요 {item.likeCount}</span>
-              <span style={{ fontSize: 12, color: "#777" }}>내 추천은 추천할 수 없어요</span>
+              <span className="b-sub b-fs-small">
+                추천해요 <span className="num">{item.likeCount}</span>
+              </span>
+              <span className="b-mut b-fs-meta">내 추천은 추천할 수 없어요</span>
             </>
           ) : (
             <button
@@ -362,37 +284,17 @@ function OpenCard({
               onClick={onToggleLike}
               disabled={liking}
               aria-pressed={item.likedByMe}
-              style={{
-                padding: "10px 16px",
-                border: "1px solid #111",
-                background: item.likedByMe ? "#111" : "#fff",
-                color: item.likedByMe ? "#fff" : "#111",
-                fontSize: 13,
-                fontWeight: 700,
-                cursor: liking ? "wait" : "pointer",
-                opacity: liking ? 0.6 : 1,
-              }}
+              className="b-vote"
             >
-              👍 추천해요 {item.likeCount}
+              <Icon name="thumb-up" size={16} />
+              추천해요 <span className="num">{item.likeCount}</span>
             </button>
           )}
         </div>
         {item.linkUrl && (
-          <a
-            href={item.linkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              display: "inline-block",
-              marginTop: 16,
-              padding: "12px 20px",
-              background: "#111",
-              color: "#fff",
-              fontSize: 14,
-              fontWeight: 700,
-            }}
-          >
-            상품 보러가기 →
+          <a href={item.linkUrl} target="_blank" rel="noopener noreferrer" className={`b-btn b-btn-pri ${styles.cta}`}>
+            상품 보러가기
+            <Icon name="arrow-right" size={16} />
           </a>
         )}
       </div>

@@ -1,0 +1,47 @@
+/* 댓글 구역: 제목 + 정렬, 입력 한 줄, 그 아래 댓글을 이어서 놓는다. */
+/* 모양은 styles/components-b.css의 b-thread, b-cm, b-cbox가 정하고, 여기에는 이 구역의 배치만 둔다. */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 제목 줄: 제목과 정렬 버튼을 세로 가운데로 맞춘다 */
+.head:global(.b-secbar) {
+  align-items: center;
+}
+
+/* 입력칸 + 등록 버튼, 그 아래 오류 문구 */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+}
+
+.thread:global(.b-thread) {
+  margin-top: 4px;
+}
+
+/* 답글 입력은 그 댓글 바로 아래에 연다 */
+.replyForm {
+  margin-top: 8px;
+}
+
+/* 답글 묶음 */
+.replies {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 11px;
+}
+
+/* 더 보기 버튼 안의 점 3개(불러오는 중) */
+.more :global(.b-loading) {
+  padding: 0;
+}

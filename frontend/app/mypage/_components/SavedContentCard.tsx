@@ -1,5 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
+import styles from "@/app/mypage/_components/SavedContentCard.module.css";
+import Icon from "@/components/Icon";
 
 export type SavedContent =
   | {
@@ -22,180 +24,82 @@ export type SavedContent =
     };
 
 // 저장한 콘텐츠 카드. 마이페이지와 저장한 콘텐츠 화면에서 함께 쓴다.
+// 테두리 없이 한 줄로 그린다. 묶는 쪽(.card + .list-divided)이 테두리와 사이 가로선을 준다.
 export default function SavedContentCard({ content }: { content: SavedContent }) {
   if (content.type === "trend") {
     return (
-      <article
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 16,
-          padding: "20px 16px 20px",
-          border: "1px solid #999",
-        }}
-      >
-        <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-          <p style={{ fontSize: 12, color: "#666" }}>트렌드 아이템</p>
-          <h3
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              marginTop: 8,
-              fontSize: 19,
-              fontWeight: 700,
-            }}
-          >
-            <span
-              style={{
-                padding: "2px 12px",
-                border: "1px solid #111",
-                fontSize: 13,
-                fontWeight: 400,
-              }}
-            >
-              {content.category}
-            </span>
+      <article className={styles.row}>
+        <div className={styles.body}>
+          <p className={styles.kind}>
+            <Icon name="item" size={14} strokeWidth={2} />
+            트렌드 아이템
+          </p>
+          <h3 className={styles.title}>
+            <span className="badge badge-outline">{content.category}</span>
             <Link href={`/item/${content.id}`}>{content.title}</Link>
           </h3>
-          <p style={{ marginTop: 12, fontSize: 13, lineHeight: 1.4 }}>
-            {content.summary}
-          </p>
-          <p
-            style={{
-              display: "inline-block",
-              marginTop: 12,
-              padding: "3px 14px",
-              background: "#e5e5e5",
-              fontSize: 12,
-            }}
-          >
+          <p className={`clamp-2 ${styles.summary}`}>{content.summary}</p>
+          <p className={styles.comments}>
+            <Icon name="comment" size={14} strokeWidth={2} />
             댓글 {content.commentCount}개
           </p>
         </div>
 
-        <div style={{ flex: "0 0 136px" }}>
-          <p style={{ fontSize: 10, color: "#555", textAlign: "center" }}>
-            추천받은 상품 1 (등록된 순)
-          </p>
+        <div className={`panel ${styles.product}`}>
           {content.recommendedItem.image ? (
-            // 테두리를 이미지에 직접 주면 그려지는 크기가 지정 크기와 달라져서 바깥 상자에 준다.
-            <div
-              style={{
-                marginTop: 4,
-                borderTop: "1px solid #eee",
-                borderBottom: "1px solid #eee",
-              }}
-            >
+            // 상자(.thumb)가 정사각형 자리를 잡고, 그림은 그 안을 채운다(넘치는 위아래는 잘린다).
+            <span className={`thumb ratio-1x1 ${styles.productThumb}`}>
               <Image
                 src={content.recommendedItem.image}
                 alt={content.recommendedItem.name}
-                width={136}
-                height={78}
-                style={{
-                  display: "block",
-                  // 원본 비율을 유지한 채 상자 안에 맞춘다.
-                  objectFit: "contain",
-                }}
+                fill
+                sizes="72px"
               />
-            </div>
+            </span>
           ) : (
-            <div
-              aria-hidden
-              style={{ height: 78, marginTop: 4, background: "#e5e5e5" }}
-            />
+            <span aria-hidden className={`thumb ratio-1x1 ${styles.productThumb}`}>
+              <Icon name="image" />
+            </span>
           )}
-          <dl
-            style={{
-              display: "grid",
-              gridTemplateColumns: "auto 1fr",
-              gap: "6px 6px",
-              marginTop: 6,
-              fontSize: 11,
-            }}
-          >
-            <dt
-              style={{
-                padding: "0 8px",
-                border: "1px solid #555",
-                fontSize: 10,
-                textAlign: "center",
-              }}
-            >
-              이름
-            </dt>
-            <dd>{content.recommendedItem.name}</dd>
-            <dt
-              style={{
-                padding: "0 8px",
-                border: "1px solid #555",
-                fontSize: 10,
-                textAlign: "center",
-              }}
-            >
-              가격
-            </dt>
-            <dd>{content.recommendedItem.price}</dd>
-          </dl>
+          <div className={styles.productInfo}>
+            <p className={styles.productCaption}>추천받은 상품 1 (등록된 순)</p>
+            <dl className={styles.productSpec}>
+              <dt>이름</dt>
+              <dd className="truncate">{content.recommendedItem.name}</dd>
+              <dt>가격</dt>
+              <dd className={`num ${styles.price}`}>{content.recommendedItem.price}</dd>
+            </dl>
+          </div>
         </div>
       </article>
     );
   }
 
   return (
-    <article
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        gap: 16,
-        padding: "20px 14px 20px 16px",
-        border: "1px solid #999",
-      }}
-    >
-      <div
-        aria-hidden
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flex: "0 0 112px",
-          height: 112,
-          background: "#d9d9d9",
-          fontSize: 11,
-          color: "#555",
-        }}
-      >
-        콘텐츠 이미지
-      </div>
-      <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-        <p style={{ fontSize: 12, color: "#555" }}>컨텐츠 별 호/불호 평점</p>
-        <h3 style={{ marginTop: 6, fontSize: 19, fontWeight: 700 }}>
+    <article className={styles.row}>
+      <span aria-hidden className={`thumb ratio-3x4 ${styles.poster}`}>
+        <Icon name="image" />
+      </span>
+      <div className={styles.body}>
+        <p className={styles.kind}>
+          <Icon name="rating" size={14} strokeWidth={2} />
+          컨텐츠 별 호/불호 평점
+        </p>
+        <h3 className={styles.title}>
           {/* 호/불호 공통 상세 페이지가 없어 좋아요 상세로 보낸다. */}
           <Link href={`/rating/${content.id}/like`}>{content.title}</Link>
         </h3>
-        <p style={{ marginTop: 10, fontSize: 12, color: "#555" }}>
-          {content.meta}
-        </p>
-        <div
-          aria-hidden
-          style={{ display: "flex", height: 8, marginTop: 10, background: "#ccc" }}
-        >
-          <span style={{ width: `${content.likeRatio}%`, background: "#555" }} />
+        <p className={styles.meta}>{content.meta}</p>
+        <div className={styles.ratio}>
+          {/* 채운 쪽이 좋아요, 남은 쪽이 싫어요다. 비율은 아래 글자로도 적는다. */}
+          <div aria-hidden className="meter">
+            <span className="meter-fill" style={{ width: `${content.likeRatio}%` }} />
+          </div>
+          <p className={`num ${styles.ratioLabels}`}>
+            <span>좋아요 {content.likeRatio}%</span>
+            <span>싫어요 {content.dislikeRatio}%</span>
+          </p>
         </div>
-        <p
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            marginTop: 6,
-            paddingRight: 40,
-            fontSize: 14,
-            fontWeight: 700,
-          }}
-        >
-          <span>좋아요 {content.likeRatio}%</span>
-          <span>싫어요 {content.dislikeRatio}%</span>
-        </p>
       </div>
     </article>
   );

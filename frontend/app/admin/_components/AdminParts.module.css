@@ -1,0 +1,258 @@
+/* 관리자 화면 부품(AdminParts.tsx)의 배치. */
+/* 모양은 공용 클래스(.stat, .chip, .input, .btn, .table, .badge, .card)가 정하고, 여기서는 간격·정렬만 잡는다. */
+
+/* ── 구역 제목 ── */
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.headingTitle {
+  font-size: var(--text-xl);
+}
+
+.headingDesc {
+  margin-top: var(--space-1);
+  color: var(--color-text-secondary);
+}
+
+/* ── 세로 쌓기 ── */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* 공용 .pagination의 위 여백은 쌓는 간격과 겹치므로 지운다 */
+.stack > :global(.pagination) {
+  margin-top: 0;
+}
+
+/* ── 현황 숫자 ── 칸 수만큼 한 줄에 놓고, 자리가 모자라면 줄을 바꾼다 */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+/* ── 도구 줄 ── */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+/* 필터 묶음이 둘이면(영상 구분 | 플랫폼) 사이에 세로선을 둔다 */
+.filters + .filters {
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--color-border);
+}
+
+/* 도구 줄 안의 검색창은 오른쪽 끝에 붙인다 */
+.toolbar .search {
+  flex: 0 1 340px;
+  margin-left: auto;
+}
+
+/* 도구 줄과 표는 한 덩어리로 보이게 붙인다 */
+.stack > .toolbar {
+  margin-bottom: calc(var(--space-2) * -1);
+}
+
+/* ── 검색·등록 입력 ── 입력칸 왼쪽 안에 아이콘을 얹는다 */
+
+.search {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.searchField {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.searchIcon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-3);
+  translate: 0 -50%;
+  color: var(--color-text-tertiary);
+  pointer-events: none;
+}
+
+.searchField input {
+  padding-left: 36px;
+}
+
+/* ── 목록 표 ── 칸 폭을 비율로 고정하고 넘치는 글자는 말줄임한다. 좁은 화면에서는 표가 좌우로 밀린다 */
+
+.table {
+  min-width: 720px;
+  table-layout: fixed;
+  /* 개수·날짜·시간이 세로로 나란히 놓이므로 숫자 폭을 맞춘다 */
+  font-variant-numeric: tabular-nums;
+}
+
+/* '관리' 칸은 버튼 폭에 맞추고 표의 오른쪽 끝에 붙인다 */
+.manageCol {
+  width: 104px;
+}
+
+.table th:last-child,
+.table td:last-child {
+  text-align: right;
+}
+
+/* 첫 칸(이름)만 짙게, 나머지 칸은 한 단계 옅게 해서 줄마다 이름이 먼저 읽히게 한다 */
+.table td {
+  color: var(--color-text-secondary);
+}
+
+.table td:first-child {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* 아래 카드에 보이는 줄: 옅은 면 + 왼쪽 잉크색 선 */
+.table tr[data-selected] td {
+  background: var(--color-bg-subtle);
+}
+
+.table tr[data-selected] td:first-child {
+  box-shadow: inset 2px 0 0 var(--gray-900);
+}
+
+/* ── 선택한 항목 카드 ── 왼쪽에 제목과 내용, 오른쪽 아래에 버튼. 좁으면 버튼이 아래 줄로 내려간다 */
+
+.detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-5) var(--space-6);
+  margin-top: var(--space-3);
+}
+
+.detailBody {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.detailTitle {
+  font-size: var(--text-lg);
+}
+
+.detailRows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* 이름표 칸 + 값 칸. 이름표가 없는 줄도 값 칸에 맞춰 윗줄에 이어지게 한다 */
+.detailRow {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.detailRow dt {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.detailRow dd {
+  grid-column: 2;
+}
+
+.detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* ── 덧붙이는 말 ── */
+
+.note {
+  display: flex;
+  gap: 6px;
+  margin-top: var(--space-5);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+/* 첫 줄 글자 높이에 맞춘다 */
+.noteIcon {
+  margin-top: 3px;
+}
+
+@media (max-width: 1023px) {
+  .filters + .filters {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  /* 검색창이 필터 옆에 남으면 남은 폭을, 아래 줄로 내려가면 한 줄을 채운다 */
+  .toolbar .search {
+    flex-grow: 1;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  /* 숫자 상자는 두 칸씩 놓고, 개수가 홀수면 첫 칸(전체)을 한 줄로 넓힌다 */
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats > :first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* 좁은 화면에서는 상자 안쪽 여백을 줄여 표가 빨리 보이게 한다 */
+  .stats > :global(.stat) {
+    padding: var(--space-4);
+  }
+
+  /* 필터 묶음마다 한 줄로 두고 좌우로 민다. 화면 양 끝까지 밀리도록 본문 좌우 여백만큼 넓힌다 */
+  .toolbar .filters {
+    flex: 0 0 calc(100% + var(--gutter) * 2);
+    flex-wrap: nowrap;
+    margin-inline: calc(var(--gutter) * -1);
+    padding-inline: var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .toolbar .filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .toolbar .search {
+    flex-basis: 100%;
+  }
+
+  .detailRow {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  /* 버튼을 내용 아래 한 줄로 내리고 같은 폭으로 나눈다 */
+  .detailActions {
+    flex: 1 1 100%;
+  }
+
+  .detailActions > * {
+    flex: 1;
+  }
+}

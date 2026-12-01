@@ -6,8 +6,13 @@ import {
   AdminHeading,
   AdminNote,
   AdminSearch,
+  AdminStack,
+  AdminStatus,
   AdminTable,
+  AdminToolbar,
 } from "@/app/admin/_components/AdminParts";
+import styles from "@/app/admin/ratings/page.module.css";
+import Icon, { type IconName } from "@/components/Icon";
 
 // 와이어프레임: 관리자 · 호불호 평점 콘텐츠 관리 (admin/ratings)
 
@@ -63,75 +68,55 @@ export default function AdminRatingsPage() {
       <AdminHeading
         action={
           // TODO: 콘텐츠 등록 화면 연결
-          <button
-            type="button"
-            style={{
-              width: 138,
-              height: 36,
-              padding: "0 12px",
-              border: "1px solid #999",
-              background: "#fff",
-              fontSize: 12,
-              fontWeight: 700,
-              textAlign: "left",
-              cursor: "pointer",
-            }}
-          >
+          <button type="button" className="btn btn-primary">
+            <Icon name="plus" size={16} />
             콘텐츠 등록
           </button>
         }
       >
         호불호 평점 콘텐츠 현황
       </AdminHeading>
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-        <section
-          aria-label="참여도 순위별 콘텐츠"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            marginTop: -10,
-            padding: "14px 16px",
-            border: "1px solid #999",
-          }}
-        >
-          <RankButton disabled={rankIndex === 0}>‹ 이전 순위</RankButton>
-          <div style={{ flex: 1, minWidth: 0, padding: "0 10px" }}>
-            <p style={{ fontSize: 12, fontWeight: 700 }}>
-              참여도 {rankIndex + 1}위 / 상위 {RANKING_LIMIT}개
-            </p>
-            <h3 style={{ marginTop: 2, paddingLeft: 5, fontSize: 22, fontWeight: 700 }}>
-              {ranking.title}
-            </h3>
-            <p style={{ marginTop: 4, fontSize: 12, lineHeight: 1.4, color: "#555" }}>
-              참여자 {ranking.participantCount}명 = 좋아요 {ranking.likeCount}명 +
-              싫어요 {ranking.dislikeCount}명
-              <br />
-              (전체 콘텐츠 · 참여자 수 내림차순)
-            </p>
+      <AdminStack>
+        {/* 순위별 콘텐츠와 그 콘텐츠의 참여자 특성은 같은 콘텐츠를 가리키므로 한 카드로 묶는다. */}
+        <div className="card">
+          <section aria-label="참여도 순위별 콘텐츠" className={styles.ranking}>
+            <div className={styles.rankingText}>
+              <p className={styles.rankingLabel}>
+                <span className="badge badge-ink">참여도 {rankIndex + 1}위</span>
+                <span>/ 상위 {RANKING_LIMIT}개</span>
+              </p>
+              <h3 className={styles.rankingTitle}>{ranking.title}</h3>
+              <p className={styles.rankingCount}>
+                참여자 {ranking.participantCount}명 = 좋아요 {ranking.likeCount}명 +
+                싫어요 {ranking.dislikeCount}명
+                <br />
+                <span className={styles.rankingBasis}>(전체 콘텐츠 · 참여자 수 내림차순)</span>
+              </p>
+            </div>
+            <div className={styles.rankingNav}>
+              <RankButton direction="prev" disabled={rankIndex === 0} />
+              <RankButton direction="next" disabled={rankIndex === ranked.length - 1} />
+            </div>
+          </section>
+          <div className={styles.traits}>
+            <TraitPanel
+              icon="thumb-up"
+              title="좋아요한 사람 · 특성 TOP5"
+              basis={`${ranking.title}에 좋아요를 누른 회원 프로필 기준`}
+              traits={TOP_TRAITS.like}
+            />
+            <TraitPanel
+              icon="thumb-down"
+              title="싫어요한 사람 · 특성 TOP5"
+              basis={`${ranking.title}에 싫어요를 누른 회원 프로필 기준`}
+              traits={TOP_TRAITS.dislike}
+            />
           </div>
-          <RankButton disabled={rankIndex === ranked.length - 1}>다음 순위 ›</RankButton>
-        </section>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-            gap: 24,
-          }}
-        >
-          <TraitPanel
-            title="좋아요한 사람 · 특성 TOP5"
-            basis={`${ranking.title}에 좋아요를 누른 회원 프로필 기준`}
-            traits={TOP_TRAITS.like}
-          />
-          <TraitPanel
-            title="싫어요한 사람 · 특성 TOP5"
-            basis={`${ranking.title}에 싫어요를 누른 회원 프로필 기준`}
-            traits={TOP_TRAITS.dislike}
-          />
         </div>
-        <AdminFilters label="분류" filters={["전체", ...CATEGORIES]} />
-        <AdminSearch placeholder="콘텐츠 제목 또는 분류 검색" />
+        <AdminToolbar>
+          <AdminFilters label="분류" filters={["전체", ...CATEGORIES]} />
+          <AdminSearch placeholder="콘텐츠 제목 또는 분류 검색" />
+        </AdminToolbar>
         <AdminTable
           columns={[
             { label: "콘텐츠", width: 21 },
@@ -149,9 +134,10 @@ export default function AdminRatingsPage() {
               content.likeCount,
               content.dislikeCount,
               content.reviewCount,
-              content.status,
+              <AdminStatus key="status" status={content.status} />,
             ],
           }))}
+          selectedId={selected.id}
         />
         {/* TODO: 실제 현재 페이지와 전체 페이지 수 연결 */}
         <Pagination currentPage={1} totalPages={10} />
@@ -163,11 +149,11 @@ export default function AdminRatingsPage() {
               label: "호불호",
               value: `좋아요 ${selected.likeCount} · 싫어요 ${selected.dislikeCount} · 리뷰 ${selected.reviewCount}개`,
             },
-            { label: "현재 상태", value: selected.status },
+            { label: "현재 상태", value: <AdminStatus status={selected.status} /> },
           ]}
           actions={["상세 보기", "콘텐츠 편집", "숨김"]}
         />
-      </div>
+      </AdminStack>
       <AdminNote>
         참여자 수(좋아요+싫어요) 상위 {RANKING_LIMIT}개 콘텐츠를 순위별로 탐색 · 각
         콘텐츠의 참여자 특성 TOP5 · 값은 예시
@@ -177,79 +163,49 @@ export default function AdminRatingsPage() {
 }
 
 function RankButton({
+  direction,
   disabled,
-  children,
 }: {
+  direction: "prev" | "next";
   disabled: boolean;
-  children: string;
 }) {
   return (
     // TODO: 누르면 이전·다음 순위 콘텐츠로 바꾸기
-    <button
-      type="button"
-      disabled={disabled}
-      style={{
-        flex: "0 0 132px",
-        height: 42,
-        padding: "0 11px",
-        border: "1px solid #999",
-        background: "#fff",
-        color: disabled ? "#aaa" : "#222",
-        fontSize: 12,
-        fontWeight: 700,
-        textAlign: "left",
-        cursor: disabled ? "default" : "pointer",
-      }}
-    >
-      {children}
+    <button type="button" disabled={disabled} className="btn btn-secondary btn-sm">
+      {direction === "prev" && <Icon name="chevron-left" size={14} strokeWidth={2} />}
+      {direction === "prev" ? "이전 순위" : "다음 순위"}
+      {direction === "next" && <Icon name="chevron-right" size={14} strokeWidth={2} />}
     </button>
   );
 }
 
 function TraitPanel({
+  icon,
   title,
   basis,
   traits,
 }: {
+  icon: IconName;
   title: string;
   // 어떤 회원들의 프로필을 기준으로 했는지
   basis: string;
   traits: string[];
 }) {
   return (
-    <section style={{ padding: "10px 12px 18px", border: "1px solid #999" }}>
-      <h3 style={{ fontSize: 14, fontWeight: 700 }}>{title}</h3>
-      <p style={{ marginTop: 10, fontSize: 10, color: "#777" }}>
-        {basis}
-      </p>
-      <ol
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: 3,
-          marginTop: 16,
-          listStyle: "none",
-          fontSize: 11,
-        }}
-      >
+    <section className={styles.trait}>
+      <h3 className={styles.traitTitle}>
+        <Icon name={icon} size={16} />
+        {title}
+      </h3>
+      <p className={styles.traitBasis}>{basis}</p>
+      {/* 순위 사이는 가로선으로 구분한다. */}
+      <ol className={styles.traitList}>
         {traits.map((trait, index) => (
-          <li
-            key={trait}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 16,
-              height: 28,
-              padding: "0 10px",
-              border: "1px solid #999",
-              // 홀수 순위만 회색으로 칠해 줄을 구분한다.
-              background: index % 2 === 0 ? "#f4f4f4" : "#fff",
-            }}
-          >
-            <span style={{ width: 10, fontWeight: 700 }}>{index + 1}</span>
-            <span style={{ flex: 1 }}>{trait}</span>
+          <li key={trait} className={styles.traitRow}>
+            <span className={`num ${styles.traitRank}`}>{index + 1}</span>
+            <span className={styles.traitName}>{trait}</span>
             {/* TODO: 실제 인원 수 연결 */}
-            <span style={{ color: "#777" }}>—명</span>
+            <span className={styles.traitCount}>—명</span>
           </li>
         ))}
       </ol>

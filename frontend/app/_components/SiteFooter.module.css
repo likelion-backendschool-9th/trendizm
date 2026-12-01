@@ -1,21 +1,101 @@
-/* 화면 폭에 따라 보이고 숨기는 규칙만 둔다. 나머지 스타일은 SiteFooter.tsx의 style에 있다. */
-/* 768px 이상은 4단 푸터, 그보다 좁으면 세로로 쌓은 푸터를 보인다. */
+/* 공통 푸터. 768px 이상은 로고 + 3단 링크, 그보다 좁으면 세로로 쌓는다. */
 
-.mobile {
-  display: none;
+.footer {
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+}
+
+.inner {
+  padding-block: var(--space-12) var(--space-8);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-10) var(--space-16);
+}
+
+.brand {
+  flex: 1 1 240px;
+  color: var(--color-text);
+}
+
+.home {
+  display: inline-flex;
+}
+
+.tagline {
+  margin-top: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+}
+
+.column {
+  flex: 0 0 132px;
+}
+
+.columnTitle {
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-size: var(--text-md);
+}
+
+.links a:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 아직 화면이 없는 항목 */
+.links span {
+  color: var(--color-text-tertiary);
+}
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-12);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
 }
 
 @media (max-width: 767px) {
-  .desktop {
-    display: none;
+  .inner {
+    padding-block: var(--space-8) var(--space-6);
   }
 
-  .mobile {
-    display: block;
+  .top {
+    gap: var(--space-6) var(--space-8);
+  }
+
+  .brand {
+    flex-basis: 100%;
+  }
+
+  .column {
+    flex: 1 1 0;
+  }
+
+  .bottom {
+    margin-top: var(--space-8);
   }
 
   /* 화면 아래에 떠 있는 하단 내비가 푸터를 가리지 않도록 내비 높이만큼 비운다. */
   .bottomNavSpace {
-    height: 64px;
+    height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+    background: var(--color-bg-subtle);
   }
 }

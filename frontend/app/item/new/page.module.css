@@ -1,0 +1,9 @@
+/* 트렌드 아이템 질문하기: 경로 → 제목 → 한 줄 폼(최대 640px) */
+
+.wrap:global(.b-wrap) {
+  gap: 20px;
+}
+
+.desc {
+  margin-top: 4px;
+}
