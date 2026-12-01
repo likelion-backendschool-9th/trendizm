@@ -17,12 +17,15 @@ import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
 import lombok.RequiredArgsConstructor;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -103,6 +106,16 @@ public class AccuseServiceImpl implements AccuseService {
         LocalDateTime now = LocalDateTime.now();
         open.forEach(accuse -> accuse.close(now));
         return open.size();
+    }
+
+    @Override
+    public Set<Long> getAccusedTargetIds(String target, Collection<Long> targetIds, Long userId) {
+        if (userId == null || targetIds.isEmpty()) {
+            return Set.of();
+        }
+        return accuseRepository.findByTargetAndUserIdAndTargetIdIn(target, userId, targetIds).stream()
+                .map(Accuse::getTargetId)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     /** 대상 묶음을 먼저 페이지로 가져오고, 그 대상들의 사유별 건수를 한 번에 센다(쿼리 2번) */

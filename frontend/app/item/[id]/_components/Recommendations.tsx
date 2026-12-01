@@ -8,6 +8,7 @@ import { formatPrice } from "@/app/item/_lib/format";
 import type { ItemRecommendation } from "@/app/item/_lib/types";
 import BModal from "@/components/BModal";
 import Icon from "@/components/Icon";
+import ReportButton from "@/components/ReportButton";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
@@ -18,6 +19,7 @@ type RecommendationsProps = {
 
 // 추천 아이템 목록 (서버가 "추천해요" 많은 순으로 준다). 잠긴 카드는 열기 버튼(100P)만 보이고, 열면 서버에서 다시 받아 열린 카드로 바뀐다.
 // "추천해요"는 열어 본 아이템에만 누를 수 있고, 내 추천에는 수만 보인다.
+// 신고도 열어 본 아이템에만 있다(내용을 보고 신고하게. 서버도 열지 않은 아이템은 ITEM_ACCUSE_NOT_UNLOCKED로 막는다). 내 추천에는 없다.
 // 누르면 그 자리에서 버튼·수만 바꾸고 순서는 그대로 둔다(다시 받아 정렬하면 누른 카드가 움직여서). 새 순서는 다음에 열 때 반영된다.
 // 카드마다 id(recommendation-{id})를 달아 목록 캐러셀에서 누른 카드로 바로 이동할 수 있게 한다.
 // 로그인하지 않았으면 apiFetch가 로그인 화면으로 보낸다.
@@ -289,6 +291,13 @@ function OpenCard({
               <Icon name="thumb-up" size={16} />
               추천해요 <span className="num">{item.likeCount}</span>
             </button>
+          )}
+          {!item.mine && (
+            <ReportButton
+              className="b-btn b-btn-ghost b-btn-sm"
+              reported={item.accusedByMe}
+              target={{ label: `${item.authorNickname} 님의 추천 아이템`, path: `/api/items/recommendations/${item.id}/accuses` }}
+            />
           )}
         </div>
         {item.linkUrl && (

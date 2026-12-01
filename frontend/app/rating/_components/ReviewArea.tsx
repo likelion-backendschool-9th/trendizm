@@ -124,7 +124,18 @@ export default function ReviewArea({
   const [notice, setNotice] = useState<{ text: string; moved?: Sentiment; invalid?: boolean } | null>(null);
   /** 신고 모달에 넘길 대상. null이면 닫혀 있다 */
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  /** 신고 모달을 연 후기 id */
+  const [reportingId, setReportingId] = useState<number | null>(null);
+  /** 이 화면에서 신고를 접수한(또는 이미 신고했다고 들은) 후기 id. 서버의 accusedByMe와 함께 "신고함"으로 보인다 */
+  const [reportedIds, setReportedIds] = useState<ReadonlySet<number>>(() => new Set());
   const [toast, showToast] = useBToast();
+
+  function markReported(message: string) {
+    if (reportingId !== null) {
+      setReportedIds((current) => new Set(current).add(reportingId));
+    }
+    showToast(message);
+  }
 
   async function afterSave(text: string, moved?: Sentiment) {
     setNotice({ text, moved });
@@ -208,17 +219,27 @@ export default function ReviewArea({
                     {review.updatedAt !== review.createdAt && " (수정됨)"}
                   </span>
                   <div className={styles.actions}>
-                    {/* 내 후기는 신고할 수 없다 */}
-                    {!review.mine && (
-                      <button
-                        type="button"
-                        className="b-btn b-btn-ghost b-btn-sm"
-                        // TODO(rating): 후기 신고 API가 생기면 path를 같이 넘긴다. 지금은 모달이 준비 중이라고 알린다
-                        onClick={() => setReportTarget({ label: `${review.authorNickname} 님의 후기` })}
-                      >
-                        신고
-                      </button>
-                    )}
+                    {/* 내 후기는 신고할 수 없다. 이미 신고한 후기는 누를 수 없는 "신고함"이다 */}
+                    {!review.mine &&
+                      (review.accusedByMe || reportedIds.has(review.id) ? (
+                        <button type="button" className="b-btn b-btn-ghost b-btn-sm" disabled>
+                          신고함
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="b-btn b-btn-ghost b-btn-sm"
+                          onClick={() => {
+                            setReportingId(review.id);
+                            setReportTarget({
+                              label: `${review.authorNickname} 님의 후기`,
+                              path: `/api/ratings/reviews/${review.id}/accuses`,
+                            });
+                          }}
+                        >
+                          신고
+                        </button>
+                      ))}
                     <button
                       type="button"
                       className="b-vote"
@@ -290,7 +311,8 @@ export default function ReviewArea({
       <ReportModal
         target={reportTarget}
         onClose={() => setReportTarget(null)}
-        onDone={() => showToast("신고를 접수했어요")}
+        onDone={() => markReported("신고를 접수했어요")}
+        onAlreadyReported={() => markReported("이미 신고한 글이에요")}
       />
       {toast}
     </>
