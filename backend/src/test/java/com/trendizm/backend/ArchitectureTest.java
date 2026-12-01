@@ -152,7 +152,7 @@ class ArchitectureTest {
     }
 
     @Test
-    @DisplayName("XxxResponse는 같은 도메인 엔티티를 받는 정적 팩토리 from(entity)로 만든다 (같은 도메인에 엔티티가 없으면 제외)")
+    @DisplayName("같은 도메인 엔티티를 참조하는 XxxResponse는 정적 팩토리 from(entity)로 만든다 (엔티티를 참조하지 않는 묶음 응답은 제외)")
     void Response는_from으로_만든다() {
         classes().that().resideInAPackage(ROOT + "..application.dto..")
                 .and().haveSimpleNameEndingWith("Response")
@@ -230,16 +230,18 @@ class ArchitectureTest {
     }
 
     private static ArchCondition<JavaClass> haveFromEntityFactory() {
-        return new ArchCondition<>("public static from(같은 도메인 엔티티)를 가진다") {
+        return new ArchCondition<>("같은 도메인 엔티티를 참조하면 public static from(같은 도메인 엔티티)를 가진다") {
             @Override
             public void check(JavaClass javaClass, ConditionEvents events) {
                 String domainPackage = ROOT + "." + domainOf(javaClass) + ".domain";
-                // 엔티티가 없는 도메인(예: auth)의 응답은 from(entity)로 만들 수 없으니 검사하지 않는다.
+                // 엔티티를 참조하지 않는 응답은 from(entity)로 만들 수 없으니 검사하지 않는다.
+                // 예: 다른 응답과 값을 묶은 응답(순위 스냅샷, 탭 목록, 처리 결과 개수), 엔티티가 없는 도메인(auth)의 응답.
                 // 엔티티는 domain/entity에 있으므로 domain과 그 하위 패키지를 모두 본다.
                 // domain/enums의 enum 같은 클래스는 엔티티로 세지 않도록 @Entity로 판단한다.
-                boolean domainHasEntity = classes.stream()
-                        .anyMatch(c -> isInPackage(c, domainPackage) && c.isAnnotatedWith(Entity.class));
-                if (!domainHasEntity) {
+                boolean referencesEntity = javaClass.getDirectDependenciesFromSelf().stream()
+                        .map(dependency -> dependency.getTargetClass().getBaseComponentType())
+                        .anyMatch(target -> isInPackage(target, domainPackage) && target.isAnnotatedWith(Entity.class));
+                if (!referencesEntity) {
                     return;
                 }
                 boolean hasFrom = javaClass.getMethods().stream()
