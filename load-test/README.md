@@ -10,19 +10,21 @@ k6 (도커) ──요청──▶ 백엔드 (localhost:8080) ──▶ PostgreSQ
 | 파일 | 내용 |
 |---|---|
 | `seed.sql` | 테스트 데이터: 회원 1,000명, 밈 문서 50,000개, 의견 150,000개 |
-| `read.js` | 조회 시나리오: 동시 사용자 10 → 50 → 100명. 최근 목록·키워드 검색·단어 찾기·문서 상세 |
+| `read.js` | 조회 시나리오: 동시 사용자 10 → 50 → 100명. 최근 목록·키워드 검색(없는 키워드 포함)·단어 찾기·문서 상세와 의견 목록 |
 | `login.js` | 로그인 시나리오: 초당 5 → 20 → 40건 |
-| `stress.js` | 한계 찾기: 쉬지 않고 초당 100 → 300 → 600 → 1000건. 실패 5%를 넘으면 자동으로 멈춘다 |
+| `stress.js` | 한계 찾기: 쉬지 않고 초당 100 → 300 → 600 → 1000건. read.js와 같은 API를 섞는다. 실패 5%를 넘으면 자동으로 멈춘다 |
 | `cleanup.sql` | 테스트 데이터 지우기 |
 
-## 실행 (Windows PowerShell, 저장소 루트에서)
+## 실행 (저장소 루트에서)
+
+명령은 Windows PowerShell 기준이다. 맥·리눅스 터미널은 **백엔드 켜는 명령만 다르고** 나머지(docker 명령)는 그대로 쓴다.
 
 ### 1. DB·Redis와 백엔드 켜기
 
 ```powershell
 docker compose up -d
 cd backend
-.\gradlew.bat bootRun
+.\gradlew.bat bootRun   # 맥·리눅스: ./gradlew bootRun
 ```
 
 `Started BackendApplication` 로그가 나오면 다른 터미널을 연다. 백엔드를 처음 켤 때 테이블이 만들어진다.
@@ -32,10 +34,12 @@ SQL 로그(`show-sql`, `org.hibernate.SQL: debug`)가 켜져 있으면 결과가
 
 ```powershell
 docker cp load-test/seed.sql trendizm-postgres:/tmp/seed.sql
-docker exec trendizm-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/seed.sql'
+docker exec trendizm-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -1 -f /tmp/seed.sql'
 ```
 
 마지막에 `1000 | 50000 | 150000`이 나오면 된다. 다시 실행해도 중복으로 들어가지 않는다.
+
+- `-v ON_ERROR_STOP=1 -1`: 한 문장이라도 실패하면 거기서 멈추고 전부 되돌린다. 이 옵션이 없으면 psql은 오류가 나도 다음 문장을 계속 실행하고 종료 코드도 0이라, 일부만 들어간 채 성공처럼 보인다(예: 엔티티에 NOT NULL 칼럼이 새로 생겨 INSERT가 실패할 때).
 
 ### 3. 부하 보내기
 
@@ -48,7 +52,7 @@ docker run --rm --add-host=host.docker.internal:host-gateway -v "${PWD}/load-tes
 ```
 
 - 조회는 약 4분 30초, 로그인은 약 2분 30초, 한계 찾기는 약 6분 걸린다.
-- 한계 찾기를 돌릴 때는 작업 관리자(성능 탭)로 CPU를 같이 본다. java(백엔드)와 postgres 중 어느 쪽이 먼저 차는지가 병목의 단서다.
+- 한계 찾기를 돌릴 때는 작업 관리자(성능 탭, 맥은 활동 모니터)로 CPU를 같이 본다. java(백엔드)와 postgres 중 어느 쪽이 먼저 차는지가 병목의 단서다.
 - `--add-host`는 컨테이너 안에서 내 PC(`host.docker.internal`)로 접속하게 해 준다. Docker Desktop은 없어도 되지만, WSL에 Docker Engine만 설치한 환경은 이게 없으면 백엔드에 접속하지 못한다.
 - 백엔드 주소가 다르면 `-e BASE_URL=http://host.docker.internal:8080`처럼 넘긴다.
 - 끝에 `✗`로 표시된 기준(thresholds)이 있으면 그 기준을 넘은 것이다(종료 코드 99).
@@ -57,20 +61,22 @@ docker run --rm --add-host=host.docker.internal:host-gateway -v "${PWD}/load-tes
 
 ```powershell
 docker cp load-test/cleanup.sql trendizm-postgres:/tmp/cleanup.sql
-docker exec trendizm-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/cleanup.sql'
+docker exec trendizm-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -1 -f /tmp/cleanup.sql'
 ```
 
 ## 결과 읽는 법
 
 - `http_req_duration` p(95): 요청 100개 중 95개가 이 시간 안에 끝났다. 사용자가 느끼는 속도에 가깝다.
 - `http_req_failed`: 실패(4xx·5xx·연결 실패) 비율. 문서 상세의 404(범위 안의 빈 id)는 실패로 세지 않는다.
-- `{name:keyword-search}`처럼 요청 종류별로 나눠 본다. 종류와 상관없이 모두 느려지면 특정 API가 아니라 DB·커넥션 같은 공통 자원 앞에서 기다리는 것이다.
+- `dropped_iterations`: 목표만큼 보내지 못한 요청 수. 0이 아니면 실패율이 0%여도 목표 부하를 다 건 것이 아니다(k6의 maxVUs 부족 또는 서버가 느려 VU가 모자람).
+- `{name:keyword-search}`처럼 요청 종류별로 나눠 본다. `keyword-miss`는 결과가 0건인 키워드 검색이다. 종류와 상관없이 모두 느려지면 특정 API가 아니라 DB·커넥션 같은 공통 자원 앞에서 기다리는 것이다.
 - 병목을 좁힐 때는 작업 관리자(java와 VmmemWSL) → `docker stats`(postgres와 k6) → `EXPLAIN ANALYZE`(쿼리) 순서로 본다.
 - 같은 PC에서 k6·백엔드·DB가 CPU를 나눠 쓰므로 숫자는 절대값보다 **개선 전후 비교**에 쓴다.
 
 ## 결과 기록
 
 2026-11-30, 테스트 데이터(seed.sql) 기준. 개발용 PC 한 대에서 k6·백엔드·DB를 함께 돌렸다.
+아래 stress 결과는 의견 목록·없는 키워드·`dropped_iterations` 기준을 넣기 **전** 스크립트로 잰 값이다. 다시 재면 이 표를 바꾼다.
 
 | 시나리오 | 부하 | 요청 수 | 중앙값 | p95 | 실패 | 비고 |
 |---|---|---|---|---|---|---|

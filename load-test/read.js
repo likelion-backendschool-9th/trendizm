@@ -2,6 +2,7 @@
 // 동시 사용자(VU)를 10 → 50 → 100명으로 늘리며 단계마다 1분씩 유지한다. 한 명은 요청 사이에 1초 쉰다(사람이 화면을 보는 시간).
 //   40% 최근 문서 목록      GET /api/lookup/memes?page=0&size=20
 //   25% 키워드 검색(부분 일치) GET /api/lookup/memes?keyword=킹   ← LIKE '%킹%'라 인덱스를 못 탄다. 병목 후보
+//       그중 20%는 데이터에 없는 키워드(keyword-miss). 결과가 없으면 정렬 인덱스를 끝까지 훑어 오히려 느릴 수 있다
 //   15% 단어 정확히 찾기     GET /api/lookup/memes?q=킹받
 //   20% 문서 하나 + 의견 목록 GET /api/lookup/memes/{id}, /api/lookup/memes/{id}/interpretations
 // 실행: README.md
@@ -11,6 +12,8 @@ import { check, sleep } from "k6";
 const BASE_URL = __ENV.BASE_URL || "http://host.docker.internal:8080";
 const OK_OR_NOT_FOUND = http.expectedStatuses(200, 404);
 const SYLLABLES = ["갓", "생", "킹", "받", "네", "알", "잘", "딱", "깔", "센", "점", "메", "추", "폼", "미", "쳤", "럭", "키", "비", "짤"];
+/** seed.sql에 없는 음절. 결과가 0건인 키워드 검색에 쓴다 */
+const MISS_KEYWORDS = ["뷁", "햏", "똠", "쀍"];
 
 export const options = {
   scenarios: {
@@ -34,6 +37,7 @@ export const options = {
     http_req_failed: ["rate<0.01"],
     http_req_duration: ["p(95)<500"],
     "http_req_duration{name:keyword-search}": ["p(95)<800"],
+    "http_req_duration{name:keyword-miss}": ["p(95)<800"],
   },
   summaryTrendStats: ["avg", "med", "p(90)", "p(95)", "p(99)", "max"],
 };
@@ -65,8 +69,11 @@ export default function (data) {
     const res = http.get(`${BASE_URL}/api/lookup/memes?page=${page}&size=20`, { tags: { name: "recent-list" } });
     check(res, { "목록 200": (r) => r.status === 200 });
   } else if (roll < 0.65) {
-    const keyword = encodeURIComponent(pick(SYLLABLES));
-    const res = http.get(`${BASE_URL}/api/lookup/memes?keyword=${keyword}&page=0&size=20`, { tags: { name: "keyword-search" } });
+    const miss = Math.random() < 0.2;
+    const keyword = encodeURIComponent(pick(miss ? MISS_KEYWORDS : SYLLABLES));
+    const res = http.get(`${BASE_URL}/api/lookup/memes?keyword=${keyword}&page=0&size=20`, {
+      tags: { name: miss ? "keyword-miss" : "keyword-search" },
+    });
     check(res, { "키워드 검색 200": (r) => r.status === 200 });
   } else if (roll < 0.8) {
     const word = encodeURIComponent(pick(SYLLABLES) + pick(SYLLABLES));

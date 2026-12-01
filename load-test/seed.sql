@@ -41,9 +41,10 @@ CROSS JOIN generate_series(1, 3) AS n
 WHERE m.source_url LIKE 'https://load.test/meme/%'
   AND NOT EXISTS (SELECT 1 FROM meme_interpretations e WHERE e.meme_id = m.id);
 
-ANALYZE users;
-ANALYZE memes;
-ANALYZE meme_interpretations;
+-- 조회에 쓰는 칼럼만 통계를 모은다. 테이블 전체(긴 본문 content 포함)를 하면 1분 넘게 걸린다
+ANALYZE users (id, email);
+ANALYZE memes (id, word, status, user_id, created_at);
+ANALYZE meme_interpretations (meme_id, user_id, agree_count, disagree_count, status, created_at);
 
 SELECT (SELECT count(*) FROM users WHERE email LIKE '%@load.test') AS users,
        (SELECT count(*) FROM memes WHERE source_url LIKE 'https://load.test/meme/%') AS memes,
