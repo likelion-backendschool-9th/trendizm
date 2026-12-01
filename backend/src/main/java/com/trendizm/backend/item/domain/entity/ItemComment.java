@@ -18,13 +18,16 @@ import lombok.NoArgsConstructor;
  * parentId가 비어 있으면 댓글, 값이 있으면 그 댓글에 단 대댓글이다. 대댓글에는 다시 답글을 달 수 없다(한 단계만).
  */
 @Entity
-@Table(name = "item_comments", indexes = {
+@Table(name = ItemComment.TABLE_NAME, indexes = {
         @Index(columnList = "question_id, parent_id"),
         @Index(columnList = "parent_id")
 })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ItemComment extends BaseTimeEntity {
+
+    /** 테이블 이름. 신고(accuses.target)에 댓글·대댓글 대상으로 저장한다 */
+    public static final String TABLE_NAME = "item_comments";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
