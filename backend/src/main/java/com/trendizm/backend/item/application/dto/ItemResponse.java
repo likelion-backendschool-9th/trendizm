@@ -37,9 +37,11 @@ public record ItemResponse(
     /** 열린 상태(모든 정보 포함) */
     public static ItemResponse from(Item item) {
         return new ItemResponse(item.getId(), item.getQuestionId(), null, false, false,
-                item.getTitle(), item.getSeller(), item.getPrice(), item.getTags() == null ? List.of() : List.copyOf(item.getTags()),
+                item.getTitle(), item.getSeller(), item.getPrice(),
+                item.getTags() == null ? List.of() : List.copyOf(item.getTags()),
                 item.getDescription(), item.getImageUrl(), item.getLinkUrl(),
-                item.getTargetAgeGroup(), item.getTargetGender(), item.getUnlockPrice(), 0, false, false, item.getCreatedAt());
+                item.getTargetAgeGroup(), item.getTargetGender(), item.getUnlockPrice(), 0, false, false,
+                item.getCreatedAt());
     }
 
     /** 잠긴 정보를 지운 사본 */
@@ -51,22 +53,25 @@ public record ItemResponse(
 
     public ItemResponse withAuthor(String authorNickname) {
         return new ItemResponse(id, questionId, authorNickname, mine, locked, title, seller, price, tags,
-                description, imageUrl, linkUrl, targetAgeGroup, targetGender, unlockPrice, likeCount, likedByMe, accusedByMe, createdAt);
+                description, imageUrl, linkUrl, targetAgeGroup, targetGender, unlockPrice, likeCount, likedByMe,
+                accusedByMe, createdAt);
     }
 
     public ItemResponse withMine(boolean mine) {
         return new ItemResponse(id, questionId, authorNickname, mine, locked, title, seller, price, tags,
-                description, imageUrl, linkUrl, targetAgeGroup, targetGender, unlockPrice, likeCount, likedByMe, accusedByMe, createdAt);
+                description, imageUrl, linkUrl, targetAgeGroup, targetGender, unlockPrice, likeCount, likedByMe,
+                accusedByMe, createdAt);
     }
 
     public ItemResponse withLikes(long likeCount, boolean likedByMe) {
         return new ItemResponse(id, questionId, authorNickname, mine, locked, title, seller, price, tags,
-                description, imageUrl, linkUrl, targetAgeGroup, targetGender, unlockPrice, likeCount, likedByMe, accusedByMe, createdAt);
+                description, imageUrl, linkUrl, targetAgeGroup, targetGender, unlockPrice, likeCount, likedByMe,
+                accusedByMe, createdAt);
     }
 
     public ItemResponse withAccusedByMe(boolean accusedByMe) {
         return new ItemResponse(id, questionId, authorNickname, mine, locked, title, seller, price, tags,
-                description, imageUrl, linkUrl, targetAgeGroup, targetGender, unlockPrice, likeCount, likedByMe, accusedByMe,
-                createdAt);
+                description, imageUrl, linkUrl, targetAgeGroup, targetGender, unlockPrice, likeCount, likedByMe,
+                accusedByMe, createdAt);
     }
 }

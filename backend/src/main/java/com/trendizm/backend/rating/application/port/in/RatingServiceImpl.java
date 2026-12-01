@@ -1,5 +1,6 @@
 package com.trendizm.backend.rating.application.port.in;
 
+import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.rating.application.dto.RatingContentQuery;
@@ -12,7 +13,6 @@ import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
 import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.dto.SentimentStats;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
-import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.point.application.port.PointService;

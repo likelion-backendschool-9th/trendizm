@@ -29,11 +29,13 @@ public record ItemCommentResponse(
     }
 
     public ItemCommentResponse withAuthor(String authorNickname) {
-        return new ItemCommentResponse(id, parentId, content, authorNickname, likeCount, likedByMe, mine, accusedByMe, createdAt, replies);
+        return new ItemCommentResponse(id, parentId, content, authorNickname, likeCount, likedByMe, mine, accusedByMe,
+                createdAt, replies);
     }
 
     public ItemCommentResponse withLikes(long likeCount, boolean likedByMe) {
-        return new ItemCommentResponse(id, parentId, content, authorNickname, likeCount, likedByMe, mine, accusedByMe, createdAt, replies);
+        return new ItemCommentResponse(id, parentId, content, authorNickname, likeCount, likedByMe, mine, accusedByMe,
+                createdAt, replies);
     }
 
     public ItemCommentResponse withViewer(boolean mine, boolean accusedByMe) {
@@ -42,7 +44,7 @@ public record ItemCommentResponse(
     }
 
     public ItemCommentResponse withReplies(List<ItemCommentResponse> replies) {
-        return new ItemCommentResponse(id, parentId, content, authorNickname, likeCount, likedByMe, mine, accusedByMe, createdAt,
-                List.copyOf(replies));
+        return new ItemCommentResponse(id, parentId, content, authorNickname, likeCount, likedByMe, mine, accusedByMe,
+                createdAt, List.copyOf(replies));
     }
 }
