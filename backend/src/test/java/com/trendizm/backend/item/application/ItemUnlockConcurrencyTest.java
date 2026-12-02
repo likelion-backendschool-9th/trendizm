@@ -8,6 +8,7 @@ import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemResponse;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.application.port.out.ItemUnlockRepository;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
 import com.trendizm.backend.point.application.port.PointHistoryFilter;
@@ -62,7 +63,7 @@ class ItemUnlockConcurrencyTest {
         questionId = itemService.createQuestion(
                 new CreateItemQuestionCommand(ASKER, ItemSubcategory.CLOTHING, "양말 추천해주세요", "따뜻한 양말")).id();
         itemId = itemService.createRecommendation(new CreateItemCommand(questionId, RECOMMENDER, "포근 양말", null,
-                null, null, "정말 따뜻해요", null, null)).id();
+                null, null, "정말 따뜻해요", null, null, ItemAdDisclosure.NONE)).id();
     }
 
     @Test

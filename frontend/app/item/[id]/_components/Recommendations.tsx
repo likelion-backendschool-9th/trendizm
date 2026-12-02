@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import RecommendForm from "@/app/item/[id]/_components/RecommendForm";
 import styles from "@/app/item/[id]/_components/Recommendations.module.css";
+import AdDisclosureTag from "@/app/item/_components/AdDisclosureTag";
 import { formatPrice } from "@/app/item/_lib/format";
 import type { ItemRecommendation } from "@/app/item/_lib/types";
 import BModal from "@/components/BModal";
@@ -215,7 +216,8 @@ function LockedCard({
       </span>
       <div className={styles.info}>
         <p className="b-mut b-fs-meta">
-          {item.authorNickname}님의 추천 · 추천해요 <span className="num">{item.likeCount}</span>
+          <AdDisclosureTag value={item.adDisclosure} /> {item.authorNickname}님의 추천 · 추천해요{" "}
+          <span className="num">{item.likeCount}</span>
         </p>
         <b className={styles.name}>이름·가격·판매처가 가려져 있어요</b>
         {/* 가려진 추천 이유 자리. 흐린 글자로 두되, 실제 내용이 아니라서 스크린 리더에서는 뺀다 */}
@@ -256,7 +258,7 @@ function OpenCard({
       )}
       <div className={styles.info}>
         <p className="b-mut b-fs-meta">
-          {item.authorNickname}님의 추천
+          <AdDisclosureTag value={item.adDisclosure} /> {item.authorNickname}님의 추천
           {item.mine && " (내 추천)"}
           {item.seller && ` · ${item.seller}`}
         </p>

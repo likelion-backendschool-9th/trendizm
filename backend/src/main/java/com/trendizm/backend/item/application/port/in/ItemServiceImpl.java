@@ -290,7 +290,7 @@ public class ItemServiceImpl implements ItemService {
         //  등록자 연령대·성별을 받아 targetAgeGroup, targetGender에 복사한다 (입력하지 않은 회원은 null)
         Item item = itemRepository.save(Item.create(command.questionId(), command.userId(), command.title(),
                 command.seller(), command.price(), command.tags(), command.description(),
-                command.imageUrl(), command.linkUrl()));
+                command.imageUrl(), command.linkUrl(), command.adDisclosure()));
         return toResponse(item, nickname(command.userId()), command.userId(), false);
     }
 

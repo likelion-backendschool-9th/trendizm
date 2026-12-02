@@ -12,6 +12,7 @@ import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
 import com.trendizm.backend.item.application.dto.ItemResponse;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemService;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -59,7 +60,7 @@ class ItemLikeServiceTest {
 
     private Long recommend(String title) {
         return itemService.createRecommendation(new CreateItemCommand(questionId, recommender, title, null, null,
-                List.of(), "설명", null, null)).id();
+                List.of(), "설명", null, null, ItemAdDisclosure.NONE)).id();
     }
 
     private Long unlockedBy(Long itemId, Long... users) {
@@ -166,7 +167,7 @@ class ItemLikeServiceTest {
         Long otherQuestion = itemService.createQuestion(
                 new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING, "모자 추천해주세요", "따뜻한 모자")).id();
         Long otherItem = itemService.createRecommendation(new CreateItemCommand(otherQuestion, recommender, "털모자",
-                null, null, List.of(), "설명", null, null)).id();
+                null, null, List.of(), "설명", null, null, ItemAdDisclosure.NONE)).id();
         Long emptyQuestion = itemService.createQuestion(
                 new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING, "장갑 추천해주세요", "따뜻한 장갑")).id();
 

@@ -23,3 +23,20 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* legend에는 .b-field의 gap이 적용되지 않아서 아래 간격을 따로 둔다 */
+.legend {
+  margin-bottom: 8px;
+}
+
+/* 광고 표시 고르기: 동그라미(라디오)와 글자를 한 줄로 놓는다. 고른 모양은 .b-opt가 정한다 */
+.opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.opt input {
+  accent-color: var(--b-purple);
+}

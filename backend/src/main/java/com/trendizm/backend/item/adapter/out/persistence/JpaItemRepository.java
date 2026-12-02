@@ -31,15 +31,15 @@ public interface JpaItemRepository extends JpaRepository<Item, Long>, ItemReposi
     @Query(value = """
             SELECT ranked.id AS "id", ranked.question_id AS "questionId",
                    ranked.target_age_group AS "targetAgeGroup", ranked.target_gender AS "targetGender",
-                   ranked.like_count AS "likeCount"
+                   ranked.ad_disclosure AS "adDisclosure", ranked.like_count AS "likeCount"
             FROM (
-                SELECT i.id, i.question_id, i.target_age_group, i.target_gender,
+                SELECT i.id, i.question_id, i.target_age_group, i.target_gender, i.ad_disclosure,
                        COUNT(l.id) AS like_count,
                        ROW_NUMBER() OVER (PARTITION BY i.question_id ORDER BY COUNT(l.id) DESC, i.id ASC) AS rn
                 FROM items i
                 LEFT JOIN item_likes l ON l.item_id = i.id
                 WHERE i.question_id IN (:questionIds) AND i.status = 'PUBLIC'
-                GROUP BY i.id, i.question_id, i.target_age_group, i.target_gender
+                GROUP BY i.id, i.question_id, i.target_age_group, i.target_gender, i.ad_disclosure
             ) ranked
             WHERE ranked.rn <= :limit
             ORDER BY ranked.question_id, ranked.rn

@@ -1,7 +1,10 @@
 package com.trendizm.backend.item.adapter.in.web.dto;
 
+import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.item.application.dto.CreateItemCommand;
+import com.trendizm.backend.item.application.exception.ItemErrorCode;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -9,7 +12,8 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * 추천 아이템 등록. title·description만 필수다.
+ * 추천 아이템 등록. title·description·adDisclosure만 필수다.
+ * adDisclosure는 추천한 사람이 직접 고르는 광고 표시다: "ad"(광고·협찬), "self-paid"(내돈내산), "none"(해당 없음).
  * imageUrl·linkUrl은 화면에서 링크·이미지로 쓰므로 http(s) 주소만 받는다 (javascript: 같은 주소로 스크립트가 실행되지 않게).
  * 비어 있거나 공백만 있으면 없는 것으로 보고, http·https는 대소문자를 구분하지 않는다 (예: Https://).
  * 글 칸(이름·판매처·태그·설명)은 제어 문자(NULL 문자 등, 줄바꿈·탭 제외)를 받지 않는다(TextPattern.NO_CONTROL).
@@ -45,16 +49,22 @@ public record CreateItemRequest(
         @Size(max = 500, message = "링크는 500자 이하여야 합니다.")
         @Pattern(regexp = URL_OR_BLANK, flags = Pattern.Flag.CASE_INSENSITIVE, message = "링크는 http(s)로 시작해야 합니다.")
         @Pattern(regexp = TextPattern.NO_CONTROL, message = "링크에 쓸 수 없는 문자가 들어 있습니다.")
-        String linkUrl
+        String linkUrl,
+
+        @NotBlank(message = "광고 표시를 골라 주세요.")
+        String adDisclosure
 ) {
 
     /** 비어 있거나 공백만 있는 값, 또는 공백 없는 http(s) 주소 */
     static final String URL_OR_BLANK = "^\\s*$|^https?://\\S+$";
 
+    /** 없는 광고 표시 slug면 ITEM_INVALID_AD_DISCLOSURE */
     public CreateItemCommand toCommand(Long questionId, Long userId) {
+        ItemAdDisclosure parsed = ItemAdDisclosure.fromSlug(adDisclosure.strip())
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_INVALID_AD_DISCLOSURE));
         return new CreateItemCommand(questionId, userId, title.strip(), blankToNull(seller), price,
                 tags == null ? List.of() : tags.stream().map(String::strip).toList(),
-                description.strip(), blankToNull(imageUrl), blankToNull(linkUrl));
+                description.strip(), blankToNull(imageUrl), blankToNull(linkUrl), parsed);
     }
 
     private static String blankToNull(String value) {

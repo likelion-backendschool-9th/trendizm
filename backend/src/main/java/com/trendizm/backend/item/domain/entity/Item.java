@@ -1,6 +1,7 @@
 package com.trendizm.backend.item.domain.entity;
 
 import com.trendizm.backend.global.entity.BaseTimeEntity;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -85,6 +86,12 @@ public class Item extends BaseTimeEntity {
     @Column(nullable = false)
     private int unlockPrice;
 
+    /** 추천한 사람이 등록할 때 고른 광고 표시. 기본값(DEFAULT 'NONE')은 이미 아이템이 있는 DB에 칼럼을 추가할 때 기존 행을 채우려고 둔다 */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    @ColumnDefault("'NONE'")
+    private ItemAdDisclosure adDisclosure;
+
     /** 노출 상태. 기본값(DEFAULT 'PUBLIC')은 이미 아이템이 있는 DB에 칼럼을 추가할 때 기존 행을 채우려고 둔다 */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
@@ -92,7 +99,7 @@ public class Item extends BaseTimeEntity {
     private ItemStatus status;
 
     private Item(Long questionId, Long userId, String title, String seller, Integer price, List<String> tags,
-                 String description, String imageUrl, String linkUrl) {
+                 String description, String imageUrl, String linkUrl, ItemAdDisclosure adDisclosure) {
         this.questionId = Objects.requireNonNull(questionId, "questionId");
         this.userId = Objects.requireNonNull(userId, "userId");
         this.title = Objects.requireNonNull(title, "title");
@@ -102,13 +109,15 @@ public class Item extends BaseTimeEntity {
         this.description = Objects.requireNonNull(description, "description");
         this.imageUrl = imageUrl;
         this.linkUrl = linkUrl;
+        this.adDisclosure = Objects.requireNonNull(adDisclosure, "adDisclosure");
         this.unlockPrice = DEFAULT_UNLOCK_PRICE;
         this.status = ItemStatus.PUBLIC;
     }
 
     public static Item create(Long questionId, Long userId, String title, String seller, Integer price,
-                              List<String> tags, String description, String imageUrl, String linkUrl) {
-        return new Item(questionId, userId, title, seller, price, tags, description, imageUrl, linkUrl);
+                              List<String> tags, String description, String imageUrl, String linkUrl,
+                              ItemAdDisclosure adDisclosure) {
+        return new Item(questionId, userId, title, seller, price, tags, description, imageUrl, linkUrl, adDisclosure);
     }
 
     public boolean isPublic() {

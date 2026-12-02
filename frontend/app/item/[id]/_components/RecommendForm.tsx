@@ -22,9 +22,15 @@ const FIELDS = [
   { name: "linkUrl", label: "상품 링크", required: false, placeholder: "https://..." },
 ] as const;
 
+const AD_DISCLOSURES = [
+  { slug: "self-paid", label: "내돈내산" },
+  { slug: "ad", label: "광고·협찬" },
+  { slug: "none", label: "해당 없음" },
+] as const;
+
 // 추천 아이템 등록 폼. POST /api/items/{id}/recommendations
 // 입력값 오류(400 INVALID_INPUT)는 칸 아래에, 그 밖의 오류는 폼 위에 보여 준다.
-// TODO(item): 광고 표시 고르기(유료 광고, 내돈내산 등)와 확인 문구는 백엔드에 칸이 생기면 넣는다.
+// 광고 표시는 꼭 골라야 한다. 고르지 않으면 브라우저가 막고, 고른 값은 잠긴 카드에도 태그로 보인다(AdDisclosureTag.tsx).
 export default function RecommendForm({ questionId, onDone, onCancel }: RecommendFormProps) {
   const [error, setError] = useState<ApiError | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -58,6 +64,7 @@ export default function RecommendForm({ questionId, onDone, onCancel }: Recommen
           description: text("description"),
           imageUrl: text("imageUrl") || null,
           linkUrl: text("linkUrl") || null,
+          adDisclosure: text("adDisclosure"),
         },
       });
       onDone();
@@ -111,6 +118,26 @@ export default function RecommendForm({ questionId, onDone, onCancel }: Recommen
           </span>
         )}
       </label>
+      <fieldset className="b-field">
+        <legend className={`b-lab ${styles.legend}`}>
+          광고 표시 <span className="b-req">*</span>
+        </legend>
+        <div className="b-optg">
+          {AD_DISCLOSURES.map((option) => (
+            <label key={option.slug} className={`b-opt ${styles.opt}`}>
+              <input type="radio" name="adDisclosure" value={option.slug} required />
+              {option.label}
+            </label>
+          ))}
+        </div>
+        {error?.fieldMessage("adDisclosure") ? (
+          <span className="b-err">{error.fieldMessage("adDisclosure")}</span>
+        ) : (
+          <span className="b-hint">
+            돈이나 제품을 받았다면 광고·협찬을 골라 주세요. 사실과 다르면 운영자가 추천을 숨길 수 있어요.
+          </span>
+        )}
+      </fieldset>
       <div className={styles.actions}>
         <button type="button" onClick={onCancel} className="b-btn b-btn-sec">
           취소

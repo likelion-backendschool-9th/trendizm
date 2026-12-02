@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import AdDisclosureTag from "@/app/item/_components/AdDisclosureTag";
 import styles from "@/app/item/_components/ItemList.module.css";
 import type { ItemPreview } from "@/app/item/_lib/types";
 import Icon from "@/components/Icon";
@@ -14,7 +15,7 @@ type RecommendationCarouselProps = {
 };
 
 // 질문 목록 오른쪽의 추천 아이템 캐러셀. 한 번에 한 장만 보이고 ‹ › 버튼으로 넘긴다.
-// 목록 응답은 항상 잠긴 미리보기라 아이템 정보 대신 추천한 사람의 연령대·성별과 추천 수만 보여 주고,
+// 목록 응답은 항상 잠긴 미리보기라 아이템 정보 대신 추천한 사람의 연령대·성별, 광고 표시, 추천 수만 보여 주고,
 // 카드를 누르면 상세에서 그 추천 아이템 카드(#recommendation-{id})로 바로 간다.
 // 모양은 잠긴 미리보기(점선 상자 + 자물쇠)이고, 배치는 ItemList.module.css에 있다.
 export default function RecommendationCarousel({
@@ -40,6 +41,7 @@ export default function RecommendationCarousel({
       >
         <Icon name="lock" size={18} />
         <span className={styles.lockTags}>
+          <AdDisclosureTag value={current.adDisclosure} />
           {targets.length === 0 ? (
             <span className="b-mut b-fw-normal">추천한 사람 정보 없음</span>
           ) : (
