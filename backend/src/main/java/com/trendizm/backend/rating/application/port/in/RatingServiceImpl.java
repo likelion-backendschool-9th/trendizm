@@ -30,6 +30,7 @@ import com.trendizm.backend.rating.domain.enums.RatingContentExtraKey;
 import com.trendizm.backend.rating.domain.enums.RatingContentStatus;
 import com.trendizm.backend.rating.domain.enums.RatingContentSubcategory;
 import com.trendizm.backend.rating.domain.enums.RatingContentVisibility;
+import com.trendizm.backend.rating.domain.enums.RatingStatus;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -72,7 +73,7 @@ public class RatingServiceImpl implements RatingService {
     private final RatingLikeRepository likeRepository;
     private final MemberService memberService;
     private final PointService pointService;
-    /** "내가 신고했는지"를 후기 응답에 채울 때만 쓴다. 호출 방향은 rating → accuse만이다 */
+    /** "내가 신고했는지"를 후기 응답에 채울 때와, 숨긴 후기의 신고를 닫을 때 쓴다. 호출 방향은 rating → accuse만이다 */
     private final AccuseService accuseService;
 
     @Override
@@ -123,6 +124,17 @@ public class RatingServiceImpl implements RatingService {
     }
 
     @Override
+    @Transactional
+    public void changeReviewVisibility(Long reviewId, boolean visible) {
+        if (ratingRepository.updateStatus(reviewId, visible ? RatingStatus.PUBLIC : RatingStatus.HIDDEN) == 0) {
+            throw new BusinessException(RatingErrorCode.RATING_REVIEW_NOT_FOUND);
+        }
+        if (!visible) {
+            accuseService.closeOpenAccuses(Rating.TABLE_NAME, reviewId, "hidden");
+        }
+    }
+
+    @Override
     public PageResponse<RatingReviewResponse> getReviews(RatingReviewQuery query) {
         getPublicContent(query.contentId());
         Page<Rating> reviews = findReviews(query);
@@ -152,6 +164,9 @@ public class RatingServiceImpl implements RatingService {
         Rating review = ratingRepository.findByContentIdAndUserId(command.contentId(), command.userId())
                 .orElseThrow(() -> new IllegalStateException("저장한 후기를 찾을 수 없습니다."));
         if (!created) {
+            if (!review.isPublic()) {
+                throw new BusinessException(RatingErrorCode.RATING_REVIEW_HIDDEN);
+            }
             review.update(checked.getSentiment(), checked.getScore(), checked.getTitle(), checked.getBody(),
                     checked.getProgress(), checked.getWarning());
             // updated_at은 flush할 때 채워지므로, 응답에 새 수정 시각이 나가도록 먼저 반영한다
@@ -172,6 +187,7 @@ public class RatingServiceImpl implements RatingService {
     @Transactional
     public void likeReview(Long reviewId, Long userId) {
         Rating review = ratingRepository.findById(reviewId)
+                .filter(Rating::isPublic)
                 .orElseThrow(() -> new BusinessException(RatingErrorCode.RATING_REVIEW_NOT_FOUND));
         boolean contentPublic = contentRepository.findById(review.getContentId())
                 .map(RatingContent::isPublic)
@@ -200,8 +216,9 @@ public class RatingServiceImpl implements RatingService {
         }
         Pageable pageable = PageRequest.of(query.page(), query.size(), toSort(sort));
         return query.sentiment() == null
-                ? ratingRepository.findByContentId(query.contentId(), pageable)
-                : ratingRepository.findByContentIdAndSentiment(query.contentId(), query.sentiment(), pageable);
+                ? ratingRepository.findByContentIdAndStatus(query.contentId(), RatingStatus.PUBLIC, pageable)
+                : ratingRepository.findByContentIdAndStatusAndSentiment(
+                        query.contentId(), RatingStatus.PUBLIC, query.sentiment(), pageable);
     }
 
     /** 후기들을 응답으로 바꾸는 함수. 작성자 닉네임·공감 수·보는 사람이 공감했는지를 한 번에 조회해 둔다 */

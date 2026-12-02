@@ -149,7 +149,7 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
 
     private static TargetInfo itemInfo(ItemAccuseTarget target) {
         return new TargetInfo(target.authorId(), target.title(), target.text(), target.status(), target.questionId(),
-                target.questionTitle(), null, null);
+                target.questionTitle(), null, target.updatedAt());
     }
 
     private static TargetInfo ratingInfo(RatingAccuseTarget target) {

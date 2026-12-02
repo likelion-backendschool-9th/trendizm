@@ -8,13 +8,20 @@ public enum ItemErrorCode implements ErrorCode {
 
     /** 없거나 관리자가 숨긴 질문 글 */
     ITEM_QUESTION_NOT_FOUND(HttpStatus.NOT_FOUND, "질문 글을 찾을 수 없습니다."),
+    /** 없거나 삭제됐거나, 숨긴 질문 글의 댓글 */
     ITEM_COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
-    /** 없거나 숨긴 질문 글의 추천 아이템 */
+    /** 다른 사람이 쓴 댓글을 수정·삭제하려고 한 경우 */
+    ITEM_COMMENT_FORBIDDEN(HttpStatus.FORBIDDEN, "내가 쓴 댓글만 수정·삭제할 수 있습니다."),
+    /** 없거나 관리자가 숨긴 추천 아이템, 숨긴 질문 글의 추천 아이템 */
     ITEM_RECOMMENDATION_NOT_FOUND(HttpStatus.NOT_FOUND, "추천 아이템을 찾을 수 없습니다."),
     /** 다른 글의 댓글이거나 대댓글에 답글을 달려고 한 경우 */
     ITEM_INVALID_PARENT_COMMENT(HttpStatus.BAD_REQUEST, "답글을 달 수 없는 댓글입니다."),
     /** 없는 카테고리 slug */
     ITEM_INVALID_CATEGORY(HttpStatus.BAD_REQUEST, "없는 카테고리입니다."),
+    /** 없는 광고 표시 slug (ItemAdDisclosure 참고) */
+    ITEM_INVALID_AD_DISCLOSURE(HttpStatus.BAD_REQUEST, "없는 광고 표시입니다."),
+    /** 내돈내산이나 해당 없음을 다른 광고 표시와 함께 고른 경우 */
+    ITEM_AD_DISCLOSURE_CONFLICT(HttpStatus.BAD_REQUEST, "내돈내산과 해당 없음은 다른 항목과 함께 고를 수 없습니다."),
     /** 댓글 정렬 값이 latest·likes가 아닌 경우 */
     ITEM_INVALID_SORT(HttpStatus.BAD_REQUEST, "없는 정렬 방식입니다."),
     /** 목록 필터의 대분류와 소분류가 서로 맞지 않는 경우 */

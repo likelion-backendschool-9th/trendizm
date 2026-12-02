@@ -127,7 +127,9 @@ public class MemeEmbeddingServiceImpl implements MemeEmbeddingService {
     }
 
     /** 다른 스레드라 호출한 쪽에 오류가 전달되지 않는다. 임베딩은 없어도 글은 정상이므로 기록만 한다 */
-    private void refreshLater(Long memeId) {
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void refreshLater(Long memeId) {
         if (!queued.add(memeId)) {
             return;
         }

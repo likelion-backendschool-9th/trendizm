@@ -19,11 +19,22 @@ export type ItemQuestionSummary = {
   topRecommendations: ItemPreview[];
 };
 
+/** 추천한 사람이 등록할 때 고른 광고 표시 (백엔드 ItemAdDisclosure의 slug). 화면 이름은 _lib/adDisclosure.ts에 있다 */
+export type ItemAdDisclosure =
+  | "paid-ad"
+  | "free-product"
+  | "discount"
+  | "affiliate"
+  | "insider"
+  | "self-paid"
+  | "none";
+
 /** 목록의 추천 아이템 미리보기(캐러셀 카드) */
 export type ItemPreview = {
   id: number;
   targetAgeGroup: string | null;
   targetGender: string | null;
+  adDisclosures: ItemAdDisclosure[];
   likeCount: number;
 };
 
@@ -54,18 +65,24 @@ export type ItemAdjacentQuestions = { previous: ItemQuestionLink | null; next: I
 export type ItemCommentSort = "latest" | "likes";
 
 /** 댓글. 대댓글은 replies에 오래된 순으로 들어 있다 */
+/**
+ * 댓글 하나. deleted면 삭제된 댓글(살아 있는 답글이 있어 남긴 것)이라 content·authorNickname이 null이고 공감·mine은 0·false다.
+ * updatedAt이 createdAt과 다르면 수정한 댓글이다.
+ */
 export type ItemComment = {
   id: number;
   parentId: number | null;
-  content: string;
-  authorNickname: string;
+  content: string | null;
+  authorNickname: string | null;
   likeCount: number;
   likedByMe: boolean;
   /** 보는 사람이 쓴 댓글인지 (로그인하지 않았으면 false) */
   mine: boolean;
   /** 보는 사람이 이 댓글을 이미 신고했는지 (처리된 신고 포함) */
   accusedByMe: boolean;
+  deleted: boolean;
   createdAt: string;
+  updatedAt: string;
   replies: ItemComment[];
 };
 
@@ -88,6 +105,8 @@ export type ItemRecommendation = {
   linkUrl: string | null;
   targetAgeGroup: string | null;
   targetGender: string | null;
+  /** 잠겨 있어도 보인다 */
+  adDisclosures: ItemAdDisclosure[];
   unlockPrice: number;
   /** "추천해요" 수 (잠겨 있어도 보인다) */
   likeCount: number;

@@ -19,7 +19,7 @@ const SAVED_CONTENTS: SavedContent[] = [
       "세련된 스타일의 화이트 계열 양말을 찾고 있어요. 따뜻하고 폭신한 소재를 선호합니다.",
     commentCount: 2,
     recommendedItem: {
-      image: "/images/item/socks.jpg",
+      image: "/assets/item/socks.jpg",
       name: "하얀색 양말",
       price: "10,000원",
     },
@@ -40,7 +40,7 @@ const SAVED_CONTENTS: SavedContent[] = [
     summary: "최근 인기 있는 양말 스타일링과 상품을 모아봤어요.",
     commentCount: 2,
     recommendedItem: {
-      image: "/images/item/socks.jpg",
+      image: "/assets/item/socks.jpg",
       name: "하얀색 양말",
       price: "10,000원",
     },

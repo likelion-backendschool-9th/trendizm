@@ -10,6 +10,7 @@ import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
 import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
 import java.util.List;
 
 /**
@@ -36,6 +37,13 @@ public interface ItemService {
      */
     void changeQuestionVisibility(Long questionId, boolean visible);
 
+    /**
+     * 추천 아이템 관리자 숨김·숨김 해제. 숨기면 목록·미리보기·추천 수에서 빠지고, 등록자와 이미 열람한 회원에게도 보이지 않으며,
+     * 열람·추천해요·신고는 ITEM_RECOMMENDATION_NOT_FOUND가 된다. 열람 기록과 포인트는 그대로 둔다(되돌려 주지 않는다).
+     * 숨길 때는 그 아이템의 처리 대기 신고를 닫는다. 숨긴 아이템과 숨긴 질문 글의 아이템도 찾으며, 없으면 ITEM_RECOMMENDATION_NOT_FOUND
+     */
+    void changeRecommendationVisibility(Long recommendationId, boolean visible);
+
     /** 댓글 목록 (최신순). 댓글마다 대댓글을 오래된 순으로 함께 담는다. page·size는 댓글(대댓글 제외) 기준 */
     default PageResponse<ItemCommentResponse> getComments(Long questionId, Long viewerId, int page, int size) {
         return getComments(questionId, viewerId, ItemCommentSort.LATEST, page, size);
@@ -47,6 +55,18 @@ public interface ItemService {
 
     /** 대댓글은 같은 글의 댓글에만 달 수 있다(대댓글에 답글 불가). 아니면 ITEM_INVALID_PARENT_COMMENT */
     ItemCommentResponse createComment(CreateItemCommentCommand command);
+
+    /**
+     * 내 댓글 수정(내용만). 없거나 삭제됐거나 숨긴 질문 글의 댓글이면 ITEM_COMMENT_NOT_FOUND,
+     * 다른 사람의 댓글이면 ITEM_COMMENT_FORBIDDEN
+     */
+    ItemCommentResponse updateComment(UpdateItemCommentCommand command);
+
+    /**
+     * 내 댓글 삭제(논리 삭제). 공감도 함께 지운다. 대댓글이 남아 있으면 목록에 "삭제된 댓글"로 흔적만 남는다.
+     * 실패 조건은 updateComment와 같다
+     */
+    void deleteComment(Long commentId, Long userId);
 
     /** 이미 공감했으면 아무것도 하지 않는다 */
     void likeComment(Long commentId, Long userId);
@@ -60,6 +80,7 @@ public interface ItemService {
      */
     List<ItemResponse> getRecommendations(Long questionId, Long viewerId);
 
+    /** 추천 아이템 등록. 내돈내산이나 해당 없음을 다른 광고 표시와 함께 고르면 ITEM_AD_DISCLOSURE_CONFLICT */
     ItemResponse createRecommendation(CreateItemCommand command);
 
     /**

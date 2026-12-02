@@ -12,21 +12,27 @@ public interface ItemCommentRepository {
 
     ItemComment save(ItemComment comment);
 
+    /** 수정한 댓글을 바로 반영한다(응답에 새 updated_at을 담으려고) */
+    void flush();
+
     Optional<ItemComment> findById(Long id);
+
+    /** 댓글을 잠가서 읽는다. 수정·삭제·공감·답글이 같은 댓글에서 겹치면 차례로 처리된다 */
+    Optional<ItemComment> findByIdForUpdate(Long id);
 
     /** 관리자 신고 목록에 붙일 댓글·대댓글. 삭제된 댓글도 준다 */
     List<ItemComment> findByIdIn(Collection<Long> ids);
 
     /**
-     * 댓글(대댓글 제외) 목록. 삭제된 댓글은 살아 있는 대댓글이 있을 때만 넣는다("삭제된 댓글"로 보여 준다).
-     * 정렬은 pageable로 받는다
+     * 목록에 보일 댓글(대댓글 제외): 삭제되지 않은 댓글과, 살아 있는 대댓글이 있는 삭제된 댓글.
+     * 정렬은 pageable로 준다(최신순)
      */
     Page<ItemComment> findVisibleComments(Long questionId, Pageable pageable);
 
     /** findVisibleComments와 같은 댓글을 공감 많은 순으로. 같으면 최신 댓글 먼저. pageable의 정렬은 쓰지 않는다 */
     Page<ItemComment> findVisibleCommentsOrderByLikes(Long questionId, Pageable pageable);
 
-    /** 여러 댓글의 살아 있는 대댓글을 오래된 순으로 */
+    /** 여러 댓글의 삭제되지 않은 대댓글을 오래된 순으로 */
     List<ItemComment> findByParentIdInAndDeletedAtIsNullOrderByIdAsc(Collection<Long> parentIds);
 
     /** 삭제되지 않은 댓글 수 (대댓글 포함) */

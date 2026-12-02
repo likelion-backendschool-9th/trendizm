@@ -13,16 +13,14 @@ import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemAccuseTarget;
 import com.trendizm.backend.item.application.dto.ItemCommentResponse;
-import com.trendizm.backend.item.application.dto.ItemPreviewResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
-import com.trendizm.backend.item.application.dto.ItemResponse;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.ItemModerationService;
 import com.trendizm.backend.item.application.port.ItemService;
-import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -36,7 +34,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 관리자의 아이템 처리(댓글 삭제·광고 표시·질문 글 숨김)와 신고 대상 조회 */
+/** 관리자의 아이템 처리(댓글 삭제·질문 글 숨김)와 신고 대상 조회 */
 @SpringBootTest
 @Transactional
 class ItemModerationServiceTest {
@@ -79,7 +77,7 @@ class ItemModerationServiceTest {
         questionId = itemService.createQuestion(
                 new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING, "양말 추천해주세요", "따뜻한 양말")).id();
         itemId = itemService.createRecommendation(new CreateItemCommand(questionId, recommender, "울 양말", null, null,
-                List.of(), "설명", null, null)).id();
+                List.of(), "설명", null, null, List.of(ItemAdDisclosure.NONE))).id();
         commentId = itemService.createComment(new CreateItemCommentCommand(questionId, null, recommender, "댓글")).id();
         replyId = itemService.createComment(new CreateItemCommentCommand(questionId, commentId, asker, "답글")).id();
     }
@@ -127,7 +125,11 @@ class ItemModerationServiceTest {
         assertThat(comments).extracting(ItemAccuseTarget::id).containsExactlyInAnyOrder(commentId, replyId);
         assertThat(comments).extracting(ItemAccuseTarget::questionId).containsOnly(questionId);
         assertThat(comments).extracting(ItemAccuseTarget::title).containsOnlyNulls();
+        assertThat(comments).extracting(ItemAccuseTarget::updatedAt).doesNotContainNull();
         assertThat(moderationService.getCommentTargets(List.of())).isEmpty();
+
+        itemService.changeRecommendationVisibility(itemId, false);
+        assertThat(moderationService.getRecommendationTargets(List.of(itemId)).get(0).status()).isEqualTo("hidden");
     }
 
     @Test
@@ -153,7 +155,9 @@ class ItemModerationServiceTest {
         assertThat(closeAction(ItemComment.TABLE_NAME, commentId)).isEqualTo("DELETED");
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM item_comment_likes WHERE comment_id = ?",
                 Long.class, commentId)).isZero();
-        assertThat(moderationService.getCommentTargets(List.of(commentId)).get(0).status()).isEqualTo("deleted");
+        ItemAccuseTarget target = moderationService.getCommentTargets(List.of(commentId)).get(0);
+        assertThat(target.status()).isEqualTo("deleted");
+        assertThat(target.updatedAt()).isNull();
     }
 
     @Test
@@ -204,36 +208,5 @@ class ItemModerationServiceTest {
                 ItemErrorCode.ITEM_INVALID_PARENT_COMMENT);
         assertError(() -> moderationService.deleteComment(commentId), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
         assertError(() -> moderationService.deleteComment(-1L), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
-    }
-
-    @Test
-    @DisplayName("광고로 표시하면 대기 신고가 광고 표시로 닫히고, 잠긴 카드와 목록 미리보기에도 adminAd가 보인다")
-    void 광고_표시() {
-        accuse(Item.TABLE_NAME, itemId, viewer);
-
-        moderationService.changeAdminAd(itemId, true);
-
-        assertThat(closeAction(Item.TABLE_NAME, itemId)).isEqualTo("AD_MARKED");
-        ItemResponse locked = itemService.getRecommendations(questionId, viewer).get(0);
-        assertThat(locked.locked()).isTrue();
-        assertThat(locked.adminAd()).isTrue();
-        entityManager.flush();
-        List<ItemPreviewResponse> previews = itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20))
-                .content().get(0).topRecommendations();
-        assertThat(previews).extracting(ItemPreviewResponse::adminAd).containsExactly(true);
-        assertThat(moderationService.getRecommendationTargets(List.of(itemId)).get(0).status()).isEqualTo("ad_marked");
-    }
-
-    @Test
-    @DisplayName("광고 표시를 풀면 adminAd가 false가 되고 신고는 닫지 않는다. 없는 아이템이면 ITEM_RECOMMENDATION_NOT_FOUND")
-    void 광고_표시_해제() {
-        moderationService.changeAdminAd(itemId, true);
-        accuse(Item.TABLE_NAME, itemId, viewer);
-
-        moderationService.changeAdminAd(itemId, false);
-
-        assertThat(itemService.getRecommendations(questionId, viewer).get(0).adminAd()).isFalse();
-        assertThat(closeAction(Item.TABLE_NAME, itemId)).isNull();
-        assertError(() -> moderationService.changeAdminAd(-1L, true), ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND);
     }
 }

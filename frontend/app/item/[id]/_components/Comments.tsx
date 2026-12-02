@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import styles from "@/app/item/[id]/_components/Comments.module.css";
 import { formatDate } from "@/app/item/_lib/format";
 import type { ItemComment, ItemCommentSort } from "@/app/item/_lib/types";
@@ -21,7 +21,8 @@ type CommentsProps = {
 // 댓글 목록(최신순·공감순, 대댓글은 오래된 순)과 작성·답글·공감.
 // 첫 페이지는 서버에서 받고, "더 보기"와 작성 후 새로 고침은 apiFetch로 직접 부른다.
 // 쓰기 요청에서 로그인하지 않았으면 apiFetch가 로그인 화면으로 보낸다.
-// 댓글·답글마다 "신고"를 두고, 신고 모달(components/ReportModal.tsx) 하나를 같이 쓴다. 내 댓글에는 신고가 없다.
+// 댓글·답글마다 "신고"를 두고, 신고 모달(components/ReportModal.tsx) 하나를 같이 쓴다. 내 댓글에는 신고 대신 수정·삭제가 있다.
+// 수정은 그 자리에서 입력칸으로 바뀌고, 삭제는 확인 뒤 목록을 다시 받는다(답글이 남은 댓글은 "삭제된 댓글입니다"로 남는다).
 // 이미 신고한 댓글(서버의 accusedByMe, 또는 이 화면에서 접수함)은 누를 수 없는 "신고함"으로 보인다.
 export default function Comments({
   questionId,
@@ -102,6 +103,32 @@ export default function Comments({
     }
   }
 
+  /** 내 댓글 수정. 실패하면 입력칸에 오류를 보이도록 그대로 던진다 */
+  async function editComment(target: ItemComment, content: string) {
+    const updated = await apiFetch<ItemComment>(`/api/items/comments/${target.id}`, {
+      method: "PATCH",
+      body: { content },
+    });
+    setComments((current) => current.map((comment) => applyEdit(comment, updated)));
+  }
+
+  /** 내 댓글 삭제. 답글이 남은 댓글은 "삭제된 댓글"로 바뀌므로 목록과 위쪽 댓글 수를 다시 받는다 */
+  async function deleteComment(target: ItemComment) {
+    if (!window.confirm("댓글을 삭제할까요?")) {
+      return;
+    }
+    try {
+      await apiFetch(`/api/items/comments/${target.id}`, { method: "DELETE" });
+      await loadFirst(sort);
+      router.refresh();
+      showToast("댓글을 삭제했어요");
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status !== 401) {
+        showToast(caught.message);
+      }
+    }
+  }
+
   return (
     <section id="comments" className={styles.section}>
       <div className={`b-secbar ${styles.head}`}>
@@ -142,6 +169,8 @@ export default function Comments({
               onLike={toggleLike}
               onReport={setReporting}
               isReported={isReported}
+              onEdit={editComment}
+              onDelete={deleteComment}
               onReplied={reload}
             />
           ))}
@@ -197,33 +226,45 @@ function applyLike(comment: ItemComment, targetId: number, liked: boolean): Item
   };
 }
 
-function CommentItem({
-  questionId,
-  comment,
-  onLike,
-  onReport,
-  isReported,
-  onReplied,
-}: {
-  questionId: number;
-  comment: ItemComment;
+function applyEdit(comment: ItemComment, updated: ItemComment): ItemComment {
+  if (comment.id === updated.id) {
+    return { ...comment, content: updated.content, updatedAt: updated.updatedAt };
+  }
+  return { ...comment, replies: comment.replies.map((reply) => applyEdit(reply, updated)) };
+}
+
+/** 댓글 하나에 쓰는 동작들. 댓글과 답글이 같이 쓴다 */
+type CommentActions = {
   onLike: (comment: ItemComment) => void;
   onReport: (comment: ItemComment) => void;
   isReported: (comment: ItemComment) => boolean;
+  onEdit: (comment: ItemComment, content: string) => Promise<void>;
+  onDelete: (comment: ItemComment) => void;
+};
+
+function CommentItem({
+  questionId,
+  comment,
+  onReplied,
+  ...actions
+}: CommentActions & {
+  questionId: number;
+  comment: ItemComment;
   onReplied: () => Promise<void>;
 }) {
   const [replying, setReplying] = useState(false);
 
   return (
     <li className="b-cm">
-      <CommentBody comment={comment} />
-      <div className="b-cm-m">
-        <LikeButton comment={comment} onLike={onLike} />
-        <button type="button" onClick={() => setReplying((open) => !open)} aria-expanded={replying}>
-          {replying ? "답글 취소" : "답글 달기"}
-        </button>
-        <ReportAction comment={comment} reported={isReported(comment)} onReport={onReport} />
-      </div>
+      <CommentEntry
+        comment={comment}
+        {...actions}
+        replyToggle={
+          <button type="button" onClick={() => setReplying((open) => !open)} aria-expanded={replying}>
+            {replying ? "답글 취소" : "답글 달기"}
+          </button>
+        }
+      />
 
       {replying && (
         <div className={styles.replyForm}>
@@ -243,11 +284,7 @@ function CommentItem({
         <ul className={styles.replies}>
           {comment.replies.map((reply) => (
             <li key={reply.id} className="b-cm b-cm-re">
-              <CommentBody comment={reply} />
-              <div className="b-cm-m">
-                <LikeButton comment={reply} onLike={onLike} />
-                <ReportAction comment={reply} reported={isReported(reply)} onReport={onReport} />
-              </div>
+              <CommentEntry comment={reply} {...actions} />
             </li>
           ))}
         </ul>
@@ -256,15 +293,133 @@ function CommentItem({
   );
 }
 
+/**
+ * 댓글 하나의 내용과 동작 줄. 삭제된 댓글은 안내 문구만, 수정 중이면 입력칸을 보인다.
+ * 내 댓글에는 수정·삭제, 다른 사람 댓글에는 신고를 둔다. replyToggle은 댓글(답글 아님)에만 넘긴다
+ */
+function CommentEntry({
+  comment,
+  onLike,
+  onReport,
+  isReported,
+  onEdit,
+  onDelete,
+  replyToggle,
+}: CommentActions & { comment: ItemComment; replyToggle?: ReactNode }) {
+  const [editing, setEditing] = useState(false);
+
+  if (comment.deleted) {
+    return <p className="b-cm-body b-mut">삭제된 댓글입니다</p>;
+  }
+  if (editing) {
+    return (
+      <EditForm
+        initialContent={comment.content ?? ""}
+        onCancel={() => setEditing(false)}
+        onSave={async (content) => {
+          await onEdit(comment, content);
+          setEditing(false);
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      <CommentBody comment={comment} />
+      <div className="b-cm-m">
+        <LikeButton comment={comment} onLike={onLike} />
+        {replyToggle}
+        {comment.mine ? (
+          <>
+            <button type="button" onClick={() => setEditing(true)}>
+              수정
+            </button>
+            <button type="button" onClick={() => onDelete(comment)}>
+              삭제
+            </button>
+          </>
+        ) : (
+          <ReportAction comment={comment} reported={isReported(comment)} onReport={onReport} />
+        )}
+      </div>
+    </>
+  );
+}
+
 function CommentBody({ comment }: { comment: ItemComment }) {
   return (
     <>
       <p className="b-cm-w">
         <span>{comment.authorNickname}</span>
-        <time className="b-mut num">{formatDate(comment.createdAt)}</time>
+        <time className="b-mut num">
+          {formatDate(comment.createdAt)}
+          {comment.updatedAt !== comment.createdAt && " (수정됨)"}
+        </time>
       </p>
       <p className="b-cm-body">{comment.content}</p>
     </>
+  );
+}
+
+/** 내 댓글 수정 입력칸. 저장에 실패하면 서버 문구를 아래에 보인다 */
+function EditForm({
+  initialContent,
+  onCancel,
+  onSave,
+}: {
+  initialContent: string;
+  onCancel: () => void;
+  onSave: (content: string) => Promise<void>;
+}) {
+  const [content, setContent] = useState(initialContent);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const written = content.trim();
+    if (!written) {
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave(written);
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status !== 401) {
+        setError(caught.fieldMessage("content") ?? caught.message);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className={styles.form}>
+      <div className="b-cbox">
+        <input
+          type="text"
+          value={content}
+          onChange={(event) => setContent(event.target.value)}
+          maxLength={500}
+          aria-label="댓글 수정"
+          aria-invalid={error ? true : undefined}
+          className={`b-input ${styles.input}`}
+          autoFocus
+        />
+        <button type="button" onClick={onCancel} className="b-btn b-btn-sec">
+          취소
+        </button>
+        <button type="submit" disabled={saving || !content.trim()} className="b-btn b-btn-pri">
+          저장
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="b-err">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }
 

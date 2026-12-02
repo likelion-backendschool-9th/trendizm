@@ -8,10 +8,11 @@ import com.trendizm.backend.lookup.application.dto.MemeEmbeddingBackfillResult;
  */
 public interface MemeEmbeddingService {
 
-    /*
-     * 문서 하나를 다시 맞추는 메서드(refresh)는 포트에 두지 않는다. 구현체 안의 임베딩 전용 스레드에서만 돌아야
-     * 같은 문서를 동시에 다루지 않는다. 단건 처리가 필요해지면 전용 스레드에 맡기는 메서드로 추가한다.
+    /**
+     * 문서 하나의 임베딩을 지금 상태로 맞추도록 임베딩 전용 스레드에 맡기고 바로 돌아온다(숨겼거나 없으면 지운다).
+     * 바로 처리하는 메서드(refresh)는 포트에 두지 않는다. 전용 스레드에서만 돌아야 같은 문서를 동시에 다루지 않는다
      */
+    void refreshLater(Long memeId);
 
     /**
      * 기존 문서 임베딩 채우기(관리자). id가 afterId보다 큰 공개·경고 문서를 id 순으로 최대 limit개(1~100) 다시 맞춘다(공개·경고 문서면 저장, 텍스트가 그대로면 Gemini를 부르지 않음).

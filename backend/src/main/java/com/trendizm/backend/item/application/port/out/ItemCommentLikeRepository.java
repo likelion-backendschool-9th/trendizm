@@ -15,7 +15,7 @@ public interface ItemCommentLikeRepository {
     /** @return 지운 행 수 */
     int deleteByCommentIdAndUserId(Long commentId, Long userId);
 
-    /** 댓글의 공감을 모두 지운다(관리자가 댓글을 지울 때). 지운 수를 돌려준다 */
+    /** 댓글의 공감을 모두 지운다. 댓글을 삭제할 때 쓴다 */
     int deleteByCommentId(Long commentId);
 
     /** 댓글 id별 공감 수. 공감이 없는 댓글은 결과에 없다 */

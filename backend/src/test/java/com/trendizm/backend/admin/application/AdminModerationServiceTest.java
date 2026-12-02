@@ -17,6 +17,7 @@ import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
@@ -27,6 +28,11 @@ import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
+import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
+import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.port.RatingService;
+import com.trendizm.backend.rating.domain.entity.Rating;
+import com.trendizm.backend.rating.domain.enums.Sentiment;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +58,7 @@ class AdminModerationServiceTest {
     @Autowired private MemeInterpretationRepository interpretationRepository;
     @Autowired private MemeCommentRepository memeCommentRepository;
     @Autowired private ItemService itemService;
+    @Autowired private RatingService ratingService;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private EntityManager entityManager;
 
@@ -63,6 +70,7 @@ class AdminModerationServiceTest {
     private Long questionId;
     private Long itemId;
     private Long itemCommentId;
+    private Long reviewId;
 
     @BeforeEach
     void setUp() {
@@ -74,8 +82,12 @@ class AdminModerationServiceTest {
         questionId = itemService.createQuestion(
                 new CreateItemQuestionCommand(writer, ItemSubcategory.CLOTHING, "양말 추천해주세요", "따뜻한 양말")).id();
         itemId = itemService.createRecommendation(new CreateItemCommand(questionId, writer, "울 양말", null, null,
-                List.of(), "설명", null, null)).id();
+                List.of(), "설명", null, null, List.of(ItemAdDisclosure.NONE))).id();
         itemCommentId = itemService.createComment(new CreateItemCommentCommand(questionId, null, writer, "댓글")).id();
+        Long contentId = ratingService.registerContent(new RegisterRatingContentCommand("drama",
+                "ongoing", "여름의 끝에서", null, null, null, null, null)).id();
+        reviewId = ratingService.saveReview(new SaveRatingReviewCommand(contentId, writer, Sentiment.DISLIKE, 1,
+                "전개가 너무 느려요", "본문", null, null)).review().id();
     }
 
     private void accuse(String target, Long targetId) {
@@ -88,32 +100,49 @@ class AdminModerationServiceTest {
                 String.class, target, targetId);
     }
 
+    private String status(String table, Long id) {
+        entityManager.flush();
+        return jdbcTemplate.queryForObject("SELECT status FROM " + table + " WHERE id = ?", String.class, id);
+    }
+
     private static void assertError(Runnable call, ErrorCode code) {
         assertThatThrownBy(call::run).isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(code);
     }
 
     @Test
-    @DisplayName("숨김: 밈 문서·의견, 질문 글을 숨기면 대기 신고가 숨김으로 닫히고, 숨김을 풀 수도 있다")
+    @DisplayName("숨김: 밈 문서·의견, 질문 글, 추천 아이템, 평점 후기를 숨기면 대기 신고가 숨김으로 닫히고, 숨김을 풀 수도 있다")
     void 숨김() {
         accuse(Meme.TABLE_NAME, meme.getId());
         accuse(MemeInterpretation.TABLE_NAME, opinion.getId());
         accuse(ItemQuestion.TABLE_NAME, questionId);
+        accuse(Item.TABLE_NAME, itemId);
+        accuse(Rating.TABLE_NAME, reviewId);
 
         moderationService.changeVisibility("memes", meme.getId(), true, "hate");
         moderationService.changeVisibility("meme-interpretations", opinion.getId(), true, "hate");
         moderationService.changeVisibility("item-questions", questionId, true, null);
+        moderationService.changeVisibility("item-recommendations", itemId, true, null);
+        moderationService.changeVisibility("rating-reviews", reviewId, true, null);
 
         assertThat(closeAction(Meme.TABLE_NAME, meme.getId())).isEqualTo("HIDDEN");
         assertThat(closeAction(MemeInterpretation.TABLE_NAME, opinion.getId())).isEqualTo("HIDDEN");
         assertThat(closeAction(ItemQuestion.TABLE_NAME, questionId)).isEqualTo("HIDDEN");
+        assertThat(closeAction(Item.TABLE_NAME, itemId)).isEqualTo("HIDDEN");
+        assertThat(closeAction(Rating.TABLE_NAME, reviewId)).isEqualTo("HIDDEN");
+        assertThat(status("items", itemId)).isEqualTo("HIDDEN");
+        assertThat(status("ratings", reviewId)).isEqualTo("HIDDEN");
         assertThat(memeRepository.findById(meme.getId())).get().extracting(Meme::isHidden).isEqualTo(true);
 
         moderationService.changeVisibility("memes", meme.getId(), false, null);
         moderationService.changeVisibility("item-questions", questionId, false, null);
+        moderationService.changeVisibility("item-recommendations", itemId, false, null);
+        moderationService.changeVisibility("rating-reviews", reviewId, false, null);
 
         assertThat(memeRepository.findById(meme.getId())).get().extracting(Meme::isHidden).isEqualTo(false);
         assertThat(itemService.getQuestion(questionId, null).id()).isEqualTo(questionId);
+        assertThat(status("items", itemId)).isEqualTo("PUBLIC");
+        assertThat(status("ratings", reviewId)).isEqualTo("PUBLIC");
     }
 
     @Test
@@ -124,9 +153,9 @@ class AdminModerationServiceTest {
     }
 
     @Test
-    @DisplayName("숨김이 없는 종류(추천 아이템·댓글·후기)는 ADMIN_ACTION_NOT_SUPPORTED, 잘못된 종류는 ADMIN_INVALID_ACCUSE_TYPE")
+    @DisplayName("숨김이 없는 종류(댓글)는 ADMIN_ACTION_NOT_SUPPORTED, 잘못된 종류는 ADMIN_INVALID_ACCUSE_TYPE")
     void 숨김_없는_종류() {
-        for (String type : new String[] {"item-recommendations", "item-comments", "meme-comments", "rating-reviews"}) {
+        for (String type : new String[] {"item-comments", "meme-comments"}) {
             assertError(() -> moderationService.changeVisibility(type, 1L, true, "hate"),
                     AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
         }
@@ -165,16 +194,5 @@ class AdminModerationServiceTest {
                 ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
         assertError(() -> moderationService.deleteComment("memes", meme.getId(), "hate"),
                 AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
-    }
-
-    @Test
-    @DisplayName("광고 표시: 추천 아이템을 광고로 표시하면 대기 신고가 광고 표시로 닫힌다")
-    void 광고_표시() {
-        accuse(Item.TABLE_NAME, itemId);
-
-        moderationService.changeAdminAd(itemId, true);
-
-        assertThat(closeAction(Item.TABLE_NAME, itemId)).isEqualTo("AD_MARKED");
-        assertThat(itemService.getRecommendations(questionId, reporter).get(0).adminAd()).isTrue();
     }
 }

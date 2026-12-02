@@ -37,10 +37,18 @@ public class RatingModerationServiceImpl implements RatingModerationService {
                 .map(review -> {
                     RatingContent content = contents.get(review.getContentId());
                     return new RatingAccuseTarget(review.getId(), review.getUserId(), review.getTitle(),
-                            review.getBody(), content == null || content.isPublic() ? "public" : "content_hidden",
+                            review.getBody(), status(review, content),
                             review.getContentId(), content == null ? null : content.getTitle(),
                             review.getSentiment().getSlug(), review.getUpdatedAt());
                 })
                 .toList();
+    }
+
+    /** 후기 자신의 숨김을 먼저 본다(관리자가 풀 수 있는 쪽) */
+    private static String status(Rating review, RatingContent content) {
+        if (!review.isPublic()) {
+            return "hidden";
+        }
+        return content == null || content.isPublic() ? "public" : "content_hidden";
     }
 }

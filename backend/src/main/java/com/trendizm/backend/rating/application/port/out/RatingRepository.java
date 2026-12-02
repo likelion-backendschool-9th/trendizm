@@ -1,6 +1,7 @@
 package com.trendizm.backend.rating.application.port.out;
 
 import com.trendizm.backend.rating.domain.entity.Rating;
+import com.trendizm.backend.rating.domain.enums.RatingStatus;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
 import java.util.Collection;
 import java.util.List;
@@ -34,9 +35,18 @@ public interface RatingRepository {
     int insertIfAbsent(Long contentId, Long userId, String sentiment, int score, String title, String body,
                        Integer progress, String warning);
 
-    Page<Rating> findByContentId(Long contentId, Pageable pageable);
+    /**
+     * 노출 상태만 바꾼다. updated_at은 작성자가 수정한 시각이라 건드리지 않는다
+     * @return 바꾼 행 수. 없는 후기면 0
+     */
+    int updateStatus(Long id, RatingStatus status);
 
-    Page<Rating> findByContentIdAndSentiment(Long contentId, Sentiment sentiment, Pageable pageable);
+    Page<Rating> findByContentIdAndStatus(Long contentId, RatingStatus status, Pageable pageable);
+
+    Page<Rating> findByContentIdAndStatusAndSentiment(Long contentId, RatingStatus status, Sentiment sentiment,
+                                                      Pageable pageable);
+
+    // 아래 조회와 집계는 공개 후기(PUBLIC)만 본다
 
     /** 공감 많은 순 (같으면 최신순). pageable의 정렬은 쓰지 않는다 */
     Page<Rating> findByContentIdOrderByLikes(Long contentId, Pageable pageable);

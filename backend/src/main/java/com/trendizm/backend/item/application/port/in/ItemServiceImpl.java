@@ -14,6 +14,7 @@ import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
 import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
 import com.trendizm.backend.item.application.port.ItemService;
@@ -21,6 +22,7 @@ import com.trendizm.backend.item.application.port.out.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemCommentLikeRepository;
 import com.trendizm.backend.item.application.port.out.ItemCommentRepository;
 import com.trendizm.backend.item.application.port.out.ItemLikeRepository;
+import com.trendizm.backend.item.application.port.out.ItemAdDisclosureRow;
 import com.trendizm.backend.item.application.port.out.ItemPreviewRow;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
 import com.trendizm.backend.item.application.port.out.ItemRepository;
@@ -29,11 +31,14 @@ import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import com.trendizm.backend.item.domain.entity.ItemUnlock;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemQuestionStatus;
+import com.trendizm.backend.item.domain.enums.ItemStatus;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.point.application.dto.UnlockPaymentCommand;
 import com.trendizm.backend.point.application.port.PointService;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -74,7 +79,7 @@ public class ItemServiceImpl implements ItemService {
     private final ItemLikeRepository itemLikeRepository;
     private final MemberService memberService;
     private final PointService pointService;
-    /** 숨긴 글의 신고를 닫고, "내가 신고했는지"를 응답에 채울 때 쓴다. 호출 방향은 item → accuse만이다 */
+    /** "내가 신고했는지"를 응답에 채울 때와, 숨긴 아이템의 신고를 닫을 때 쓴다. 호출 방향은 item → accuse만이다 */
     private final AccuseService accuseService;
 
     @Override
@@ -137,6 +142,17 @@ public class ItemServiceImpl implements ItemService {
     }
 
     @Override
+    @Transactional
+    public void changeRecommendationVisibility(Long recommendationId, boolean visible) {
+        Item item = itemRepository.findById(recommendationId)
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
+        item.changeStatus(visible ? ItemStatus.PUBLIC : ItemStatus.HIDDEN);
+        if (!visible) {
+            accuseService.closeOpenAccuses(Item.TABLE_NAME, item.getId(), "hidden");
+        }
+    }
+
+    @Override
     public PageResponse<ItemCommentResponse> getComments(Long questionId, Long viewerId, ItemCommentSort sort,
                                                          int page, int size) {
         getPublicQuestion(questionId);
@@ -167,7 +183,8 @@ public class ItemServiceImpl implements ItemService {
     public ItemCommentResponse createComment(CreateItemCommentCommand command) {
         getPublicQuestion(command.questionId());
         if (command.parentId() != null) {
-            boolean validParent = commentRepository.findById(command.parentId())
+            // 부모를 잠가서, 부모 삭제와 답글 작성이 겹쳐 삭제된 댓글에 답글이 달리는 것을 막는다
+            boolean validParent = commentRepository.findByIdForUpdate(command.parentId())
                     .filter(parent -> parent.getQuestionId().equals(command.questionId()))
                     .filter(parent -> !parent.isReply())
                     .filter(parent -> !parent.isDeleted())
@@ -181,15 +198,29 @@ public class ItemServiceImpl implements ItemService {
         return commentResponses(List.of(comment), command.userId()).apply(comment);
     }
 
+    /** 내용만 바꾸고 변경 감지로 저장한다 */
+    @Override
+    @Transactional
+    public ItemCommentResponse updateComment(UpdateItemCommentCommand command) {
+        ItemComment comment = getOwnComment(command.commentId(), command.userId());
+        comment.edit(command.content());
+        // updated_at은 flush할 때 채워지므로, 응답에 새 수정 시각이 나가도록 먼저 반영한다
+        commentRepository.flush();
+        return commentResponses(List.of(comment), command.userId()).apply(comment);
+    }
+
+    @Override
+    @Transactional
+    public void deleteComment(Long commentId, Long userId) {
+        ItemComment comment = getOwnComment(commentId, userId);
+        commentLikeRepository.deleteByCommentId(comment.getId());
+        comment.markDeleted(LocalDateTime.now());
+    }
+
     @Override
     @Transactional
     public void likeComment(Long commentId, Long userId) {
-        ItemComment comment = commentRepository.findById(commentId)
-                .filter(found -> !found.isDeleted())
-                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
-        if (!isPublicQuestion(comment.getQuestionId())) {
-            throw new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
-        }
+        getVisibleCommentForUpdate(commentId);
         commentLikeRepository.insertIfAbsent(commentId, userId);
     }
 
@@ -202,7 +233,7 @@ public class ItemServiceImpl implements ItemService {
     @Override
     public List<ItemResponse> getRecommendations(Long questionId, Long viewerId) {
         getPublicQuestion(questionId);
-        List<Item> items = itemRepository.findByQuestionIdOrderByIdAsc(questionId);
+        List<Item> items = itemRepository.findByQuestionIdAndStatusOrderByIdAsc(questionId, ItemStatus.PUBLIC);
         Map<Long, String> authors = nicknames(items.stream().map(Item::getUserId).toList());
         List<Long> itemIds = items.stream().map(Item::getId).toList();
         Set<Long> unlocked = viewerId == null || items.isEmpty()
@@ -230,6 +261,7 @@ public class ItemServiceImpl implements ItemService {
     @Transactional
     public ItemResponse unlockRecommendation(Long recommendationId, Long userId) {
         Item item = itemRepository.findById(recommendationId)
+                .filter(Item::isPublic)
                 .filter(found -> isPublicQuestion(found.getQuestionId()))
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
         String author = nickname(item.getUserId());
@@ -256,6 +288,7 @@ public class ItemServiceImpl implements ItemService {
     @Transactional
     public void likeRecommendation(Long recommendationId, Long userId) {
         Item item = itemRepository.findById(recommendationId)
+                .filter(Item::isPublic)
                 .filter(found -> isPublicQuestion(found.getQuestionId()))
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
         if (item.isOwnedBy(userId)) {
@@ -278,11 +311,14 @@ public class ItemServiceImpl implements ItemService {
     @Transactional
     public ItemResponse createRecommendation(CreateItemCommand command) {
         getPublicQuestion(command.questionId());
+        if (!ItemAdDisclosure.isValidSelection(command.adDisclosures())) {
+            throw new BusinessException(ItemErrorCode.ITEM_AD_DISCLOSURE_CONFLICT);
+        }
         // TODO(item): 회원 사용자화 정보(3.5)가 생기면 MemberService.findProfiles(memberIds)로
         //  등록자 연령대·성별을 받아 targetAgeGroup, targetGender에 복사한다 (입력하지 않은 회원은 null)
         Item item = itemRepository.save(Item.create(command.questionId(), command.userId(), command.title(),
                 command.seller(), command.price(), command.tags(), command.description(),
-                command.imageUrl(), command.linkUrl()));
+                command.imageUrl(), command.linkUrl(), command.adDisclosures()));
         return toResponse(item, nickname(command.userId()), command.userId(), false);
     }
 
@@ -305,6 +341,25 @@ public class ItemServiceImpl implements ItemService {
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_QUESTION_NOT_FOUND));
     }
 
+    /**
+     * 댓글을 잠가서 읽는다. 없거나, 삭제됐거나, 숨긴 질문 글의 댓글이면 ITEM_COMMENT_NOT_FOUND.
+     * 수정·삭제·공감이 같은 댓글에서 겹치면 차례로 처리되어, 앞의 삭제가 끝난 뒤에는 삭제된 댓글로 보인다
+     */
+    private ItemComment getVisibleCommentForUpdate(Long commentId) {
+        return commentRepository.findByIdForUpdate(commentId)
+                .filter(comment -> !comment.isDeleted())
+                .filter(comment -> isPublicQuestion(comment.getQuestionId()))
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
+    }
+
+    private ItemComment getOwnComment(Long commentId, Long userId) {
+        ItemComment comment = getVisibleCommentForUpdate(commentId);
+        if (!comment.isWrittenBy(userId)) {
+            throw new BusinessException(ItemErrorCode.ITEM_COMMENT_FORBIDDEN);
+        }
+        return comment;
+    }
+
     private boolean isPublicQuestion(Long questionId) {
         return questionRepository.findById(questionId).map(ItemQuestion::isPublic).orElse(false);
     }
@@ -317,9 +372,19 @@ public class ItemServiceImpl implements ItemService {
         if (questionIds.isEmpty()) {
             return Map.of();
         }
-        return itemRepository.findTopPreviews(questionIds, TOP_RECOMMENDATIONS).stream()
+        List<ItemPreviewRow> rows = itemRepository.findTopPreviews(questionIds, TOP_RECOMMENDATIONS);
+        if (rows.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, ItemAdDisclosureRow> adDisclosures = itemRepository
+                .findAdDisclosures(rows.stream().map(ItemPreviewRow::getId).toList()).stream()
+                .collect(Collectors.toMap(ItemAdDisclosureRow::getId, Function.identity()));
+        return rows.stream()
+                .filter(row -> adDisclosures.containsKey(row.getId()))
                 .collect(Collectors.groupingBy(ItemPreviewRow::getQuestionId, LinkedHashMap::new,
-                        Collectors.mapping(ItemPreviewResponse::from, Collectors.toList())));
+                        Collectors.mapping(row -> ItemPreviewResponse.from(row)
+                                .withAdDisclosures(adDisclosures.get(row.getId()).getAdDisclosures()),
+                                Collectors.toList())));
     }
 
     /** "추천해요" 많은 순, 같으면 먼저 등록한 순(id 오름차순) */
@@ -338,7 +403,7 @@ public class ItemServiceImpl implements ItemService {
                 .withMine(mine)
                 .withAccusedByMe(accused)
                 .withCounts(commentRepository.countByQuestionIdAndDeletedAtIsNull(question.getId()),
-                        itemRepository.countByQuestionId(question.getId()));
+                        itemRepository.countByQuestionIdAndStatus(question.getId(), ItemStatus.PUBLIC));
     }
 
     /** 등록자 본인과 열람한 회원에게만 열린 상태로 보여 준다 */

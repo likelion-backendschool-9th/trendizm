@@ -1,6 +1,7 @@
 package com.trendizm.backend.item.adapter.out.persistence;
 
 import com.trendizm.backend.item.application.port.out.CountByKey;
+import com.trendizm.backend.item.application.port.out.ItemAdDisclosureRow;
 import com.trendizm.backend.item.application.port.out.ItemPreviewRow;
 import com.trendizm.backend.item.application.port.out.ItemRepository;
 import com.trendizm.backend.item.domain.entity.Item;
@@ -18,9 +19,14 @@ public interface JpaItemRepository extends JpaRepository<Item, Long>, ItemReposi
             select new com.trendizm.backend.item.application.port.out.CountByKey(i.questionId, count(i))
             from Item i
             where i.questionId in :questionIds
+              and i.status = com.trendizm.backend.item.domain.enums.ItemStatus.PUBLIC
             group by i.questionId
             """)
     List<CountByKey> countGroupByQuestionId(@Param("questionIds") Collection<Long> questionIds);
+
+    @Override
+    @Query("select i.id as id, i.adDisclosures as adDisclosures from Item i where i.id in :itemIds")
+    List<ItemAdDisclosureRow> findAdDisclosures(@Param("itemIds") Collection<Long> itemIds);
 
     /**
      * 질문별로 추천 수를 세어 순위를 매기고(ROW_NUMBER) 상위 limit개만 남긴다. H2(테스트)와 PostgreSQL 모두 지원하는 문법이다.
@@ -30,16 +36,15 @@ public interface JpaItemRepository extends JpaRepository<Item, Long>, ItemReposi
     @Query(value = """
             SELECT ranked.id AS "id", ranked.question_id AS "questionId",
                    ranked.target_age_group AS "targetAgeGroup", ranked.target_gender AS "targetGender",
-                   ranked.like_count AS "likeCount", ranked.admin_ad AS "adminAd"
+                   ranked.like_count AS "likeCount"
             FROM (
                 SELECT i.id, i.question_id, i.target_age_group, i.target_gender,
-                       CASE WHEN i.admin_ad_marked_at IS NULL THEN FALSE ELSE TRUE END AS admin_ad,
                        COUNT(l.id) AS like_count,
                        ROW_NUMBER() OVER (PARTITION BY i.question_id ORDER BY COUNT(l.id) DESC, i.id ASC) AS rn
                 FROM items i
                 LEFT JOIN item_likes l ON l.item_id = i.id
-                WHERE i.question_id IN (:questionIds)
-                GROUP BY i.id, i.question_id, i.target_age_group, i.target_gender, i.admin_ad_marked_at
+                WHERE i.question_id IN (:questionIds) AND i.status = 'PUBLIC'
+                GROUP BY i.id, i.question_id, i.target_age_group, i.target_gender
             ) ranked
             WHERE ranked.rn <= :limit
             ORDER BY ranked.question_id, ranked.rn

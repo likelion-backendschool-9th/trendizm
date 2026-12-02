@@ -8,6 +8,7 @@ import com.trendizm.backend.item.application.port.ItemModerationService;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.lookup.application.dto.MemeAccuseTarget;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
+import com.trendizm.backend.rating.application.port.RatingService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ public class AdminModerationServiceImpl implements AdminModerationService {
     private final MemeModerationService memeModerationService;
     private final ItemService itemService;
     private final ItemModerationService itemModerationService;
+    private final RatingService ratingService;
 
     @Override
     @Transactional
@@ -29,6 +31,8 @@ public class AdminModerationServiceImpl implements AdminModerationService {
             case MEME -> memeModerationService.changeMemeVisibility(targetId, hidden, reason);
             case MEME_INTERPRETATION -> memeModerationService.changeInterpretationVisibility(targetId, hidden, reason);
             case ITEM_QUESTION -> itemService.changeQuestionVisibility(targetId, !hidden);
+            case ITEM_RECOMMENDATION -> itemService.changeRecommendationVisibility(targetId, !hidden);
+            case RATING_REVIEW -> ratingService.changeReviewVisibility(targetId, !hidden);
             default -> throw new BusinessException(AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
         }
     }
@@ -52,12 +56,6 @@ public class AdminModerationServiceImpl implements AdminModerationService {
             case ITEM_COMMENT -> itemModerationService.deleteComment(commentId);
             default -> throw new BusinessException(AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
         }
-    }
-
-    @Override
-    @Transactional
-    public void changeAdminAd(Long itemId, boolean marked) {
-        itemModerationService.changeAdminAd(itemId, marked);
     }
 
     private static AccuseTargetType parseType(String type) {

@@ -175,6 +175,23 @@ class AdminAccuseServiceTest {
     }
 
     @Test
+    @DisplayName("아이템 댓글도 마지막 신고보다 늦게 고쳐졌으면 editedAfterAccuse가 true다")
+    void 신고_후_댓글_수정() {
+        accuse(ItemComment.TABLE_NAME, itemCommentId, reporter1, "hate");
+        entityManager.flush();
+        jdbcTemplate.update("UPDATE accuses SET created_at = ? WHERE target = ?",
+                LocalDateTime.of(2026, 11, 1, 9, 0), ItemComment.TABLE_NAME);
+        for (int day : new int[] {1, 2}) {
+            jdbcTemplate.update("UPDATE item_comments SET updated_at = ? WHERE id = ?",
+                    LocalDateTime.of(2026, 11, day, 8, 0), itemCommentId);
+            entityManager.clear();
+
+            assertThat(adminAccuseService.getAccuses(List.of("item-comments"), "open", 0, 20).content().get(0)
+                    .editedAfterAccuse()).isEqualTo(day == 2);
+        }
+    }
+
+    @Test
     @DisplayName("처리됨 보기: 처리된 대상과 마지막 처리 결과·처리된 신고 수를 준다. 대기 목록에서는 빠진다")
     void 처리됨() {
         accuse(Meme.TABLE_NAME, meme.getId(), reporter1, "hate");

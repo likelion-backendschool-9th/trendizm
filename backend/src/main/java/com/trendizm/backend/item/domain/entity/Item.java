@@ -1,19 +1,23 @@
 package com.trendizm.backend.item.domain.entity;
 
 import com.trendizm.backend.global.entity.BaseTimeEntity;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
+import com.trendizm.backend.item.domain.enums.ItemStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -21,6 +25,7 @@ import org.hibernate.type.SqlTypes;
  * items 테이블. 질문 글에 등록한 추천 아이템.
  * 댓글과 따로 등록한다(댓글로 추천하면 내용이 바로 공개되므로). 잠금 해제는 아이템 하나 단위이고 가격은 unlockPrice다.
  * 등록자 본인에게는 처음부터 열린 상태로 보여 준다.
+ * 관리자가 숨기면 status가 HIDDEN이 되고, 등록자와 이미 열람한 회원에게도 보이지 않는다.
  */
 @Entity
 @Table(name = Item.TABLE_NAME, indexes = @Index(columnList = "question_id"))
@@ -81,11 +86,22 @@ public class Item extends BaseTimeEntity {
     @Column(nullable = false)
     private int unlockPrice;
 
-    /** 관리자가 "운영자 확인 광고"로 표시한 시각. null이면 표시 없음. 작성자는 끌 수 없다 */
-    private LocalDateTime adminAdMarkedAt;
+    /**
+     * 추천한 사람이 등록할 때 고른 광고 표시(여러 개, enum 선언 순서). 예: ["FREE_PRODUCT", "AFFILIATE"] (ERD jsonb).
+     * 이 칸이 생기기 전에 등록한 아이템은 null이고, 해당 없음(NONE)으로 본다
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<ItemAdDisclosure> adDisclosures;
+
+    /** 노출 상태. 기본값(DEFAULT 'PUBLIC')은 이미 아이템이 있는 DB에 칼럼을 추가할 때 기존 행을 채우려고 둔다 */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    @ColumnDefault("'PUBLIC'")
+    private ItemStatus status;
 
     private Item(Long questionId, Long userId, String title, String seller, Integer price, List<String> tags,
-                 String description, String imageUrl, String linkUrl) {
+                 String description, String imageUrl, String linkUrl,
+                 List<ItemAdDisclosure> adDisclosures) {
         this.questionId = Objects.requireNonNull(questionId, "questionId");
         this.userId = Objects.requireNonNull(userId, "userId");
         this.title = Objects.requireNonNull(title, "title");
@@ -95,31 +111,36 @@ public class Item extends BaseTimeEntity {
         this.description = Objects.requireNonNull(description, "description");
         this.imageUrl = imageUrl;
         this.linkUrl = linkUrl;
+        if (!ItemAdDisclosure.isValidSelection(adDisclosures)) {
+            throw new IllegalArgumentException("함께 고를 수 없는 광고 표시입니다. adDisclosures=" + adDisclosures);
+        }
+        this.adDisclosures = adDisclosures.stream().distinct().sorted().toList();
         this.unlockPrice = DEFAULT_UNLOCK_PRICE;
+        this.status = ItemStatus.PUBLIC;
     }
 
+    /** 광고 표시가 비었거나 함께 고를 수 없는 조합이면 IllegalArgumentException (ItemAdDisclosure.isValidSelection) */
     public static Item create(Long questionId, Long userId, String title, String seller, Integer price,
-                              List<String> tags, String description, String imageUrl, String linkUrl) {
-        return new Item(questionId, userId, title, seller, price, tags, description, imageUrl, linkUrl);
+                              List<String> tags, String description, String imageUrl, String linkUrl,
+                              List<ItemAdDisclosure> adDisclosures) {
+        return new Item(questionId, userId, title, seller, price, tags, description, imageUrl, linkUrl, adDisclosures);
+    }
+
+    /** 이 칸이 생기기 전에 등록한 아이템은 해당 없음으로 본다 */
+    public List<ItemAdDisclosure> getAdDisclosures() {
+        return adDisclosures == null ? List.of(ItemAdDisclosure.NONE) : List.copyOf(adDisclosures);
+    }
+
+    public boolean isPublic() {
+        return status == ItemStatus.PUBLIC;
+    }
+
+    /** 관리자 숨김·숨김 해제 */
+    public void changeStatus(ItemStatus status) {
+        this.status = Objects.requireNonNull(status, "status");
     }
 
     public boolean isOwnedBy(Long memberId) {
         return memberId != null && memberId.equals(userId);
-    }
-
-    /** 관리자가 운영자 확인 광고로 표시했는지 */
-    public boolean isAdminAd() {
-        return adminAdMarkedAt != null;
-    }
-
-    /** 운영자 확인 광고로 표시한다. 이미 표시했으면 처음 표시한 시각을 그대로 둔다 */
-    public void markAdminAd(LocalDateTime now) {
-        if (!isAdminAd()) {
-            this.adminAdMarkedAt = Objects.requireNonNull(now, "now");
-        }
-    }
-
-    public void unmarkAdminAd() {
-        this.adminAdMarkedAt = null;
     }
 }

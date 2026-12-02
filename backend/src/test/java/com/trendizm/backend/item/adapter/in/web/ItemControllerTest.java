@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -22,8 +23,10 @@ import com.trendizm.backend.item.application.dto.ItemCategoryInfo;
 import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
+import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
 import com.trendizm.backend.item.application.port.ItemService;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemCategory;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import java.time.LocalDateTime;
@@ -150,7 +153,7 @@ class ItemControllerTest {
         mockMvc.perform(post("/api/items/comments/1/likes")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/items/comments/1/likes")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/items/1/recommendations").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"양말\",\"description\":\"설명\"}"))
+                        .content("{\"adDisclosures\":[\"none\"],\"title\":\"양말\",\"description\":\"설명\"}"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(itemService);
     }
@@ -183,7 +186,7 @@ class ItemControllerTest {
     void 잘못된_링크() throws Exception {
         mockMvc.perform(post("/api/items/1/recommendations").with(user(LOGIN_USER))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"양말\",\"description\":\"설명\",\"linkUrl\":\"javascript:alert(1)\"}"))
+                        .content("{\"adDisclosures\":[\"none\"],\"title\":\"양말\",\"description\":\"설명\",\"linkUrl\":\"javascript:alert(1)\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         verifyNoInteractions(itemService);
@@ -195,12 +198,12 @@ class ItemControllerTest {
         List<String[]> bad = List.of(
                 new String[]{"/api/items", "{\"subcategory\":\"clothing\",\"title\":\"양말\\u0000\",\"content\":\"내용\"}"},
                 new String[]{"/api/items", "{\"subcategory\":\"clothing\",\"title\":\"양말\",\"content\":\"\\u0007내용\"}"},
-                new String[]{"/api/items/1/recommendations", "{\"title\":\"양말\\u0000\",\"description\":\"설명\"}"},
-                new String[]{"/api/items/1/recommendations", "{\"title\":\"양말\",\"seller\":\"가게\\u001B\",\"description\":\"설명\"}"},
-                new String[]{"/api/items/1/recommendations", "{\"title\":\"양말\",\"tags\":[\"면\\u0000\"],\"description\":\"설명\"}"},
-                new String[]{"/api/items/1/recommendations", "{\"title\":\"양말\",\"description\":\"설명\\u0000\"}"},
-                new String[]{"/api/items/1/recommendations", "{\"title\":\"양말\",\"description\":\"설명\",\"linkUrl\":\"https://a.com/\\u0000\"}"},
-                new String[]{"/api/items/1/recommendations", "{\"title\":\"양말\",\"description\":\"설명\",\"imageUrl\":\"https://a.com/\\u0000.png\"}"},
+                new String[]{"/api/items/1/recommendations", "{\"adDisclosures\":[\"none\"],\"title\":\"양말\\u0000\",\"description\":\"설명\"}"},
+                new String[]{"/api/items/1/recommendations", "{\"adDisclosures\":[\"none\"],\"title\":\"양말\",\"seller\":\"가게\\u001B\",\"description\":\"설명\"}"},
+                new String[]{"/api/items/1/recommendations", "{\"adDisclosures\":[\"none\"],\"title\":\"양말\",\"tags\":[\"면\\u0000\"],\"description\":\"설명\"}"},
+                new String[]{"/api/items/1/recommendations", "{\"adDisclosures\":[\"none\"],\"title\":\"양말\",\"description\":\"설명\\u0000\"}"},
+                new String[]{"/api/items/1/recommendations", "{\"adDisclosures\":[\"none\"],\"title\":\"양말\",\"description\":\"설명\",\"linkUrl\":\"https://a.com/\\u0000\"}"},
+                new String[]{"/api/items/1/recommendations", "{\"adDisclosures\":[\"none\"],\"title\":\"양말\",\"description\":\"설명\",\"imageUrl\":\"https://a.com/\\u0000.png\"}"},
                 new String[]{"/api/items/1/comments", "{\"content\":\"댓글\\u0000\"}"});
         for (String[] request : bad) {
             mockMvc.perform(post(request[0]).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
@@ -242,18 +245,18 @@ class ItemControllerTest {
 
         mockMvc.perform(post("/api/items/1/recommendations").with(user(LOGIN_USER))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"양말\",\"description\":\"설명\",\"imageUrl\":\"\",\"linkUrl\":\"  \"}"))
+                        .content("{\"adDisclosures\":[\"none\"],\"title\":\"양말\",\"description\":\"설명\",\"imageUrl\":\"\",\"linkUrl\":\"  \"}"))
                 .andExpect(status().isCreated());
         mockMvc.perform(post("/api/items/1/recommendations").with(user(LOGIN_USER))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"양말\",\"description\":\"설명\","
+                        .content("{\"adDisclosures\":[\"none\"],\"title\":\"양말\",\"description\":\"설명\","
                                 + "\"imageUrl\":\"Https://img.test/a.jpg\",\"linkUrl\":\"HTTP://shop.test/a\"}"))
                 .andExpect(status().isCreated());
 
         verify(itemService).createRecommendation(new CreateItemCommand(1L, 7L, "양말", null, null, List.of(), "설명",
-                null, null));
+                null, null, List.of(ItemAdDisclosure.NONE)));
         verify(itemService).createRecommendation(new CreateItemCommand(1L, 7L, "양말", null, null, List.of(), "설명",
-                "Https://img.test/a.jpg", "HTTP://shop.test/a"));
+                "Https://img.test/a.jpg", "HTTP://shop.test/a", List.of(ItemAdDisclosure.NONE)));
     }
 
     @Test
@@ -302,5 +305,59 @@ class ItemControllerTest {
         mockMvc.perform(post("/api/items/recommendations/5/likes").with(user(LOGIN_USER)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ITEM_LIKE_NOT_UNLOCKED"));
+    }
+
+    @Test
+    @DisplayName("추천 아이템의 광고 표시는 필수(없으면 400 INVALID_INPUT)이고, 없는 값이면 400 ITEM_INVALID_AD_DISCLOSURE")
+    void 광고_표시() throws Exception {
+        mockMvc.perform(post("/api/items/1/recommendations").with(user(LOGIN_USER))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"양말\",\"description\":\"설명\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        mockMvc.perform(post("/api/items/1/recommendations").with(user(LOGIN_USER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"양말\",\"description\":\"설명\",\"adDisclosures\":[\"free\"]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ITEM_INVALID_AD_DISCLOSURE"));
+        verifyNoInteractions(itemService);
+
+        mockMvc.perform(post("/api/items/1/recommendations").with(user(LOGIN_USER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"양말\",\"description\":\"설명\",\"adDisclosures\":[\"self-paid\"]}"))
+                .andExpect(status().isCreated());
+        verify(itemService).createRecommendation(new CreateItemCommand(1L, 7L, "양말", null, null, List.of(), "설명",
+                null, null, List.of(ItemAdDisclosure.SELF_PAID)));
+    }
+
+    @Test
+    @DisplayName("댓글 수정은 200, 삭제는 204이고 로그인한 회원 id를 넘긴다. 내용은 앞뒤 공백을 지운다")
+    void 댓글_수정_삭제() throws Exception {
+        mockMvc.perform(patch("/api/items/comments/3").with(user(LOGIN_USER))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\" 고친 내용 \"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/items/comments/3").with(user(LOGIN_USER)))
+                .andExpect(status().isNoContent());
+
+        verify(itemService).updateComment(new UpdateItemCommentCommand(3L, 7L, "고친 내용"));
+        verify(itemService).deleteComment(3L, 7L);
+    }
+
+    @Test
+    @DisplayName("댓글 수정·삭제는 로그인이 필요하고(401), 수정 내용이 비었거나 제어 문자·500자 초과면 400")
+    void 댓글_수정_삭제_실패() throws Exception {
+        mockMvc.perform(patch("/api/items/comments/3").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"내용\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/items/comments/3")).andExpect(status().isUnauthorized());
+        for (String body : new String[] {
+                "{\"content\":\" \"}",
+                "{\"content\":\"댓글\\u0000\"}",
+                "{\"content\":\"" + "가".repeat(501) + "\"}"}) {
+            mockMvc.perform(patch("/api/items/comments/3").with(user(LOGIN_USER))
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        }
+        verifyNoInteractions(itemService);
     }
 }

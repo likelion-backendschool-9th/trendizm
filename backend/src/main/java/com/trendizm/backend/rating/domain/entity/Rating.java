@@ -2,6 +2,7 @@ package com.trendizm.backend.rating.domain.entity;
 
 import com.trendizm.backend.global.entity.BaseTimeEntity;
 import com.trendizm.backend.global.validation.TextPattern;
+import com.trendizm.backend.rating.domain.enums.RatingStatus;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,16 +18,21 @@ import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * ratings 테이블. 콘텐츠에 남긴 후기(호/불호 + 별점 + 제목 + 본문). 한 회원은 콘텐츠당 후기를 하나만 쓴다.
  * API 경로에서는 "review"라고 부른다.
+ * 관리자가 숨기면 status가 HIDDEN이 되고, 목록·집계에서 빠진다. 바뀐 칼럼만 저장해서(@DynamicUpdate),
+ * 작성자가 수정하는 동안 관리자가 숨겨도 수정이 숨김을 되돌리지 않는다.
  */
 @Entity
+@DynamicUpdate
 @Table(name = Rating.TABLE_NAME,
         uniqueConstraints = @UniqueConstraint(columnNames = {"content_id", "user_id"}),
-        // 호/불호별 목록·개수와 평균 별점을 인덱스만으로 구할 수 있도록 score까지 넣는다
-        indexes = @Index(columnList = "content_id, sentiment, score"))
+        // 공개 후기의 호/불호별 목록·개수와 평균 별점을 인덱스만으로 구할 수 있도록 score까지 넣는다
+        indexes = @Index(columnList = "content_id, status, sentiment, score"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Rating extends BaseTimeEntity {
@@ -75,10 +81,20 @@ public class Rating extends BaseTimeEntity {
     @Column(length = MAX_WARNING_LENGTH)
     private String warning;
 
+    /**
+     * 노출 상태. 기본값(DEFAULT 'PUBLIC')은 이미 후기가 있는 DB에 칼럼을 추가할 때 기존 행을 채우려고 둔다.
+     * 바꿀 때는 RatingRepository.updateStatus를 쓴다(변경 감지로 바꾸면 updated_at도 바뀌어 작성자가 수정한 것처럼 보인다)
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    @ColumnDefault("'PUBLIC'")
+    private RatingStatus status;
+
     private Rating(Long contentId, Long userId, Sentiment sentiment, int score, String title, String body,
                    Integer progress, String warning) {
         this.contentId = Objects.requireNonNull(contentId, "contentId");
         this.userId = Objects.requireNonNull(userId, "userId");
+        this.status = RatingStatus.PUBLIC;
         apply(sentiment, score, title, body, progress, warning);
     }
 
@@ -103,6 +119,10 @@ public class Rating extends BaseTimeEntity {
             return null;
         }
         return warning.strip();
+    }
+
+    public boolean isPublic() {
+        return status == RatingStatus.PUBLIC;
     }
 
     /** 작성자가 경고문을 달아 내용을 가린 후기인지. 관리자 숨김(신고 처리)과는 다르다 */

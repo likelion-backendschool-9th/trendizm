@@ -43,7 +43,7 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         return questionRepository.findByIdIn(questionIds).stream()
                 .map(question -> new ItemAccuseTarget(question.getId(), question.getUserId(), question.getTitle(),
                         question.getContent(), question.getStatus().name().toLowerCase(Locale.ROOT),
-                        question.getId(), question.getTitle()))
+                        question.getId(), question.getTitle(), null))
                 .toList();
     }
 
@@ -56,8 +56,8 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         Map<Long, ItemQuestion> questions = questionsById(items.stream().map(Item::getQuestionId).toList());
         return items.stream()
                 .map(item -> new ItemAccuseTarget(item.getId(), item.getUserId(), item.getTitle(),
-                        item.getDescription(), item.isAdminAd() ? "ad_marked" : "public", item.getQuestionId(),
-                        titleOf(questions.get(item.getQuestionId()))))
+                        item.getDescription(), item.getStatus().name().toLowerCase(Locale.ROOT), item.getQuestionId(),
+                        titleOf(questions.get(item.getQuestionId())), null))
                 .toList();
     }
 
@@ -71,32 +71,21 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         return comments.stream()
                 .map(comment -> new ItemAccuseTarget(comment.getId(), comment.getUserId(), null, comment.getContent(),
                         comment.isDeleted() ? "deleted" : "public", comment.getQuestionId(),
-                        titleOf(questions.get(comment.getQuestionId()))))
+                        titleOf(questions.get(comment.getQuestionId())),
+                        comment.isDeleted() ? null : comment.getUpdatedAt()))
                 .toList();
     }
 
+    /** 작성자의 수정·삭제, 답글·공감과 겹치지 않게 댓글을 잠그고 지운다(ItemServiceImpl의 댓글 처리와 같다) */
     @Override
     @Transactional
     public void deleteComment(Long commentId) {
-        ItemComment comment = commentRepository.findById(commentId)
+        ItemComment comment = commentRepository.findByIdForUpdate(commentId)
                 .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
         commentLikeRepository.deleteByCommentId(comment.getId());
         comment.markDeleted(LocalDateTime.now());
         accuseService.closeOpenAccuses(ItemComment.TABLE_NAME, comment.getId(), "deleted");
-    }
-
-    @Override
-    @Transactional
-    public void changeAdminAd(Long itemId, boolean marked) {
-        Item item = itemRepository.findById(itemId)
-                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
-        if (marked) {
-            item.markAdminAd(LocalDateTime.now());
-            accuseService.closeOpenAccuses(Item.TABLE_NAME, item.getId(), "ad_marked");
-        } else {
-            item.unmarkAdminAd();
-        }
     }
 
     private Map<Long, ItemQuestion> questionsById(Collection<Long> questionIds) {

@@ -150,7 +150,7 @@
 | 백엔드 | Java 21, Spring Boot 4.1.2, Spring Web MVC, Spring Data JPA, Spring Security, JWT(jjwt 0.12.6) |
 | 프론트엔드 | Next.js 16.4.6, React 19.3.0, TypeScript 5 |
 | 데이터베이스 | PostgreSQL 17, Redis 7.4 |
-| AI | Gemini API (RAG 챗봇 예정, #65) |
+| AI | Gemini API (밈 임베딩, RAG 챗봇) |
 | 테스트·품질 | JUnit 5, ArchUnit 1.5.1, H2, ESLint 9 |
 | 빌드 | Gradle, npm |
 | 배포 | Docker Compose, GitHub Actions, GitHub Container Registry, nginx |
@@ -182,7 +182,7 @@ cp backend/src/main/resources/data.example.sql backend/src/main/resources/data.s
 | `DB_PASSWORD` | 사용할 PostgreSQL 비밀번호 |
 | `JWT_SECRET` | 32자 이상의 임의 문자열 |
 | `TRENDIZM_AI_ENABLED` (선택) | AI(Gemini) 호출 스위치. 기본 `false`이고, `true`이면서 `GEMINI_API_KEY`도 있을 때만 실제로 호출합니다. 유료라 AI 기능을 직접 확인할 때만 잠깐 켭니다 |
-| `GEMINI_API_KEY` (선택) | Google AI Studio에서 발급한 Gemini API 키. 밈 임베딩(#65)에 씁니다. 스위치가 꺼져 있으면 키가 있어도 호출하지 않습니다 |
+| `GEMINI_API_KEY` (선택) | Google AI Studio에서 발급한 Gemini API 키. 밈 임베딩과 챗봇 답변(#65)에 씁니다. 스위치가 꺼져 있으면 키가 있어도 호출하지 않습니다 |
 
 로컬의 5432 포트를 이미 쓰고 있다면 `DB_PORT`도 `5433` 등으로 바꿉니다.
 
