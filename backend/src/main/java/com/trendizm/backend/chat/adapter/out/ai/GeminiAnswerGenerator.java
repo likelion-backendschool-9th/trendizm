@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,9 +92,9 @@ public class GeminiAnswerGenerator implements AnswerGenerator {
 
     @Override
     public boolean streamAnswer(List<ChatTurn> history, String question, List<MemeSource> sources,
-                                Predicate<String> onDelta) {
+                                Consumer<List<MemeSource>> onUsed, Predicate<String> onDelta) {
         return generate(ChatPrompt.ANSWER_INSTRUCTION, ChatPrompt.answerInput(history, question, sources),
-                maxOutputTokens, answerTimeout, onDelta);
+                maxOutputTokens, answerTimeout, new UsedDocumentReader(sources, onUsed, onDelta));
     }
 
     /** 끝까지 받으면 true, onPart가 false를 돌려줘 멈췄으면 false */

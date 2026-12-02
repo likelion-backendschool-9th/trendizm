@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -151,12 +152,14 @@ class ChatAnswerServiceTest {
 
     private void generates(Answer<Boolean> answer) {
         // when(...)으로 다시 설정하면 앞서 설정한 동작이 null 인자로 한 번 실행되므로 doAnswer를 쓴다
-        doAnswer(answer).when(answerGenerator).streamAnswer(anyList(), anyString(), anyList(), any());
+        doAnswer(answer).when(answerGenerator).streamAnswer(anyList(), anyString(), anyList(), any(), any());
     }
 
+    /** 넘겨받은 문서를 모두 쓴 답변 */
     private void answers(String... parts) {
         generates(invocation -> {
-            Predicate<String> onDelta = invocation.getArgument(3);
+            invocation.<Consumer<List<MemeSource>>>getArgument(3).accept(invocation.getArgument(2));
+            Predicate<String> onDelta = invocation.getArgument(4);
             for (String part : parts) {
                 if (!onDelta.test(part)) {
                     return false;
@@ -234,6 +237,37 @@ class ChatAnswerServiceTest {
     }
 
     @Test
+    @DisplayName("기준 유사도를 넘었어도 답변에 쓰지 않은 문서는 근거로 보내지도 저장하지도 않는다")
+    void 쓴_문서만_근거() throws Exception {
+        MemeSource unrelated = new MemeSource(11L, "상관없는 말", null, "https://youtu.be/2", false, List.of());
+        when(embeddingService.search(anyString(), anyString(), anyInt()))
+                .thenReturn(List.of(new EmbeddingMatch(11L, 0.9), new EmbeddingMatch(10L, 0.7)));
+        when(memeSourceService.getSources(List.of(11L, 10L))).thenReturn(List.of(unrelated, LUCKY));
+        generates(invocation -> {
+            invocation.<Consumer<List<MemeSource>>>getArgument(3).accept(List.of(LUCKY));
+            return invocation.<Predicate<String>>getArgument(4).test("답");
+        });
+
+        Screen one = await(ask(ME, null, "럭키비키 뜻"));
+
+        assertThat(one.sources).extracting(ChatAnswerSource::targetId).containsExactly(10L);
+        assertThat(one.sources.getFirst().similarity()).isEqualTo(0.7);
+        assertThat(one.result.grounded()).isTrue();
+        assertThat(count("chat_message_sources")).isEqualTo(1);
+
+        generates(invocation -> {
+            invocation.<Consumer<List<MemeSource>>>getArgument(3).accept(List.of());
+            return invocation.<Predicate<String>>getArgument(4).test("아는 내용으로 답");
+        });
+
+        Screen none = await(ask(ME, null, "다른 말"));
+
+        assertThat(none.sources).isEmpty();
+        assertThat(none.result.grounded()).isFalse();
+        assertThat(count("chat_message_sources")).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("이어지는 질문은 다시 쓴 질문으로 검색하고, 답변에는 원래 질문과 최근 메시지를 넘긴다")
     void 이어지는_질문() throws Exception {
         Long conversationId = await(ask(ME, null, "럭키비키 뜻이 뭐야?")).result.conversationId();
@@ -244,7 +278,7 @@ class ChatAnswerServiceTest {
         assertThat(second.result.conversationId()).isEqualTo(conversationId);
         verify(embeddingService).search("memes", "럭키비키 유래", 5);
         ArgumentCaptor<List<ChatTurn>> history = ArgumentCaptor.captor();
-        verify(answerGenerator).streamAnswer(history.capture(), eq("그거 어디서 나왔어?"), anyList(), any());
+        verify(answerGenerator).streamAnswer(history.capture(), eq("그거 어디서 나왔어?"), anyList(), any(), any());
         assertThat(history.getValue()).containsExactly(
                 new ChatTurn("user", "럭키비키 뜻이 뭐야?"), new ChatTurn("assistant", "긍정적으로 생각하는 말이에요."));
         assertThat(chatService.getMessages(ME, conversationId, null, 50).messages()).hasSize(4);
@@ -279,7 +313,7 @@ class ChatAnswerServiceTest {
                 started.countDown();
                 release.await(5, TimeUnit.SECONDS);
             }
-            return invocation.<Predicate<String>>getArgument(3).test("답");
+            return invocation.<Predicate<String>>getArgument(4).test("답");
         });
         Screen slow = ask(ME, null, "느린 질문");
         assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
@@ -308,7 +342,7 @@ class ChatAnswerServiceTest {
     @DisplayName("AI 오류로 답하지 못하면 질문 수를 돌려주고 아무것도 저장하지 않는다")
     void AI_오류() throws Exception {
         generates(invocation -> {
-            invocation.<Predicate<String>>getArgument(3).test("중간까지");
+            invocation.<Predicate<String>>getArgument(4).test("중간까지");
             throw new BusinessException(ChatErrorCode.CHAT_RATE_LIMITED);
         });
         assertThat(await(ask(ME, null, "질문")).error).isEqualTo(ChatErrorCode.CHAT_RATE_LIMITED);
@@ -359,7 +393,7 @@ class ChatAnswerServiceTest {
         Long conversationId = await(ask(ME, null, "첫 질문")).result.conversationId();
         generates(invocation -> {
             chatService.deleteConversation(ME, conversationId);
-            return invocation.<Predicate<String>>getArgument(3).test("늦은 답변");
+            return invocation.<Predicate<String>>getArgument(4).test("늦은 답변");
         });
 
         assertThat(await(ask(ME, conversationId, "다음 질문")).error).isEqualTo(ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND);

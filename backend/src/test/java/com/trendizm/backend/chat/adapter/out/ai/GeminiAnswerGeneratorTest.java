@@ -15,6 +15,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -90,7 +91,7 @@ class GeminiAnswerGeneratorTest {
     }
 
     private void assertFails(ChatErrorCode code) {
-        assertThatThrownBy(() -> generator(Duration.ofSeconds(5)).streamAnswer(List.of(), "질문", List.of(), text -> true))
+        assertThatThrownBy(() -> generator(Duration.ofSeconds(5)).streamAnswer(List.of(), "질문", List.of(), used -> { }, text -> true))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(code);
@@ -100,10 +101,10 @@ class GeminiAnswerGeneratorTest {
     @DisplayName("답변 조각을 오는 대로 넘기고, 생각 과정(thought)은 넘기지 않는다. 키는 URL이 아니라 헤더로 보낸다")
     void 답변_스트리밍() {
         respond("data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"생각\",\"thought\":true}]}}]}\n\n"
-                + part("긍정적으로 ") + part("생각하는 말이에요.") + finish("STOP"));
+                + part("[]\\n") + part("긍정적으로 ") + part("생각하는 말이에요.") + finish("STOP"));
         List<String> parts = new ArrayList<>();
 
-        boolean finished = generator(Duration.ofSeconds(5)).streamAnswer(HISTORY, "그거 뭐야?", List.of(), parts::add);
+        boolean finished = generator(Duration.ofSeconds(5)).streamAnswer(HISTORY, "그거 뭐야?", List.of(), used -> { }, parts::add);
 
         assertThat(finished).isTrue();
         assertThat(parts).containsExactly("긍정적으로 ", "생각하는 말이에요.");
@@ -119,7 +120,7 @@ class GeminiAnswerGeneratorTest {
         MemeSource source = new MemeSource(1L, "럭키비키", "원영적 사고", "https://youtu.be/1", false,
                 List.of(new MemeSource.Opinion("긍정", "가".repeat(600), 9, 1)));
 
-        generator(Duration.ofSeconds(5)).streamAnswer(HISTORY, injection, List.of(source), text -> true);
+        generator(Duration.ofSeconds(5)).streamAnswer(HISTORY, injection, List.of(source), used -> { }, text -> true);
 
         JsonNode request = JsonMapper.builder().build().readTree(body);
         assertThat(request.path("systemInstruction").toString()).doesNotContain("비밀");
@@ -129,9 +130,43 @@ class GeminiAnswerGeneratorTest {
                 .readTree(request.path("contents").path(0).path("parts").path(0).path("text").asString());
         assertThat(data.path("question").asString()).isEqualTo(injection);
         assertThat(data.path("conversation").size()).isEqualTo(2);
+        assertThat(data.path("documents").path(0).path("number").asInt()).isEqualTo(1);
         JsonNode opinion = data.path("documents").path(0).path("opinions").path(0);
         assertThat(opinion.path("agree").asInt()).isEqualTo(9);
         assertThat(opinion.path("content").asString()).isEqualTo("가".repeat(500) + "…");
+    }
+
+    private static MemeSource document(long id) {
+        return new MemeSource(id, "단어" + id, null, "https://youtu.be/" + id, false, List.of());
+    }
+
+    /** 문서 3개(id 10, 20, 30 = 번호 1, 2, 3)를 주고 답변을 받아, 쓴 문서 id와 답변을 순서대로 모은다 */
+    private List<Object> received(String... parts) {
+        respond(String.join("", Arrays.stream(parts).map(GeminiAnswerGeneratorTest::part).toList()) + finish("STOP"));
+        List<Object> received = new ArrayList<>();
+        generator(Duration.ofSeconds(5)).streamAnswer(List.of(), "질문",
+                List.of(document(10), document(20), document(30)),
+                used -> received.add(used.stream().map(MemeSource::id).toList()), received::add);
+        return received;
+    }
+
+    @Test
+    @DisplayName("첫 줄의 문서 번호는 답변에서 떼고, 그 번호의 문서만 쓴 문서로 먼저 알린다. 번호 줄이 나뉘어 와도 같다")
+    void 쓴_문서() {
+        assertThat(received("[1,3]\\n긍정적인 ", "말이에요.")).containsExactly(List.of(10L, 30L), "긍정적인 ", "말이에요.");
+        assertThat(received("[", "3, ", "1", "]", "\\n", "\\n긍정", " 말")).containsExactly(List.of(10L, 30L), "긍정", " 말");
+        assertThat(received("[]\\n잘 모르겠어요.")).containsExactly(List.of(), "잘 모르겠어요.");
+        // 없는 번호와 겹친 번호
+        assertThat(received("[2,2,0,9,99999999999]\\n답")).containsExactly(List.of(20L), "답");
+    }
+
+    @Test
+    @DisplayName("첫 줄이 문서 번호가 아니면 근거 없음으로 알리고, 글은 잘리지 않고 그대로 답변이 된다")
+    void 번호_줄_없음() {
+        assertThat(received("긍정적인 ", "말이에요.")).containsExactly(List.of(), "긍정적인 ", "말이에요.");
+        assertThat(received("[", "밈] 뜻은", " 이래요.")).containsExactly(List.of(), "[밈] 뜻은", " 이래요.");
+        String tooLong = "[" + "1,".repeat(60);
+        assertThat(received(tooLong, "1] 답")).containsExactly(List.of(), tooLong, "1] 답");
     }
 
     @Test
@@ -145,7 +180,7 @@ class GeminiAnswerGeneratorTest {
         };
         long startedAt = System.nanoTime();
 
-        boolean finished = generator(Duration.ofSeconds(8)).streamAnswer(List.of(), "질문", List.of(), text -> false);
+        boolean finished = generator(Duration.ofSeconds(8)).streamAnswer(List.of(), "질문", List.of(), used -> { }, text -> false);
 
         assertThat(finished).isFalse();
         assertThat(Duration.ofNanos(System.nanoTime() - startedAt)).isLessThan(Duration.ofSeconds(4));
@@ -162,7 +197,7 @@ class GeminiAnswerGeneratorTest {
         };
         long startedAt = System.nanoTime();
 
-        assertThatThrownBy(() -> generator(Duration.ofMillis(700)).streamAnswer(List.of(), "질문", List.of(), text -> true))
+        assertThatThrownBy(() -> generator(Duration.ofMillis(700)).streamAnswer(List.of(), "질문", List.of(), used -> { }, text -> true))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ChatErrorCode.CHAT_ANSWER_FAILED);
@@ -173,7 +208,7 @@ class GeminiAnswerGeneratorTest {
     @DisplayName("길이 제한(MAX_TOKENS)은 끝까지 받은 것으로 보고, finishReason 없이 끊기면 CHAT_ANSWER_FAILED다")
     void 끝맺음() {
         respond(part("답") + finish("MAX_TOKENS"));
-        assertThat(generator(Duration.ofSeconds(5)).streamAnswer(List.of(), "질문", List.of(), text -> true)).isTrue();
+        assertThat(generator(Duration.ofSeconds(5)).streamAnswer(List.of(), "질문", List.of(), used -> { }, text -> true)).isTrue();
 
         respond(part("중간까지만"));
         assertFails(ChatErrorCode.CHAT_ANSWER_FAILED);

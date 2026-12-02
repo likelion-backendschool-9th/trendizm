@@ -3,7 +3,7 @@ package com.trendizm.backend.chat.application.dto;
 import com.trendizm.backend.lookup.application.dto.MemeSource;
 
 /**
- * 답변이 근거로 쓰는 문서 하나. 답변보다 먼저 화면에 보낸다.
+ * 답변에 실제로 쓴 근거 문서 하나. 답변보다 먼저 화면에 보낸다.
  *
  * @param target 근거 대상 종류. 지금은 "memes"만 있다
  * @param warned 관리자가 경고한 단어인지(화면에 주의 표시)

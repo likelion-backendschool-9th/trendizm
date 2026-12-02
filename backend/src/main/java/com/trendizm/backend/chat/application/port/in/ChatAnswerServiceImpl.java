@@ -27,6 +27,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -44,7 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * 질문 하나의 흐름: 하루 제한·동시 질문 확인 → (이어지는 질문이면) 질문 다시 쓰기 → 임베딩 검색 → 공개 문서 확인 → 답변 스트리밍 → 저장.
+ * 질문 하나의 흐름: 하루 제한·동시 질문 확인 → (이어지는 질문이면) 질문 다시 쓰기 → 임베딩 검색 → 공개 문서 확인 → 답변 스트리밍(쓴 문서 먼저) → 저장.
  * - 답변은 전용 스레드에서 만든다. 요청 스레드는 바로 돌아가고, 만드는 동안 DB 연결을 쥐지 않는다(조회와 저장 때만 잠깐 빌린다).
  * - 질문과 답변은 끝까지 만들었을 때만 함께 저장한다. 실패하거나 중간에 끊기면 아무것도 남지 않는다(새 대화면 대화도 안 생긴다).
  * - 하루 질문 수는 시작할 때 쓰고, 우리 쪽이나 AI 오류로 답하지 못했을 때만 돌려준다.
@@ -203,13 +204,14 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
         Map<Long, Double> similarities = matches.stream()
                 .collect(Collectors.toMap(EmbeddingMatch::targetId, EmbeddingMatch::similarity));
         List<MemeSource> memes = memeSourceService.getSources(matches.stream().map(EmbeddingMatch::targetId).toList());
-        List<ChatAnswerSource> sources = memes.stream()
-                .map(meme -> ChatAnswerSource.of(meme, similarities.get(meme.id())))
-                .toList();
-        listener.onSources(sources);
 
+        // 유사도 기준을 넘었어도 질문과 상관없는 문서일 수 있다. 답변에 실제로 쓴 문서만 근거로 보내고 저장한다
+        List<ChatAnswerSource> sources = new ArrayList<>();
         StringBuilder answer = new StringBuilder();
-        boolean finished = answerGenerator.streamAnswer(history, command.question(), memes, part -> {
+        boolean finished = answerGenerator.streamAnswer(history, command.question(), memes, used -> {
+            used.forEach(meme -> sources.add(ChatAnswerSource.of(meme, similarities.get(meme.id()))));
+            listener.onSources(List.copyOf(sources));
+        }, part -> {
             // PostgreSQL은 NULL 문자를 저장하지 못한다(H2 테스트에서는 드러나지 않는다)
             String text = part.replace("\u0000", "");
             answer.append(text);
