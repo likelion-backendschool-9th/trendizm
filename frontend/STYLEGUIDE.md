@@ -56,7 +56,7 @@
 | `components/ReportButton.tsx`, `components/ReportModal.tsx` | 신고 버튼과 신고 모달 |
 | `components/BToast.tsx` | 짧은 알림(토스트) |
 | `components/Pagination.tsx` | 페이지 번호 |
-| `public/brand/mark.svg` | 로고 마크 |
+| `public/assets/logo/mark.svg` | 로고 마크 |
 
 스타일을 쓰는 규칙:
 
@@ -381,7 +381,7 @@ b 묶음 화면의 뼈대:
 <Logo size={24} flow />           {/* 감싼 링크에 올리면 마크 색이 흐른다. 헤더만 쓴다 */}
 ```
 
-- 마크는 `public/brand/mark.svg`(가로:세로 30:20), 워드마크는 `Logo.tsx` 안의 도형이다. 워드마크 색은 글자색(`currentColor`)을 따른다.
+- 마크는 `public/assets/logo/mark.svg`(가로:세로 30:20), 워드마크는 `Logo.tsx` 안의 도형이다. 워드마크 색은 글자색(`currentColor`)을 따른다.
 - 가로형에서 워드마크 높이는 마크 높이의 0.78배, 사이 간격은 0.23배다(`Logo.tsx`가 계산한다).
 - 쓰는 크기(마크 높이): 헤더·푸터 24px.
 - 로고 둘레에는 마크 높이의 절반만큼 빈 공간을 둔다.

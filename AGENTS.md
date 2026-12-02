@@ -112,6 +112,34 @@ com.trendizm.backend.feed
   - 테스트에 필요한 데이터를 직접 만들면, 테스트 코드만 봐도 어떤 데이터로 무엇을 검사하는지 바로 보인다.
   - 테스트가 서로 영향을 주지 않아서, 순서나 다른 사람의 작업과 상관없이 항상 같은 결과가 나온다.
 
+## 업로드 파일
+
+사용자가 올린 이미지와 파일은 저장소와 컨테이너 밖의 폴더에 저장한다. 다시 배포해도 파일이 남게 하기 위해서다.
+
+| 환경 | 저장 폴더 (`trendizm.upload.image.dir`, `trendizm.upload.file.dir`) | 내보내는 곳 | 주소 |
+| --- | --- | --- | --- |
+| 운영 | 컨테이너 `/data/images`, `/data/files` (서버 `/home/trendizm/images`, `/home/trendizm/files`를 `compose.prod.yaml` `volumes`로 연결) | 서버 nginx | `/images/**`, `/files/**` |
+| 로컬 | `frontend/public/images`, `frontend/public/files` (gitignore) | `next dev` | `/images/**`, `/files/**` |
+| 테스트 | `build/test-upload-images`, `build/test-upload-files` | 없음 | - |
+
+- 백엔드는 폴더를 `@Value("${trendizm.upload.image.dir:../frontend/public/images}")`, `@Value("${trendizm.upload.file.dir:../frontend/public/files}")`로 읽는다. 기본값은 로컬 경로로 두고 운영은 환경 변수로 바꾼다.
+  - 이유: 기본값이 로컬 경로면 팀원마다 로컬 설정을 추가하지 않아도 되고, 챙길 곳은 `compose.prod.yaml` 한 곳이다.
+- 운영은 `compose.prod.yaml` backend의 `environment`에 `TRENDIZM_UPLOAD_IMAGE_DIR: /data/images`, `TRENDIZM_UPLOAD_FILE_DIR: /data/files`를 둔다.
+  - 빠뜨리면 기본값 경로(컨테이너 안 `/frontend/public/images`)를 가리킨다. 그 상위 폴더가 없어서 시작할 때 실패한다(아래 상위 폴더 확인). backend는 `read_only: true`라 볼륨으로 연결한 폴더에만 쓸 수 있다.
+- 로컬 기본값의 상대 경로는 실행 위치(`backend/`) 기준이다. IDE에서 저장소 루트를 작업 폴더로 실행하면 저장소 밖을 가리키므로, IDE 실행 설정의 작업 폴더를 `backend/`로 두거나 각자 `application.yml` 또는 `application-local.yml`(둘 다 gitignore)에 절대 경로를 적는다.
+- 저장 코드는 시작할 때 저장 폴더의 상위 폴더가 있는지 확인하고, 없으면 실패한다. 실행 위치가 다르거나 운영에서 환경 변수를 빠뜨렸을 때 첫 업로드가 아니라 시작할 때 드러나게 하기 위해서다. 예: `lookup`의 `LocalThumbnailStorage`
+- 로컬 업로드 파일은 `npm run dev`(`next dev`)로 실행할 때만 바로 보인다. `npm run start`(`next start`)는 시작할 때 `public` 폴더의 파일 목록을 한 번만 읽어서, 서버를 켠 뒤 들어온 파일은 서버를 다시 켜야 보인다.
+- 테스트는 `src/test/resources/application.properties`에 `build/` 아래 폴더를 적는다. 적지 않으면 테스트 파일이 로컬 기본값인 `frontend/public` 아래에 쌓인다.
+- `images` 아래 하위 폴더는 새 업로드 폴더로 보지 않는다. 설정 키·환경 변수·볼륨을 따로 두지 않고 `trendizm.upload.image.dir` 아래에 만든다. 예: 밈 문서 썸네일은 `thumbs`(주소 `/images/thumbs/**`)
+- 업로드 폴더를 새로 추가하면 아래를 함께 바꾼다.
+  - `compose.prod.yaml` backend의 `volumes`에 서버 폴더 연결. backend는 `read_only: true`라서 연결하지 않은 폴더에는 쓰지 못한다
+  - `compose.prod.yaml` backend의 `environment`에 컨테이너 안 경로(`TRENDIZM_UPLOAD_<이름>_DIR`)
+  - 서버 폴더에 컨테이너 사용자(uid 100)의 쓰기 권한: `setfacl -m u:100:rwx,d:u:100:rwx <폴더>`
+  - 서버 nginx의 `location` 추가 (`docs/deploy.md`)
+  - 로컬 폴더를 루트 `.gitignore`와 `frontend/.dockerignore`에 추가
+- 백엔드 컨테이너 사용자의 uid는 100으로 고정한다(`backend/Dockerfile`의 `adduser -u 100`). 서버 폴더의 ACL이 이 번호를 기준으로 한다.
+- 이 섹션의 규칙은 테스트로 검사하지 않는다.
+
 ## 의존성
 
 npm·pnpm 패키지와 Gradle 의존성도 공급망 공격 대상이다. 정상 패키지의 새 버전이나, 그 패키지가 실행 중에 받아오는 파일이 변조될 수 있다.

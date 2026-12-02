@@ -76,15 +76,18 @@ services:
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_JPA_OPEN_IN_VIEW: "false"
       TRENDIZM_JWT_SECRET: ${JWT_SECRET:?.env에 JWT_SECRET을 설정하세요}
-      # 밈 문서 썸네일 저장 폴더. read_only라 아래 볼륨으로 붙인 곳에만 쓸 수 있다
-      TRENDIZM_THUMBNAIL_DIR: /data/thumbnails
+      # 업로드 폴더(밈 문서 썸네일은 이미지 폴더 아래 thumbs). read_only라 아래 볼륨으로 붙인 곳에만 쓸 수 있다
+      TRENDIZM_UPLOAD_IMAGE_DIR: /data/images
+      TRENDIZM_UPLOAD_FILE_DIR: /data/files
       # AI(Gemini) 호출 스위치. 서버 .env의 TRENDIZM_AI_ENABLED가 true이고 키도 있을 때만 호출한다 (docs/deploy.md 'AI 켜기')
       TRENDIZM_AI_ENABLED: ${TRENDIZM_AI_ENABLED:-false}
       # Gemini API 키. 서버 .env의 GEMINI_API_KEY. 밈 임베딩(#65)에 쓴다
       TRENDIZM_GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       TZ: Asia/Seoul
     volumes:
-      - thumbnail-data:/data/thumbnails
+      # 사용자 업로드 폴더. 서버 nginx가 /images/, /files/로 내보낸다
+      - /home/trendizm/images:/data/images
+      - /home/trendizm/files:/data/files
     depends_on:
       postgres:
         condition: service_healthy
@@ -111,4 +114,3 @@ services:
 volumes:
   postgres-data:
   redis-data:
-  thumbnail-data:
