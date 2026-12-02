@@ -17,13 +17,18 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class AccuseNotificationListener {
 
     /**
-     * 신고 대상(테이블 이름 상수) → 알림 문구에 쓸 이름. 다른 도메인 엔티티(Meme.TABLE_NAME 등)는 참조할 수 없어 같은 값을 적어 둔다.
-     * 새 신고 대상이 생기면 여기에 추가한다. 없으면 "게시물"로 보인다.
+     * 신고 대상(테이블 이름 상수) → 알림 문구에 쓸 이름. 관리자가 어느 화면의 무엇인지 바로 알도록 도메인 이름을 앞에 붙인다.
+     * 다른 도메인 엔티티(Meme.TABLE_NAME 등)는 참조할 수 없어 같은 값을 적어 둔다. 값이 엔티티 상수와 같은지는
+     * AccuseNotificationListenerTest가 확인한다. 새 신고 대상이 생기면 여기와 테스트에 추가한다. 없으면 "게시물"로 보인다.
      */
     static final Map<String, String> TARGET_LABELS = Map.of(
             LookupNotificationListener.MEMES, "밈 문서",
-            LookupNotificationListener.INTERPRETATIONS, "해석",
-            LookupNotificationListener.COMMENTS, "댓글");
+            LookupNotificationListener.INTERPRETATIONS, "밈 해석",
+            LookupNotificationListener.COMMENTS, "밈 댓글",
+            "item_questions", "아이템 질문 글",
+            "items", "추천 아이템",
+            "item_comments", "아이템 댓글",
+            "ratings", "평점 후기");
 
     private final NotificationDispatcher dispatcher;
 
