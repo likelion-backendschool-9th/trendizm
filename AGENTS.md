@@ -118,7 +118,7 @@ com.trendizm.backend.feed
 
 | 환경 | 저장 폴더 (`trendizm.upload.image.dir`, `trendizm.upload.file.dir`) | 내보내는 곳 | 주소 |
 | --- | --- | --- | --- |
-| 운영 | 컨테이너 `/data/images`, `/data/files` (서버 `/home/trendizm/images`, `/home/trendizm/files`를 `compose.prod.yaml` `volumes`로 연결) | 서버 nginx | `/images/**`, `/files/**` |
+| 운영 | 컨테이너 `/data/images`, `/data/files` (서버 `/home/trendizm/images`, `/home/trendizm/files`를 `compose.prod.yaml` `volumes`로 연결) | compose의 `proxy`(nginx, `nginx/proxy.conf`) | `/images/**`, `/files/**` |
 | 로컬 | `frontend/public/images`, `frontend/public/files` (gitignore) | `next dev` | `/images/**`, `/files/**` |
 | 테스트 | `build/test-upload-images`, `build/test-upload-files` | 없음 | - |
 
@@ -135,7 +135,7 @@ com.trendizm.backend.feed
   - `compose.prod.yaml` backend의 `volumes`에 서버 폴더 연결. backend는 `read_only: true`라서 연결하지 않은 폴더에는 쓰지 못한다
   - `compose.prod.yaml` backend의 `environment`에 컨테이너 안 경로(`TRENDIZM_UPLOAD_<이름>_DIR`)
   - 서버 폴더에 컨테이너 사용자(uid 100)의 쓰기 권한: `setfacl -m u:100:rwx,d:u:100:rwx <폴더>`
-  - 서버 nginx의 `location` 추가 (`docs/deploy.md`)
+  - `nginx/proxy.conf`에 `location` 추가, `compose.prod.yaml` proxy의 `volumes`에 서버 폴더를 읽기 전용(`:ro`)으로 연결. 서버 nginx 설정(`/etc/nginx/sites-available`)은 서버 운영 정책상 고칠 수 없다
   - 로컬 폴더를 루트 `.gitignore`와 `frontend/.dockerignore`에 추가
 - 백엔드 컨테이너 사용자의 uid는 100으로 고정한다(`backend/Dockerfile`의 `adduser -u 100`). 서버 폴더의 ACL이 이 번호를 기준으로 한다.
 - 이 섹션의 규칙은 테스트로 검사하지 않는다.

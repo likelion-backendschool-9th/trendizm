@@ -80,8 +80,9 @@ jobs:
           printf 'Host deploy\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' \
             "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
 
-      - name: compose 파일 전송
-        run: scp compose.prod.yaml "deploy:$DEPLOY_DIR/compose.prod.yaml"
+      # proxy(nginx) 설정 폴더(nginx/proxy.conf)도 함께 보낸다. compose.prod.yaml이 서버의 이 폴더를 proxy 컨테이너에 붙인다
+      - name: compose·nginx 설정 전송
+        run: scp -r compose.prod.yaml nginx "deploy:$DEPLOY_DIR/"
 
       - name: 서버에서 새 이미지로 실행
         env:
@@ -95,6 +96,10 @@ jobs:
             export IMAGE_TAG='$GITHUB_SHA'
             docker compose -f compose.prod.yaml pull
             docker compose -f compose.prod.yaml up -d --remove-orphans
+            # proxy는 이미지·compose 설정이 같으면 다시 만들어지지 않아서, 바뀐 nginx/proxy.conf를 직접 다시 읽게 한다.
+            # 설정이 틀리면 여기서 배포가 실패한다(돌고 있는 nginx는 예전 설정을 그대로 쓴다)
+            docker compose -f compose.prod.yaml exec -T proxy nginx -t
+            docker compose -f compose.prod.yaml exec -T proxy nginx -s reload
             # 공용 서버라 docker image prune(전체 삭제)은 쓰지 않는다. 우리 이미지 중 이번 버전이 아닌 것만 지운다
             docker image ls --filter 'reference=$IMAGE_PREFIX-*' --format '{{.Repository}}:{{.Tag}}' \\
               | grep -v -e ':$GITHUB_SHA\$' -e ':develop\$' | xargs -r docker rmi || true
