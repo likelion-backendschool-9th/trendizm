@@ -15,6 +15,7 @@ import com.trendizm.backend.chat.domain.entity.ChatConversation;
 import com.trendizm.backend.chat.domain.entity.ChatMessage;
 import com.trendizm.backend.chat.domain.entity.ChatMessageSource;
 import com.trendizm.backend.chat.domain.enums.ChatRole;
+import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
@@ -30,7 +31,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.jdbc.Sql;
 
 /**
- * 탈퇴 30일이 지난 회원을 익명화할 때 챗봇 대화도 지워지는지 검사한다.
+ * 탈퇴 30일이 지난 회원의 익명화와, 그때 챗봇 대화도 지워지는지 검사한다.
  * 회원마다 트랜잭션이 따로라서 @Transactional을 붙이지 않고, 테스트가 끝나면 테이블을 비운다.
  */
 @SpringBootTest
@@ -91,6 +92,39 @@ class WithdrawnMemberChatCleanupTest {
         return memberRepository.findById(id).orElseThrow().isAnonymized();
     }
 
+    private String email(Long id) {
+        return memberRepository.findById(id).orElseThrow().getEmail();
+    }
+
+    @Test
+    @DisplayName("탈퇴 30일이 지난 회원만 익명화하고, 같은 이메일로 다시 가입할 수 있게 된다")
+    void 탈퇴_30일_익명화() {
+        Long expired = member("expired", 31, 0);
+        Long recent = member("recent", 29, 0);
+        Long active = member("active", null, 0);
+
+        assertThat(memberService.anonymizeExpiredWithdrawals(NOW)).isEqualTo(1);
+
+        assertThat(anonymized(expired)).isTrue();
+        assertThat(email(expired)).isEqualTo("withdrawn-" + expired);
+        assertThat(anonymized(recent)).isFalse();
+        assertThat(email(recent)).isEqualTo("recent@test.com");
+        assertThat(anonymized(active)).isFalse();
+        assertThat(email(active)).isEqualTo("active@test.com");
+
+        Long newId = memberService.register(new RegisterMemberCommand("expired@test.com", "encoded", "새회원", false));
+        assertThat(newId).isNotEqualTo(expired);
+    }
+
+    @Test
+    @DisplayName("이미 익명화한 회원은 다시 세지 않는다")
+    void 익명화_중복_없음() {
+        member("expired", 31, 0);
+
+        assertThat(memberService.anonymizeExpiredWithdrawals(NOW)).isEqualTo(1);
+        assertThat(memberService.anonymizeExpiredWithdrawals(NOW.plus(Duration.ofDays(1)))).isZero();
+    }
+
     @Test
     @DisplayName("익명화한 회원의 대화·메시지·근거만 모두 지우고, 탈퇴 30일 안이거나 활동 중인 회원의 대화는 그대로 둔다")
     void 대화_삭제() {
@@ -118,7 +152,7 @@ class WithdrawnMemberChatCleanupTest {
         assertThat(memberService.anonymizeExpiredWithdrawals(NOW)).isEqualTo(1);
 
         assertThat(anonymized(failing)).isFalse();
-        assertThat(memberRepository.findById(failing).orElseThrow().getEmail()).isEqualTo("failing@test.com");
+        assertThat(email(failing)).isEqualTo("failing@test.com");
         assertThat(conversations(failing)).isEqualTo(1);
         assertThat(anonymized(fine)).isTrue();
         assertThat(conversations(fine)).isZero();

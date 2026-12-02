@@ -57,10 +57,10 @@ public class MemberServiceImpl implements MemberService {
 
     /**
      * 회원마다 트랜잭션을 따로 연다. 한 명의 처리(다른 도메인이 자료를 지우는 것 포함)가 실패해도 나머지는 끝난다.
-     * 여기서 트랜잭션을 열지 않으려고 SUPPORTS로 둔다(스케줄러는 트랜잭션 없이 부른다)
+     * NOT_SUPPORTED라서 바깥 트랜잭션 안에서 불러도 그 트랜잭션에 묶이지 않는다
      */
     @Override
-    @Transactional(propagation = Propagation.SUPPORTS)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public int anonymizeExpiredWithdrawals(Instant now) {
         LocalDateTime cutoff = LocalDateTime.ofInstant(now.minus(Member.RESTORE_PERIOD), ZoneId.systemDefault());
         List<Long> expiredIds = memberRepository.findByDeletedAtBeforeAndAnonymizedAtIsNull(cutoff).stream()
