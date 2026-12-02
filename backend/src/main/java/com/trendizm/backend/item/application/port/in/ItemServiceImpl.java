@@ -1,5 +1,6 @@
 package com.trendizm.backend.item.application.port.in;
 
+import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.item.application.dto.CreateItemCommand;
@@ -73,6 +74,8 @@ public class ItemServiceImpl implements ItemService {
     private final ItemLikeRepository itemLikeRepository;
     private final MemberService memberService;
     private final PointService pointService;
+    /** "내가 신고했는지"를 응답에 채울 때만 쓴다. 호출 방향은 item → accuse만이다 */
+    private final AccuseService accuseService;
 
     @Override
     public PageResponse<ItemQuestionSummaryResponse> getQuestions(ItemQuestionQuery query) {
@@ -203,10 +206,17 @@ public class ItemServiceImpl implements ItemService {
         Set<Long> liked = viewerId == null || items.isEmpty()
                 ? Set.of()
                 : new HashSet<>(itemLikeRepository.findLikedItemIds(viewerId, itemIds));
+        // 내 추천은 신고할 수 없으니 신고 여부 조회에서 뺀다
+        List<Long> othersItemIds = items.stream()
+                .filter(item -> !item.isOwnedBy(viewerId))
+                .map(Item::getId)
+                .toList();
+        Set<Long> accused = accuseService.getAccusedTargetIds(Item.TABLE_NAME, othersItemIds, viewerId);
         return items.stream()
                 .sorted(byLikesThenOldest(likeCounts))
                 .map(item -> toResponse(item, authors.get(item.getUserId()), viewerId, unlocked.contains(item.getId()))
-                        .withLikes(likeCounts.getOrDefault(item.getId(), 0L), liked.contains(item.getId())))
+                        .withLikes(likeCounts.getOrDefault(item.getId(), 0L), liked.contains(item.getId()))
+                        .withAccusedByMe(accused.contains(item.getId())))
                 .toList();
     }
 
@@ -313,9 +323,14 @@ public class ItemServiceImpl implements ItemService {
     }
 
     private ItemQuestionResponse toResponse(ItemQuestion question, Long viewerId) {
+        boolean mine = question.getUserId().equals(viewerId);
+        // 내 글은 신고할 수 없으니 신고 여부를 조회하지 않는다
+        boolean accused = !mine && !accuseService.getAccusedTargetIds(
+                ItemQuestion.TABLE_NAME, List.of(question.getId()), viewerId).isEmpty();
         return ItemQuestionResponse.from(question)
                 .withAuthor(nickname(question.getUserId()))
-                .withMine(question.getUserId().equals(viewerId))
+                .withMine(mine)
+                .withAccusedByMe(accused)
                 .withCounts(commentRepository.countByQuestionId(question.getId()),
                         itemRepository.countByQuestionId(question.getId()));
     }
@@ -338,10 +353,17 @@ public class ItemServiceImpl implements ItemService {
         Set<Long> likedByViewer = viewerId == null
                 ? Set.of()
                 : new HashSet<>(commentLikeRepository.findLikedCommentIds(viewerId, commentIds));
+        // 내 댓글은 신고할 수 없으니 신고 여부 조회에서 뺀다
+        List<Long> othersCommentIds = comments.stream()
+                .filter(comment -> !comment.getUserId().equals(viewerId))
+                .map(ItemComment::getId)
+                .toList();
+        Set<Long> accused = accuseService.getAccusedTargetIds(ItemComment.TABLE_NAME, othersCommentIds, viewerId);
 
         return comment -> ItemCommentResponse.from(comment)
                 .withAuthor(authors.get(comment.getUserId()))
-                .withLikes(likeCounts.getOrDefault(comment.getId(), 0L), likedByViewer.contains(comment.getId()));
+                .withLikes(likeCounts.getOrDefault(comment.getId(), 0L), likedByViewer.contains(comment.getId()))
+                .withViewer(comment.getUserId().equals(viewerId), accused.contains(comment.getId()));
     }
 
     /** 회원 id → 닉네임. 탈퇴했거나 없는 회원은 UNKNOWN_AUTHOR */

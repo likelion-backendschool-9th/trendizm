@@ -6,7 +6,7 @@ import styles from "@/app/item/[id]/_components/Comments.module.css";
 import { formatDate } from "@/app/item/_lib/format";
 import type { ItemComment, ItemCommentSort } from "@/app/item/_lib/types";
 import { useBToast } from "@/components/BToast";
-import ReportModal, { type ReportTarget } from "@/components/ReportModal";
+import ReportModal from "@/components/ReportModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type PageResponse } from "@/lib/api/types";
 
@@ -21,9 +21,8 @@ type CommentsProps = {
 // 댓글 목록(최신순·공감순, 대댓글은 오래된 순)과 작성·답글·공감.
 // 첫 페이지는 서버에서 받고, "더 보기"와 작성 후 새로 고침은 apiFetch로 직접 부른다.
 // 쓰기 요청에서 로그인하지 않았으면 apiFetch가 로그인 화면으로 보낸다.
-// 댓글·답글마다 "신고"를 두고, 신고 모달(components/ReportModal.tsx) 하나를 같이 쓴다.
-// TODO(accuse): 아이템 댓글 신고 API가 생기면 신고 대상에 path를 넣는다. 지금은 모달이 '준비 중'이라고 알린다.
-// TODO(item): 댓글 응답에 내가 쓴 댓글인지(mine)가 생기면 내 댓글에는 신고를 보이지 않는다.
+// 댓글·답글마다 "신고"를 두고, 신고 모달(components/ReportModal.tsx) 하나를 같이 쓴다. 내 댓글에는 신고가 없다.
+// 이미 신고한 댓글(서버의 accusedByMe, 또는 이 화면에서 접수함)은 누를 수 없는 "신고함"으로 보인다.
 export default function Comments({
   questionId,
   commentCount,
@@ -36,9 +35,22 @@ export default function Comments({
   const [hasNext, setHasNext] = useState(initialPage.hasNext);
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<ItemCommentSort>("latest");
-  /** 신고 모달에 넘길 대상. null이면 닫혀 있다 */
-  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  /** 신고 모달을 연 댓글. null이면 닫혀 있다. 모달에 넘길 대상도 여기서 만든다 */
+  const [reporting, setReporting] = useState<ItemComment | null>(null);
+  /** 이 화면에서 신고를 접수한(또는 이미 신고했다고 들은) 댓글 id */
+  const [reportedIds, setReportedIds] = useState<ReadonlySet<number>>(() => new Set());
   const [toast, showToast] = useBToast();
+
+  function markReported(message: string) {
+    if (reporting) {
+      setReportedIds((current) => new Set(current).add(reporting.id));
+    }
+    showToast(message);
+  }
+
+  function isReported(comment: ItemComment) {
+    return comment.accusedByMe || reportedIds.has(comment.id);
+  }
 
   function fetchPage(nextSort: ItemCommentSort, nextPage: number) {
     return apiFetch<PageResponse<ItemComment>>(
@@ -90,10 +102,6 @@ export default function Comments({
     }
   }
 
-  function report(comment: ItemComment) {
-    setReportTarget({ label: `${comment.authorNickname} 님의 댓글` });
-  }
-
   return (
     <section id="comments" className={styles.section}>
       <div className={`b-secbar ${styles.head}`}>
@@ -132,7 +140,8 @@ export default function Comments({
               questionId={questionId}
               comment={comment}
               onLike={toggleLike}
-              onReport={report}
+              onReport={setReporting}
+              isReported={isReported}
               onReplied={reload}
             />
           ))}
@@ -159,9 +168,15 @@ export default function Comments({
       )}
 
       <ReportModal
-        target={reportTarget}
-        onClose={() => setReportTarget(null)}
-        onDone={() => showToast("신고를 접수했어요")}
+        target={
+          reporting && {
+            label: `${reporting.authorNickname} 님의 댓글`,
+            path: `/api/items/comments/${reporting.id}/accuses`,
+          }
+        }
+        onClose={() => setReporting(null)}
+        onDone={() => markReported("신고를 접수했어요")}
+        onAlreadyReported={() => markReported("이미 신고한 글이에요")}
       />
       {toast}
     </section>
@@ -187,12 +202,14 @@ function CommentItem({
   comment,
   onLike,
   onReport,
+  isReported,
   onReplied,
 }: {
   questionId: number;
   comment: ItemComment;
   onLike: (comment: ItemComment) => void;
   onReport: (comment: ItemComment) => void;
+  isReported: (comment: ItemComment) => boolean;
   onReplied: () => Promise<void>;
 }) {
   const [replying, setReplying] = useState(false);
@@ -205,9 +222,7 @@ function CommentItem({
         <button type="button" onClick={() => setReplying((open) => !open)} aria-expanded={replying}>
           {replying ? "답글 취소" : "답글 달기"}
         </button>
-        <button type="button" onClick={() => onReport(comment)}>
-          신고
-        </button>
+        <ReportAction comment={comment} reported={isReported(comment)} onReport={onReport} />
       </div>
 
       {replying && (
@@ -231,9 +246,7 @@ function CommentItem({
               <CommentBody comment={reply} />
               <div className="b-cm-m">
                 <LikeButton comment={reply} onLike={onLike} />
-                <button type="button" onClick={() => onReport(reply)}>
-                  신고
-                </button>
+                <ReportAction comment={reply} reported={isReported(reply)} onReport={onReport} />
               </div>
             </li>
           ))}
@@ -331,5 +344,32 @@ function CommentForm({
         </p>
       )}
     </form>
+  );
+}
+
+/** 댓글의 신고 버튼. 내 댓글이면 없고, 이미 신고했으면 누를 수 없는 "신고함"이다 */
+function ReportAction({
+  comment,
+  reported,
+  onReport,
+}: {
+  comment: ItemComment;
+  reported: boolean;
+  onReport: (comment: ItemComment) => void;
+}) {
+  if (comment.mine) {
+    return null;
+  }
+  if (reported) {
+    return (
+      <button type="button" disabled>
+        신고함
+      </button>
+    );
+  }
+  return (
+    <button type="button" onClick={() => onReport(comment)}>
+      신고
+    </button>
   );
 }

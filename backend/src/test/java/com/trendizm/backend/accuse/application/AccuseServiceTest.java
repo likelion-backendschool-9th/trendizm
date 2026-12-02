@@ -1,5 +1,6 @@
 package com.trendizm.backend.accuse.application;
 
+import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -204,5 +205,20 @@ class AccuseServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(errorCode);
+    }
+
+    @Test
+    @DisplayName("getAccusedTargetIds는 회원이 그 대상들 중 신고한 id만 돌려준다. 처리된 신고도 포함하고, 비로그인·빈 목록은 빈 집합")
+    void 내가_신고한_대상() {
+        accuseService.accuse(command(USER, "hate", null));
+        accuseService.accuse(new CreateAccuseCommand(TARGET, 11L, OWNER, USER, "ad", null));
+        accuseService.accuse(new CreateAccuseCommand(TARGET, 12L, OWNER, OTHER_USER, "ad", null));
+        accuseService.accuse(new CreateAccuseCommand("other_table", 13L, OWNER, USER, "ad", null));
+        accuseService.closeOpenAccuses(TARGET, 11L);
+
+        assertThat(accuseService.getAccusedTargetIds(TARGET, List.of(MEME_ID, 11L, 12L, 13L), USER))
+                .containsExactlyInAnyOrder(MEME_ID, 11L);
+        assertThat(accuseService.getAccusedTargetIds(TARGET, List.of(MEME_ID, 11L), null)).isEmpty();
+        assertThat(accuseService.getAccusedTargetIds(TARGET, List.of(), USER)).isEmpty();
     }
 }
