@@ -2,6 +2,7 @@ package com.trendizm.backend.member.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.CommonErrorCode;
+import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.MemberProfileResponse;
@@ -22,16 +23,23 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class MemberServiceImpl implements MemberService {
 
     private final MemberRepository memberRepository;
+    private final ApplicationEventPublisher eventPublisher;
+    private final TransactionTemplate transactionTemplate;
 
     @Override
     public MemberInfo getMember(Long memberId) {
@@ -47,13 +55,39 @@ public class MemberServiceImpl implements MemberService {
                 .orElse(false);
     }
 
+    /**
+     * 회원마다 트랜잭션을 따로 연다. 한 명의 처리(다른 도메인이 자료를 지우는 것 포함)가 실패해도 나머지는 끝난다.
+     * 여기서 트랜잭션을 열지 않으려고 SUPPORTS로 둔다(스케줄러는 트랜잭션 없이 부른다)
+     */
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.SUPPORTS)
     public int anonymizeExpiredWithdrawals(Instant now) {
         LocalDateTime cutoff = LocalDateTime.ofInstant(now.minus(Member.RESTORE_PERIOD), ZoneId.systemDefault());
-        List<Member> expired = memberRepository.findByDeletedAtBeforeAndAnonymizedAtIsNull(cutoff);
-        expired.forEach(member -> member.anonymize(now));
-        return expired.size();
+        List<Long> expiredIds = memberRepository.findByDeletedAtBeforeAndAnonymizedAtIsNull(cutoff).stream()
+                .map(Member::getId)
+                .toList();
+        int count = 0;
+        for (Long memberId : expiredIds) {
+            try {
+                if (Boolean.TRUE.equals(transactionTemplate.execute(status -> anonymize(memberId, now)))) {
+                    count++;
+                }
+            } catch (RuntimeException e) {
+                log.error("탈퇴 회원 익명화 실패. 다음 실행에서 다시 시도한다 memberId={}", memberId, e);
+            }
+        }
+        return count;
+    }
+
+    /** 트랜잭션 안에서 다시 읽어, 그사이 복구했거나 이미 익명화한 회원은 건너뛴다 */
+    private boolean anonymize(Long memberId, Instant now) {
+        Member member = memberRepository.findById(memberId).orElse(null);
+        if (member == null || !member.isWithdrawn() || member.isAnonymized()) {
+            return false;
+        }
+        member.anonymize(now);
+        eventPublisher.publishEvent(new MemberAnonymizedEvent(memberId));
+        return true;
     }
 
     @Override

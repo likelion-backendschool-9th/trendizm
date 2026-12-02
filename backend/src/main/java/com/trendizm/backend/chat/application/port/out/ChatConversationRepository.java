@@ -21,4 +21,7 @@ public interface ChatConversationRepository {
      * 엔티티를 읽고 지우면, 같은 대화를 동시에 두 번 지울 때 늦은 쪽이 커밋하며 0행을 지워 예외(500)가 난다
      */
     int deleteByIdAndUserId(Long id, Long userId);
+
+    /** 회원의 대화를 쿼리 하나로 모두 지운다. 지운 행 수를 돌려준다 */
+    int deleteByUserId(Long userId);
 }
