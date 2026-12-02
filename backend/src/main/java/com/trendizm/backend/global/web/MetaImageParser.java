@@ -1,4 +1,4 @@
-package com.trendizm.backend.lookup.adapter.out.web;
+package com.trendizm.backend.global.web;
 
 import java.net.URI;
 import java.util.HashMap;
@@ -13,8 +13,9 @@ import java.util.regex.Pattern;
  * HTML에서 대표 이미지 메타 태그를 찾는다. 링크 미리보기(카카오톡·슬랙 등)가 쓰는 것과 같은 태그다.
  * 우선순위: og:image:secure_url → og:image → twitter:image → twitter:image:src. 같은 이름이 여러 개면 처음 것.
  * 태그 몇 개만 읽으면 되므로 HTML 파서 의존성을 추가하지 않고 정규식으로 찾는다.
+ * 쓰는 곳: 밈 문서 썸네일(lookup HttpWebImageClient), 순위 관련 링크 썸네일(ranking MetaTagThumbnailFinder)
  */
-final class MetaImageParser {
+public final class MetaImageParser {
 
     private static final List<String> KEYS = List.of("og:image:secure_url", "og:image", "twitter:image", "twitter:image:src");
     private static final Pattern META_TAG = Pattern.compile("<meta\\s[^>]*>", Pattern.CASE_INSENSITIVE);
@@ -26,7 +27,7 @@ final class MetaImageParser {
     }
 
     /** 찾은 이미지 주소. 상대 주소는 페이지 주소(base) 기준으로 풀고, http·https 주소만 준다 */
-    static Optional<String> find(String html, URI base) {
+    public static Optional<String> find(String html, URI base) {
         Map<String, String> found = new HashMap<>();
         Matcher tag = META_TAG.matcher(html);
         while (tag.find()) {

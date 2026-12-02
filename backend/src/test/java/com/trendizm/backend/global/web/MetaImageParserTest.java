@@ -1,4 +1,4 @@
-package com.trendizm.backend.lookup.adapter.out.web;
+package com.trendizm.backend.global.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
