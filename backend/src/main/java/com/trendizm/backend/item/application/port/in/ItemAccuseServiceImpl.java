@@ -46,6 +46,7 @@ public class ItemAccuseServiceImpl implements ItemAccuseService {
     @Transactional
     public AccuseResponse accuseRecommendation(CreateItemAccuseCommand command) {
         Item item = itemRepository.findById(command.targetId())
+                .filter(Item::isPublic)
                 .filter(found -> isPublicQuestion(found.getQuestionId()))
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
         if (!item.isOwnedBy(command.userId())

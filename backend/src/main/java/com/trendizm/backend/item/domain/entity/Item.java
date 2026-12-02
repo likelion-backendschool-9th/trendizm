@@ -1,8 +1,11 @@
 package com.trendizm.backend.item.domain.entity;
 
 import com.trendizm.backend.global.entity.BaseTimeEntity;
+import com.trendizm.backend.item.domain.enums.ItemStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -13,6 +16,7 @@ import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -20,6 +24,7 @@ import org.hibernate.type.SqlTypes;
  * items 테이블. 질문 글에 등록한 추천 아이템.
  * 댓글과 따로 등록한다(댓글로 추천하면 내용이 바로 공개되므로). 잠금 해제는 아이템 하나 단위이고 가격은 unlockPrice다.
  * 등록자 본인에게는 처음부터 열린 상태로 보여 준다.
+ * 관리자가 숨기면 status가 HIDDEN이 되고, 등록자와 이미 열람한 회원에게도 보이지 않는다.
  */
 @Entity
 @Table(name = Item.TABLE_NAME, indexes = @Index(columnList = "question_id"))
@@ -80,6 +85,12 @@ public class Item extends BaseTimeEntity {
     @Column(nullable = false)
     private int unlockPrice;
 
+    /** 노출 상태. 기본값(DEFAULT 'PUBLIC')은 이미 아이템이 있는 DB에 칼럼을 추가할 때 기존 행을 채우려고 둔다 */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    @ColumnDefault("'PUBLIC'")
+    private ItemStatus status;
+
     private Item(Long questionId, Long userId, String title, String seller, Integer price, List<String> tags,
                  String description, String imageUrl, String linkUrl) {
         this.questionId = Objects.requireNonNull(questionId, "questionId");
@@ -92,11 +103,21 @@ public class Item extends BaseTimeEntity {
         this.imageUrl = imageUrl;
         this.linkUrl = linkUrl;
         this.unlockPrice = DEFAULT_UNLOCK_PRICE;
+        this.status = ItemStatus.PUBLIC;
     }
 
     public static Item create(Long questionId, Long userId, String title, String seller, Integer price,
                               List<String> tags, String description, String imageUrl, String linkUrl) {
         return new Item(questionId, userId, title, seller, price, tags, description, imageUrl, linkUrl);
+    }
+
+    public boolean isPublic() {
+        return status == ItemStatus.PUBLIC;
+    }
+
+    /** 관리자 숨김·숨김 해제 */
+    public void changeStatus(ItemStatus status) {
+        this.status = Objects.requireNonNull(status, "status");
     }
 
     public boolean isOwnedBy(Long memberId) {

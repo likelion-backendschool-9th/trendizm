@@ -31,6 +31,7 @@ import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import com.trendizm.backend.item.domain.entity.ItemUnlock;
 import com.trendizm.backend.item.domain.enums.ItemQuestionStatus;
+import com.trendizm.backend.item.domain.enums.ItemStatus;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.point.application.dto.UnlockPaymentCommand;
@@ -76,7 +77,7 @@ public class ItemServiceImpl implements ItemService {
     private final ItemLikeRepository itemLikeRepository;
     private final MemberService memberService;
     private final PointService pointService;
-    /** "내가 신고했는지"를 응답에 채울 때만 쓴다. 호출 방향은 item → accuse만이다 */
+    /** "내가 신고했는지"를 응답에 채울 때와, 숨긴 아이템의 신고를 닫을 때 쓴다. 호출 방향은 item → accuse만이다 */
     private final AccuseService accuseService;
 
     @Override
@@ -133,6 +134,17 @@ public class ItemServiceImpl implements ItemService {
         ItemQuestion question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_QUESTION_NOT_FOUND));
         question.changeStatus(visible ? ItemQuestionStatus.PUBLIC : ItemQuestionStatus.HIDDEN);
+    }
+
+    @Override
+    @Transactional
+    public void changeRecommendationVisibility(Long recommendationId, boolean visible) {
+        Item item = itemRepository.findById(recommendationId)
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
+        item.changeStatus(visible ? ItemStatus.PUBLIC : ItemStatus.HIDDEN);
+        if (!visible) {
+            accuseService.closeOpenAccuses(Item.TABLE_NAME, item.getId());
+        }
     }
 
     @Override
@@ -216,7 +228,7 @@ public class ItemServiceImpl implements ItemService {
     @Override
     public List<ItemResponse> getRecommendations(Long questionId, Long viewerId) {
         getPublicQuestion(questionId);
-        List<Item> items = itemRepository.findByQuestionIdOrderByIdAsc(questionId);
+        List<Item> items = itemRepository.findByQuestionIdAndStatusOrderByIdAsc(questionId, ItemStatus.PUBLIC);
         Map<Long, String> authors = nicknames(items.stream().map(Item::getUserId).toList());
         List<Long> itemIds = items.stream().map(Item::getId).toList();
         Set<Long> unlocked = viewerId == null || items.isEmpty()
@@ -244,6 +256,7 @@ public class ItemServiceImpl implements ItemService {
     @Transactional
     public ItemResponse unlockRecommendation(Long recommendationId, Long userId) {
         Item item = itemRepository.findById(recommendationId)
+                .filter(Item::isPublic)
                 .filter(found -> isPublicQuestion(found.getQuestionId()))
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
         String author = nickname(item.getUserId());
@@ -270,6 +283,7 @@ public class ItemServiceImpl implements ItemService {
     @Transactional
     public void likeRecommendation(Long recommendationId, Long userId) {
         Item item = itemRepository.findById(recommendationId)
+                .filter(Item::isPublic)
                 .filter(found -> isPublicQuestion(found.getQuestionId()))
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
         if (item.isOwnedBy(userId)) {
@@ -371,7 +385,7 @@ public class ItemServiceImpl implements ItemService {
                 .withMine(mine)
                 .withAccusedByMe(accused)
                 .withCounts(commentRepository.countByQuestionIdAndDeletedAtIsNull(question.getId()),
-                        itemRepository.countByQuestionId(question.getId()));
+                        itemRepository.countByQuestionIdAndStatus(question.getId(), ItemStatus.PUBLIC));
     }
 
     /** 등록자 본인과 열람한 회원에게만 열린 상태로 보여 준다 */
