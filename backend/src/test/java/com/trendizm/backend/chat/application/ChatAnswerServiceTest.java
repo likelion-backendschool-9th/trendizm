@@ -222,7 +222,7 @@ class ChatAnswerServiceTest {
     @DisplayName("기준 유사도를 넘는 문서가 없으면 근거 없이 답하고 grounded는 false다. NULL 문자는 지운다")
     void 근거_없음() throws Exception {
         when(embeddingService.search(anyString(), anyString(), anyInt()))
-                .thenReturn(List.of(new EmbeddingMatch(11L, 0.59)));
+                .thenReturn(List.of(new EmbeddingMatch(11L, 0.649)));
         answers("잘 모르\u0000겠어요.");
 
         Screen screen = await(ask(ME, null, "없는 말"));
