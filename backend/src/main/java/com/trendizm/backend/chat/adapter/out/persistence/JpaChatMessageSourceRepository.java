@@ -19,4 +19,14 @@ public interface JpaChatMessageSourceRepository
             where s.messageId in (select m.id from ChatMessage m where m.conversationId = :conversationId)
             """)
     int deleteByConversationId(@Param("conversationId") Long conversationId);
+
+    @Override
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            delete from ChatMessageSource s
+            where s.messageId in (
+                select m.id from ChatMessage m
+                where m.conversationId in (select c.id from ChatConversation c where c.userId = :userId))
+            """)
+    int deleteByUserId(@Param("userId") Long userId);
 }

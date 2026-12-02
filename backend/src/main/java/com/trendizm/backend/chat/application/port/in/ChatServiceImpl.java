@@ -87,6 +87,14 @@ public class ChatServiceImpl implements ChatService {
         messageRepository.deleteByConversationId(conversationId);
     }
 
+    @Override
+    @Transactional
+    public void deleteAllConversations(Long userId) {
+        sourceRepository.deleteByUserId(userId);
+        messageRepository.deleteByUserId(userId);
+        conversationRepository.deleteByUserId(userId);
+    }
+
     private ChatConversation findOwn(Long userId, Long conversationId) {
         return conversationRepository.findByIdAndUserId(conversationId, userId)
                 .orElseThrow(() -> new BusinessException(ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND));

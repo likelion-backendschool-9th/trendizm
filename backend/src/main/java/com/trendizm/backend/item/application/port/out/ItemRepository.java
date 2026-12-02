@@ -21,6 +21,9 @@ public interface ItemRepository {
      */
     List<ItemPreviewRow> findTopPreviews(Collection<Long> questionIds, int limit);
 
+    /** 미리보기에 붙일 광고 표시. jsonb라 네이티브 쿼리(findTopPreviews)에 넣지 않고 따로 조회한다 */
+    List<ItemAdDisclosureRow> findAdDisclosures(Collection<Long> itemIds);
+
     long countByQuestionIdAndStatus(Long questionId, ItemStatus status);
 
     /** 질문 id별 공개 추천 아이템 수. 공개 추천이 없는 질문은 결과에 없다 */

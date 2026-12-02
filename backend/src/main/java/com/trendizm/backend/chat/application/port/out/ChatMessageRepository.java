@@ -17,4 +17,7 @@ public interface ChatMessageRepository {
 
     /** 대화의 메시지를 쿼리 하나로 모두 지운다. 지운 행 수를 돌려준다 */
     int deleteByConversationId(Long conversationId);
+
+    /** 회원의 모든 대화에 있는 메시지를 쿼리 하나로 모두 지운다. 지운 행 수를 돌려준다 */
+    int deleteByUserId(Long userId);
 }

@@ -1,6 +1,7 @@
 package com.trendizm.backend.item.adapter.out.persistence;
 
 import com.trendizm.backend.item.application.port.out.CountByKey;
+import com.trendizm.backend.item.application.port.out.ItemAdDisclosureRow;
 import com.trendizm.backend.item.application.port.out.ItemPreviewRow;
 import com.trendizm.backend.item.application.port.out.ItemRepository;
 import com.trendizm.backend.item.domain.entity.Item;
@@ -22,6 +23,10 @@ public interface JpaItemRepository extends JpaRepository<Item, Long>, ItemReposi
             group by i.questionId
             """)
     List<CountByKey> countGroupByQuestionId(@Param("questionIds") Collection<Long> questionIds);
+
+    @Override
+    @Query("select i.id as id, i.adDisclosures as adDisclosures from Item i where i.id in :itemIds")
+    List<ItemAdDisclosureRow> findAdDisclosures(@Param("itemIds") Collection<Long> itemIds);
 
     /**
      * 질문별로 추천 수를 세어 순위를 매기고(ROW_NUMBER) 상위 limit개만 남긴다. H2(테스트)와 PostgreSQL 모두 지원하는 문법이다.

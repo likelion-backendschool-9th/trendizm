@@ -1,0 +1,291 @@
+package com.trendizm.backend.chat.application.port.in;
+
+import com.trendizm.backend.chat.application.dto.AskQuestionCommand;
+import com.trendizm.backend.chat.application.dto.ChatAnswerResult;
+import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
+import com.trendizm.backend.chat.application.dto.ChatTurn;
+import com.trendizm.backend.chat.application.exception.ChatErrorCode;
+import com.trendizm.backend.chat.application.port.ChatAnswerListener;
+import com.trendizm.backend.chat.application.port.ChatAnswerService;
+import com.trendizm.backend.chat.application.port.out.AnswerGenerator;
+import com.trendizm.backend.chat.application.port.out.ChatConversationRepository;
+import com.trendizm.backend.chat.application.port.out.ChatMessageRepository;
+import com.trendizm.backend.chat.application.port.out.ChatMessageSourceRepository;
+import com.trendizm.backend.chat.application.port.out.ChatQuotaStore;
+import com.trendizm.backend.chat.domain.entity.ChatConversation;
+import com.trendizm.backend.chat.domain.entity.ChatMessage;
+import com.trendizm.backend.chat.domain.entity.ChatMessageSource;
+import com.trendizm.backend.chat.domain.enums.ChatRole;
+import com.trendizm.backend.embedding.application.dto.EmbeddingMatch;
+import com.trendizm.backend.embedding.application.port.EmbeddingService;
+import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.error.ErrorCode;
+import com.trendizm.backend.lookup.application.dto.MemeSource;
+import com.trendizm.backend.lookup.application.port.MemeSourceService;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.task.TaskRejectedException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * 질문 하나의 흐름: 하루 제한·동시 질문 확인 → (이어지는 질문이면) 질문 다시 쓰기 → 임베딩 검색 → 공개 문서 확인 → 답변 스트리밍(쓴 문서 먼저) → 저장.
+ * - 답변은 전용 스레드에서 만든다. 요청 스레드는 바로 돌아가고, 만드는 동안 DB 연결을 쥐지 않는다(조회와 저장 때만 잠깐 빌린다).
+ * - 질문과 답변은 끝까지 만들었을 때만 함께 저장한다. 실패하거나 중간에 끊기면 아무것도 남지 않는다(새 대화면 대화도 안 생긴다).
+ * - 하루 질문 수는 시작할 때 쓰고, 우리 쪽이나 AI 오류로 답하지 못했을 때만 돌려준다.
+ *   회원이 중간에 끊었거나, 답변이 안전 정책으로 막혔거나, 만드는 중에 대화를 지운 경우는 이미 AI를 불렀으므로 돌려주지 않는다.
+ * - 실행기를 Spring 빈으로 등록하지 않는다. 등록하면 Boot가 기본 실행기를 만들지 않아 다른 비동기 기능까지 이 실행기를 쓰게 된다.
+ */
+@Slf4j
+@Service
+@Transactional(readOnly = true)
+public class ChatAnswerServiceImpl implements ChatAnswerService {
+
+    /** 프롬프트에 넣는 최근 메시지 수(질문 3개 + 답변 3개). 대화가 길어져도 비용이 늘지 않는다 */
+    static final int HISTORY_SIZE = 6;
+
+    /** 서버 전체에서 동시에 만드는 답변 수. 넘으면 기다리게 하지 않고 CHAT_BUSY로 바로 알린다 */
+    static final int MAX_CONCURRENT_ANSWERS = 20;
+
+    /** 답변 하나에 걸릴 수 있는 가장 긴 시간(다시 쓰기 15초 + 임베딩 20초 + 답변 60초)보다 길게 잡는다 */
+    static final Duration LOCK_TTL = Duration.ofMinutes(3);
+
+    /** 하루 질문 수를 세는 기준 시간대 */
+    private static final ZoneId QUOTA_ZONE = ZoneId.of("Asia/Seoul");
+
+    private final ChatConversationRepository conversationRepository;
+    private final ChatMessageRepository messageRepository;
+    private final ChatMessageSourceRepository sourceRepository;
+    private final ChatQuotaStore quotaStore;
+    private final AnswerGenerator answerGenerator;
+    /** 다른 도메인은 in 포트로만 부른다. 호출 방향은 chat → embedding, chat → lookup만이다 */
+    private final EmbeddingService embeddingService;
+    private final MemeSourceService memeSourceService;
+    private final TransactionTemplate transactionTemplate;
+    private final Clock clock;
+    private final int dailyLimit;
+    private final int topK;
+    /**
+     * 근거로 쓰는 최소 유사도. 2026-12-02에 예시 밈 10개와 질문 10개로 재어 보니 맞는 문서는 0.695 이상,
+     * 등록되지 않은 밈을 물었을 때 걸린 엉뚱한 문서는 0.619 이하였다. 표본이 작으니 문서가 쌓이면 다시 잰다
+     */
+    private final double minSimilarity;
+    private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+
+    public ChatAnswerServiceImpl(ChatConversationRepository conversationRepository,
+                                 ChatMessageRepository messageRepository,
+                                 ChatMessageSourceRepository sourceRepository,
+                                 ChatQuotaStore quotaStore,
+                                 AnswerGenerator answerGenerator,
+                                 EmbeddingService embeddingService,
+                                 MemeSourceService memeSourceService,
+                                 TransactionTemplate transactionTemplate,
+                                 Clock clock,
+                                 @Value("${trendizm.chat.daily-limit:30}") int dailyLimit,
+                                 @Value("${trendizm.chat.top-k:5}") int topK,
+                                 @Value("${trendizm.chat.min-similarity:0.65}") double minSimilarity) {
+        this.conversationRepository = conversationRepository;
+        this.messageRepository = messageRepository;
+        this.sourceRepository = sourceRepository;
+        this.quotaStore = quotaStore;
+        this.answerGenerator = answerGenerator;
+        this.embeddingService = embeddingService;
+        this.memeSourceService = memeSourceService;
+        this.transactionTemplate = transactionTemplate;
+        this.clock = clock;
+        this.dailyLimit = dailyLimit;
+        this.topK = topK;
+        this.minSimilarity = minSimilarity;
+        executor.setCorePoolSize(MAX_CONCURRENT_ANSWERS);
+        executor.setMaxPoolSize(MAX_CONCURRENT_ANSWERS);
+        executor.setAllowCoreThreadTimeOut(true);
+        executor.setQueueCapacity(0);
+        executor.setThreadNamePrefix("chat-answer-");
+        executor.setWaitForTasksToCompleteOnShutdown(false);
+        executor.initialize();
+    }
+
+    /**
+     * 서버가 꺼지기 시작하면 만드는 중인 답변을 먼저 끊는다. 열린 응답이 있으면 Spring이 30초까지 기다리는데
+     * Docker는 10초 뒤 강제로 끈다. ContextClosedEvent는 웹 서버가 요청을 기다리기 전에 발행된다
+     */
+    @EventListener(ContextClosedEvent.class)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void shutdown() {
+        executor.shutdown();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void ask(AskQuestionCommand command, ChatAnswerListener listener) {
+        Long userId = command.userId();
+        if (!embeddingService.isEnabled()) {
+            throw new BusinessException(ChatErrorCode.CHAT_DISABLED);
+        }
+        if (command.conversationId() != null
+                && conversationRepository.findByIdAndUserId(command.conversationId(), userId).isEmpty()) {
+            throw new BusinessException(ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND);
+        }
+        String lock = UUID.randomUUID().toString();
+        if (!quotaStore.acquire(userId, lock, LOCK_TTL)) {
+            throw new BusinessException(ChatErrorCode.CHAT_ANSWER_IN_PROGRESS);
+        }
+        // 자정을 넘겨 끝나도 쓴 날짜에 돌려주도록 시작한 날짜를 들고 간다
+        LocalDate day = LocalDate.ofInstant(clock.instant(), QUOTA_ZONE);
+        boolean used = false;
+        boolean started = false;
+        try {
+            used = quotaStore.use(userId, day, dailyLimit);
+            if (!used) {
+                throw new BusinessException(ChatErrorCode.CHAT_DAILY_LIMIT_EXCEEDED);
+            }
+            executor.execute(() -> answer(command, listener, lock, day));
+            started = true;
+        } catch (TaskRejectedException e) {
+            throw new BusinessException(ChatErrorCode.CHAT_BUSY);
+        } finally {
+            if (!started) {
+                cleanUp(userId, lock, used ? day : null);
+            }
+        }
+    }
+
+    /** 전용 스레드에서 돈다. 잠금을 먼저 푼 뒤 결과를 알려서, 화면이 답변을 다 받고 바로 다음 질문을 해도 막히지 않게 한다 */
+    private void answer(AskQuestionCommand command, ChatAnswerListener listener, String lock, LocalDate day) {
+        ChatAnswerResult result = null;
+        ErrorCode error = null;
+        boolean refund = false;
+        try {
+            result = generate(command, listener);
+        } catch (BusinessException e) {
+            error = chatError(e.getErrorCode());
+            refund = error != ChatErrorCode.CHAT_ANSWER_BLOCKED && error != ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND;
+        } catch (RuntimeException e) {
+            log.error("챗봇 답변 실패 userId={}", command.userId(), e);
+            error = ChatErrorCode.CHAT_ANSWER_FAILED;
+            refund = true;
+        }
+        // 서버를 끄며 끊은 스레드면 중단 표시가 남아 있어 Redis 정리가 실패한다. 표시를 지우고 정리한다
+        Thread.interrupted();
+        cleanUp(command.userId(), lock, refund ? day : null);
+        if (error != null) {
+            listener.onError(error);
+        } else if (result != null) {
+            listener.onDone(result);
+        }
+    }
+
+    /**
+     * 질문 임베딩처럼 다른 도메인이 던진 오류를 챗봇 오류로 바꾼다. 화면은 CHAT_* 코드만 알면 된다.
+     * 다른 도메인의 에러 코드는 참조할 수 없어서 상태 코드로 나눈다
+     */
+    private static ErrorCode chatError(ErrorCode errorCode) {
+        if (errorCode instanceof ChatErrorCode) {
+            return errorCode;
+        }
+        return errorCode.status() == HttpStatus.TOO_MANY_REQUESTS
+                ? ChatErrorCode.CHAT_RATE_LIMITED : ChatErrorCode.CHAT_ANSWER_FAILED;
+    }
+
+    /** 저장까지 끝나면 결과를, 받는 쪽이 끊어서 멈췄으면 null */
+    private ChatAnswerResult generate(AskQuestionCommand command, ChatAnswerListener listener) {
+        List<ChatTurn> history = history(command.conversationId());
+        String searchQuestion = history.isEmpty()
+                ? command.question()
+                : answerGenerator.rewriteQuestion(history, command.question());
+
+        List<EmbeddingMatch> matches = embeddingService.search(MemeSource.TARGET, searchQuestion, topK).stream()
+                .filter(match -> match.similarity() >= minSimilarity)
+                .toList();
+        Map<Long, Double> similarities = matches.stream()
+                .collect(Collectors.toMap(EmbeddingMatch::targetId, EmbeddingMatch::similarity));
+        List<MemeSource> memes = memeSourceService.getSources(matches.stream().map(EmbeddingMatch::targetId).toList());
+
+        // 유사도 기준을 넘었어도 질문과 상관없는 문서일 수 있다. 답변에 실제로 쓴 문서만 근거로 보내고 저장한다
+        List<ChatAnswerSource> sources = new ArrayList<>();
+        StringBuilder answer = new StringBuilder();
+        boolean finished = answerGenerator.streamAnswer(history, command.question(), memes, used -> {
+            used.forEach(meme -> sources.add(ChatAnswerSource.of(meme, similarities.get(meme.id()))));
+            listener.onSources(List.copyOf(sources));
+        }, part -> {
+            // PostgreSQL은 NULL 문자를 저장하지 못한다(H2 테스트에서는 드러나지 않는다)
+            String text = part.replace("\u0000", "");
+            answer.append(text);
+            return listener.onDelta(text);
+        });
+        if (!finished) {
+            return null;
+        }
+        if (answer.toString().isBlank()) {
+            throw new BusinessException(ChatErrorCode.CHAT_ANSWER_FAILED);
+        }
+        return transactionTemplate.execute(status -> save(command, answer.toString().strip(), sources));
+    }
+
+    private List<ChatTurn> history(Long conversationId) {
+        if (conversationId == null) {
+            return List.of();
+        }
+        return messageRepository.findByConversationIdAndIdLessThanOrderByIdDesc(
+                        conversationId, Long.MAX_VALUE, PageRequest.of(0, HISTORY_SIZE))
+                .reversed().stream()
+                .map(message -> new ChatTurn(message.getRole().slug(), message.getContent()))
+                .toList();
+    }
+
+    /**
+     * 이어지는 대화는 먼저 마지막 메시지 시각을 바꿔 본다. 만드는 동안 대화가 지워졌으면 0행이라 저장하지 않고 끝낸다
+     * (대화 없는 메시지가 남지 않게). 1행이면 그 행이 잠겨서, 뒤이은 삭제는 여기서 저장한 메시지까지 함께 지운다
+     */
+    private ChatAnswerResult save(AskQuestionCommand command, String answer, List<ChatAnswerSource> sources) {
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault());
+        ChatConversation conversation;
+        if (command.conversationId() == null) {
+            conversation = conversationRepository.save(
+                    ChatConversation.create(command.userId(), command.question(), now));
+        } else {
+            if (conversationRepository.touch(command.conversationId(), command.userId(), now) == 0) {
+                throw new BusinessException(ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND);
+            }
+            conversation = conversationRepository.findByIdAndUserId(command.conversationId(), command.userId())
+                    .orElseThrow(() -> new BusinessException(ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND));
+        }
+        boolean grounded = !sources.isEmpty();
+        ChatMessage question = messageRepository.save(
+                ChatMessage.create(conversation.getId(), ChatRole.USER, command.question(), false));
+        ChatMessage saved = messageRepository.save(
+                ChatMessage.create(conversation.getId(), ChatRole.ASSISTANT, answer, grounded));
+        sources.forEach(source -> sourceRepository.save(
+                ChatMessageSource.create(saved.getId(), source.target(), source.targetId(), source.similarity())));
+        return new ChatAnswerResult(conversation.getId(), conversation.getTitle(), question.getId(), saved.getId(), grounded);
+    }
+
+    /** 정리가 실패해도 원래 결과를 가리지 않는다. 잠금은 LOCK_TTL 뒤에 저절로 풀린다 */
+    private void cleanUp(Long userId, String lock, LocalDate refundDay) {
+        try {
+            if (refundDay != null) {
+                quotaStore.refund(userId, refundDay);
+            }
+            quotaStore.release(userId, lock);
+        } catch (RuntimeException e) {
+            log.warn("챗봇 질문 수·잠금 정리 실패 userId={}", userId, e);
+        }
+    }
+}

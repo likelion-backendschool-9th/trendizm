@@ -22,4 +22,7 @@ public interface ChatService {
 
     /** 대화를 메시지·근거와 함께 바로 지운다(복구 없음) */
     void deleteConversation(Long userId, Long conversationId);
+
+    /** 회원의 대화를 메시지·근거와 함께 모두 지운다. 대화가 없으면 아무것도 하지 않는다. 탈퇴 회원을 익명화할 때 부른다 */
+    void deleteAllConversations(Long userId);
 }

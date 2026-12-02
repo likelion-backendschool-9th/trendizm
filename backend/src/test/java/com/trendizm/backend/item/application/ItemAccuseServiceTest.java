@@ -16,6 +16,7 @@ import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -65,7 +66,7 @@ class ItemAccuseServiceTest {
         questionId = itemService.createQuestion(
                 new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING, "양말 추천해주세요", "따뜻한 양말")).id();
         itemId = itemService.createRecommendation(new CreateItemCommand(questionId, recommender, "울 양말", null, null,
-                List.of(), "설명", null, null)).id();
+                List.of(), "설명", null, null, List.of(ItemAdDisclosure.NONE))).id();
         commentId = itemService.createComment(new CreateItemCommentCommand(questionId, null, recommender, "댓글")).id();
         pointService.rewardForReview(reporter, 1L, 1000);
     }
