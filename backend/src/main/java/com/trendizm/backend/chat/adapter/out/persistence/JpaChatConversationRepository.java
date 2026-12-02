@@ -22,4 +22,9 @@ public interface JpaChatConversationRepository
     @Modifying(flushAutomatically = true)
     @Query("delete from ChatConversation c where c.id = :id and c.userId = :userId")
     int deleteByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
+
+    @Override
+    @Modifying(flushAutomatically = true)
+    @Query("delete from ChatConversation c where c.userId = :userId")
+    int deleteByUserId(@Param("userId") Long userId);
 }

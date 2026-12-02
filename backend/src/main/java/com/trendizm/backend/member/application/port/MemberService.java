@@ -25,7 +25,8 @@ public interface MemberService {
 
     /**
      * 탈퇴한 지 30일(Member.RESTORE_PERIOD)이 지난 회원의 개인정보를 익명값으로 바꾼다. 바꾼 회원 수를 돌려준다.
-     * 이미 익명화한 회원은 건너뛴다. 매일 한 번 스케줄러(WithdrawnMemberAnonymizer)가 부른다
+     * 회원마다 MemberAnonymizedEvent를 발행해 본인만 보던 자료(챗봇 대화)도 함께 지운다. 실패한 회원은 그대로 두고 나머지를 계속한다.
+     * 이미 익명화한 회원은 건너뛴다. 스케줄러(WithdrawnMemberAnonymizer)가 매일 새벽에 부른다
      */
     int anonymizeExpiredWithdrawals(Instant now);
 
