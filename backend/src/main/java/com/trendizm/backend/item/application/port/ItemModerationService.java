@@ -25,4 +25,10 @@ public interface ItemModerationService {
      * 숨긴 질문 글의 댓글도 지울 수 있다. 그 댓글의 대기 신고를 닫는다. 없거나 이미 삭제된 댓글이면 ITEM_COMMENT_NOT_FOUND
      */
     void deleteComment(Long commentId);
+
+    /**
+     * 추천 아이템을 운영자 확인 광고로 표시하거나(marked = true) 표시를 푼다(false). 추천한 사람이 고른 광고 표시는 그대로 둔다.
+     * 표시할 때는 그 아이템의 대기 신고를 닫는다. 없는 아이템이면 ITEM_RECOMMENDATION_NOT_FOUND
+     */
+    void changeAdminAd(Long itemId, boolean marked);
 }

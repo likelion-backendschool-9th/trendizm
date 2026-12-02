@@ -56,7 +56,7 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         Map<Long, ItemQuestion> questions = questionsById(items.stream().map(Item::getQuestionId).toList());
         return items.stream()
                 .map(item -> new ItemAccuseTarget(item.getId(), item.getUserId(), item.getTitle(),
-                        item.getDescription(), item.getStatus().name().toLowerCase(Locale.ROOT), item.getQuestionId(),
+                        item.getDescription(), status(item), item.getQuestionId(),
                         titleOf(questions.get(item.getQuestionId())), null))
                 .toList();
     }
@@ -86,6 +86,26 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         commentLikeRepository.deleteByCommentId(comment.getId());
         comment.markDeleted(LocalDateTime.now());
         accuseService.closeOpenAccuses(ItemComment.TABLE_NAME, comment.getId(), "deleted");
+    }
+
+    @Override
+    @Transactional
+    public void changeAdminAd(Long itemId, boolean marked) {
+        Item item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
+        if (marked) {
+            item.markAdminAd();
+            accuseService.closeOpenAccuses(Item.TABLE_NAME, item.getId(), "ad_marked");
+        } else {
+            item.unmarkAdminAd();
+        }
+    }
+
+    private static String status(Item item) {
+        if (!item.isPublic()) {
+            return "hidden";
+        }
+        return item.isAdminAd() ? "ad_marked" : "public";
     }
 
     private Map<Long, ItemQuestion> questionsById(Collection<Long> questionIds) {

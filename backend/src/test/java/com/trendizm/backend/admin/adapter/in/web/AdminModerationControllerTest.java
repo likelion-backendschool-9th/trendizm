@@ -102,6 +102,18 @@ class AdminModerationControllerTest {
     }
 
     @Test
+    @DisplayName("추천 아이템 광고 표시·해제 (204). marked가 없으면 400")
+    void 광고_표시() throws Exception {
+        mockMvc.perform(json(put("/api/admin/moderation/item-recommendations/{id}/ad", 5L), "{\"marked\":true}")
+                        .with(ADMIN))
+                .andExpect(status().isNoContent());
+        verify(moderationService).changeAdminAd(5L, true);
+
+        mockMvc.perform(json(put("/api/admin/moderation/item-recommendations/{id}/ad", 5L), "{}").with(ADMIN))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("로그인하지 않으면 401, 관리자가 아니면 403이고 서비스를 부르지 않는다")
     void 관리자만() throws Exception {
         mockMvc.perform(json(put("/api/admin/moderation/{type}/{id}/visibility", "memes", 3L),
@@ -111,6 +123,9 @@ class AdminModerationControllerTest {
                         .with(user("member").roles("USER")))
                 .andExpect(status().isForbidden());
         mockMvc.perform(json(delete("/api/admin/moderation/{type}/{id}", "meme-comments", 9L), "{\"reason\":\"ad\"}")
+                        .with(user("member").roles("USER")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(json(put("/api/admin/moderation/item-recommendations/{id}/ad", 5L), "{\"marked\":true}")
                         .with(user("member").roles("USER")))
                 .andExpect(status().isForbidden());
 

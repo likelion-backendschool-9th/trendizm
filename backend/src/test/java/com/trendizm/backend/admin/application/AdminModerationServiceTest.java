@@ -195,4 +195,15 @@ class AdminModerationServiceTest {
         assertError(() -> moderationService.deleteComment("memes", meme.getId(), "hate"),
                 AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
     }
+
+    @Test
+    @DisplayName("광고 표시: 추천 아이템을 광고로 표시하면 대기 신고가 광고 표시로 닫힌다")
+    void 광고_표시() {
+        accuse(Item.TABLE_NAME, itemId);
+
+        moderationService.changeAdminAd(itemId, true);
+
+        assertThat(closeAction(Item.TABLE_NAME, itemId)).isEqualTo("AD_MARKED");
+        assertThat(itemService.getRecommendations(questionId, reporter).get(0).adDisclosures()).contains("admin-marked");
+    }
 }

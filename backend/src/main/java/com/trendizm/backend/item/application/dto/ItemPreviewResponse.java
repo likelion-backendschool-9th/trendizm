@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * 질문 글 목록의 추천 아이템 미리보기(캐러셀 카드 하나). 목록은 보는 사람을 받지 않으므로 항상 잠긴 상태로 보여 준다.
- * 아이템 정보(이름·가격·이미지 등)는 담지 않고, 추천한 사람의 연령대·성별, 광고 표시 slug 목록(ItemAdDisclosure), 추천 수만 준다.
+ * 아이템 정보(이름·가격·이미지 등)는 담지 않고, 추천한 사람의 연령대·성별, 광고 표시 slug 목록(ItemAdDisclosure, 관리자가 표시했으면 admin-marked 포함), 추천 수만 준다.
  */
 public record ItemPreviewResponse(
         Long id,

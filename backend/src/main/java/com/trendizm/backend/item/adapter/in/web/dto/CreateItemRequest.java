@@ -65,6 +65,7 @@ public record CreateItemRequest(
     public CreateItemCommand toCommand(Long questionId, Long userId) {
         List<ItemAdDisclosure> parsed = adDisclosures.stream()
                 .map(slug -> ItemAdDisclosure.fromSlug(slug.strip())
+                        .filter(ItemAdDisclosure::isSelectable)
                         .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_INVALID_AD_DISCLOSURE)))
                 .toList();
         return new CreateItemCommand(questionId, userId, title.strip(), blankToNull(seller), price,

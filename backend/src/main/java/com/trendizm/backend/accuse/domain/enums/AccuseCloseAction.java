@@ -18,7 +18,7 @@ public enum AccuseCloseAction {
     WARNED("경고"),
     /** 댓글 삭제 */
     DELETED("삭제"),
-    /** 추천 아이템을 운영자 확인 광고로 표시. 아직 쓰는 곳이 없다(기능을 만들 때 쓴다) */
+    /** 추천 아이템을 운영자 확인 광고로 표시 */
     AD_MARKED("광고 표시");
 
     private final String label;

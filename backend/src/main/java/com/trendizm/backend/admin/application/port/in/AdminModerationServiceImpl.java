@@ -58,6 +58,12 @@ public class AdminModerationServiceImpl implements AdminModerationService {
         }
     }
 
+    @Override
+    @Transactional
+    public void changeAdminAd(Long itemId, boolean marked) {
+        itemModerationService.changeAdminAd(itemId, marked);
+    }
+
     private static AccuseTargetType parseType(String type) {
         return AccuseTargetType.fromSlug(type)
                 .orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_INVALID_ACCUSE_TYPE));

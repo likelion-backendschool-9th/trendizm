@@ -1,5 +1,6 @@
 package com.trendizm.backend.admin.adapter.in.web;
 
+import com.trendizm.backend.admin.adapter.in.web.dto.ChangeAdminAdRequest;
 import com.trendizm.backend.admin.adapter.in.web.dto.ChangeVisibilityRequest;
 import com.trendizm.backend.admin.adapter.in.web.dto.ChangeWarningRequest;
 import com.trendizm.backend.admin.adapter.in.web.dto.DeleteCommentRequest;
@@ -16,7 +17,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 관리자의 대상 처리(숨김·경고·삭제). /api/admin/**은 ADMIN만 쓸 수 있다.
+ * 관리자의 대상 처리(숨김·경고·삭제·광고 표시). /api/admin/**은 ADMIN만 쓸 수 있다.
  * 처리하면 그 대상의 처리 대기 신고가 닫힌다. type은 신고 내역과 같은 slug다.
  */
 @RestController
@@ -54,5 +55,12 @@ public class AdminModerationController {
     public void deleteComment(@PathVariable String type, @PathVariable Long commentId,
                               @Valid @RequestBody DeleteCommentRequest request) {
         moderationService.deleteComment(type, commentId, request.reason());
+    }
+
+    /** 추천 아이템 광고 표시·해제. 예: PUT /api/admin/moderation/item-recommendations/5/ad { "marked": true } */
+    @PutMapping("/item-recommendations/{itemId}/ad")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changeAdminAd(@PathVariable Long itemId, @Valid @RequestBody ChangeAdminAdRequest request) {
+        moderationService.changeAdminAd(itemId, request.marked());
     }
 }

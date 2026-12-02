@@ -14,10 +14,12 @@ import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemAccuseTarget;
 import com.trendizm.backend.item.application.dto.ItemCommentResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
+import com.trendizm.backend.item.application.dto.ItemResponse;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.ItemModerationService;
 import com.trendizm.backend.item.application.port.ItemService;
+import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
@@ -34,7 +36,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 관리자의 아이템 처리(댓글 삭제·질문 글 숨김)와 신고 대상 조회 */
+/** 관리자의 아이템 처리(댓글 삭제·광고 표시·질문 글 숨김)와 신고 대상 조회 */
 @SpringBootTest
 @Transactional
 class ItemModerationServiceTest {
@@ -208,5 +210,52 @@ class ItemModerationServiceTest {
                 ItemErrorCode.ITEM_INVALID_PARENT_COMMENT);
         assertError(() -> moderationService.deleteComment(commentId), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
         assertError(() -> moderationService.deleteComment(-1L), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("광고로 표시하면 대기 신고가 광고 표시로 닫히고, 고른 값 뒤에 admin-marked가 붙어 잠긴 카드와 목록 미리보기에도 보인다")
+    void 광고_표시() {
+        accuse(Item.TABLE_NAME, itemId, viewer);
+
+        moderationService.changeAdminAd(itemId, true);
+        moderationService.changeAdminAd(itemId, true);
+
+        assertThat(closeAction(Item.TABLE_NAME, itemId)).isEqualTo("AD_MARKED");
+        entityManager.clear();
+        ItemResponse locked = itemService.getRecommendations(questionId, viewer).get(0);
+        assertThat(locked.locked()).isTrue();
+        assertThat(locked.adDisclosures()).containsExactly("none", "admin-marked");
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content().get(0)
+                .topRecommendations().get(0).adDisclosures()).containsExactly("none", "admin-marked");
+        assertThat(moderationService.getRecommendationTargets(List.of(itemId)).get(0).status()).isEqualTo("ad_marked");
+    }
+
+    @Test
+    @DisplayName("광고 표시를 풀면 추천한 사람이 고른 값만 남고 신고는 닫지 않는다. 없는 아이템이면 ITEM_RECOMMENDATION_NOT_FOUND")
+    void 광고_표시_해제() {
+        moderationService.changeAdminAd(itemId, true);
+        accuse(Item.TABLE_NAME, itemId, viewer);
+
+        moderationService.changeAdminAd(itemId, false);
+
+        assertThat(closeAction(Item.TABLE_NAME, itemId)).isNull();
+        entityManager.clear();
+        assertThat(itemService.getRecommendations(questionId, viewer).get(0).adDisclosures()).containsExactly("none");
+        assertError(() -> moderationService.changeAdminAd(-1L, true), ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("광고 표시 칸이 생기기 전에 등록한 아이템(NULL)도 표시하고 풀 수 있다")
+    void 예전_아이템_광고_표시() {
+        entityManager.flush();
+        jdbcTemplate.update("UPDATE items SET ad_disclosures = NULL WHERE id = ?", itemId);
+        entityManager.clear();
+
+        moderationService.changeAdminAd(itemId, true);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(itemService.getRecommendations(questionId, viewer).get(0).adDisclosures())
+                .containsExactly("none", "admin-marked");
     }
 }

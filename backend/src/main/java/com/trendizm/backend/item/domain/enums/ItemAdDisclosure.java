@@ -8,7 +8,8 @@ import java.util.Optional;
 /**
  * 추천한 사람이 등록할 때 직접 고르는 광고 표시. 여러 개를 고를 수 있어 items.ad_disclosures(jsonb)에 이름 목록으로 저장한다.
  * 예: ["FREE_PRODUCT", "AFFILIATE"]. 요청·응답에는 slug(free-product, affiliate)를 쓴다.
- * 내돈내산과 해당 없음은 하나만 고른다(exclusive)
+ * 내돈내산과 해당 없음은 하나만 고른다(exclusive).
+ * ADMIN_MARKED는 추천한 사람이 고르는 값이 아니라, 관리자가 광고로 표시할 때 고른 값 뒤에 붙인다. 예: ["SELF_PAID", "ADMIN_MARKED"]
  */
 public enum ItemAdDisclosure {
 
@@ -19,7 +20,9 @@ public enum ItemAdDisclosure {
     INSIDER("직원·관계자", false),
     SELF_PAID("내돈내산", true),
     /** 대가도 없고 직접 사지도 않음(찾아본 정보로 추천 등) */
-    NONE("해당 없음", true);
+    NONE("해당 없음", true),
+    /** 관리자가 광고로 확인해 표시함. 등록할 때는 고를 수 없다 */
+    ADMIN_MARKED("운영자 확인 광고", false);
 
     private final String label;
     private final boolean exclusive;
@@ -38,6 +41,11 @@ public enum ItemAdDisclosure {
         return exclusive;
     }
 
+    /** 추천한 사람이 등록할 때 고를 수 있는지 */
+    public boolean isSelectable() {
+        return this != ADMIN_MARKED;
+    }
+
     /** 예: SELF_PAID → self-paid */
     public String getSlug() {
         return name().toLowerCase(Locale.ROOT).replace('_', '-');
@@ -48,8 +56,11 @@ public enum ItemAdDisclosure {
         return Arrays.stream(values()).filter(value -> value.getSlug().equals(slug)).findFirst();
     }
 
-    /** 함께 고를 수 있는지. 하나 이상이어야 하고, 하나만 고르는 항목은 혼자여야 한다. 같은 값이 여러 번 있으면 한 번으로 본다 */
+    /** 등록할 때 고를 수 있는 조합인지. 관리자 전용 값이 없고, 하나 이상이어야 하고, 하나만 고르는 항목은 혼자여야 한다. 같은 값이 여러 번 있으면 한 번으로 본다 */
     public static boolean isValidSelection(Collection<ItemAdDisclosure> selection) {
+        if (!selection.stream().allMatch(ItemAdDisclosure::isSelectable)) {
+            return false;
+        }
         long count = selection.stream().distinct().count();
         return count == 1 || (count > 1 && selection.stream().noneMatch(ItemAdDisclosure::isExclusive));
     }
