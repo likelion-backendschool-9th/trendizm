@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 import com.trendizm.backend.auth.application.port.AuthService;
+import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import com.trendizm.backend.chat.application.port.ChatService;
 import com.trendizm.backend.feed.application.port.FeedService;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
@@ -95,6 +96,7 @@ class SecurityConfigTest {
     @MockitoBean private RankingService rankingService;
     @MockitoBean private RatingService ratingService;
     @MockitoBean private ChatService chatService;
+    @MockitoBean private ChatAnswerService chatAnswerService;
     @MockitoBean private RatingAccuseService ratingAccuseService;
     @MockitoBean private MemberService memberService;
 

@@ -83,8 +83,11 @@ services:
       TRENDIZM_UPLOAD_FILE_DIR: /data/files
       # AI(Gemini) 호출 스위치. 서버 .env의 TRENDIZM_AI_ENABLED가 true이고 키도 있을 때만 호출한다 (docs/deploy.md 'AI 켜기')
       TRENDIZM_AI_ENABLED: ${TRENDIZM_AI_ENABLED:-false}
-      # Gemini API 키. 서버 .env의 GEMINI_API_KEY. 밈 임베딩(#65)에 쓴다
+      # Gemini API 키. 서버 .env의 GEMINI_API_KEY. 밈 임베딩과 챗봇 답변(#65)에 쓴다
       TRENDIZM_GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # 챗봇: 회원 한 명의 하루 질문 수, 답변 근거로 쓰는 문서의 최소 유사도(0~1)
+      TRENDIZM_CHAT_DAILY_LIMIT: ${TRENDIZM_CHAT_DAILY_LIMIT:-30}
+      TRENDIZM_CHAT_MIN_SIMILARITY: ${TRENDIZM_CHAT_MIN_SIMILARITY:-0.65}
       TZ: Asia/Seoul
     volumes:
       # 사용자 업로드 폴더. proxy가 /images/, /files/로 내보낸다
