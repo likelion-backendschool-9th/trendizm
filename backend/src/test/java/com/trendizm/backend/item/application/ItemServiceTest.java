@@ -362,7 +362,7 @@ class ItemServiceTest {
     }
 
     @Test
-    @DisplayName("대가는 여러 개 고를 수 있고(중복은 하나로, enum 순서로 저장), 내돈내산·해당 없음을 섞으면 ITEM_AD_DISCLOSURE_CONFLICT")
+    @DisplayName("대가는 여러 개 고를 수 있고(중복은 하나로, enum 순서로 저장), 직접 구매·해당 없음을 섞으면 ITEM_AD_DISCLOSURE_CONFLICT")
     void 광고_표시_조합() {
         Long questionId = question(ItemSubcategory.CLOTHING);
 
