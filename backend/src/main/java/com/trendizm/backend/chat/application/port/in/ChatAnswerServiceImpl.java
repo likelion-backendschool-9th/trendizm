@@ -38,6 +38,7 @@ import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -174,7 +175,7 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
         try {
             result = generate(command, listener);
         } catch (BusinessException e) {
-            error = e.getErrorCode();
+            error = chatError(e.getErrorCode());
             refund = error != ChatErrorCode.CHAT_ANSWER_BLOCKED && error != ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND;
         } catch (RuntimeException e) {
             log.error("챗봇 답변 실패 userId={}", command.userId(), e);
@@ -189,6 +190,18 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
         } else if (result != null) {
             listener.onDone(result);
         }
+    }
+
+    /**
+     * 질문 임베딩처럼 다른 도메인이 던진 오류를 챗봇 오류로 바꾼다. 화면은 CHAT_* 코드만 알면 된다.
+     * 다른 도메인의 에러 코드는 참조할 수 없어서 상태 코드로 나눈다
+     */
+    private static ErrorCode chatError(ErrorCode errorCode) {
+        if (errorCode instanceof ChatErrorCode) {
+            return errorCode;
+        }
+        return errorCode.status() == HttpStatus.TOO_MANY_REQUESTS
+                ? ChatErrorCode.CHAT_RATE_LIMITED : ChatErrorCode.CHAT_ANSWER_FAILED;
     }
 
     /** 저장까지 끝나면 결과를, 받는 쪽이 끊어서 멈췄으면 null */

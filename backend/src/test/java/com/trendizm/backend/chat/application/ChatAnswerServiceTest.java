@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -25,6 +26,7 @@ import com.trendizm.backend.chat.application.port.out.AnswerGenerator;
 import com.trendizm.backend.chat.application.port.out.ChatQuotaStore;
 import com.trendizm.backend.chat.support.InMemoryChatQuotaStore;
 import com.trendizm.backend.embedding.application.dto.EmbeddingMatch;
+import com.trendizm.backend.embedding.application.exception.EmbeddingErrorCode;
 import com.trendizm.backend.embedding.application.port.EmbeddingService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
@@ -359,6 +361,20 @@ class ChatAnswerServiceTest {
         assertThat(quota().isLocked(ME)).isFalse();
         assertThat(count("chat_conversations")).isZero();
         assertThat(count("chat_messages")).isZero();
+    }
+
+    @Test
+    @DisplayName("질문 임베딩이 실패해도 화면에는 CHAT_* 코드로 알린다: 429는 CHAT_RATE_LIMITED, 나머지는 CHAT_ANSWER_FAILED")
+    void 임베딩_오류() throws Exception {
+        doThrow(new BusinessException(EmbeddingErrorCode.EMBEDDING_RATE_LIMITED))
+                .when(embeddingService).search(anyString(), anyString(), anyInt());
+        assertThat(await(ask(ME, null, "질문")).error).isEqualTo(ChatErrorCode.CHAT_RATE_LIMITED);
+
+        doThrow(new BusinessException(EmbeddingErrorCode.EMBEDDING_FAILED))
+                .when(embeddingService).search(anyString(), anyString(), anyInt());
+        assertThat(await(ask(ME, null, "질문")).error).isEqualTo(ChatErrorCode.CHAT_ANSWER_FAILED);
+
+        assertThat(usedToday(ME)).isZero();
     }
 
     @Test

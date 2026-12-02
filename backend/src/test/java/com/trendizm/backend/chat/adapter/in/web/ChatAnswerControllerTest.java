@@ -103,6 +103,24 @@ class ChatAnswerControllerTest {
     }
 
     @Test
+    @DisplayName("Accept가 text/event-stream뿐이어도 시작하기 전의 실패는 상태 코드와 JSON이다")
+    void 시작_전_실패_SSE만_받는_요청() throws Exception {
+        willThrow(new BusinessException(ChatErrorCode.CHAT_ANSWER_IN_PROGRESS)).given(chatAnswerService).ask(any(), any());
+
+        // ask()가 넣은 Accept에 더해지지 않게 요청을 새로 만든다
+        for (String[] expected : new String[][] {
+                {"{\"question\":\"질문\"}", "409", "CHAT_ANSWER_IN_PROGRESS"},
+                {"{}", "400", "INVALID_INPUT"},
+                {"{깨진 JSON", "400", "INVALID_INPUT"}}) {
+            mockMvc.perform(post("/api/chat/messages").contentType(MediaType.APPLICATION_JSON)
+                            .accept(MediaType.TEXT_EVENT_STREAM).content(expected[0]).with(user(LOGIN_USER)))
+                    .andExpect(status().is(Integer.parseInt(expected[1])))
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                    .andExpect(jsonPath("$.code").value(expected[2]));
+        }
+    }
+
+    @Test
     @DisplayName("질문이 없거나 안 보이는 글자뿐이거나 500자를 넘거나 제어 문자가 있으면 400 INVALID_INPUT이다")
     void 잘못된_질문() throws Exception {
         for (String body : new String[] {

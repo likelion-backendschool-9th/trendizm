@@ -2,6 +2,7 @@ package com.trendizm.backend.global.error;
 
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -20,6 +21,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 /**
  * 컨트롤러에서 나온 예외를 모두 { code, message } 형식으로 바꾼다.
  * 인증 필터(Spring Security)에서 나는 401·403은 여기까지 오지 않으므로 SecurityConfig에서 같은 형식으로 맞춘다.
+ * 응답마다 contentType을 JSON으로 정한다. 정하지 않으면 Accept가 text/event-stream뿐인 요청(SSE)에는 JSON을 쓰지 못해 500이 되거나 본문이 빈다.
  */
 @Slf4j
 @RestControllerAdvice
@@ -29,7 +31,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusiness(BusinessException e) {
         ErrorCode errorCode = e.getErrorCode();
-        return ResponseEntity.status(errorCode.status())
+        return ResponseEntity.status(errorCode.status()).contentType(MediaType.APPLICATION_JSON)
                 .body(new ErrorResponse(errorCode.code(), e.getMessage(), e.getErrors()));
     }
 
@@ -107,7 +109,7 @@ public class GlobalExceptionHandler {
         if (e instanceof org.springframework.web.ErrorResponse springError
                 && springError.getStatusCode().is4xxClientError()) {
             CommonErrorCode errorCode = CommonErrorCode.BAD_REQUEST;
-            return ResponseEntity.status(springError.getStatusCode())
+            return ResponseEntity.status(springError.getStatusCode()).contentType(MediaType.APPLICATION_JSON)
                     .body(ErrorResponse.of(errorCode));
         }
         log.error("처리하지 못한 예외", e);
@@ -116,10 +118,12 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ErrorResponse> invalidInput(List<ErrorResponse.FieldError> errors) {
         ErrorCode errorCode = CommonErrorCode.INVALID_INPUT;
-        return ResponseEntity.status(errorCode.status()).body(ErrorResponse.of(errorCode, errors));
+        return ResponseEntity.status(errorCode.status()).contentType(MediaType.APPLICATION_JSON)
+                .body(ErrorResponse.of(errorCode, errors));
     }
 
     private ResponseEntity<ErrorResponse> respond(ErrorCode errorCode) {
-        return ResponseEntity.status(errorCode.status()).body(ErrorResponse.of(errorCode));
+        return ResponseEntity.status(errorCode.status()).contentType(MediaType.APPLICATION_JSON)
+                .body(ErrorResponse.of(errorCode));
     }
 }
