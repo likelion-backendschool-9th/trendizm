@@ -36,6 +36,13 @@ public interface ItemService {
      */
     void changeQuestionVisibility(Long questionId, boolean visible);
 
+    /**
+     * 추천 아이템 관리자 숨김·숨김 해제. 숨기면 목록·미리보기·추천 수에서 빠지고, 등록자와 이미 열람한 회원에게도 보이지 않으며,
+     * 열람·추천해요·신고는 ITEM_RECOMMENDATION_NOT_FOUND가 된다. 열람 기록과 포인트는 그대로 둔다(되돌려 주지 않는다).
+     * 숨길 때는 그 아이템의 처리 대기 신고를 닫는다. 숨긴 아이템과 숨긴 질문 글의 아이템도 찾으며, 없으면 ITEM_RECOMMENDATION_NOT_FOUND
+     */
+    void changeRecommendationVisibility(Long recommendationId, boolean visible);
+
     /** 댓글 목록 (최신순). 댓글마다 대댓글을 오래된 순으로 함께 담는다. page·size는 댓글(대댓글 제외) 기준 */
     default PageResponse<ItemCommentResponse> getComments(Long questionId, Long viewerId, int page, int size) {
         return getComments(questionId, viewerId, ItemCommentSort.LATEST, page, size);

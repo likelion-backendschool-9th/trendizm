@@ -1,6 +1,7 @@
 package com.trendizm.backend.item.application.port.out;
 
 import com.trendizm.backend.item.domain.entity.Item;
+import com.trendizm.backend.item.domain.enums.ItemStatus;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -12,16 +13,16 @@ public interface ItemRepository {
 
     Optional<Item> findById(Long id);
 
-    List<Item> findByQuestionIdOrderByIdAsc(Long questionId);
+    List<Item> findByQuestionIdAndStatusOrderByIdAsc(Long questionId, ItemStatus status);
 
     /**
-     * 여러 질문 글의 추천 아이템 미리보기. 질문마다 "추천해요" 많은 순(같으면 먼저 등록한 순) 상위 limit개만,
+     * 여러 질문 글의 공개 추천 아이템 미리보기. 질문마다 "추천해요" 많은 순(같으면 먼저 등록한 순) 상위 limit개만,
      * 미리보기에 쓰는 칼럼만 DB에서 골라 온다. 결과는 질문 id, 순위 순서다
      */
     List<ItemPreviewRow> findTopPreviews(Collection<Long> questionIds, int limit);
 
-    long countByQuestionId(Long questionId);
+    long countByQuestionIdAndStatus(Long questionId, ItemStatus status);
 
-    /** 질문 id별 추천 아이템 수. 추천이 없는 질문은 결과에 없다 */
+    /** 질문 id별 공개 추천 아이템 수. 공개 추천이 없는 질문은 결과에 없다 */
     List<CountByKey> countGroupByQuestionId(Collection<Long> questionIds);
 }
