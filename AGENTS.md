@@ -77,10 +77,14 @@ com.trendizm.backend.feed
 
 ## 공통 패키지 (global)
 
-`com.trendizm.backend.global`은 도메인이 아닌 공통 패키지다(`error`: 예외·에러 응답, `response`: 공통 응답, `validation`: 요청 글 검증 정규식 `TextPattern`).
+`com.trendizm.backend.global`은 도메인이 아닌 공통 패키지다(`error`: 예외·에러 응답, `response`: 공통 응답, `validation`: 요청 글 검증 정규식 `TextPattern`, `web`: 외부 주소 접속 `SafeHttpClient`, 대표 이미지 메타 태그(og:image 등) 읽기 `MetaImageParser`, 이미지 형식 확인 `ImageType`).
 
 - `global`의 하위 패키지(`global.error`, `global.response` 등)는 모든 도메인에서 import할 수 있다. `global` 패키지 바로 아래 클래스는 import하지 않는다.
 - 반대로 `global`은 도메인 패키지를 참조하지 않는다.
+- 사용자가 넣었거나 외부에서 받아 온 주소(밈 출처, 수집한 게시물·이미지 주소 등)에 서버가 접속할 때는 `global.web.SafeHttpClient`를 쓴다. `HttpClient`·`RestClient` 등으로 직접 접속하지 않는다.
+  - 이유: 내부망 주소 차단(SSRF 방지), 리다이렉트할 때마다 같은 규칙으로 다시 검사, 시간·크기 제한을 한 곳에서 지키기 위해서다. 따로 만들면 한쪽만 고쳐 보안 구멍이 남을 수 있다.
+  - 우리가 정한 고정 주소의 외부 API(예: Gemini)는 해당하지 않는다.
+  - 받은 파일을 우리 주소(`/images/**`)로 내보낼 이미지로 저장할 때는 `global.web.ImageType`으로 형식(Content-Type과 파일 앞부분)을 확인한다.
 - 서비스에서 예상한 실패(대상 없음, 중복, 권한 없음 등)는 `throw new BusinessException(XxxErrorCode.상수)`로 알린다. `GlobalExceptionHandler`가 `{ code, message }` 응답으로 바꾼다.
 - 에러 코드는 도메인마다 `application/exception/XxxErrorCode` enum으로 만들고 `ErrorCode`를 구현한다. 특정 도메인에 속하지 않는 실패는 `CommonErrorCode`를 쓴다.
   - `code()`는 상수 이름을 그대로 쓰므로, `CommonErrorCode`나 다른 도메인과 겹치지 않게 짓는다. 예: `MEMBER_NOT_FOUND`
@@ -130,7 +134,7 @@ com.trendizm.backend.feed
 - 저장 코드는 시작할 때 저장 폴더의 상위 폴더가 있는지 확인하고, 없으면 실패한다. 실행 위치가 다르거나 운영에서 환경 변수를 빠뜨렸을 때 첫 업로드가 아니라 시작할 때 드러나게 하기 위해서다. 예: `lookup`의 `LocalThumbnailStorage`
 - 로컬 업로드 파일은 `npm run dev`(`next dev`)로 실행할 때만 바로 보인다. `npm run start`(`next start`)는 시작할 때 `public` 폴더의 파일 목록을 한 번만 읽어서, 서버를 켠 뒤 들어온 파일은 서버를 다시 켜야 보인다.
 - 테스트는 `src/test/resources/application.properties`에 `build/` 아래 폴더를 적는다. 적지 않으면 테스트 파일이 로컬 기본값인 `frontend/public` 아래에 쌓인다.
-- `images` 아래 하위 폴더는 새 업로드 폴더로 보지 않는다. 설정 키·환경 변수·볼륨을 따로 두지 않고 `trendizm.upload.image.dir` 아래에 만든다. 예: 밈 문서 썸네일은 `thumbs`(주소 `/images/thumbs/**`)
+- `images` 아래 하위 폴더는 새 업로드 폴더로 보지 않는다. 설정 키·환경 변수·볼륨을 따로 두지 않고 `trendizm.upload.image.dir` 아래에 만든다. 예: 밈 문서 썸네일과 순위 링크 썸네일은 `thumbs`(주소 `/images/thumbs/**`)
 - 업로드 폴더를 새로 추가하면 아래를 함께 바꾼다.
   - `compose.prod.yaml` backend의 `volumes`에 서버 폴더 연결. backend는 `read_only: true`라서 연결하지 않은 폴더에는 쓰지 못한다
   - `compose.prod.yaml` backend의 `environment`에 컨테이너 안 경로(`TRENDIZM_UPLOAD_<이름>_DIR`)
