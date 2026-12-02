@@ -153,7 +153,7 @@ POST /api/admin/lookup/embeddings/backfill?afterId=0&limit=50   (관리자 로�
 | `/images/**` | `/home/trendizm/images` | `/data/images` |
 | `/files/**` | `/home/trendizm/files` | `/data/files` |
 
-백엔드 컨테이너 안 경로는 업로드 기능에서 `compose.prod.yaml`의 backend `volumes`로 연결한다.
+백엔드 컨테이너 안 경로는 `compose.prod.yaml` backend의 `volumes`로 연결하고, `environment`의 `TRENDIZM_UPLOAD_IMAGE_DIR`, `TRENDIZM_UPLOAD_FILE_DIR`로 백엔드에 알려 준다.
 
 ### 폴더와 권한 (되어 있음)
 

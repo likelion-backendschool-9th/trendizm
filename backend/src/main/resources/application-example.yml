@@ -35,11 +35,3 @@ trendizm:
   ai:
     # AI(Gemini) 호출 스위치. true이고 GEMINI_API_KEY도 있을 때만 호출한다 (유료)
     enabled: ${TRENDIZM_AI_ENABLED:false}
-
-# 업로드 폴더. 로컬은 next dev가 바로 내보내는 frontend/public 아래를 쓴다 (운영은 서버 nginx)
-# 상대 경로는 실행 위치(backend/) 기준
-upload:
-  image:
-    dir: ../frontend/public/images
-  file:
-    dir: ../frontend/public/files
