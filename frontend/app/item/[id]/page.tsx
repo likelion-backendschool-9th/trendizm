@@ -26,7 +26,7 @@ import { ApiError, type PageResponse } from "@/lib/api/types";
 // 질문 글, 추천 아이템(잠금 해제·등록), 댓글(작성·답글·공감), 같은 소분류의 다른 질문을 보여 준다.
 // 조회수, 공유(링크 복사), 신고(모달), 이전/다음 글, 댓글 공감순 정렬을 함께 보여 준다.
 // TODO(item): 나도 궁금해요·저장·차단(ERD 추가 후), 질문자가 찾는 조건(질문 등록 때 선택), 해결 상태(기준 정한 뒤),
-//   광고 표시 태그(추천 등록 때 선택). 신고는 모달만 연결했고 접수 API는 아직 없다(components/ReportButton.tsx).
+//   광고 표시 태그(추천 등록 때 선택).
 
 const COMMENT_PAGE_SIZE = 10;
 const SIMILAR_SIZE = 5;
@@ -132,11 +132,11 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
                 <div className={styles.tools}>
                   <ShareButton title={question.title} />
                   {/* 내가 쓴 글은 신고할 수 없다 */}
-                  {/* TODO(accuse): 아이템 질문 신고 API가 생기면 target에 path를 넣는다. 지금은 모달이 '준비 중'이라고 알린다. */}
                   {!question.mine && (
                     <ReportButton
                       className="b-btn b-btn-ghost b-btn-sm"
-                      target={{ label: `${question.authorNickname} 님의 질문` }}
+                      reported={question.accusedByMe}
+                      target={{ label: `${question.authorNickname} 님의 질문`, path: `/api/items/${question.id}/accuses` }}
                     />
                   )}
                 </div>

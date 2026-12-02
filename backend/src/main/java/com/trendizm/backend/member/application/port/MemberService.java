@@ -23,6 +23,12 @@ public interface MemberService {
      */
     boolean isNotificationEnabled(Long memberId);
 
+    /**
+     * 탈퇴한 지 30일(Member.RESTORE_PERIOD)이 지난 회원의 개인정보를 익명값으로 바꾼다. 바꾼 회원 수를 돌려준다.
+     * 이미 익명화한 회원은 건너뛴다. 매일 한 번 스케줄러(WithdrawnMemberAnonymizer)가 부른다
+     */
+    int anonymizeExpiredWithdrawals(Instant now);
+
     /** 관리자(role = ADMIN) 회원 id 목록. 관리자 알림(신고 누적 등)을 보낼 때 쓴다. 탈퇴한 관리자는 빠진다 */
     List<Long> getAdminIds();
 

@@ -15,6 +15,15 @@ import org.springframework.data.repository.query.Param;
 /** AccuseRepository(out 포트)의 메서드를 Spring Data가 구현한다 */
 public interface JpaAccuseRepository extends JpaRepository<Accuse, Long>, AccuseRepository {
 
+    @Override
+    @Query("""
+            select a.targetId from Accuse a
+            where a.target = :target and a.targetId in :targetIds and a.userId = :userId
+            """)
+    List<Long> findAccusedTargetIds(@Param("target") String target,
+                                    @Param("targetIds") Collection<Long> targetIds,
+                                    @Param("userId") Long userId);
+
     /** INDEX(target, closed_at, target_id)를 탄다 */
     @Override
     @Query("""

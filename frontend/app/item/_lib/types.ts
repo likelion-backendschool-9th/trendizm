@@ -37,6 +37,8 @@ export type ItemQuestion = {
   authorNickname: string;
   /** 보는 사람이 쓴 글인지 (로그인하지 않았으면 false) */
   mine: boolean;
+  /** 보는 사람이 이 글을 이미 신고했는지 (처리된 신고 포함, 로그인하지 않았으면 false) */
+  accusedByMe: boolean;
   commentCount: number;
   recommendationCount: number;
   createdAt: string;
@@ -59,6 +61,10 @@ export type ItemComment = {
   authorNickname: string;
   likeCount: number;
   likedByMe: boolean;
+  /** 보는 사람이 쓴 댓글인지 (로그인하지 않았으면 false) */
+  mine: boolean;
+  /** 보는 사람이 이 댓글을 이미 신고했는지 (처리된 신고 포함) */
+  accusedByMe: boolean;
   createdAt: string;
   replies: ItemComment[];
 };
@@ -87,5 +93,7 @@ export type ItemRecommendation = {
   likeCount: number;
   /** 보는 사람이 "추천해요"를 눌렀는지 (로그인하지 않았으면 false) */
   likedByMe: boolean;
+  /** 보는 사람이 이 아이템을 이미 신고했는지 (처리된 신고 포함) */
+  accusedByMe: boolean;
   createdAt: string;
 };

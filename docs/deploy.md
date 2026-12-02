@@ -119,6 +119,29 @@ docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 
 `./gradlew test`는 H2로 돌아서 이 변경과 관계없다.
 
+### AI 켜기 (#65)
+
+AI(Gemini) 호출은 서버 `.env`의 `TRENDIZM_AI_ENABLED`가 `true`이고 `GEMINI_API_KEY`도 있을 때만 한다. 기본은 꺼져 있다. 유료라 호출마다 비용이 드니 켜기 전에 팀에 알린다.
+
+켜져 있으면 밈 의견이 바뀌거나 숨김이 풀릴 때 그 밈의 임베딩을 다시 만든다(내용이 그대로면 다시 호출하지 않는다). 벡터 칼럼과 인덱스는 백엔드가 시작할 때 만든다.
+
+```bash
+# 1. 서버 .env에 추가하거나 바꾼다
+TRENDIZM_AI_ENABLED=true
+GEMINI_API_KEY=<AI Studio에서 받은 키>
+# 2. 백엔드만 다시 띄운다 (.env는 컨테이너를 새로 만들 때 읽는다)
+sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml up -d backend
+```
+
+켜기 전에 있던 밈은 관리자 백필 API로 한 번 채운다. 한 번에 최대 100개를 처리하고(밈 하나당 Gemini 1회), 응답의 `nextAfterId`가 `null`이 될 때까지 그 값을 `afterId`로 넘겨 다시 부른다.
+
+```
+POST /api/admin/lookup/embeddings/backfill?afterId=0&limit=50   (관리자 로그인 필요)
+→ { "processed": 50, "nextAfterId": 123 }
+```
+
+끄려면 `TRENDIZM_AI_ENABLED=false`로 바꾸고 같은 방법으로 백엔드를 다시 띄운다. 저장된 임베딩은 남는다.
+
 ## 확인
 
 ```bash

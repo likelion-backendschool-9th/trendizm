@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
@@ -109,6 +110,14 @@ public class AccuseServiceImpl implements AccuseService {
         LocalDateTime now = LocalDateTime.now();
         open.forEach(accuse -> accuse.close(now, closeAction));
         return open.size();
+    }
+
+    @Override
+    public Set<Long> getAccusedTargetIds(String target, Collection<Long> targetIds, Long userId) {
+        if (userId == null || targetIds.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(accuseRepository.findAccusedTargetIds(target, targetIds, userId));
     }
 
     /** 대상 묶음을 먼저 페이지로 가져오고, 그 대상들의 사유별 건수를 한 번에 센다(쿼리 3번: 묶음, 전체 수, 사유) */

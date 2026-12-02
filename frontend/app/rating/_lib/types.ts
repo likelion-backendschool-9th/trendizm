@@ -49,7 +49,7 @@ export type RatingContentDetail = RatingContentSummary & {
   createdAt: string;
 };
 
-/** 후기 하나. mine·likedByMe는 로그인하지 않았으면 false */
+/** 후기 하나. mine·likedByMe·accusedByMe는 로그인하지 않았으면 false */
 export type RatingReviewItem = {
   id: number;
   contentId: number;
@@ -64,6 +64,8 @@ export type RatingReviewItem = {
   mine: boolean;
   likeCount: number;
   likedByMe: boolean;
+  /** 보는 사람이 이 후기를 이미 신고했는지 (처리된 신고 포함) */
+  accusedByMe: boolean;
   createdAt: string;
   updatedAt: string;
 };

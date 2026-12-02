@@ -159,6 +159,9 @@ class ItemModerationServiceTest {
     @Test
     @DisplayName("지운 댓글은 살아 있는 대댓글이 있으면 내용·작성자 없이 \"삭제된 댓글\"로 남고, 대댓글이 없으면 목록에서 빠진다")
     void 삭제된_댓글_목록() {
+        accuse(ItemComment.TABLE_NAME, commentId, viewer);
+        assertThat(comments().get(0).accusedByMe()).isTrue();
+
         moderationService.deleteComment(commentId);
 
         List<ItemCommentResponse> listed = comments();
@@ -168,6 +171,8 @@ class ItemModerationServiceTest {
         assertThat(deleted.content()).isNull();
         assertThat(deleted.authorNickname()).isNull();
         assertThat(deleted.likeCount()).isZero();
+        assertThat(deleted.accusedByMe()).isFalse();
+        assertThat(itemService.getComments(questionId, recommender, 0, 20).content().get(0).mine()).isFalse();
         assertThat(deleted.replies()).extracting(ItemCommentResponse::id).containsExactly(replyId);
 
         moderationService.deleteComment(replyId);

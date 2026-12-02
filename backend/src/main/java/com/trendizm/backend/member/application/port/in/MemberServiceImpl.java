@@ -13,6 +13,8 @@ import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
 import com.trendizm.backend.member.domain.enums.Role;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +45,15 @@ public class MemberServiceImpl implements MemberService {
         return memberRepository.findById(memberId)
                 .map(member -> member.isNotify() && !member.isWithdrawn() && !member.isSuspended())
                 .orElse(false);
+    }
+
+    @Override
+    @Transactional
+    public int anonymizeExpiredWithdrawals(Instant now) {
+        LocalDateTime cutoff = LocalDateTime.ofInstant(now.minus(Member.RESTORE_PERIOD), ZoneId.systemDefault());
+        List<Member> expired = memberRepository.findByDeletedAtBeforeAndAnonymizedAtIsNull(cutoff);
+        expired.forEach(member -> member.anonymize(now));
+        return expired.size();
     }
 
     @Override

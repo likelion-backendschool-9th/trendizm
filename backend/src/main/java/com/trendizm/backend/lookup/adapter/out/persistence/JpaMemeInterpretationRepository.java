@@ -3,6 +3,7 @@ package com.trendizm.backend.lookup.adapter.out.persistence;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.VoteCounts;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +25,16 @@ public interface JpaMemeInterpretationRepository
             order by (i.agreeCount - i.disagreeCount) desc, i.createdAt desc, i.id desc
             """)
     Page<MemeInterpretation> findByMemeIdOrderByTrust(@Param("memeId") Long memeId, Pageable pageable);
+
+    /** 위와 같은 쿼리. List로 돌려주므로 count 쿼리가 나가지 않는다 */
+    @Override
+    @Query("""
+            select i from MemeInterpretation i
+            where i.memeId = :memeId
+              and i.status = com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus.PUBLIC
+            order by (i.agreeCount - i.disagreeCount) desc, i.createdAt desc, i.id desc
+            """)
+    List<MemeInterpretation> findTopByMemeIdOrderByTrust(@Param("memeId") Long memeId, Pageable pageable);
 
     /** 바꾼 뒤 영속성 컨텍스트를 비워서, 같은 트랜잭션에 남아 있던 엔티티가 옛 수를 들고 있지 않게 한다 */
     @Override

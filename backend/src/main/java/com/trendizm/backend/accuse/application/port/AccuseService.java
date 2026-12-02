@@ -8,6 +8,7 @@ import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
 import com.trendizm.backend.global.response.PageResponse;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 신고. 다른 도메인이 자기 대상(밈 문서 등)이 있는지 확인한 뒤 호출한다. accuse는 다른 도메인을 부르지 않는다.
@@ -33,6 +34,12 @@ public interface AccuseService {
      * action이 그 밖의 값이면 부른 쪽의 잘못이라 IllegalArgumentException
      */
     int closeOpenAccuses(String target, Long targetId, String action);
+
+    /**
+     * 대상들(target의 targetIds) 중 회원이 이미 신고한 대상 id. 처리된 신고도 포함한다(다시 신고할 수 없으므로).
+     * 다른 도메인이 목록·상세 응답에 "내가 신고했는지"를 채울 때 쓴다. userId가 null이거나 targetIds가 비었으면 빈 집합
+     */
+    Set<Long> getAccusedTargetIds(String target, Collection<Long> targetIds, Long userId);
 
     /**
      * 관리자 신고 목록(처리 대기). targets(대상 테이블 이름 상수들)의 처리 대기 신고가 있는 대상을 한 목록으로,

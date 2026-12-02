@@ -45,7 +45,7 @@ class ItemControllerTest {
 
     private static final ItemQuestionResponse QUESTION = new ItemQuestionResponse(1L,
             ItemCategoryInfo.of(ItemCategory.FASHION), ItemCategoryInfo.of(ItemSubcategory.CLOTHING),
-            "양말 추천해주세요", "내용", "질문자", false, 0, 0, LocalDateTime.now(), LocalDateTime.now(), 3);
+            "양말 추천해주세요", "내용", "질문자", false, false, 0, 0, LocalDateTime.now(), LocalDateTime.now(), 3);
 
     @Autowired
     private MockMvc mockMvc;

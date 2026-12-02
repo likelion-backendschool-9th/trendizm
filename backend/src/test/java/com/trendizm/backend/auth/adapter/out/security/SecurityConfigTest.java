@@ -14,6 +14,7 @@ import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
+import com.trendizm.backend.lookup.application.port.MemeEmbeddingService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.lookup.application.port.MemeService;
@@ -64,6 +65,7 @@ class SecurityConfigTest {
             Map.entry("/api/points", false),
             Map.entry("/api/members/me", false),
             Map.entry("/api/admin/accuses", false),
+            Map.entry("/api/admin/lookup", false),
             Map.entry("/api/admin/moderation", false),
             Map.entry("/api/admin/rankings", false));
 
@@ -89,6 +91,7 @@ class SecurityConfigTest {
     @MockitoBean private MemeAccuseService memeAccuseService;
     @MockitoBean private MemeModerationService memeModerationService;
     @MockitoBean private MemeCommentService memeCommentService;
+    @MockitoBean private MemeEmbeddingService memeEmbeddingService;
     @MockitoBean private MemeInterpretationService memeInterpretationService;
     @MockitoBean private MemeThumbnailService memeThumbnailService;
     @MockitoBean private NotificationService notificationService;

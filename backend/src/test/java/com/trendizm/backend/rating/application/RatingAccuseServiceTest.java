@@ -1,5 +1,6 @@
 package com.trendizm.backend.rating.application;
 
+import com.trendizm.backend.rating.application.dto.RatingReviewQuery;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -120,5 +121,18 @@ class RatingAccuseServiceTest {
 
         assertError(() -> ratingAccuseService.accuseReview(new CreateRatingAccuseCommand(reviewId, reporter, "ad", null)),
                 AccuseErrorCode.ACCUSE_ALREADY_EXISTS);
+    }
+
+    @Test
+    @DisplayName("신고한 후기는 신고한 회원에게만 accusedByMe가 true로 보인다")
+    void 내가_신고했는지() {
+        ratingAccuseService.accuseReview(command(reviewId, reporter));
+
+        assertThat(ratingService.getReviews(new RatingReviewQuery(contentId, null, null, reporter, 0, 20)).content())
+                .singleElement().satisfies(review -> assertThat(review.accusedByMe()).isTrue());
+        assertThat(ratingService.getReviews(new RatingReviewQuery(contentId, null, null, writer, 0, 20)).content())
+                .singleElement().satisfies(review -> assertThat(review.accusedByMe()).isFalse());
+        assertThat(ratingService.getReviews(new RatingReviewQuery(contentId, null, null, null, 0, 20)).content())
+                .singleElement().satisfies(review -> assertThat(review.accusedByMe()).isFalse());
     }
 }

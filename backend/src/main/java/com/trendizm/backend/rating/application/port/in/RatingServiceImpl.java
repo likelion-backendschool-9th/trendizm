@@ -1,5 +1,6 @@
 package com.trendizm.backend.rating.application.port.in;
 
+import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.rating.application.dto.RatingContentQuery;
@@ -71,6 +72,8 @@ public class RatingServiceImpl implements RatingService {
     private final RatingLikeRepository likeRepository;
     private final MemberService memberService;
     private final PointService pointService;
+    /** "내가 신고했는지"를 후기 응답에 채울 때만 쓴다. 호출 방향은 rating → accuse만이다 */
+    private final AccuseService accuseService;
 
     @Override
     public PageResponse<RatingContentSummaryResponse> getContents(RatingContentQuery query) {
@@ -213,10 +216,17 @@ public class RatingServiceImpl implements RatingService {
         Set<Long> likedByViewer = viewerId == null
                 ? Set.of()
                 : new HashSet<>(likeRepository.findLikedRatingIds(viewerId, reviewIds));
+        // 내 후기는 신고할 수 없으니 신고 여부 조회에서 뺀다
+        List<Long> othersReviewIds = reviews.stream()
+                .filter(review -> !review.getUserId().equals(viewerId))
+                .map(Rating::getId)
+                .toList();
+        Set<Long> accused = accuseService.getAccusedTargetIds(Rating.TABLE_NAME, othersReviewIds, viewerId);
         return review -> RatingReviewResponse.from(review)
                 .withAuthor(authors.get(review.getUserId()))
                 .withMine(review.getUserId().equals(viewerId))
-                .withLikes(likeCounts.getOrDefault(review.getId(), 0L), likedByViewer.contains(review.getId()));
+                .withLikes(likeCounts.getOrDefault(review.getId(), 0L), likedByViewer.contains(review.getId()))
+                .withAccusedByMe(accused.contains(review.getId()));
     }
 
     private RatingContent getPublicContent(Long contentId) {

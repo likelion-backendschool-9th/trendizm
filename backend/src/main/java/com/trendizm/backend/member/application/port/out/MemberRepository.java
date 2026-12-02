@@ -2,6 +2,7 @@ package com.trendizm.backend.member.application.port.out;
 
 import com.trendizm.backend.member.domain.entity.Member;
 import com.trendizm.backend.member.domain.enums.Role;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,4 +31,7 @@ public interface MemberRepository {
 
     /** 탈퇴 회원 포함 */
     List<Member> findByRole(Role role);
+
+    /** cutoff보다 먼저 탈퇴했고 아직 익명화하지 않은 회원. 익명화 스케줄러가 쓴다 */
+    List<Member> findByDeletedAtBeforeAndAnonymizedAtIsNull(LocalDateTime cutoff);
 }

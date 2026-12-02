@@ -5,6 +5,7 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.lookup.application.dto.MemeAccuseTarget;
 import com.trendizm.backend.lookup.application.dto.MemeContentModeratedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
+import com.trendizm.backend.lookup.application.dto.MemeVisibilityChangedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentLikeRepository;
@@ -114,8 +115,8 @@ public class MemeModerationServiceImpl implements MemeModerationService {
         ModerationReason moderationReason = hidden ? parseReason(reason) : null;
         Meme meme = memeRepository.findById(memeId)
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
+        boolean changed = meme.isHidden() != hidden;
         if (hidden) {
-            boolean changed = !meme.isHidden();
             meme.hide();
             accuseService.closeOpenAccuses(Meme.TABLE_NAME, meme.getId(), "hidden");
             if (changed) {
@@ -124,6 +125,9 @@ public class MemeModerationServiceImpl implements MemeModerationService {
             }
         } else {
             meme.show(memeRepository.existsByWordAndStatus(meme.getWord(), MemeStatus.WARNED));
+        }
+        if (changed) {
+            eventPublisher.publishEvent(new MemeVisibilityChangedEvent(meme.getId()));
         }
     }
 

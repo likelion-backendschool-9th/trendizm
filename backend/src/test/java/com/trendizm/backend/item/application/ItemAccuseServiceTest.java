@@ -181,4 +181,31 @@ class ItemAccuseServiceTest {
         assertError(() -> itemAccuseService.accuseQuestion(new CreateItemAccuseCommand(questionId, reporter, "ad", null)),
                 AccuseErrorCode.ACCUSE_ALREADY_EXISTS);
     }
+
+    @Test
+    @DisplayName("신고한 질문 글·추천 아이템·댓글은 신고한 회원에게만 accusedByMe가 true로 보인다. 댓글에는 내 댓글인지(mine)도 담긴다")
+    void 내가_신고했는지() {
+        itemService.unlockRecommendation(itemId, reporter);
+        itemAccuseService.accuseQuestion(command(questionId, reporter));
+        itemAccuseService.accuseRecommendation(command(itemId, reporter));
+        itemAccuseService.accuseComment(command(commentId, reporter));
+
+        assertThat(itemService.getQuestion(questionId, reporter).accusedByMe()).isTrue();
+        assertThat(itemService.getQuestion(questionId, asker).accusedByMe()).isFalse();
+        assertThat(itemService.getQuestion(questionId, null).accusedByMe()).isFalse();
+        assertThat(itemService.getRecommendations(questionId, reporter)).singleElement()
+                .satisfies(item -> assertThat(item.accusedByMe()).isTrue());
+        assertThat(itemService.getRecommendations(questionId, asker)).singleElement()
+                .satisfies(item -> assertThat(item.accusedByMe()).isFalse());
+        assertThat(itemService.getComments(questionId, reporter, 0, 10).content()).singleElement()
+                .satisfies(comment -> {
+                    assertThat(comment.accusedByMe()).isTrue();
+                    assertThat(comment.mine()).isFalse();
+                });
+        assertThat(itemService.getComments(questionId, recommender, 0, 10).content()).singleElement()
+                .satisfies(comment -> {
+                    assertThat(comment.accusedByMe()).isFalse();
+                    assertThat(comment.mine()).isTrue();
+                });
+    }
 }

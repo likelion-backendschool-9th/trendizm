@@ -32,3 +32,6 @@ trendizm:
   jwt:
     # 3.3 로그인부터 필수. 32자 이상
     secret: ${JWT_SECRET:}
+  ai:
+    # AI(Gemini) 호출 스위치. true이고 GEMINI_API_KEY도 있을 때만 호출한다 (유료)
+    enabled: ${TRENDIZM_AI_ENABLED:false}
