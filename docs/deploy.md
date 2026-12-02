@@ -8,13 +8,14 @@ develop push → GitHub Actions ─ 백엔드 테스트 (실패하면 여기서 
                               ─ ssh trendizm@cloud.newlecture.com → docker compose pull / up -d
 
 브라우저 → https://trendizm.newlecture.com
-        → 서버 nginx (443, certbot 인증서, /etc/nginx/sites-available/trendizm)
-           ─ /images/, /files/ → 서버 폴더 /home/trendizm/images, /home/trendizm/files (nginx가 직접 읽음)
-           ─ 그 밖의 경로      → 127.0.0.1:3013 → frontend(Next, BFF) → backend → postgres, redis
+        → 서버 nginx (443, certbot 인증서, /etc/nginx/sites-available/trendizm, 서버 운영 정책상 고칠 수 없음)
+        → 127.0.0.1:3013 → proxy (compose 안의 nginx, nginx/proxy.conf)
+           ─ /images/, /files/ → 서버 폴더 /home/trendizm/images, /home/trendizm/files (읽기 전용으로 붙여 직접 읽음)
+           ─ 그 밖의 경로      → frontend(Next, BFF) → backend → postgres, redis
 ```
 
 - 접속 주소: https://trendizm.newlecture.com
-- 바깥에서 들어오는 길은 서버 nginx 하나다. compose는 frontend만 `127.0.0.1:3013`에 열고, 나머지는 내부 네트워크에서만 접근한다.
+- 바깥에서 들어오는 길은 서버 nginx 하나다. compose는 proxy만 `127.0.0.1:3013`에 열고, 나머지는 내부 네트워크에서만 접근한다.
 - 테이블은 `ddl-auto: update`로 만든다. 칼럼 이름 변경·삭제는 반영되지 않는다 (아래 "DB 초기화" 참고).
 - 배포 중 10~20초 동안 접속이 끊긴다. 시연·검사 시간에는 develop에 머지하지 않는다.
 
@@ -25,8 +26,8 @@ develop push → GitHub Actions ─ 백엔드 테스트 (실패하면 여기서 
 | 배포 계정 | `trendizm` (비밀번호 로그인 잠금, SSH 키 전용, docker 그룹) |
 | 배포 폴더 | `/home/trendizm/trendizm` (`compose.prod.yaml`은 배포 때마다 덮어씀, `.env`는 서버에만) |
 | 배포 키 | `/home/trendizm/.ssh/authorized_keys` (`restrict` 옵션: 명령 실행·파일 전송만 허용) |
-| nginx | `/etc/nginx/sites-available/trendizm` → `127.0.0.1:3013`, certbot이 https 부분을 추가함 (자동 갱신) |
-| 업로드 폴더 | `/home/trendizm/images`, `/home/trendizm/files` (nginx가 `/images/`, `/files/`로 내보냄. 아래 "업로드 폴더" 참고) |
+| 서버 nginx | `/etc/nginx/sites-available/trendizm` → `127.0.0.1:3013`, certbot이 https 부분을 추가함 (자동 갱신). 서버 운영 정책상 고치지 않는다. 경로 나누기는 compose의 proxy가 한다 |
+| 업로드 폴더 | `/home/trendizm/images`, `/home/trendizm/files` (proxy가 `/images/`, `/files/`로 내보냄. 아래 "업로드 폴더" 참고) |
 
 서버 `.env` 항목 (값은 서버에서 `openssl rand -hex`로 만들었다. 채팅·Notion·GitHub에 올리지 않는다):
 
@@ -146,16 +147,16 @@ POST /api/admin/lookup/embeddings/backfill?afterId=0&limit=50   (관리자 로�
 
 ## 업로드 폴더
 
-사용자가 올린 이미지·파일은 컨테이너 밖의 서버 폴더에 두고, 서버 nginx가 직접 내보낸다. 다시 배포해도 파일이 남는다. 저장 규칙은 루트 `AGENTS.md`의 "업로드 파일"을 따른다.
+사용자가 올린 이미지·파일은 컨테이너 밖의 서버 폴더에 두고, compose의 proxy(nginx)가 직접 내보낸다. 다시 배포해도 파일이 남는다. 저장 규칙은 루트 `AGENTS.md`의 "업로드 파일"을 따른다.
 
-| 주소 | 서버 폴더 | 백엔드 컨테이너 안 경로 |
-|---|---|---|
-| `/images/**` | `/home/trendizm/images` | `/data/images` |
-| `/files/**` | `/home/trendizm/files` | `/data/files` |
+| 주소 | 서버 폴더 | backend 컨테이너 안 경로 (쓰기) | proxy 컨테이너 안 경로 (읽기 전용) |
+|---|---|---|---|
+| `/images/**` | `/home/trendizm/images` | `/data/images` | `/srv/images` |
+| `/files/**` | `/home/trendizm/files` | `/data/files` | `/srv/files` |
 
 밈 문서 썸네일은 이미지 폴더 아래 `thumbs`(`/home/trendizm/images/thumbs`, 주소 `/images/thumbs/**`)에 저장한다.
 
-백엔드 컨테이너 안 경로는 `compose.prod.yaml` backend의 `volumes`로 연결하고, `environment`의 `TRENDIZM_UPLOAD_IMAGE_DIR`, `TRENDIZM_UPLOAD_FILE_DIR`로 백엔드에 알려 준다.
+backend 컨테이너 안 경로는 `compose.prod.yaml` backend의 `volumes`로 연결하고, `environment`의 `TRENDIZM_UPLOAD_IMAGE_DIR`, `TRENDIZM_UPLOAD_FILE_DIR`로 백엔드에 알려 준다. proxy 컨테이너 안 경로는 proxy의 `volumes`에 읽기 전용(`:ro`)으로 연결하고 `nginx/proxy.conf`의 `alias`로 쓴다.
 
 ### 폴더와 권한 (되어 있음)
 
@@ -163,61 +164,51 @@ POST /api/admin/lookup/embeddings/backfill?afterId=0&limit=50   (관리자 로�
 # 폴더는 trendizm 소유로 만든다 (root로 만들면 trendizm 계정과 백엔드가 쓰지 못한다)
 sudo -u trendizm mkdir -p /home/trendizm/images /home/trendizm/files
 sudo -u trendizm chmod 755 /home/trendizm/images /home/trendizm/files
-# nginx(www-data)가 홈 폴더 안으로 들어갈 수 있게 한다. 목록 보기(r)는 주지 않는다
-sudo -u trendizm chmod o+x /home/trendizm
 # 백엔드 컨테이너 사용자(app, uid 100)가 쓸 수 있게 한다. 서버에서는 uid 100이 syslog로 보인다
 sudo -u trendizm setfacl -m u:100:rwx,d:u:100:rwx /home/trendizm/images /home/trendizm/files
 ```
 
-- 확인: `namei -l /home/trendizm/images`에서 `trendizm` 줄이 `drwxr-x--x`, `getfacl /home/trendizm/images`에 `user:syslog:rwx`, `default:user:syslog:rwx`가 나오면 된다.
-- `/home/trendizm`에 `o+x`를 줬기 때문에, 홈 아래에서 다른 계정도 읽을 수 있는 파일(`-rw-r--r--`)은 경로만 알면 읽힌다. 비밀값이나 DB 백업 파일은 `chmod 600`으로 둔다(`.env`는 600).
+- 확인: `getfacl /home/trendizm/images`에 `user:syslog:rwx`, `default:user:syslog:rwx`가 나오면 된다.
 - ACL은 uid 100 기준이다. 백엔드 Dockerfile에서 `app` 사용자의 uid가 바뀌면 저장이 Permission denied로 실패한다.
+- proxy(nginx, uid 101)는 두 폴더를 컨테이너에 붙여 읽는다. 폴더(755)와 파일에 다른 사용자 읽기(r)가 있으면 된다. 붙이는 일은 Docker(root)가 하므로 홈 폴더(`/home/trendizm`) 권한은 상관없다.
+- 처음(#106)에는 서버 nginx(www-data)가 읽도록 `/home/trendizm`에 `o+x`를 줬다. 서버 nginx는 이제 이 폴더를 읽지 않으므로 proxy 배포 뒤 되돌린다: `sudo -u trendizm chmod o-x /home/trendizm` (확인: `namei -l /home/trendizm/images`의 `trendizm` 줄이 `drwxr-x---`). `o+x`가 있으면 홈 아래에서 다른 계정도 읽을 수 있는 파일은 경로만 알면 읽힌다.
 
-### nginx 설정
+### proxy(nginx) 설정
 
-`/etc/nginx/sites-available/trendizm`에서 `listen 443`과 `proxy_pass http://127.0.0.1:3013`이 있는 `server` 블록(certbot이 고친 쪽)에 추가한다.
-프론트의 `public/images`를 비운 배포(#106)가 끝난 뒤에 적용한다. 먼저 적용하면 그동안 `public/images`에 있던 파일이 404가 난다.
+서버 nginx 설정(`/etc/nginx/sites-available/trendizm`)은 서버 운영 정책상 고칠 수 없다. 그래서 서버 nginx는 지금처럼 `127.0.0.1:3013`으로 넘기기만 하고, 그 포트를 frontend 대신 compose의 proxy 컨테이너가 받아 경로를 나눈다.
 
-```nginx
-# location과 alias 모두 끝에 / 를 붙인다. 하나라도 빠지면 /images../trendizm/.env 같은 요청으로 상위 폴더(/home/trendizm)가 읽힌다
-location /images/ {
-    alias /home/trendizm/images/;
-    add_header X-Content-Type-Options nosniff always;
-    # SVG를 주소로 직접 열어도 안의 스크립트가 우리 도메인에서 돌지 않게 한다
-    add_header Content-Security-Policy "sandbox" always;
-}
+- 설정 파일은 저장소의 `nginx/proxy.conf`다. 배포 워크플로가 서버의 `/home/trendizm/trendizm/nginx/`로 복사하고, 배포 끝에 `nginx -t`로 검사한 뒤 다시 읽는다(`nginx -s reload`). 설정이 틀리면 배포가 실패하고, 돌고 있는 nginx는 예전 설정을 그대로 쓴다.
+- 서버에서 `nginx/proxy.conf`를 직접 고치지 않는다. 다음 배포 때 덮어쓴다.
+- `/images/`, `/files/`는 proxy가 직접 응답해서 `next.config.ts`의 보안 헤더가 붙지 않는다. 필요한 헤더(SVG 스크립트 막기, `/files/`는 항상 내려받기)는 `proxy.conf`의 `location`에 직접 넣는다.
+  - 사용자가 올린 HTML이 우리 도메인에서 열리면, 그 안의 스크립트가 로그인한 사용자의 쿠키로 BFF(`/api/**`)를 부를 수 있다. 그래서 `/files/`는 항상 내려받기로 보낸다.
+- 요청 크기는 바깥 서버 nginx의 `client_max_body_size`가 먼저 막는다. 따로 정하지 않았으면 1MB이고 우리가 바꿀 수 없다. 1MB보다 큰 업로드가 필요하면 서버 관리자에게 요청한다. proxy는 20MB로 두어 그보다 먼저 막지 않는다.
+- proxy 로그의 `the "user" directive makes sense only if the master process runs with super-user privileges` 경고는 root가 아닌 사용자(uid 101)로 돌려서 나오는 것이라 무시한다.
 
-location /files/ {
-    alias /home/trendizm/files/;
-    # 확장자와 상관없이 항상 내려받기로 보낸다 (HTML 파일이 브라우저에서 열리지 않게)
-    types { }
-    default_type application/octet-stream;
-    add_header Content-Disposition "attachment" always;
-    add_header X-Content-Type-Options nosniff always;
-}
-```
-
-- 이 경로는 nginx가 직접 응답해서 `next.config.ts`의 보안 헤더가 붙지 않는다. 필요한 헤더는 위처럼 `location`에 직접 넣는다.
-- 사용자가 올린 HTML이 우리 도메인에서 열리면, 그 안의 스크립트가 로그인한 사용자의 쿠키로 BFF(`/api/**`)를 부를 수 있다. 그래서 `/files/`는 항상 내려받기로 보낸다.
-
-적용과 확인:
+확인 (배포 뒤 서버에서):
 
 ```bash
-sudo nginx -t && sudo systemctl reload nginx
+# proxy가 떠 있고 127.0.0.1:3013을 proxy가 받는지
+sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml ps proxy frontend
 
-sudo -u trendizm sh -c 'echo ok > /home/trendizm/files/test.txt'
-curl -I https://trendizm.newlecture.com/files/test.txt                          # 200, Content-Disposition: attachment
-curl -I --path-as-is 'https://trendizm.newlecture.com/images../trendizm/.env'   # 404여야 한다 (상위 폴더가 열리지 않았는지)
-sudo -u trendizm rm /home/trendizm/files/test.txt
+# 백엔드 사용자(uid 100)로 두 폴더에 시험 파일을 쓴다 (업로드와 같은 길: backend → 서버 폴더 → proxy)
+sudo -u trendizm docker exec trendizm-backend-1 sh -c 'echo ok > /data/images/upload-test.txt && echo "<h1>x</h1>" > /data/files/upload-test.html && echo written'
+curl -sI https://trendizm.newlecture.com/images/upload-test.txt   # 200, Content-Security-Policy: sandbox, x-nextjs-* 헤더 없음
+curl -sI https://trendizm.newlecture.com/files/upload-test.html   # 200, Content-Type: application/octet-stream, Content-Disposition: attachment
+curl -sI --path-as-is 'https://trendizm.newlecture.com/images../files/upload-test.html'   # 404여야 한다 (alias 밖이 열리지 않았는지)
+sudo -u trendizm docker exec trendizm-backend-1 rm /data/images/upload-test.txt /data/files/upload-test.html
+
+# 밈 문서 썸네일 폴더에 쓸 수 있는지 (백엔드가 시작할 때 thumbs를 만든다)
+sudo -u trendizm docker exec trendizm-backend-1 sh -c 'touch /data/images/thumbs/.write-test && rm /data/images/thumbs/.write-test && echo ok'
 ```
 
 `--path-as-is`가 없으면 curl이 `..`를 먼저 지워 버려서 상위 폴더 확인이 되지 않는다.
 
-#106 배포 뒤에는 백엔드가 이 폴더에 쓴다(밈 문서 썸네일). 쓸 수 있는지 확인한다.
-
-```bash
-sudo -u trendizm docker exec trendizm-backend-1 sh -c 'touch /data/images/thumbs/.write-test && rm /data/images/thumbs/.write-test && echo ok'
-```
+| 결과 | 원인 | 확인 |
+|---|---|---|
+| `x-nextjs-*` 헤더가 붙은 404 | proxy가 아니라 frontend가 받았다(proxy가 없는 예전 compose로 떠 있음) | 위 `ps`에 proxy가 있는지 |
+| 쓰기에서 `Permission denied` | ACL이 없거나 backend uid가 100이 아님 | `getfacl /home/trendizm/images`, `docker exec trendizm-backend-1 id` |
+| 403 | proxy(uid 101)가 파일을 읽지 못함 | `ls -l /home/trendizm/images` 파일 권한 끝자리에 `r`이 있는지 |
+| 502 | frontend가 아직 안 떴거나 멈춤 | `docker compose ... logs --tail 50 frontend proxy` |
 
 ### 썸네일 옮기기 (#106 배포 뒤 한 번)
 
@@ -236,7 +227,7 @@ sudo -u trendizm docker run --rm --user 100 --entrypoint sh \
   "$IMAGE" -c 'cp -n /from/* /to/; ls /from | wc -l; ls /to | wc -l'   # 두 숫자가 같으면 된다
 ```
 
-확인: 밈 문서 응답의 `thumbnail` 파일명 하나로 `curl -I https://trendizm.newlecture.com/images/thumbs/<파일명>`(위 nginx 설정을 적용한 뒤)과 `curl -I https://trendizm.newlecture.com/api/lookup/memes/thumbnails/<파일명>`이 모두 200이면 된다.
+확인: 밈 문서 응답의 `thumbnail` 파일명 하나로 `curl -I https://trendizm.newlecture.com/images/thumbs/<파일명>`(proxy가 배포된 뒤)과 `curl -I https://trendizm.newlecture.com/api/lookup/memes/thumbnails/<파일명>`이 모두 200이면 된다.
 며칠 써 보고 문제가 없으면 볼륨을 지운다: `sudo -u trendizm docker volume rm trendizm_thumbnail-data`
 
 ## 확인
