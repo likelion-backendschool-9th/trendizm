@@ -22,6 +22,7 @@ import com.trendizm.backend.item.application.port.out.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemCommentLikeRepository;
 import com.trendizm.backend.item.application.port.out.ItemCommentRepository;
 import com.trendizm.backend.item.application.port.out.ItemLikeRepository;
+import com.trendizm.backend.item.application.port.out.ItemAdDisclosureRow;
 import com.trendizm.backend.item.application.port.out.ItemPreviewRow;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
 import com.trendizm.backend.item.application.port.out.ItemRepository;
@@ -30,6 +31,7 @@ import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import com.trendizm.backend.item.domain.entity.ItemUnlock;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemQuestionStatus;
 import com.trendizm.backend.item.domain.enums.ItemStatus;
 import com.trendizm.backend.member.application.dto.MemberInfo;
@@ -306,11 +308,14 @@ public class ItemServiceImpl implements ItemService {
     @Transactional
     public ItemResponse createRecommendation(CreateItemCommand command) {
         getPublicQuestion(command.questionId());
+        if (!ItemAdDisclosure.isValidSelection(command.adDisclosures())) {
+            throw new BusinessException(ItemErrorCode.ITEM_AD_DISCLOSURE_CONFLICT);
+        }
         // TODO(item): 회원 사용자화 정보(3.5)가 생기면 MemberService.findProfiles(memberIds)로
         //  등록자 연령대·성별을 받아 targetAgeGroup, targetGender에 복사한다 (입력하지 않은 회원은 null)
         Item item = itemRepository.save(Item.create(command.questionId(), command.userId(), command.title(),
                 command.seller(), command.price(), command.tags(), command.description(),
-                command.imageUrl(), command.linkUrl()));
+                command.imageUrl(), command.linkUrl(), command.adDisclosures()));
         return toResponse(item, nickname(command.userId()), command.userId(), false);
     }
 
@@ -364,9 +369,19 @@ public class ItemServiceImpl implements ItemService {
         if (questionIds.isEmpty()) {
             return Map.of();
         }
-        return itemRepository.findTopPreviews(questionIds, TOP_RECOMMENDATIONS).stream()
+        List<ItemPreviewRow> rows = itemRepository.findTopPreviews(questionIds, TOP_RECOMMENDATIONS);
+        if (rows.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, ItemAdDisclosureRow> adDisclosures = itemRepository
+                .findAdDisclosures(rows.stream().map(ItemPreviewRow::getId).toList()).stream()
+                .collect(Collectors.toMap(ItemAdDisclosureRow::getId, Function.identity()));
+        return rows.stream()
+                .filter(row -> adDisclosures.containsKey(row.getId()))
                 .collect(Collectors.groupingBy(ItemPreviewRow::getQuestionId, LinkedHashMap::new,
-                        Collectors.mapping(ItemPreviewResponse::from, Collectors.toList())));
+                        Collectors.mapping(row -> ItemPreviewResponse.from(row)
+                                .withAdDisclosures(adDisclosures.get(row.getId()).getAdDisclosures()),
+                                Collectors.toList())));
     }
 
     /** "추천해요" 많은 순, 같으면 먼저 등록한 순(id 오름차순) */

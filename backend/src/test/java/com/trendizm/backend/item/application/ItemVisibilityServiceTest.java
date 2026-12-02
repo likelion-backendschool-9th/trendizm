@@ -16,6 +16,7 @@ import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.entity.Item;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -70,7 +71,7 @@ class ItemVisibilityServiceTest {
 
     private Long recommend(String title) {
         return itemService.createRecommendation(new CreateItemCommand(questionId, recommender, title, null, null,
-                List.of(), "설명", null, null)).id();
+                List.of(), "설명", null, null, List.of(ItemAdDisclosure.NONE))).id();
     }
 
     private List<Long> seenBy(Long viewerId) {

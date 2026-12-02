@@ -9,6 +9,7 @@ import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemResponse;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemService;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -54,7 +55,7 @@ class ItemUnlockServiceTest {
         questionId = itemService.createQuestion(
                 new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING, "양말 추천해주세요", "따뜻한 양말")).id();
         itemId = itemService.createRecommendation(new CreateItemCommand(questionId, recommender, "포근 양말", "무신사",
-                12000, List.of("화이트"), "정말 따뜻해요", "https://img.test/a.jpg", "https://shop.test/a")).id();
+                12000, List.of("화이트"), "정말 따뜻해요", "https://img.test/a.jpg", "https://shop.test/a", List.of(ItemAdDisclosure.NONE))).id();
         // 열람자 지갑에 300P를 넣어 둔다 (충전 기능 전이라 후기 보상으로 채운다)
         pointService.rewardForReview(viewer, 1L, 300);
     }
