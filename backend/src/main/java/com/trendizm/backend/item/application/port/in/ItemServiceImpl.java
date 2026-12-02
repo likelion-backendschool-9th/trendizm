@@ -14,6 +14,7 @@ import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
 import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
 import com.trendizm.backend.item.application.port.ItemService;
@@ -35,6 +36,7 @@ import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.point.application.dto.UnlockPaymentCommand;
 import com.trendizm.backend.point.application.port.PointService;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -150,13 +152,14 @@ public class ItemServiceImpl implements ItemService {
                                                          int page, int size) {
         getPublicQuestion(questionId);
         Page<ItemComment> comments = sort == ItemCommentSort.LIKES
-                ? commentRepository.findByQuestionIdAndParentIdIsNullOrderByLikes(questionId, PageRequest.of(page, size))
-                : commentRepository.findByQuestionIdAndParentIdIsNull(
+                ? commentRepository.findVisibleCommentsOrderByLikes(questionId, PageRequest.of(page, size))
+                : commentRepository.findVisibleComments(
                         questionId, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
 
         List<ItemComment> replies = comments.isEmpty()
                 ? List.of()
-                : commentRepository.findByParentIdInOrderByIdAsc(comments.map(ItemComment::getId).getContent());
+                : commentRepository.findByParentIdInAndDeletedAtIsNullOrderByIdAsc(
+                        comments.map(ItemComment::getId).getContent());
 
         List<ItemComment> all = new ArrayList<>(comments.getContent());
         all.addAll(replies);
@@ -175,9 +178,11 @@ public class ItemServiceImpl implements ItemService {
     public ItemCommentResponse createComment(CreateItemCommentCommand command) {
         getPublicQuestion(command.questionId());
         if (command.parentId() != null) {
-            boolean validParent = commentRepository.findById(command.parentId())
+            // 부모를 잠가서, 부모 삭제와 답글 작성이 겹쳐 삭제된 댓글에 답글이 달리는 것을 막는다
+            boolean validParent = commentRepository.findByIdForUpdate(command.parentId())
                     .filter(parent -> parent.getQuestionId().equals(command.questionId()))
                     .filter(parent -> !parent.isReply())
+                    .filter(parent -> !parent.isDeleted())
                     .isPresent();
             if (!validParent) {
                 throw new BusinessException(ItemErrorCode.ITEM_INVALID_PARENT_COMMENT);
@@ -188,14 +193,29 @@ public class ItemServiceImpl implements ItemService {
         return commentResponses(List.of(comment), command.userId()).apply(comment);
     }
 
+    /** 내용만 바꾸고 변경 감지로 저장한다 */
+    @Override
+    @Transactional
+    public ItemCommentResponse updateComment(UpdateItemCommentCommand command) {
+        ItemComment comment = getOwnComment(command.commentId(), command.userId());
+        comment.edit(command.content());
+        // updated_at은 flush할 때 채워지므로, 응답에 새 수정 시각이 나가도록 먼저 반영한다
+        commentRepository.flush();
+        return commentResponses(List.of(comment), command.userId()).apply(comment);
+    }
+
+    @Override
+    @Transactional
+    public void deleteComment(Long commentId, Long userId) {
+        ItemComment comment = getOwnComment(commentId, userId);
+        commentLikeRepository.deleteByCommentId(comment.getId());
+        comment.markDeleted(LocalDateTime.now());
+    }
+
     @Override
     @Transactional
     public void likeComment(Long commentId, Long userId) {
-        ItemComment comment = commentRepository.findById(commentId)
-                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
-        if (!isPublicQuestion(comment.getQuestionId())) {
-            throw new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
-        }
+        getVisibleCommentForUpdate(commentId);
         commentLikeRepository.insertIfAbsent(commentId, userId);
     }
 
@@ -313,6 +333,25 @@ public class ItemServiceImpl implements ItemService {
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_QUESTION_NOT_FOUND));
     }
 
+    /**
+     * 댓글을 잠가서 읽는다. 없거나, 삭제됐거나, 숨긴 질문 글의 댓글이면 ITEM_COMMENT_NOT_FOUND.
+     * 수정·삭제·공감이 같은 댓글에서 겹치면 차례로 처리되어, 앞의 삭제가 끝난 뒤에는 삭제된 댓글로 보인다
+     */
+    private ItemComment getVisibleCommentForUpdate(Long commentId) {
+        return commentRepository.findByIdForUpdate(commentId)
+                .filter(comment -> !comment.isDeleted())
+                .filter(comment -> isPublicQuestion(comment.getQuestionId()))
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
+    }
+
+    private ItemComment getOwnComment(Long commentId, Long userId) {
+        ItemComment comment = getVisibleCommentForUpdate(commentId);
+        if (!comment.isWrittenBy(userId)) {
+            throw new BusinessException(ItemErrorCode.ITEM_COMMENT_FORBIDDEN);
+        }
+        return comment;
+    }
+
     private boolean isPublicQuestion(Long questionId) {
         return questionRepository.findById(questionId).map(ItemQuestion::isPublic).orElse(false);
     }
@@ -345,7 +384,7 @@ public class ItemServiceImpl implements ItemService {
                 .withAuthor(nickname(question.getUserId()))
                 .withMine(mine)
                 .withAccusedByMe(accused)
-                .withCounts(commentRepository.countByQuestionId(question.getId()),
+                .withCounts(commentRepository.countByQuestionIdAndDeletedAtIsNull(question.getId()),
                         itemRepository.countByQuestionIdAndStatus(question.getId(), ItemStatus.PUBLIC));
     }
 

@@ -20,6 +20,6 @@ public interface ItemAccuseService {
      */
     AccuseResponse accuseRecommendation(CreateItemAccuseCommand command);
 
-    /** 댓글·대댓글을 신고한다. 없거나 숨긴 질문 글의 댓글이면 ITEM_COMMENT_NOT_FOUND. 댓글 작성자는 신고할 수 없다 */
+    /** 댓글·대댓글을 신고한다. 없거나 삭제됐거나 숨긴 질문 글의 댓글이면 ITEM_COMMENT_NOT_FOUND. 댓글 작성자는 신고할 수 없다 */
     AccuseResponse accuseComment(CreateItemAccuseCommand command);
 }
