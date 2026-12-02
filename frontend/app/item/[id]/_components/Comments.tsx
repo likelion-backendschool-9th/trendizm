@@ -6,7 +6,7 @@ import styles from "@/app/item/[id]/_components/Comments.module.css";
 import { formatDate } from "@/app/item/_lib/format";
 import type { ItemComment, ItemCommentSort } from "@/app/item/_lib/types";
 import { useBToast } from "@/components/BToast";
-import ReportModal, { type ReportTarget } from "@/components/ReportModal";
+import ReportModal from "@/components/ReportModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type PageResponse } from "@/lib/api/types";
 
@@ -35,17 +35,15 @@ export default function Comments({
   const [hasNext, setHasNext] = useState(initialPage.hasNext);
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<ItemCommentSort>("latest");
-  /** 신고 모달에 넘길 대상. null이면 닫혀 있다 */
-  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
-  /** 신고 모달을 연 댓글 id */
-  const [reportingId, setReportingId] = useState<number | null>(null);
+  /** 신고 모달을 연 댓글. null이면 닫혀 있다. 모달에 넘길 대상도 여기서 만든다 */
+  const [reporting, setReporting] = useState<ItemComment | null>(null);
   /** 이 화면에서 신고를 접수한(또는 이미 신고했다고 들은) 댓글 id */
   const [reportedIds, setReportedIds] = useState<ReadonlySet<number>>(() => new Set());
   const [toast, showToast] = useBToast();
 
   function markReported(message: string) {
-    if (reportingId !== null) {
-      setReportedIds((current) => new Set(current).add(reportingId));
+    if (reporting) {
+      setReportedIds((current) => new Set(current).add(reporting.id));
     }
     showToast(message);
   }
@@ -104,11 +102,6 @@ export default function Comments({
     }
   }
 
-  function report(comment: ItemComment) {
-    setReportingId(comment.id);
-    setReportTarget({ label: `${comment.authorNickname} 님의 댓글`, path: `/api/items/comments/${comment.id}/accuses` });
-  }
-
   return (
     <section id="comments" className={styles.section}>
       <div className={`b-secbar ${styles.head}`}>
@@ -147,7 +140,7 @@ export default function Comments({
               questionId={questionId}
               comment={comment}
               onLike={toggleLike}
-              onReport={report}
+              onReport={setReporting}
               isReported={isReported}
               onReplied={reload}
             />
@@ -175,8 +168,13 @@ export default function Comments({
       )}
 
       <ReportModal
-        target={reportTarget}
-        onClose={() => setReportTarget(null)}
+        target={
+          reporting && {
+            label: `${reporting.authorNickname} 님의 댓글`,
+            path: `/api/items/comments/${reporting.id}/accuses`,
+          }
+        }
+        onClose={() => setReporting(null)}
         onDone={() => markReported("신고를 접수했어요")}
         onAlreadyReported={() => markReported("이미 신고한 글이에요")}
       />

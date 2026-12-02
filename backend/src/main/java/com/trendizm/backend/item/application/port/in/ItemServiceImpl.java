@@ -206,7 +206,12 @@ public class ItemServiceImpl implements ItemService {
         Set<Long> liked = viewerId == null || items.isEmpty()
                 ? Set.of()
                 : new HashSet<>(itemLikeRepository.findLikedItemIds(viewerId, itemIds));
-        Set<Long> accused = accuseService.getAccusedTargetIds(Item.TABLE_NAME, itemIds, viewerId);
+        // 내 추천은 신고할 수 없으니 신고 여부 조회에서 뺀다
+        List<Long> othersItemIds = items.stream()
+                .filter(item -> !item.isOwnedBy(viewerId))
+                .map(Item::getId)
+                .toList();
+        Set<Long> accused = accuseService.getAccusedTargetIds(Item.TABLE_NAME, othersItemIds, viewerId);
         return items.stream()
                 .sorted(byLikesThenOldest(likeCounts))
                 .map(item -> toResponse(item, authors.get(item.getUserId()), viewerId, unlocked.contains(item.getId()))
@@ -318,11 +323,14 @@ public class ItemServiceImpl implements ItemService {
     }
 
     private ItemQuestionResponse toResponse(ItemQuestion question, Long viewerId) {
+        boolean mine = question.getUserId().equals(viewerId);
+        // 내 글은 신고할 수 없으니 신고 여부를 조회하지 않는다
+        boolean accused = !mine && !accuseService.getAccusedTargetIds(
+                ItemQuestion.TABLE_NAME, List.of(question.getId()), viewerId).isEmpty();
         return ItemQuestionResponse.from(question)
                 .withAuthor(nickname(question.getUserId()))
-                .withMine(question.getUserId().equals(viewerId))
-                .withAccusedByMe(!accuseService.getAccusedTargetIds(
-                        ItemQuestion.TABLE_NAME, List.of(question.getId()), viewerId).isEmpty())
+                .withMine(mine)
+                .withAccusedByMe(accused)
                 .withCounts(commentRepository.countByQuestionId(question.getId()),
                         itemRepository.countByQuestionId(question.getId()));
     }
@@ -345,7 +353,12 @@ public class ItemServiceImpl implements ItemService {
         Set<Long> likedByViewer = viewerId == null
                 ? Set.of()
                 : new HashSet<>(commentLikeRepository.findLikedCommentIds(viewerId, commentIds));
-        Set<Long> accused = accuseService.getAccusedTargetIds(ItemComment.TABLE_NAME, commentIds, viewerId);
+        // 내 댓글은 신고할 수 없으니 신고 여부 조회에서 뺀다
+        List<Long> othersCommentIds = comments.stream()
+                .filter(comment -> !comment.getUserId().equals(viewerId))
+                .map(ItemComment::getId)
+                .toList();
+        Set<Long> accused = accuseService.getAccusedTargetIds(ItemComment.TABLE_NAME, othersCommentIds, viewerId);
 
         return comment -> ItemCommentResponse.from(comment)
                 .withAuthor(authors.get(comment.getUserId()))

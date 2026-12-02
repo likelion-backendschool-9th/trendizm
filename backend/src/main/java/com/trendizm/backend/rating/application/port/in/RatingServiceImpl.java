@@ -216,7 +216,12 @@ public class RatingServiceImpl implements RatingService {
         Set<Long> likedByViewer = viewerId == null
                 ? Set.of()
                 : new HashSet<>(likeRepository.findLikedRatingIds(viewerId, reviewIds));
-        Set<Long> accused = accuseService.getAccusedTargetIds(Rating.TABLE_NAME, reviewIds, viewerId);
+        // 내 후기는 신고할 수 없으니 신고 여부 조회에서 뺀다
+        List<Long> othersReviewIds = reviews.stream()
+                .filter(review -> !review.getUserId().equals(viewerId))
+                .map(Rating::getId)
+                .toList();
+        Set<Long> accused = accuseService.getAccusedTargetIds(Rating.TABLE_NAME, othersReviewIds, viewerId);
         return review -> RatingReviewResponse.from(review)
                 .withAuthor(authors.get(review.getUserId()))
                 .withMine(review.getUserId().equals(viewerId))

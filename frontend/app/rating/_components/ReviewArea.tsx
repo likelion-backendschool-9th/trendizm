@@ -15,7 +15,7 @@ import {
 } from "@/app/rating/_lib/types";
 import { useBToast } from "@/components/BToast";
 import Icon from "@/components/Icon";
-import ReportModal, { type ReportTarget } from "@/components/ReportModal";
+import ReportModal from "@/components/ReportModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type PageResponse } from "@/lib/api/types";
 
@@ -122,17 +122,15 @@ export default function ReviewArea({
   // 저장 후 안내. 폼은 저장하면 새 내용으로 다시 그려지므로 안내는 여기 둔다.
   // invalid는 저장 전에 막은 것(별점·경고문 누락)이라 오류 색으로 보인다
   const [notice, setNotice] = useState<{ text: string; moved?: Sentiment; invalid?: boolean } | null>(null);
-  /** 신고 모달에 넘길 대상. null이면 닫혀 있다 */
-  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
-  /** 신고 모달을 연 후기 id */
-  const [reportingId, setReportingId] = useState<number | null>(null);
+  /** 신고 모달을 연 후기. null이면 닫혀 있다. 모달에 넘길 대상도 여기서 만든다 */
+  const [reporting, setReporting] = useState<RatingReviewItem | null>(null);
   /** 이 화면에서 신고를 접수한(또는 이미 신고했다고 들은) 후기 id. 서버의 accusedByMe와 함께 "신고함"으로 보인다 */
   const [reportedIds, setReportedIds] = useState<ReadonlySet<number>>(() => new Set());
   const [toast, showToast] = useBToast();
 
   function markReported(message: string) {
-    if (reportingId !== null) {
-      setReportedIds((current) => new Set(current).add(reportingId));
+    if (reporting) {
+      setReportedIds((current) => new Set(current).add(reporting.id));
     }
     showToast(message);
   }
@@ -229,13 +227,7 @@ export default function ReviewArea({
                         <button
                           type="button"
                           className="b-btn b-btn-ghost b-btn-sm"
-                          onClick={() => {
-                            setReportingId(review.id);
-                            setReportTarget({
-                              label: `${review.authorNickname} 님의 후기`,
-                              path: `/api/ratings/reviews/${review.id}/accuses`,
-                            });
-                          }}
+                          onClick={() => setReporting(review)}
                         >
                           신고
                         </button>
@@ -309,8 +301,13 @@ export default function ReviewArea({
       />
 
       <ReportModal
-        target={reportTarget}
-        onClose={() => setReportTarget(null)}
+        target={
+          reporting && {
+            label: `${reporting.authorNickname} 님의 후기`,
+            path: `/api/ratings/reviews/${reporting.id}/accuses`,
+          }
+        }
+        onClose={() => setReporting(null)}
         onDone={() => markReported("신고를 접수했어요")}
         onAlreadyReported={() => markReported("이미 신고한 글이에요")}
       />

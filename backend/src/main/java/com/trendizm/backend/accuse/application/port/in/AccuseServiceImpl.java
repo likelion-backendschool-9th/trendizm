@@ -25,7 +25,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -113,9 +112,7 @@ public class AccuseServiceImpl implements AccuseService {
         if (userId == null || targetIds.isEmpty()) {
             return Set.of();
         }
-        return accuseRepository.findByTargetAndUserIdAndTargetIdIn(target, userId, targetIds).stream()
-                .map(Accuse::getTargetId)
-                .collect(Collectors.toUnmodifiableSet());
+        return Set.copyOf(accuseRepository.findAccusedTargetIds(target, targetIds, userId));
     }
 
     /** 대상 묶음을 먼저 페이지로 가져오고, 그 대상들의 사유별 건수를 한 번에 센다(쿼리 2번) */
