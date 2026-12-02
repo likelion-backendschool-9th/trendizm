@@ -1,0 +1,355 @@
+/* AI 챗봇: 왼쪽 대화 목록 + 오른쪽 대화. 바깥 상자의 높이를 화면에 맞추고 메시지 칸만 스크롤한다 */
+
+.chat {
+  position: relative;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  /* 화면 높이에서 헤더와 본문 위 여백, 아래로 조금 보일 여백을 뺀다 */
+  height: calc(100dvh - var(--header-height) - var(--space-10) - var(--space-6));
+  min-height: 560px;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-2);
+  overflow: hidden;
+}
+
+/* ── 대화 목록 ── */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 10px;
+  border-right: 1px solid var(--b-line);
+  background: var(--b-bg-2);
+  overflow-y: auto;
+}
+
+/* 목록을 내려도 "새 대화"는 위에 남는다 */
+.listHead {
+  position: sticky;
+  top: -10px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -10px -10px 0;
+  padding: 10px 10px 6px;
+  background: var(--b-bg-2);
+}
+
+.listHead .new {
+  flex: 1;
+  justify-content: flex-start;
+}
+
+.listHead .closeList {
+  display: none;
+}
+
+.listLabel {
+  margin: 8px 8px 4px;
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-meta);
+  font-weight: 600;
+}
+
+.conversation {
+  display: block;
+  padding: 8px;
+  border-radius: var(--b-r-1);
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation:hover {
+  background: var(--b-bg-3);
+}
+
+.conversation[aria-current="page"] {
+  background: var(--b-bg);
+  box-shadow: 0 0 0 1px var(--b-line);
+  color: var(--b-ink);
+  font-weight: 600;
+}
+
+.listNote {
+  padding: 12px 8px;
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+}
+
+/* ── 대화 칸 ── */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 49px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--b-line);
+}
+
+.head .openList {
+  display: none;
+}
+
+.head .title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--b-fs-body);
+  font-weight: 700;
+  /* b 묶음의 제목 줄바꿈(balance)이 한 줄 자르기를 되돌려서 다시 막는다 */
+  text-wrap: nowrap;
+}
+
+.messages {
+  flex: 1;
+  min-height: 0;
+  padding: 24px 16px;
+  overflow-y: auto;
+  /* 이전 메시지를 붙일 때 보던 자리는 ChatPanel이 맞춘다. 브라우저도 같이 맞추면 두 번 움직인다 */
+  overflow-anchor: none;
+}
+
+.messagesIn {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.older {
+  align-self: center;
+}
+
+/* 말풍선: 내 쪽(오른쪽 아래) 모서리만 뾰족하게 둔다 */
+.question {
+  align-self: flex-end;
+  max-width: 80%;
+  padding: 10px 14px;
+  border-radius: var(--b-r-3) var(--b-r-3) 4px var(--b-r-3);
+  background: var(--b-bg-3);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.answer {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  height: 26px;
+}
+
+.answerBody {
+  font-size: var(--b-fs-title);
+  line-height: 1.75;
+}
+
+.answerText {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.answerBody .ungrounded {
+  height: auto;
+  min-height: 20px;
+  margin-bottom: 8px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+/* 만드는 중임을 알리는 커서 */
+.typing::after {
+  color: var(--b-purple);
+  content: "▍";
+  animation: blink 1s steps(2) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.sources li {
+  min-width: 0;
+}
+
+.source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-1);
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-meta);
+  font-weight: 600;
+}
+
+.source:hover {
+  border-color: var(--b-line-2);
+  color: var(--b-ink);
+}
+
+.source :global(.b-plat) {
+  flex: none;
+}
+
+.turnNote {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.turnNote button {
+  flex: none;
+}
+
+/* ── 입력창 ── */
+
+.composer {
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--b-line);
+}
+
+.composerIn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.inputBox {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--b-line-2);
+  border-radius: var(--b-r-3);
+}
+
+.inputBox:focus-within {
+  border-color: var(--b-purple-line);
+  box-shadow: var(--b-focus-ring);
+}
+
+/* 글이 길어지면 네 줄 남짓까지 늘어나고 그 뒤로는 안에서 스크롤한다(field-sizing이 없는 브라우저는 한 줄 높이에서 스크롤) */
+.inputBox textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  max-height: 110px;
+  padding: 6px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: var(--b-fs-body);
+  line-height: 1.5;
+  resize: none;
+  field-sizing: content;
+}
+
+/* 초점은 바깥 상자(.inputBox)의 테두리로 보인다 */
+.inputBox textarea:focus-visible {
+  outline: none;
+}
+
+.count {
+  align-self: center;
+  color: var(--b-ink-2);
+}
+
+.notice {
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-meta);
+}
+
+/* ── 좁은 화면: 목록을 숨기고 "목록" 버튼으로 연다 ── */
+
+@media (max-width: 900px) {
+  .chat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 목록은 대화 칸 위에 겹쳐 연다. 대화 칸을 display로 숨기면 보던 자리(스크롤)를 잃는다 */
+  .list {
+    position: absolute;
+    inset: 0;
+    display: none;
+    border-right: 0;
+  }
+
+  .head .openList {
+    display: inline-flex;
+  }
+
+  .chat[data-list-open] .list {
+    display: flex;
+  }
+
+  .chat[data-list-open] .panel {
+    visibility: hidden;
+  }
+
+  .listHead .closeList {
+    display: flex;
+  }
+}
+
+@media (max-width: 767px) {
+  /* 아래에 고정된 내비만큼 더 뺀다 */
+  .chat {
+    height: calc(
+      100dvh - var(--header-height) - var(--space-6) - var(--space-3) - var(--bottom-nav-height) -
+        env(safe-area-inset-bottom)
+    );
+    min-height: 420px;
+  }
+
+  .head,
+  .composer {
+    padding-inline: 12px;
+  }
+
+  .messages {
+    padding: 16px 12px;
+  }
+
+  /* 16px보다 작으면 iOS가 입력할 때 화면을 확대한다 */
+  .inputBox textarea {
+    font-size: 16px;
+  }
+}
+
+/* 손가락으로 누르는 화면에서는 근거 문서 링크를 키운다 */
+@media (pointer: coarse) {
+  .source {
+    height: 36px;
+  }
+}

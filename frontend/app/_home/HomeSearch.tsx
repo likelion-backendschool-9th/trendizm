@@ -2,15 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { MAX_QUESTION_LENGTH, savePendingQuestion } from "@/app/chat/_lib/pendingQuestion";
 import styles from "@/app/page.module.css";
 import Icon from "@/components/Icon";
 
 // 메인페이지의 검색 상자. 아래 구간 선택으로 검색 방식 세 가지를 고른다.
-// 검색 자체는 밈 검색 화면(/lookup)이 한다. 여기서는 방식에 맞는 주소로 보내기만 한다
-// (쿼리 이름은 app/lookup/_components/LookupSearch.tsx가 읽는 것과 같다).
+// 검색 자체는 밈 검색 화면(/lookup)과 챗봇(/chat)이 한다. 여기서는 방식에 맞는 주소로 보내기만 한다.
 // - 단어 검색, 링크로 검색: 밈 검색의 "직접 검색"과 같다. 단어가 있으면 그 단어의 결과 화면(/lookup/[slug])으로,
 //   없으면 직접 검색 입력 화면(/lookup?mode=manual)으로 간다.
-// - AI에게 묻기: /lookup?q=단어로 보내면 밈 검색 화면이 AI 검색을 바로 시작한다.
+// - AI에게 묻기: 질문을 챗봇 화면(/chat)에 넘기면 바로 이어서 답한다. 로그인하지 않았으면 로그인한 뒤 이어진다.
 
 type Mode = "word" | "link" | "ai";
 
@@ -31,7 +31,10 @@ export default function HomeSearch() {
     const query = String(form.get("q") ?? "").trim();
 
     if (mode === "ai") {
-      router.push(query ? `/lookup?q=${encodeURIComponent(query)}` : "/lookup");
+      if (query) {
+        savePendingQuestion(query);
+      }
+      router.push("/chat");
       return;
     }
     // 링크로 검색은 단어를 따로 받는다(단어가 필수라서).
@@ -52,6 +55,7 @@ export default function HomeSearch() {
           inputMode={mode === "link" ? "url" : undefined}
           placeholder={current.placeholder}
           aria-label={current.inputLabel}
+          maxLength={mode === "ai" ? MAX_QUESTION_LENGTH : undefined}
           autoComplete="off"
         />
         <button type="submit" className="b-btn b-btn-pri">
@@ -71,7 +75,11 @@ export default function HomeSearch() {
             </button>
           ))}
         </div>
-        <span className="b-mut b-fs-meta">단어는 필수, 링크는 출처를 좁힐 때 써요</span>
+        <span className="b-mut b-fs-meta">
+          {mode === "ai"
+            ? "로그인이 필요해요. 질문은 Google Gemini로 전송되니 개인정보는 입력하지 마세요"
+            : "단어는 필수, 링크는 출처를 좁힐 때 써요"}
+        </span>
       </div>
     </form>
   );

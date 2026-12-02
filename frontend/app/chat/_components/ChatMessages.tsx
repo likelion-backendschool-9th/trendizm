@@ -1,0 +1,77 @@
+import Link from "next/link";
+import styles from "@/app/chat/_components/ChatScreen.module.css";
+import type { ChatSource } from "@/app/chat/_lib/chatApi";
+import { platformOf } from "@/app/chat/_lib/format";
+import Icon from "@/components/Icon";
+import Logo from "@/components/Logo";
+
+/** 내 질문: 오른쪽 말풍선 */
+export function QuestionMessage({ content }: { content: string }) {
+  return (
+    <p className={styles.question}>
+      <span className="sr-only">내 질문: </span>
+      {content}
+    </p>
+  );
+}
+
+type AnswerMessageProps = {
+  content: string;
+  sources: ChatSource[];
+  /** 등록된 문서를 쓰지 않은 답변 */
+  ungrounded: boolean;
+  /** 답변을 만드는 중. 글자가 없으면 문서를 찾는 중이다 */
+  typing?: boolean;
+};
+
+/** AI 답변: 로고 + (근거 없음 표시) + 글 + 근거 문서 */
+export function AnswerMessage({ content, sources, ungrounded, typing = false }: AnswerMessageProps) {
+  return (
+    <div className={styles.answer}>
+      <span className={styles.avatar} aria-hidden="true">
+        <Logo variant="mark" size={18} />
+      </span>
+      <div className={styles.answerBody}>
+        <span className="sr-only">AI 답변: </span>
+        {ungrounded && (
+          <span className={`b-tag b-tag-y ${styles.ungrounded}`}>
+            <Icon name="alert" size={12} strokeWidth={2} /> 등록된 문서 없이 AI 일반 지식으로 답했어요
+          </span>
+        )}
+        {typing && !content ? (
+          <p className={`b-mut ${styles.typing}`}>관련 문서를 찾고 있어요 </p>
+        ) : (
+          <p className={`${styles.answerText} ${typing ? styles.typing : ""}`}>{content}</p>
+        )}
+        {sources.length > 0 && (
+          <ul className={styles.sources} aria-label="근거 문서">
+            {sources.map((source) => (
+              <li key={`${source.target}-${source.targetId}`}>
+                <SourceLink source={source} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// TODO(lookup): 검색 결과 화면이 API에 연결되면 단어가 아니라 그 문서(targetId)로 바로 보낸다
+function SourceLink({ source }: { source: ChatSource }) {
+  const platform = platformOf(source.sourceUrl);
+  return (
+    <Link href={`/lookup/${encodeURIComponent(source.word)}`} className={styles.source}>
+      {platform && (
+        <span className="b-plat" data-platform={platform.slug}>
+          {platform.label}
+        </span>
+      )}
+      <span className="truncate">
+        {source.word}
+        {source.title && ` · ${source.title}`}
+      </span>
+      {source.warned && <span className="b-tag b-tag-y">주의</span>}
+    </Link>
+  );
+}
