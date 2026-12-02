@@ -8,6 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -16,6 +17,8 @@ import lombok.NoArgsConstructor;
 /**
  * item_comments 테이블. 질문 글의 댓글과 대댓글.
  * parentId가 비어 있으면 댓글, 값이 있으면 그 댓글에 단 대댓글이다. 대댓글에는 다시 답글을 달 수 없다(한 단계만).
+ * 지워도 행은 남기고 deletedAt만 채운다(논리 삭제, 신고 기록이 가리키는 대상을 남기려고). 목록에서는 삭제된 대댓글을 빼고,
+ * 삭제된 댓글은 살아 있는 대댓글이 있을 때만 "삭제된 댓글"로 남긴다. 댓글 수에도 세지 않는다.
  */
 @Entity
 @Table(name = ItemComment.TABLE_NAME, indexes = {
@@ -44,6 +47,9 @@ public class ItemComment extends BaseTimeEntity {
     @Column(nullable = false, length = 500)
     private String content;
 
+    /** 작성자가 지운 시각. 지우지 않았으면 null */
+    private LocalDateTime deletedAt;
+
     private ItemComment(Long questionId, Long parentId, Long userId, String content) {
         this.questionId = Objects.requireNonNull(questionId, "questionId");
         this.parentId = parentId;
@@ -58,5 +64,25 @@ public class ItemComment extends BaseTimeEntity {
 
     public boolean isReply() {
         return parentId != null;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    public boolean isWrittenBy(Long userId) {
+        return this.userId.equals(userId);
+    }
+
+    /** 내용을 바꾼다. 변경 감지로 저장된다 */
+    public void edit(String content) {
+        this.content = Objects.requireNonNull(content, "content");
+    }
+
+    /** 댓글을 지운다(행은 남긴다). 내용은 응답에 내보내지 않는다. 이미 지웠으면 처음 지운 시각을 그대로 둔다 */
+    public void markDeleted(LocalDateTime now) {
+        if (!isDeleted()) {
+            this.deletedAt = Objects.requireNonNull(now, "now");
+        }
     }
 }

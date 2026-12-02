@@ -32,6 +32,11 @@ public interface JpaItemCommentLikeRepository extends JpaRepository<ItemCommentL
     int deleteByCommentIdAndUserId(@Param("commentId") Long commentId, @Param("userId") Long userId);
 
     @Override
+    @Modifying
+    @Query("delete from ItemCommentLike l where l.commentId = :commentId")
+    int deleteByCommentId(@Param("commentId") Long commentId);
+
+    @Override
     @Query("""
             select new com.trendizm.backend.item.application.port.out.CountByKey(l.commentId, count(l))
             from ItemCommentLike l

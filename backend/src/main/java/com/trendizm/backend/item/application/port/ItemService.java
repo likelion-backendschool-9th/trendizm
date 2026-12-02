@@ -10,6 +10,7 @@ import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
 import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
 import java.util.List;
 
 /**
@@ -54,6 +55,18 @@ public interface ItemService {
 
     /** 대댓글은 같은 글의 댓글에만 달 수 있다(대댓글에 답글 불가). 아니면 ITEM_INVALID_PARENT_COMMENT */
     ItemCommentResponse createComment(CreateItemCommentCommand command);
+
+    /**
+     * 내 댓글 수정(내용만). 없거나 삭제됐거나 숨긴 질문 글의 댓글이면 ITEM_COMMENT_NOT_FOUND,
+     * 다른 사람의 댓글이면 ITEM_COMMENT_FORBIDDEN
+     */
+    ItemCommentResponse updateComment(UpdateItemCommentCommand command);
+
+    /**
+     * 내 댓글 삭제(논리 삭제). 공감도 함께 지운다. 대댓글이 남아 있으면 목록에 "삭제된 댓글"로 흔적만 남는다.
+     * 실패 조건은 updateComment와 같다
+     */
+    void deleteComment(Long commentId, Long userId);
 
     /** 이미 공감했으면 아무것도 하지 않는다 */
     void likeComment(Long commentId, Long userId);
