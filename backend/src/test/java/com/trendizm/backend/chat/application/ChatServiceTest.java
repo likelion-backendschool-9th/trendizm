@@ -3,10 +3,10 @@ package com.trendizm.backend.chat.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
 import com.trendizm.backend.chat.application.dto.ChatConversationResponse;
 import com.trendizm.backend.chat.application.dto.ChatMessageResponse;
 import com.trendizm.backend.chat.application.dto.ChatMessagesResult;
-import com.trendizm.backend.chat.application.dto.ChatSourceResponse;
 import com.trendizm.backend.chat.application.exception.ChatErrorCode;
 import com.trendizm.backend.chat.application.port.ChatService;
 import com.trendizm.backend.chat.application.port.out.ChatConversationRepository;
@@ -18,6 +18,8 @@ import com.trendizm.backend.chat.domain.entity.ChatMessageSource;
 import com.trendizm.backend.chat.domain.enums.ChatRole;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.port.out.MemeRepository;
+import com.trendizm.backend.lookup.domain.entity.Meme;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -51,6 +53,9 @@ class ChatServiceTest {
     private ChatMessageSourceRepository sourceRepository;
 
     @Autowired
+    private MemeRepository memeRepository;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
@@ -58,14 +63,18 @@ class ChatServiceTest {
 
     /** 내 대화: 질문 → 근거 있는 답변(근거 2개) → 질문 → 근거 없는 답변 */
     private ChatConversation mine;
+    private Meme lucky;
+    private Meme mindset;
 
     @BeforeEach
     void setUp() {
+        lucky = memeRepository.save(Meme.create("럭키비키", ME, "https://youtube.com/watch?v=lucky01", "원영적 사고"));
+        mindset = memeRepository.save(Meme.create("중꺾마", ME, "https://youtube.com/watch?v=mindset", null));
         mine = conversationRepository.save(ChatConversation.create(ME, "럭키비키 뜻이 뭐야?", T0));
         message(mine, ChatRole.USER, "럭키비키 뜻이 뭐야?", false);
         ChatMessage answer = message(mine, ChatRole.ASSISTANT, "긍정적으로 생각하는 말이에요.", true);
-        sourceRepository.save(ChatMessageSource.create(answer.getId(), "memes", 10L, 0.71));
-        sourceRepository.save(ChatMessageSource.create(answer.getId(), "memes", 11L, 0.83));
+        sourceRepository.save(ChatMessageSource.create(answer.getId(), "memes", mindset.getId(), 0.71));
+        sourceRepository.save(ChatMessageSource.create(answer.getId(), "memes", lucky.getId(), 0.83));
         message(mine, ChatRole.USER, "그거 어디서 나왔어?", false);
         message(mine, ChatRole.ASSISTANT, "등록된 문서가 없어요.", false);
     }
@@ -113,10 +122,22 @@ class ChatServiceTest {
         assertThat(messages).extracting(ChatMessageResponse::role)
                 .containsExactly("user", "assistant", "user", "assistant");
         assertThat(messages).extracting(ChatMessageResponse::grounded).containsExactly(false, true, false, false);
-        assertThat(messages.get(1).sources()).extracting(ChatSourceResponse::targetId).containsExactly(11L, 10L);
-        assertThat(messages.get(1).sources().getFirst()).isEqualTo(new ChatSourceResponse("memes", 11L, 0.83));
+        assertThat(messages.get(1).sources()).extracting(ChatAnswerSource::word).containsExactly("럭키비키", "중꺾마");
+        assertThat(messages.get(1).sources().getFirst()).isEqualTo(new ChatAnswerSource(
+                "memes", lucky.getId(), 0.83, "럭키비키", "원영적 사고", "https://youtube.com/watch?v=lucky01", false));
         assertThat(messages.get(0).sources()).isEmpty();
         assertThat(messages.get(3).sources()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("답변한 뒤에 숨긴 문서는 근거에서 빠지고, 근거로 답했다는 표시(grounded)는 그대로다")
+    void 숨긴_근거() {
+        lucky.hide();
+
+        ChatMessageResponse answer = messagesOf(ME, mine.getId()).get(1);
+
+        assertThat(answer.sources()).extracting(ChatAnswerSource::word).containsExactly("중꺾마");
+        assertThat(answer.grounded()).isTrue();
     }
 
     @Test
@@ -134,7 +155,7 @@ class ChatServiceTest {
         assertThat(older.hasMore()).isFalse();
         assertThat(older.messages()).extracting(ChatMessageResponse::content).containsExactly("럭키비키 뜻이 뭐야?");
         assertThat(chatService.getMessages(ME, mine.getId(), older.messages().getFirst().id(), 3))
-                .isEqualTo(new ChatMessagesResult(List.of(), false));
+                .isEqualTo(new ChatMessagesResult("럭키비키 뜻이 뭐야?", List.of(), false));
     }
 
     @Test
@@ -151,7 +172,7 @@ class ChatServiceTest {
     void 빈_대화() {
         ChatConversation empty = conversationRepository.save(ChatConversation.create(ME, "빈 대화", T0));
 
-        assertThat(chatService.getMessages(ME, empty.getId(), null, 50)).isEqualTo(new ChatMessagesResult(List.of(), false));
+        assertThat(chatService.getMessages(ME, empty.getId(), null, 50)).isEqualTo(new ChatMessagesResult("빈 대화", List.of(), false));
     }
 
     @Test
@@ -182,7 +203,7 @@ class ChatServiceTest {
     void 대화_삭제() {
         ChatConversation kept = conversationRepository.save(ChatConversation.create(ME, "남길 대화", T0));
         ChatMessage keptAnswer = message(kept, ChatRole.ASSISTANT, "남는 답변", true);
-        sourceRepository.save(ChatMessageSource.create(keptAnswer.getId(), "memes", 20L, 0.9));
+        sourceRepository.save(ChatMessageSource.create(keptAnswer.getId(), "memes", lucky.getId(), 0.9));
 
         chatService.deleteConversation(ME, mine.getId());
 

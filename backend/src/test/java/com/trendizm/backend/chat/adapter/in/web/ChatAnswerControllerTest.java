@@ -5,10 +5,12 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -20,6 +22,7 @@ import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.chat.application.dto.AskQuestionCommand;
 import com.trendizm.backend.chat.application.dto.ChatAnswerResult;
 import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
+import com.trendizm.backend.chat.application.dto.ChatQuotaResult;
 import com.trendizm.backend.chat.application.exception.ChatErrorCode;
 import com.trendizm.backend.chat.application.port.ChatAnswerListener;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
@@ -137,9 +140,21 @@ class ChatAnswerControllerTest {
     }
 
     @Test
+    @DisplayName("오늘 남은 질문 수를 받는다")
+    void 남은_질문_수() throws Exception {
+        given(chatAnswerService.getQuota(7L)).willReturn(new ChatQuotaResult(30, 17));
+
+        mockMvc.perform(get("/api/chat/quota").with(user(LOGIN_USER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.limit").value(30))
+                .andExpect(jsonPath("$.remaining").value(17));
+    }
+
+    @Test
     @DisplayName("로그인하지 않으면 401이다")
     void 비로그인() throws Exception {
         mockMvc.perform(ask("{\"question\":\"질문\"}")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/chat/quota")).andExpect(status().isUnauthorized());
         verifyNoInteractions(chatAnswerService);
     }
 }
