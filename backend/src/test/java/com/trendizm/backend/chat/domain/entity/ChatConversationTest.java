@@ -31,14 +31,34 @@ class ChatConversationTest {
     }
 
     @Test
-    @DisplayName("이모지는 한 글자로 세고 반으로 자르지 않는다")
+    @DisplayName("이모지는 눈에 보이는 한 글자로 세고 반으로 자르지 않는다(가족·국기·피부색처럼 여러 코드 포인트인 이모지 포함)")
     void 제목_이모지() {
-        String emojis = "😀".repeat(31);
+        assertThat(ChatConversation.titleOf("😀".repeat(31))).isEqualTo("😀".repeat(30) + "…");
+        for (String emoji : new String[] {"👨‍👩‍👧", "🇰🇷", "👍🏽"}) {
+            // 29글자 뒤 30번째 글자가 여러 코드 포인트 이모지다
+            String question = "가".repeat(29) + emoji + "나";
 
-        String title = ChatConversation.titleOf(emojis);
+            assertThat(ChatConversation.titleOf(question)).isEqualTo("가".repeat(29) + emoji + "…");
+            assertThat(ChatConversation.titleOf("가".repeat(29) + emoji)).isEqualTo("가".repeat(29) + emoji);
+        }
+    }
 
-        assertThat(title).isEqualTo("😀".repeat(30) + "…");
-        assertThat(title.codePointCount(0, title.length())).isEqualTo(31);
+    @Test
+    @DisplayName("한 글자가 여러 칸인 이모지만 있으면 30글자 전이라도 칼럼 길이(100칸) 안에서 글자 경계로 자른다")
+    void 제목_칼럼_길이() {
+        String family = "👨‍👩‍👧";
+
+        String title = ChatConversation.titleOf(family.repeat(30));
+
+        assertThat(title.length()).isLessThanOrEqualTo(100);
+        assertThat(title).isEqualTo(family.repeat(99 / family.length()) + "…");
+    }
+
+    @Test
+    @DisplayName("전각 공백·줄바꿈 없는 공백·탭도 공백 하나로 합친다")
+    void 제목_유니코드_공백() {
+        assertThat(ChatConversation.titleOf("\u3000럭키비키\u3000\u00A0\t뜻\r\n뭐야?\u3000"))
+                .isEqualTo("럭키비키 뜻 뭐야?");
     }
 
     @Test

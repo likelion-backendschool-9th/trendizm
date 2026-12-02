@@ -166,6 +166,18 @@ class ChatServiceTest {
     }
 
     @Test
+    @DisplayName("이미 지워진 대화를 다시 지우면(동시에 두 번 지운 늦은 쪽) 500이 아니라 CHAT_CONVERSATION_NOT_FOUND다")
+    void 이미_지운_대화() {
+        // 먼저 끝난 삭제 요청을 흉내 낸다: 대화 행이 DB에서 이미 사라진 상태
+        entityManager.flush();
+        jdbcTemplate.update("DELETE FROM chat_conversations WHERE id = ?", mine.getId());
+
+        assertNotFound(() -> chatService.deleteConversation(ME, mine.getId()));
+        // 늦은 쪽은 메시지·근거를 지우지 않는다(대화를 지운 쪽이 지운다)
+        assertThat(count("chat_messages")).isEqualTo(4);
+    }
+
+    @Test
     @DisplayName("대화를 지우면 그 대화의 메시지와 근거도 함께 지워지고, 다른 대화는 그대로다")
     void 대화_삭제() {
         ChatConversation kept = conversationRepository.save(ChatConversation.create(ME, "남길 대화", T0));

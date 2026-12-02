@@ -72,14 +72,19 @@ public class ChatServiceImpl implements ChatService {
                 .toList();
     }
 
-    /** 근거 → 메시지 → 대화 순서로, 근거와 메시지는 대화 단위 쿼리 하나씩으로 지운다 */
+    /**
+     * 대화를 먼저 조건부 쿼리로 지우고(본인 대화일 때만), 지웠을 때만 근거·메시지를 대화 단위 쿼리 하나씩으로 지운다.
+     * 같은 대화를 동시에 두 번 지우면 먼저 지운 쪽만 1행이고, 늦은 쪽은 0행이라 404로 끝난다(500이 나지 않게).
+     * 지운 행이 0이면 남의 대화·없는 대화·이미 지운 대화를 구별하지 않는다
+     */
     @Override
     @Transactional
     public void deleteConversation(Long userId, Long conversationId) {
-        ChatConversation conversation = findOwn(userId, conversationId);
-        sourceRepository.deleteByConversationId(conversation.getId());
-        messageRepository.deleteByConversationId(conversation.getId());
-        conversationRepository.delete(conversation);
+        if (conversationRepository.deleteByIdAndUserId(conversationId, userId) == 0) {
+            throw new BusinessException(ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND);
+        }
+        sourceRepository.deleteByConversationId(conversationId);
+        messageRepository.deleteByConversationId(conversationId);
     }
 
     private ChatConversation findOwn(Long userId, Long conversationId) {
