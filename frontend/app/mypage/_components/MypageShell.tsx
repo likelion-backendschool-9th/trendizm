@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import styles from "@/app/mypage/_components/MypageShell.module.css";
 import Icon, { type IconName } from "@/components/Icon";
+import { logout } from "@/lib/logout";
 
 export type MypageMenuItem = {
   label: string;
@@ -39,6 +40,7 @@ export default function MypageShell({ menu, children }: MypageShellProps) {
   const subpage = current.subpages?.find((sub) => sub.href === pathname);
   const [home] = menu;
   const menuListRef = useRef<HTMLUListElement>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   // 가로 탭 줄에서는 뒤쪽 메뉴가 화면 밖에 있다. 고른 메뉴가 보이도록 탭 줄만 좌우로 민다.
   // 세로 메뉴(데스크톱)는 좌우로 넘치지 않아 아무 일도 일어나지 않는다.
@@ -86,8 +88,16 @@ export default function MypageShell({ menu, children }: MypageShellProps) {
               );
             })}
             <li className={styles.logout}>
-              {/* TODO: 로그아웃 요청 연결 */}
-              <button type="button" className={styles.menuLink}>
+              {/* 헤더의 로그아웃과 같다(lib/logout.ts). 두 번 눌러 요청이 겹치지 않게 누르면 막는다 */}
+              <button
+                type="button"
+                className={styles.menuLink}
+                disabled={loggingOut}
+                onClick={() => {
+                  setLoggingOut(true);
+                  void logout();
+                }}
+              >
                 <Icon name="logout" size={18} />
                 로그아웃
               </button>
