@@ -18,6 +18,7 @@ public interface JpaItemRepository extends JpaRepository<Item, Long>, ItemReposi
             select new com.trendizm.backend.item.application.port.out.CountByKey(i.questionId, count(i))
             from Item i
             where i.questionId in :questionIds
+              and i.status = com.trendizm.backend.item.domain.enums.ItemStatus.PUBLIC
             group by i.questionId
             """)
     List<CountByKey> countGroupByQuestionId(@Param("questionIds") Collection<Long> questionIds);
@@ -37,7 +38,7 @@ public interface JpaItemRepository extends JpaRepository<Item, Long>, ItemReposi
                        ROW_NUMBER() OVER (PARTITION BY i.question_id ORDER BY COUNT(l.id) DESC, i.id ASC) AS rn
                 FROM items i
                 LEFT JOIN item_likes l ON l.item_id = i.id
-                WHERE i.question_id IN (:questionIds)
+                WHERE i.question_id IN (:questionIds) AND i.status = 'PUBLIC'
                 GROUP BY i.id, i.question_id, i.target_age_group, i.target_gender
             ) ranked
             WHERE ranked.rn <= :limit
