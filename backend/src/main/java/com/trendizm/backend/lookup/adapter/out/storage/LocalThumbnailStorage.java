@@ -16,19 +16,33 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * 썸네일을 서버 디스크의 한 폴더에 저장한다. 폴더는 trendizm.thumbnail.dir (환경 변수 TRENDIZM_THUMBNAIL_DIR), 기본값 data/thumbnails.
- * 운영(Docker)에서는 이 폴더를 볼륨으로 잡아야 컨테이너를 다시 만들어도 파일이 남는다.
+ * 썸네일을 업로드 이미지 폴더(trendizm.upload.image.dir) 아래 thumbs 폴더에 저장한다. 따로 설정 키·환경 변수·볼륨을 두지 않는다(AGENTS.md "업로드 파일").
+ * 이미지 폴더 기본값은 로컬 경로(backend/ 기준 ../frontend/public/images)이고, 운영은 TRENDIZM_UPLOAD_IMAGE_DIR(/data/images)로 바꾼다.
+ * 시작할 때 이미지 폴더의 상위 폴더가 없으면 실패한다. 실행 위치가 다르거나 운영에서 환경 변수를 빠뜨렸을 때 첫 저장이 아니라 시작할 때 드러나게 한다.
  * 파일명은 서버가 만든 임의 이름(UUID 32자) + 확장자뿐이다. 읽을 때도 이 형식만 받아서 ../ 같은 경로로 다른 파일을 읽지 못하게 한다.
  */
 @Component
 public class LocalThumbnailStorage implements ThumbnailStorage {
 
+    static final String SUBDIRECTORY = "thumbs";
+
     private static final Pattern FILENAME = Pattern.compile("^[0-9a-f]{32}\\.([a-z]+)$");
 
     private final Path directory;
 
-    public LocalThumbnailStorage(@Value("${trendizm.thumbnail.dir:data/thumbnails}") String directory) {
-        this.directory = Path.of(directory).toAbsolutePath().normalize();
+    public LocalThumbnailStorage(@Value("${trendizm.upload.image.dir:../frontend/public/images}") String imageDirectory) {
+        Path images = Path.of(imageDirectory).toAbsolutePath().normalize();
+        Path parent = images.getParent();
+        if (parent == null || !Files.isDirectory(parent)) {
+            throw new IllegalStateException("업로드 이미지 폴더의 상위 폴더가 없습니다: " + parent
+                    + " (backend/에서 실행하거나 trendizm.upload.image.dir에 절대 경로를 적어 주세요)");
+        }
+        this.directory = images.resolve(SUBDIRECTORY);
+        try {
+            Files.createDirectories(directory);
+        } catch (IOException e) {
+            throw new UncheckedIOException("썸네일 폴더를 만들지 못했습니다: " + directory, e);
+        }
     }
 
     @Override

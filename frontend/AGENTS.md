@@ -39,3 +39,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 페이지 번호는 `components/Pagination.tsx`를 쓰고 `styles/components-b.css`를 쓰는 화면에서는 `variant="b"`를 넘긴다.
 - 틀: 헤더(`app/_components/SiteHeader.tsx`)는 화면 폭을 다 쓰고, 1024px 이상에서 그 아래 왼쪽에 사이드바(`SiteSidebar.tsx`)가 붙는다. 관리자와 로그인·회원가입·비밀번호 찾기·탈퇴 완료 화면에는 사이드바가 없다. 헤더·사이드바의 크기와 여백은 서로 맞춰 정한 값이라 바꿀 때 두 CSS 파일(`SiteHeader.module.css`, `SiteSidebar.module.css`)의 머리말을 먼저 읽는다.
 - 글꼴은 Pretendard(npm 패키지) 하나다. 외부 CDN 글꼴이나 다른 웹폰트 파일을 넣지 않는다.
+
+## 정적 파일
+
+- `public/images`, `public/files`는 로컬 업로드 전용(gitignore)이다. 커밋할 정적 파일은 `public/assets`에 둔다. 자세한 내용은 루트 `AGENTS.md`의 "업로드 파일"을 따른다.

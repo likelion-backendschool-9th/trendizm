@@ -2,8 +2,10 @@
 # 배포는 .github/workflows/deploy.yml이 자동으로 한다. 직접 실행할 때:
 #   docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d
 #
-# 접속 경로: https://trendizm.newlecture.com → 서버 nginx(443, certbot 인증서) → 127.0.0.1:3013 → frontend
-# frontend는 서버 안(127.0.0.1)에만 연다. 0.0.0.0으로 열면 https를 거치지 않는 입구가 생기고,
+# 접속 경로: https://trendizm.newlecture.com → 서버 nginx(443, certbot 인증서) → 127.0.0.1:3013 → proxy(nginx)
+#   proxy는 /images/, /files/를 서버 업로드 폴더에서 직접 내보내고, 나머지는 frontend로 넘긴다 (nginx/proxy.conf).
+#   서버 nginx 설정은 서버 운영 정책상 고칠 수 없어서, 경로 나누기는 compose 안의 proxy가 맡는다.
+# proxy는 서버 안(127.0.0.1)에만 연다. 0.0.0.0으로 열면 https를 거치지 않는 입구가 생기고,
 # Docker는 방화벽(ufw) 규칙을 우회하므로 방화벽으로 막을 수 없다.
 # 브라우저는 Next 서버(BFF)만 부르고, backend·postgres·redis는 compose 내부 네트워크에서만 접근한다.
 # 컨테이너는 root가 아닌 사용자로 돌리고, 필요 없는 리눅스 권한(capabilities)은 뺀다.
@@ -76,15 +78,18 @@ services:
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_JPA_OPEN_IN_VIEW: "false"
       TRENDIZM_JWT_SECRET: ${JWT_SECRET:?.env에 JWT_SECRET을 설정하세요}
-      # 밈 문서 썸네일 저장 폴더. read_only라 아래 볼륨으로 붙인 곳에만 쓸 수 있다
-      TRENDIZM_THUMBNAIL_DIR: /data/thumbnails
+      # 업로드 폴더(밈 문서 썸네일은 이미지 폴더 아래 thumbs). read_only라 아래 볼륨으로 붙인 곳에만 쓸 수 있다
+      TRENDIZM_UPLOAD_IMAGE_DIR: /data/images
+      TRENDIZM_UPLOAD_FILE_DIR: /data/files
       # AI(Gemini) 호출 스위치. 서버 .env의 TRENDIZM_AI_ENABLED가 true이고 키도 있을 때만 호출한다 (docs/deploy.md 'AI 켜기')
       TRENDIZM_AI_ENABLED: ${TRENDIZM_AI_ENABLED:-false}
       # Gemini API 키. 서버 .env의 GEMINI_API_KEY. 밈 임베딩(#65)에 쓴다
       TRENDIZM_GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       TZ: Asia/Seoul
     volumes:
-      - thumbnail-data:/data/thumbnails
+      # 사용자 업로드 폴더. proxy가 /images/, /files/로 내보낸다
+      - /home/trendizm/images:/data/images
+      - /home/trendizm/files:/data/files
     depends_on:
       postgres:
         condition: service_healthy
@@ -103,12 +108,32 @@ services:
       # https로만 접속하므로 Secure 쿠키를 쓴다. http로 접속하는 환경에서만 .env에서 false로 바꾼다
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       TZ: Asia/Seoul
-    ports:
-      - "127.0.0.1:3013:3000"
+    # 포트를 열지 않는다. 바깥 요청은 proxy를 거쳐 들어온다
     depends_on:
       - backend
+
+  proxy:
+    <<: *hardening
+    image: nginx:1.30.7-alpine@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3
+    # 이미지의 nginx 사용자(uid 101)로 돌린다. 8080을 쓰므로 추가 권한(cap_add)이 필요 없다
+    user: "101:101"
+    read_only: true
+    tmpfs:
+      - /run:uid=101,gid=101
+      - /var/cache/nginx:uid=101,gid=101
+    volumes:
+      # 저장소의 nginx 폴더(proxy.conf). 이미지의 기본 설정(default.conf)은 가려진다. 배포 워크플로가 서버로 복사하고 nginx가 다시 읽는다.
+      # 파일 하나가 아니라 폴더를 붙인다. 파일만 붙이면 서버에서 편집기로 고쳐 파일이 바뀐 뒤로는 컨테이너가 예전 파일을 계속 본다
+      - ./nginx:/etc/nginx/conf.d:ro
+      # 업로드 폴더는 읽기만 한다(쓰는 쪽은 backend)
+      - /home/trendizm/images:/srv/images:ro
+      - /home/trendizm/files:/srv/files:ro
+    ports:
+      - "127.0.0.1:3013:8080"
+    # 배포 때 frontend가 먼저 다시 만들어져 3013을 내놓은 뒤에 proxy가 3013을 연다
+    depends_on:
+      - frontend
 
 volumes:
   postgres-data:
   redis-data:
-  thumbnail-data:

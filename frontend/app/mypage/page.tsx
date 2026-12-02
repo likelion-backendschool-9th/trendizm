@@ -45,7 +45,7 @@ const SAVED_CONTENTS: SavedContent[] = [
       "세련된 스타일의 화이트 계열 양말을 찾고 있어요. 따뜻하고 폭신한 소재를 선호합니다.",
     commentCount: 2,
     recommendedItem: {
-      image: "/images/item/socks.jpg",
+      image: "/assets/item/socks.jpg",
       name: "하얀색 양말",
       price: "10,000원",
     },

@@ -2,7 +2,7 @@ import Image from "next/image";
 import styles from "@/components/Logo.module.css";
 
 // trendizm 로고. 마크(그라데이션 사각형 + 흰 꺾은선)와 워드마크(trendizm 글자)로 이뤄진다.
-// - 마크: public/brand/mark.svg. 원본 _logo.svg와 같고, 바탕 그라데이션 그림(1DE14165.png)만 파일 안에 넣었다.
+// - 마크: public/assets/logo/mark.svg. 원본 _logo.svg와 같고, 바탕 그라데이션 그림(1DE14165.png)만 파일 안에 넣었다.
 // - 워드마크: 원본 _typo.svg의 도형을 그대로 옮겼다. 색은 글자색(currentColor)을 따른다.
 // 늘이거나 색을 바꾸지 않는다. 로고 둘레에는 마크 높이의 절반만큼 빈 공간을 둔다.
 // 예외: flow를 주면 로고를 감싼 링크에 올렸을 때 마크의 색이 흐르듯 바뀐다(Logo.module.css). 헤더만 쓴다.
@@ -38,7 +38,7 @@ export default function Logo({ variant = "full", size = 28, priority = false, fl
       {variant !== "word" && (
         <span className={styles.mark}>
           <Image
-            src="/brand/mark.svg"
+            src="/assets/logo/mark.svg"
             alt=""
             width={Math.round(size * MARK_RATIO)}
             height={size}
