@@ -153,6 +153,8 @@ POST /api/admin/lookup/embeddings/backfill?afterId=0&limit=50   (관리자 로�
 | `/images/**` | `/home/trendizm/images` | `/data/images` |
 | `/files/**` | `/home/trendizm/files` | `/data/files` |
 
+밈 문서 썸네일은 이미지 폴더 아래 `thumbs`(`/home/trendizm/images/thumbs`, 주소 `/images/thumbs/**`)에 저장한다.
+
 백엔드 컨테이너 안 경로는 `compose.prod.yaml` backend의 `volumes`로 연결하고, `environment`의 `TRENDIZM_UPLOAD_IMAGE_DIR`, `TRENDIZM_UPLOAD_FILE_DIR`로 백엔드에 알려 준다.
 
 ### 폴더와 권한 (되어 있음)
@@ -211,11 +213,31 @@ sudo -u trendizm rm /home/trendizm/files/test.txt
 
 `--path-as-is`가 없으면 curl이 `..`를 먼저 지워 버려서 상위 폴더 확인이 되지 않는다.
 
-업로드 기능이 배포된 뒤에는 백엔드가 폴더에 쓸 수 있는지도 확인한다.
+#106 배포 뒤에는 백엔드가 이 폴더에 쓴다(밈 문서 썸네일). 쓸 수 있는지 확인한다.
 
 ```bash
-sudo -u trendizm docker exec trendizm-backend-1 sh -c 'touch /data/images/.write-test && rm /data/images/.write-test && echo ok'
+sudo -u trendizm docker exec trendizm-backend-1 sh -c 'touch /data/images/thumbs/.write-test && rm /data/images/thumbs/.write-test && echo ok'
 ```
+
+### 썸네일 옮기기 (#106 배포 뒤 한 번)
+
+#106 전에는 썸네일을 도커 볼륨(`trendizm_thumbnail-data`)에 저장했다. DB에는 파일명만 있어서, 볼륨의 파일을 `/home/trendizm/images/thumbs`로 옮기지 않으면 기존 밈 문서의 썸네일이 모두 깨진다(`/api/lookup/memes/thumbnails/{파일명}`이 404).
+배포(`up -d --remove-orphans`)는 compose 파일에서 빠진 볼륨을 지우지 않으므로, 배포가 끝난 뒤에 옮긴다.
+
+```bash
+# 백엔드가 시작할 때 thumbs를 만든다. 백엔드 사용자(uid 100)가 쓸 수 있는지 먼저 확인한다 (default ACL을 물려받았는지)
+getfacl /home/trendizm/images/thumbs        # user:syslog:rwx 가 있어야 한다
+sudo -u trendizm docker volume ls | grep thumbnail   # trendizm_thumbnail-data 가 남아 있어야 한다
+
+# 지금 쓰는 백엔드 이미지로, 백엔드 사용자(uid 100)가 볼륨의 파일을 thumbs로 복사한다. 이미 있는 파일은 덮어쓰지 않는다(-n)
+IMAGE=$(sudo -u trendizm docker inspect --format '{{.Config.Image}}' trendizm-backend-1)
+sudo -u trendizm docker run --rm --user 100 --entrypoint sh \
+  -v trendizm_thumbnail-data:/from:ro -v /home/trendizm/images/thumbs:/to \
+  "$IMAGE" -c 'cp -n /from/* /to/; ls /from | wc -l; ls /to | wc -l'   # 두 숫자가 같으면 된다
+```
+
+확인: 밈 문서 응답의 `thumbnail` 파일명 하나로 `curl -I https://trendizm.newlecture.com/images/thumbs/<파일명>`(위 nginx 설정을 적용한 뒤)과 `curl -I https://trendizm.newlecture.com/api/lookup/memes/thumbnails/<파일명>`이 모두 200이면 된다.
+며칠 써 보고 문제가 없으면 볼륨을 지운다: `sudo -u trendizm docker volume rm trendizm_thumbnail-data`
 
 ## 확인
 
