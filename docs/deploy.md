@@ -135,6 +135,8 @@ GEMINI_API_KEY=<AI Studio에서 받은 키>
 sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml up -d backend
 ```
 
+챗봇은 질문 하나에 Gemini를 2~3번 부른다(이어지는 질문이면 다시 쓰기, 질문 임베딩, 답변). 회원 한 명이 하루에 30번까지 질문할 수 있고, 서버 `.env`의 `TRENDIZM_CHAT_DAILY_LIMIT`로 바꾼다.
+
 켜기 전에 있던 밈은 관리자 백필 API로 한 번 채운다. 한 번에 최대 100개를 처리하고(밈 하나당 Gemini 1회), 응답의 `nextAfterId`가 `null`이 될 때까지 그 값을 `afterId`로 넘겨 다시 부른다.
 
 ```
