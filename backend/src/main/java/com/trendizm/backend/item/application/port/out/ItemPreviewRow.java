@@ -15,8 +15,5 @@ public interface ItemPreviewRow {
 
     String getTargetGender();
 
-    /** ItemAdDisclosure 이름 그대로 (예: SELF_PAID) */
-    String getAdDisclosure();
-
     Long getLikeCount();
 }

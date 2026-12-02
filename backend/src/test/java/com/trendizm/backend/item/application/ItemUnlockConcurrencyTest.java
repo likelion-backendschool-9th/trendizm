@@ -63,7 +63,7 @@ class ItemUnlockConcurrencyTest {
         questionId = itemService.createQuestion(
                 new CreateItemQuestionCommand(ASKER, ItemSubcategory.CLOTHING, "양말 추천해주세요", "따뜻한 양말")).id();
         itemId = itemService.createRecommendation(new CreateItemCommand(questionId, RECOMMENDER, "포근 양말", null,
-                null, null, "정말 따뜻해요", null, null, ItemAdDisclosure.NONE)).id();
+                null, null, "정말 따뜻해요", null, null, List.of(ItemAdDisclosure.NONE))).id();
     }
 
     @Test

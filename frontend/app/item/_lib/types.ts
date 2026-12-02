@@ -19,15 +19,22 @@ export type ItemQuestionSummary = {
   topRecommendations: ItemPreview[];
 };
 
-/** 추천한 사람이 등록할 때 고른 광고 표시: 광고·협찬, 내돈내산, 해당 없음 (백엔드 ItemAdDisclosure의 slug) */
-export type ItemAdDisclosure = "ad" | "self-paid" | "none";
+/** 추천한 사람이 등록할 때 고른 광고 표시 (백엔드 ItemAdDisclosure의 slug). 화면 이름은 _lib/adDisclosure.ts에 있다 */
+export type ItemAdDisclosure =
+  | "paid-ad"
+  | "free-product"
+  | "discount"
+  | "affiliate"
+  | "insider"
+  | "self-paid"
+  | "none";
 
 /** 목록의 추천 아이템 미리보기(캐러셀 카드) */
 export type ItemPreview = {
   id: number;
   targetAgeGroup: string | null;
   targetGender: string | null;
-  adDisclosure: ItemAdDisclosure;
+  adDisclosures: ItemAdDisclosure[];
   likeCount: number;
 };
 
@@ -99,7 +106,7 @@ export type ItemRecommendation = {
   targetAgeGroup: string | null;
   targetGender: string | null;
   /** 잠겨 있어도 보인다 */
-  adDisclosure: ItemAdDisclosure;
+  adDisclosures: ItemAdDisclosure[];
   unlockPrice: number;
   /** "추천해요" 수 (잠겨 있어도 보인다) */
   likeCount: number;

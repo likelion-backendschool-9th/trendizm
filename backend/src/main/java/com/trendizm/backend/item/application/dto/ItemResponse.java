@@ -1,6 +1,7 @@
 package com.trendizm.backend.item.application.dto;
 
 import com.trendizm.backend.item.domain.entity.Item;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -10,7 +11,7 @@ import java.util.List;
  * 추천한 사람 정보(닉네임·연령대·성별)와 열람 가격은 잠겨 있어도 보여 준다.
  * mine은 보는 사람이 등록자인지다. 등록자에게는 처음부터 열린 상태로 보여 준다.
  * likeCount는 "추천해요" 수, likedByMe는 보는 사람이 눌렀는지다(잠겨 있어도 보여 준다). 서비스에서 withLikes로 채운다.
- * adDisclosure는 추천한 사람이 고른 광고 표시 slug(ad, self-paid, none)다. 포인트를 쓰기 전에 알 수 있게 잠겨 있어도 보여 준다.
+ * adDisclosures는 추천한 사람이 고른 광고 표시 slug 목록(ItemAdDisclosure)이다. 포인트를 쓰기 전에 알 수 있게 잠겨 있어도 보여 준다.
  * accusedByMe는 보는 사람이 이 아이템을 이미 신고했는지다(처리된 신고 포함). 서비스에서 withAccusedByMe로 채운다.
  */
 public record ItemResponse(
@@ -28,7 +29,7 @@ public record ItemResponse(
         String linkUrl,
         String targetAgeGroup,
         String targetGender,
-        String adDisclosure,
+        List<String> adDisclosures,
         int unlockPrice,
         long likeCount,
         boolean likedByMe,
@@ -42,7 +43,8 @@ public record ItemResponse(
                 item.getTitle(), item.getSeller(), item.getPrice(),
                 item.getTags() == null ? List.of() : List.copyOf(item.getTags()),
                 item.getDescription(), item.getImageUrl(), item.getLinkUrl(),
-                item.getTargetAgeGroup(), item.getTargetGender(), item.getAdDisclosure().getSlug(),
+                item.getTargetAgeGroup(), item.getTargetGender(),
+                item.getAdDisclosures().stream().map(ItemAdDisclosure::getSlug).toList(),
                 item.getUnlockPrice(), 0, false, false, item.getCreatedAt());
     }
 
@@ -50,30 +52,30 @@ public record ItemResponse(
     public ItemResponse lock() {
         return new ItemResponse(id, questionId, authorNickname, mine, true,
                 null, null, null, null, null, null, null,
-                targetAgeGroup, targetGender, adDisclosure, unlockPrice, likeCount, likedByMe, accusedByMe, createdAt);
+                targetAgeGroup, targetGender, adDisclosures, unlockPrice, likeCount, likedByMe, accusedByMe, createdAt);
     }
 
     public ItemResponse withAuthor(String authorNickname) {
         return new ItemResponse(id, questionId, authorNickname, mine, locked, title, seller, price, tags,
-                description, imageUrl, linkUrl, targetAgeGroup, targetGender, adDisclosure, unlockPrice, likeCount,
+                description, imageUrl, linkUrl, targetAgeGroup, targetGender, adDisclosures, unlockPrice, likeCount,
                 likedByMe, accusedByMe, createdAt);
     }
 
     public ItemResponse withMine(boolean mine) {
         return new ItemResponse(id, questionId, authorNickname, mine, locked, title, seller, price, tags,
-                description, imageUrl, linkUrl, targetAgeGroup, targetGender, adDisclosure, unlockPrice, likeCount,
+                description, imageUrl, linkUrl, targetAgeGroup, targetGender, adDisclosures, unlockPrice, likeCount,
                 likedByMe, accusedByMe, createdAt);
     }
 
     public ItemResponse withLikes(long likeCount, boolean likedByMe) {
         return new ItemResponse(id, questionId, authorNickname, mine, locked, title, seller, price, tags,
-                description, imageUrl, linkUrl, targetAgeGroup, targetGender, adDisclosure, unlockPrice, likeCount,
+                description, imageUrl, linkUrl, targetAgeGroup, targetGender, adDisclosures, unlockPrice, likeCount,
                 likedByMe, accusedByMe, createdAt);
     }
 
     public ItemResponse withAccusedByMe(boolean accusedByMe) {
         return new ItemResponse(id, questionId, authorNickname, mine, locked, title, seller, price, tags,
-                description, imageUrl, linkUrl, targetAgeGroup, targetGender, adDisclosure, unlockPrice, likeCount,
+                description, imageUrl, linkUrl, targetAgeGroup, targetGender, adDisclosures, unlockPrice, likeCount,
                 likedByMe, accusedByMe, createdAt);
     }
 }

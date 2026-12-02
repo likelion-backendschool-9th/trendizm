@@ -71,7 +71,7 @@ class ItemVisibilityServiceTest {
 
     private Long recommend(String title) {
         return itemService.createRecommendation(new CreateItemCommand(questionId, recommender, title, null, null,
-                List.of(), "설명", null, null, ItemAdDisclosure.NONE)).id();
+                List.of(), "설명", null, null, List.of(ItemAdDisclosure.NONE))).id();
     }
 
     private List<Long> seenBy(Long viewerId) {

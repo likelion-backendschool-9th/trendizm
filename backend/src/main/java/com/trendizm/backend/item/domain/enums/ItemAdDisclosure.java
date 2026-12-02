@@ -1,30 +1,41 @@
 package com.trendizm.backend.item.domain.enums;
 
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Locale;
 import java.util.Optional;
 
 /**
- * 추천한 사람이 등록할 때 직접 고르는 광고 표시 (ERD items.ad_disclosure, varchar(30)). 요청·응답에는 slug(ad, self-paid, none)를 쓴다.
- * 운영 DB에 허용 값 CHECK가 생기므로 값을 추가하면 운영 DB도 직접 고쳐야 한다
+ * 추천한 사람이 등록할 때 직접 고르는 광고 표시. 여러 개를 고를 수 있어 items.ad_disclosures(jsonb)에 이름 목록으로 저장한다.
+ * 예: ["FREE_PRODUCT", "AFFILIATE"]. 요청·응답에는 slug(free-product, affiliate)를 쓴다.
+ * 내돈내산과 해당 없음은 하나만 고른다(exclusive)
  */
 public enum ItemAdDisclosure {
 
-    /** 돈이나 제품을 받고 추천함 */
-    AD("광고·협찬"),
-    /** 직접 돈을 내고 사서 추천함 */
-    SELF_PAID("내돈내산"),
-    /** 둘 다 아님(선물받음, 써 보지 않음 등). 이 칸이 생기기 전에 등록한 아이템도 이 값이다 */
-    NONE("해당 없음");
+    PAID_AD("유료 광고", false),
+    FREE_PRODUCT("제품·서비스 무상 제공", false),
+    DISCOUNT("할인·쿠폰 제공", false),
+    AFFILIATE("제휴 링크(수수료)", false),
+    INSIDER("직원·관계자", false),
+    SELF_PAID("내돈내산", true),
+    /** 대가도 없고 직접 사지도 않음(찾아본 정보로 추천 등) */
+    NONE("해당 없음", true);
 
     private final String label;
+    private final boolean exclusive;
 
-    ItemAdDisclosure(String label) {
+    ItemAdDisclosure(String label, boolean exclusive) {
         this.label = label;
+        this.exclusive = exclusive;
     }
 
     public String getLabel() {
         return label;
+    }
+
+    /** 다른 항목과 함께 고를 수 없는지 */
+    public boolean isExclusive() {
+        return exclusive;
     }
 
     /** 예: SELF_PAID → self-paid */
@@ -35,5 +46,11 @@ public enum ItemAdDisclosure {
     /** slug로 찾는다. 예: "self-paid" → SELF_PAID. 없으면 빈 Optional */
     public static Optional<ItemAdDisclosure> fromSlug(String slug) {
         return Arrays.stream(values()).filter(value -> value.getSlug().equals(slug)).findFirst();
+    }
+
+    /** 함께 고를 수 있는지. 하나 이상이어야 하고, 하나만 고르는 항목은 혼자여야 한다. 같은 값이 여러 번 있으면 한 번으로 본다 */
+    public static boolean isValidSelection(Collection<ItemAdDisclosure> selection) {
+        long count = selection.stream().distinct().count();
+        return count == 1 || (count > 1 && selection.stream().noneMatch(ItemAdDisclosure::isExclusive));
     }
 }

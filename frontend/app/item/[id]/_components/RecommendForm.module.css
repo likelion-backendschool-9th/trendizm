@@ -29,7 +29,7 @@
   margin-bottom: 8px;
 }
 
-/* 광고 표시 고르기: 동그라미(라디오)와 글자를 한 줄로 놓는다. 고른 모양은 .b-opt가 정한다 */
+/* 광고 표시 고르기: 네모(체크박스)와 글자를 한 줄로 놓는다. 고른 모양은 .b-opt가 정한다 */
 .opt {
   display: inline-flex;
   align-items: center;

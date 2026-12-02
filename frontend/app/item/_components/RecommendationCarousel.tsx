@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import AdDisclosureTag from "@/app/item/_components/AdDisclosureTag";
+import AdDisclosureTags from "@/app/item/_components/AdDisclosureTags";
 import styles from "@/app/item/_components/ItemList.module.css";
 import type { ItemPreview } from "@/app/item/_lib/types";
 import Icon from "@/components/Icon";
@@ -41,7 +41,7 @@ export default function RecommendationCarousel({
       >
         <Icon name="lock" size={18} />
         <span className={styles.lockTags}>
-          <AdDisclosureTag value={current.adDisclosure} />
+          <AdDisclosureTags values={current.adDisclosures} compact />
           {targets.length === 0 ? (
             <span className="b-mut b-fw-normal">추천한 사람 정보 없음</span>
           ) : (

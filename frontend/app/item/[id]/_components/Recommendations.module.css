@@ -81,3 +81,11 @@
     max-width: 240px;
   }
 }
+
+/* 추천한 사람 줄: 광고 표시 태그가 여러 개면 줄을 바꿔 이어 놓는다 */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}

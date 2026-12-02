@@ -23,6 +23,7 @@ import com.trendizm.backend.item.domain.enums.ItemCategory;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
+import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +46,9 @@ class ItemServiceTest {
     @Autowired
     private MemberService memberService;
 
+    @Autowired
+    private EntityManager entityManager;
+
     private Long asker;
     private Long recommender;
 
@@ -66,7 +70,8 @@ class ItemServiceTest {
     private ItemResponse recommend(Long questionId, Long userId) {
         return itemService.createRecommendation(new CreateItemCommand(questionId, userId, "포근 양말", "무신사",
                 12000, List.of("화이트", "폭신한 재질"), "정말 따뜻해요", "https://img.test/a.jpg",
-                "https://shop.test/a", ItemAdDisclosure.NONE));
+                "https://shop.test/a",
+                List.of(ItemAdDisclosure.NONE)));
     }
 
     private static void assertError(ThrowingCallable call, ErrorCode expected) {
@@ -341,18 +346,56 @@ class ItemServiceTest {
     void 광고_표시() {
         Long questionId = question(ItemSubcategory.CLOTHING);
         Long itemId = itemService.createRecommendation(new CreateItemCommand(questionId, recommender, "협찬 양말", null,
-                null, List.of(), "설명", null, null, ItemAdDisclosure.AD)).id();
+                null, List.of(), "설명", null, null, List.of(ItemAdDisclosure.PAID_AD))).id();
 
         assertThat(itemService.getRecommendations(questionId, null)).singleElement().satisfies(item -> {
             assertThat(item.locked()).isTrue();
-            assertThat(item.adDisclosure()).isEqualTo("ad");
+            assertThat(item.adDisclosures()).containsExactly("paid-ad");
         });
         assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content())
                 .filteredOn(question -> question.id().equals(questionId))
                 .singleElement().satisfies(question -> assertThat(question.topRecommendations())
                         .singleElement().satisfies(preview -> {
                             assertThat(preview.id()).isEqualTo(itemId);
-                            assertThat(preview.adDisclosure()).isEqualTo("ad");
+                            assertThat(preview.adDisclosures()).containsExactly("paid-ad");
                         }));
+    }
+
+    @Test
+    @DisplayName("대가는 여러 개 고를 수 있고(중복은 하나로, enum 순서로 저장), 내돈내산·해당 없음을 섞으면 ITEM_AD_DISCLOSURE_CONFLICT")
+    void 광고_표시_조합() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+
+        assertThat(recommendWith(questionId, ItemAdDisclosure.AFFILIATE, ItemAdDisclosure.FREE_PRODUCT,
+                ItemAdDisclosure.AFFILIATE).adDisclosures()).containsExactly("free-product", "affiliate");
+        for (ItemAdDisclosure alone : List.of(ItemAdDisclosure.SELF_PAID, ItemAdDisclosure.NONE)) {
+            assertError(() -> recommendWith(questionId, alone, ItemAdDisclosure.PAID_AD),
+                    ItemErrorCode.ITEM_AD_DISCLOSURE_CONFLICT);
+        }
+        assertError(() -> recommendWith(questionId, ItemAdDisclosure.SELF_PAID, ItemAdDisclosure.NONE),
+                ItemErrorCode.ITEM_AD_DISCLOSURE_CONFLICT);
+    }
+
+    @Test
+    @DisplayName("광고 표시 칸이 생기기 전에 등록한 아이템(null)은 상세와 목록 미리보기에서 해당 없음이다")
+    void 예전_아이템_광고_표시() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        Long itemId = recommendWith(questionId, ItemAdDisclosure.PAID_AD).id();
+        entityManager.flush();
+        entityManager.createNativeQuery("UPDATE items SET ad_disclosures = NULL WHERE id = " + itemId).executeUpdate();
+        entityManager.clear();
+
+        assertThat(itemService.getRecommendations(questionId, null)).singleElement()
+                .satisfies(item -> assertThat(item.adDisclosures()).containsExactly("none"));
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content())
+                .filteredOn(question -> question.id().equals(questionId))
+                .singleElement().satisfies(question -> assertThat(question.topRecommendations())
+                        .singleElement().satisfies(preview ->
+                                assertThat(preview.adDisclosures()).containsExactly("none")));
+    }
+
+    private ItemResponse recommendWith(Long questionId, ItemAdDisclosure... adDisclosures) {
+        return itemService.createRecommendation(new CreateItemCommand(questionId, recommender, "양말", null, null,
+                List.of(), "설명", null, null, List.of(adDisclosures)));
     }
 }

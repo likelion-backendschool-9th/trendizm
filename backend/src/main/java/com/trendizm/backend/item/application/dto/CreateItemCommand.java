@@ -3,7 +3,7 @@ package com.trendizm.backend.item.application.dto;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import java.util.List;
 
-/** 추천 아이템 등록. adDisclosure는 추천한 사람이 고른 광고 표시(필수) */
+/** 추천 아이템 등록. adDisclosures는 추천한 사람이 고른 광고 표시(하나 이상) */
 public record CreateItemCommand(
         Long questionId,
         Long userId,
@@ -14,6 +14,6 @@ public record CreateItemCommand(
         String description,
         String imageUrl,
         String linkUrl,
-        ItemAdDisclosure adDisclosure
+        List<ItemAdDisclosure> adDisclosures
 ) {
 }

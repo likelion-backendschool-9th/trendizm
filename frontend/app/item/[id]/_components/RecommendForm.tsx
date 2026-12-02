@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import styles from "@/app/item/[id]/_components/RecommendForm.module.css";
+import { AD_DISCLOSURES, toggleAdDisclosure } from "@/app/item/_lib/adDisclosure";
+import type { ItemAdDisclosure } from "@/app/item/_lib/types";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
@@ -22,19 +24,16 @@ const FIELDS = [
   { name: "linkUrl", label: "상품 링크", required: false, placeholder: "https://..." },
 ] as const;
 
-const AD_DISCLOSURES = [
-  { slug: "self-paid", label: "내돈내산" },
-  { slug: "ad", label: "광고·협찬" },
-  { slug: "none", label: "해당 없음" },
-] as const;
-
 // 추천 아이템 등록 폼. POST /api/items/{id}/recommendations
 // 입력값 오류(400 INVALID_INPUT)는 칸 아래에, 그 밖의 오류는 폼 위에 보여 준다.
-// 광고 표시는 꼭 골라야 한다. 고르지 않으면 브라우저가 막고, 고른 값은 잠긴 카드에도 태그로 보인다(AdDisclosureTag.tsx).
+// 광고 표시는 하나 이상 골라야 한다. 대가는 여러 개, 내돈내산과 해당 없음은 하나만 고를 수 있다.
+// 고른 값은 잠긴 카드에도 태그로 보인다(AdDisclosureTags.tsx).
 export default function RecommendForm({ questionId, onDone, onCancel }: RecommendFormProps) {
   const [error, setError] = useState<ApiError | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
+  const [adDisclosures, setAdDisclosures] = useState<ItemAdDisclosure[]>([]);
+  const [adError, setAdError] = useState<string | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -48,6 +47,11 @@ export default function RecommendForm({ questionId, onDone, onCancel }: Recommen
     }
 
     setPriceError(null);
+    if (adDisclosures.length === 0) {
+      setAdError("광고 표시를 골라 주세요.");
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
     try {
@@ -64,7 +68,7 @@ export default function RecommendForm({ questionId, onDone, onCancel }: Recommen
           description: text("description"),
           imageUrl: text("imageUrl") || null,
           linkUrl: text("linkUrl") || null,
-          adDisclosure: text("adDisclosure"),
+          adDisclosures,
         },
       });
       onDone();
@@ -125,18 +129,27 @@ export default function RecommendForm({ questionId, onDone, onCancel }: Recommen
         <div className="b-optg">
           {AD_DISCLOSURES.map((option) => (
             <label key={option.slug} className={`b-opt ${styles.opt}`}>
-              <input type="radio" name="adDisclosure" value={option.slug} required />
+              <input
+                type="checkbox"
+                checked={adDisclosures.includes(option.slug)}
+                onChange={() => {
+                  setAdDisclosures((selected) => toggleAdDisclosure(selected, option.slug));
+                  setAdError(null);
+                }}
+              />
               {option.label}
             </label>
           ))}
         </div>
-        {error?.fieldMessage("adDisclosure") ? (
-          <span className="b-err">{error.fieldMessage("adDisclosure")}</span>
-        ) : (
-          <span className="b-hint">
-            돈이나 제품을 받았다면 광고·협찬을 골라 주세요. 사실과 다르면 운영자가 추천을 숨길 수 있어요.
+        {(adError ?? error?.fieldMessage("adDisclosures")) && (
+          <span role="alert" className="b-err">
+            {adError ?? error?.fieldMessage("adDisclosures")}
           </span>
         )}
+        <span className="b-hint">
+          받은 대가를 모두 골라 주세요. 내돈내산과 해당 없음은 하나만 고를 수 있어요. 직접 사지 않고 찾아본 정보로
+          추천한다면 해당 없음을 골라 주세요. 사실과 다르면 운영자가 추천을 숨길 수 있어요.
+        </span>
       </fieldset>
       <div className={styles.actions}>
         <button type="button" onClick={onCancel} className="b-btn b-btn-sec">
