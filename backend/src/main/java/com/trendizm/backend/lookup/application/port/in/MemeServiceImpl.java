@@ -8,6 +8,7 @@ import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse;
 import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse.TopOpinion;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeService;
+import com.trendizm.backend.lookup.application.port.MemeSite;
 import com.trendizm.backend.lookup.application.port.out.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
@@ -54,14 +55,26 @@ public class MemeServiceImpl implements MemeService {
 
     private Page<Meme> findMemes(MemeListQuery query) {
         String keyword = query.keyword() == null ? "" : Meme.normalizeWord(query.keyword());
-        String site = query.site().getSlug();
+        String onlyUrl = urlPattern(query.site().getDomains());
+        String exceptUrl = query.site() == MemeSite.OTHER ? urlPattern(MemeSite.knownDomains()) : "";
         Pageable pageable = PageRequest.of(query.page(), query.size());
         return switch (query.sort()) {
             case LATEST -> memeRepository.findWithOpinionsOrderByLatest(
-                    Meme.VISIBLE_STATUSES, keyword, site, pageable);
+                    Meme.VISIBLE_STATUSES, keyword, onlyUrl, exceptUrl, pageable);
             case OPINIONS -> memeRepository.findWithOpinionsOrderByOpinionCount(
-                    Meme.VISIBLE_STATUSES, keyword, site, pageable);
+                    Meme.VISIBLE_STATUSES, keyword, onlyUrl, exceptUrl, pageable);
         };
+    }
+
+    /**
+     * 호스트가 이 도메인이거나 그 하위 도메인인 주소의 정규식. 도메인이 없으면 빈 문자열.
+     * 예: tiktok.com → https://lite.tiktok.com/t/1은 맞고, https://nottiktok.com과 https://a.com/x.tiktok.com은 맞지 않는다.
+     * 주소로 해석되지 않아 원문 그대로 저장된 값(SourceUrl)은 http://일 수 있다
+     */
+    private static String urlPattern(List<String> domains) {
+        return domains.isEmpty() ? "" : domains.stream()
+                .map(domain -> domain.replace(".", "[.]"))
+                .collect(Collectors.joining("|", "^https?://([^/?:]*[.])?(", ")([/?:]|$)"));
     }
 
     /** 문서 id → 동의가 가장 많은 공개 의견 */

@@ -240,6 +240,20 @@ class MemeServiceTest {
     }
 
     @Test
+    @DisplayName("주소로 해석되지 않아 원문 그대로 저장된 출처(http://, 대문자, www.)도 제 사이트로 거른다")
+    void 목록_사이트_원문_주소() {
+        for (String url : List.of("http://x.com/a|b", "https://x.com/c|d", "HTTP://WWW.X.com/e|f", "http://youtube.com/watch?v=a|b")) {
+            memeRepository.save(Meme.create("원문", 1L, url, null));
+        }
+        addOpinionToAll();
+
+        assertThat(sourceUrls(MemeSite.X))
+                .containsExactly("HTTP://WWW.X.com/e|f", "https://x.com/c|d", "http://x.com/a|b", "https://x.com/i/status/1");
+        assertThat(sourceUrls(MemeSite.YOUTUBE))
+                .containsExactly("http://youtube.com/watch?v=a|b", "https://youtube.com/watch?v=tmi01");
+    }
+
+    @Test
     @DisplayName("keyword를 주면 단어에 keyword가 들어간 공개 문서만 (대소문자 무시, %·_는 글자 그대로)")
     void 검색() {
         memeRepository.save(Meme.create("100%", 1L, "https://example.com/percent", null));

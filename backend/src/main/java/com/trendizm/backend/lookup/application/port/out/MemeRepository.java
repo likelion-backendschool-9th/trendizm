@@ -39,12 +39,13 @@ public interface MemeRepository {
      * 공개 의견이 있는 문서를 최근 등록순으로. pageable의 정렬은 쓰지 않는다.
      *
      * @param keyword 단어에 들어간 글자. Meme.normalizeWord로 바꿔서 넘긴다. 빈 문자열이면 거르지 않는다
-     * @param site 출처 사이트. MemeSite의 slug. all이면 거르지 않는다
+     * @param onlyUrl 출처 주소가 이 정규식에 맞는 문서만(대소문자 무시). 빈 문자열이면 거르지 않는다
+     * @param exceptUrl 출처 주소가 이 정규식에 맞지 않는 문서만(대소문자 무시). 빈 문자열이면 거르지 않는다
      */
-    Page<Meme> findWithOpinionsOrderByLatest(Collection<MemeStatus> statuses, String keyword, String site, Pageable pageable);
+    Page<Meme> findWithOpinionsOrderByLatest(Collection<MemeStatus> statuses, String keyword, String onlyUrl, String exceptUrl, Pageable pageable);
 
     /** findWithOpinionsOrderByLatest와 같은 조건으로, 공개 의견이 많은 순(같으면 최근 등록순) */
-    Page<Meme> findWithOpinionsOrderByOpinionCount(Collection<MemeStatus> statuses, String keyword, String site, Pageable pageable);
+    Page<Meme> findWithOpinionsOrderByOpinionCount(Collection<MemeStatus> statuses, String keyword, String onlyUrl, String exceptUrl, Pageable pageable);
 
     /**
      * 단어에 word가, 또는 출처 주소에 sourceUrl이 들어간 문서(관리자 검색). 두 statuses에는 같은 값을 넘긴다.
