@@ -75,7 +75,8 @@ async function MemeSection({ searchParams }: Pick<Props, "searchParams">) {
     }
     if (error.status === 401) {
       const next = new URLSearchParams({ status: status.slug, q: keyword, page: String(toUiPage(page)) });
-      redirect(`/login?${new URLSearchParams({ next: `${PATH}?${next}` })}`);
+      // 쿠키는 있는데 토큰이 무효인 경우다. proxy.ts처럼 재발급을 먼저 시도한다(실패하면 로그인 화면으로 간다)
+      redirect(`/api/auth/session?${new URLSearchParams({ next: `${PATH}?${next}` })}`);
     }
     return (
       <div role="alert" className="empty">
@@ -124,21 +125,23 @@ async function MemeSection({ searchParams }: Pick<Props, "searchParams">) {
           maxLength={MAX_KEYWORD_LENGTH}
         />
       </AdminToolbar>
-      {memes.content.length === 0 ? (
-        <div className="empty">
-          <p className="empty-title">
-            {page > 0 && memes.totalElements > 0 ? "이 페이지에는 문서가 없어요" : "조건에 맞는 문서가 없어요"}
-          </p>
-          {(page > 0 || keyword) && (
-            <Link href={page > 0 ? statusHref(status.slug) : PATH} className="btn btn-secondary btn-sm">
-              {page > 0 ? "첫 페이지로" : "조건 지우기"}
-            </Link>
-          )}
-        </div>
-      ) : (
+      <MemeTable
         // 조건이 바뀌면 고른 문서와 안내를 처음 상태로 되돌린다
-        <MemeTable key={query.toString()} memes={memes} />
-      )}
+        key={query.toString()}
+        memes={memes}
+        empty={
+          <div className="empty">
+            <p className="empty-title">
+              {page > 0 && memes.totalElements > 0 ? "이 페이지에는 문서가 없어요" : "조건에 맞는 문서가 없어요"}
+            </p>
+            {(page > 0 || keyword) && (
+              <Link href={page > 0 ? statusHref(status.slug) : PATH} className="btn btn-secondary btn-sm">
+                {page > 0 ? "첫 페이지로" : "조건 지우기"}
+              </Link>
+            )}
+          </div>
+        }
+      />
     </AdminStack>
   );
 }
