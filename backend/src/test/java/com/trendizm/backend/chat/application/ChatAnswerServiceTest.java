@@ -343,8 +343,8 @@ class ChatAnswerServiceTest {
         assertRejected(ME, null, ChatErrorCode.CHAT_DAILY_LIMIT_EXCEEDED);
         assertThat(usedToday(ME)).isEqualTo(2);
         assertThat(quota().isLocked(ME)).isFalse();
-        assertThat(chatAnswerService.getQuota(ME)).isEqualTo(new ChatQuotaResult(2, 0));
-        assertThat(chatAnswerService.getQuota(OTHER)).isEqualTo(new ChatQuotaResult(2, 2));
+        assertThat(chatAnswerService.getQuota(ME)).isEqualTo(new ChatQuotaResult(true, 2, 0));
+        assertThat(chatAnswerService.getQuota(OTHER)).isEqualTo(new ChatQuotaResult(true, 2, 2));
     }
 
     @Test
@@ -435,6 +435,7 @@ class ChatAnswerServiceTest {
         assertRejected(OTHER, -1L, ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND);
         when(embeddingService.isEnabled()).thenReturn(false);
         assertRejected(OTHER, null, ChatErrorCode.CHAT_DISABLED);
+        assertThat(chatAnswerService.getQuota(OTHER)).isEqualTo(new ChatQuotaResult(false, 2, 2));
 
         assertThat(usedToday(OTHER)).isZero();
         assertThat(quota().isLocked(OTHER)).isFalse();

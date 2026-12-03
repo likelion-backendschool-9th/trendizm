@@ -15,6 +15,6 @@ public interface ChatAnswerService {
      */
     void ask(AskQuestionCommand command, ChatAnswerListener listener);
 
-    /** 오늘 남은 질문 수. 한국 시간 자정에 다시 채워진다 */
+    /** AI를 쓸 수 있는지와 오늘 남은 질문 수. 한국 시간 자정에 다시 채워진다 */
     ChatQuotaResult getQuota(Long userId);
 }

@@ -22,7 +22,8 @@ export type ChatMessage = {
   sources: ChatSource[];
 };
 
-export type ChatQuota = { limit: number; remaining: number };
+/** enabled가 false면 AI가 꺼져 있어 남은 횟수가 있어도 질문할 수 없다 */
+export type ChatQuota = { enabled: boolean; limit: number; remaining: number };
 
 /** 답변을 끝까지 만들고 저장한 결과 */
 export type ChatAnswerResult = {
@@ -71,6 +72,8 @@ export function getQuota(options?: { redirectOnUnauthorized: boolean }) {
 }
 
 type AskHandlers = {
+  /** 서버가 질문을 받아 답변을 만들기 시작했다. 이때부터 질문 횟수가 쓰인다 */
+  onStart: () => void;
   /** 답변에 쓴 근거 문서. 첫 글자보다 먼저 한 번 온다. 근거가 없으면 빈 목록 */
   onSources: (sources: ChatSource[]) => void;
   onDelta: (text: string) => void;
@@ -83,10 +86,11 @@ type AskHandlers = {
  */
 export async function askQuestion(
   body: { conversationId?: number; question: string },
-  { onSources, onDelta }: AskHandlers,
+  { onStart, onSources, onDelta }: AskHandlers,
   signal: AbortSignal,
 ): Promise<ChatAnswerResult> {
   const response = await apiStream("/api/chat/messages", { method: "POST", body, signal });
+  onStart();
   for await (const { event, data } of readEvents(response, signal)) {
     if (event === "sources") {
       onSources((data as { sources: ChatSource[] }).sources);

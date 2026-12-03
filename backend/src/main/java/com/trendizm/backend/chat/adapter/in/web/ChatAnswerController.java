@@ -46,7 +46,7 @@ public class ChatAnswerController {
                 .body(emitter);
     }
 
-    /** 오늘 남은 질문 수 (한국 시간 자정에 다시 채워진다) */
+    /** AI를 쓸 수 있는지와 오늘 남은 질문 수 (한국 시간 자정에 다시 채워진다) */
     @GetMapping("/quota")
     public ChatQuotaResult getQuota(@AuthenticationPrincipal(expression = "id") Long userId) {
         return chatAnswerService.getQuota(userId);

@@ -67,9 +67,13 @@ export default function ChatScreen() {
   const heightBeforeOlderRef = useRef<number | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const stoppedRef = useRef(false);
+  /** 서버가 질문을 받아 답변을 만드는 중인지 */
+  const startedRef = useRef(false);
 
   const answering = turn?.status === "answering";
+  const disabled = quota?.enabled === false;
   const noQuota = quota?.remaining === 0;
+  const blocked = disabled || noQuota;
 
   useEffect(() => {
     let active = true;
@@ -94,9 +98,9 @@ export default function ChatScreen() {
   }, [reloads]);
 
   // 횟수를 다 쓴 채 열어 둔 화면은 한국 시간 자정에 횟수가 채워지면 다시 질문할 수 있게 한다.
-  // 절전이나 숨은 탭에서는 타이머가 늦을 수 있어, 탭으로 돌아왔을 때도 확인한다
+  // 절전이나 숨은 탭에서는 타이머가 늦을 수 있어, 탭으로 돌아왔을 때도 확인한다. 꺼져 있던 AI가 켜진 것도 이때 안다
   useEffect(() => {
-    if (!noQuota) return;
+    if (!blocked) return;
     let active = true;
     const refresh = () => {
       if (document.visibilityState === "hidden") return;
@@ -112,7 +116,20 @@ export default function ChatScreen() {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [noQuota]);
+  }, [blocked]);
+
+  // 답변을 만드는 중에 탭을 닫거나 새로 고치면 답변은 사라지고 질문 횟수만 쓰이므로 한 번 묻는다(문구는 브라우저가 정한다).
+  // 서버가 질문을 받기 전에는 묻지 않는다. 로그인이 풀려 로그인 화면으로 보낼 때 막지 않게 하려는 것이다
+  useEffect(() => {
+    if (!answering) return;
+    const confirmLeave = (event: BeforeUnloadEvent) => {
+      if (startedRef.current) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener("beforeunload", confirmLeave);
+    return () => window.removeEventListener("beforeunload", confirmLeave);
+  }, [answering]);
 
   const askPending = useEffectEvent(() => {
     const question = takePendingQuestion();
@@ -190,6 +207,9 @@ export default function ChatScreen() {
       const result = await askWhenReady(
         { conversationId: id ?? undefined, question },
         {
+          onStart: () => {
+            startedRef.current = true;
+          },
           onSources: (found) => {
             sources = found;
             setTurn((previous) => previous && { ...previous, sources: found });
@@ -227,6 +247,7 @@ export default function ChatScreen() {
       setTurn((previous) => previous && { ...previous, ...failure });
     } finally {
       controllerRef.current = null;
+      startedRef.current = false;
     }
     // 남은 횟수를 못 받아도 질문은 할 수 있다. 실제 제한은 서버가 한다
     getQuota()
@@ -264,7 +285,7 @@ export default function ChatScreen() {
   return (
     <section className={styles.chat} aria-label="대화">
       <header className={styles.head}>
-        {quota && (
+        {quota && !disabled && (
           <span className={`b-tag ${noQuota ? "b-tag-k" : "b-tag-m"}`}>
             오늘 남은 질문{" "}
             <span className="num">
@@ -366,7 +387,7 @@ export default function ChatScreen() {
               {turn.notice && (
                 <div className={`b-note ${turn.status === "failed" ? "b-note-err" : ""} ${styles.turnNote}`} role="alert">
                   <p>{turn.notice}</p>
-                  {turn.retryable && !noQuota && (
+                  {turn.retryable && !blocked && (
                     <button type="button" className="b-btn b-btn-sec b-btn-sm" onClick={() => ask(turn.question)}>
                       다시 질문하기
                     </button>
@@ -381,11 +402,13 @@ export default function ChatScreen() {
       <Composer
         answering={answering}
         blockedReason={
-          noQuota
-            ? "오늘 질문할 수 있는 횟수를 모두 썼어요. 밤 12시에 다시 채워져요."
-            : load !== "ready"
-              ? ""
-              : undefined
+          disabled
+            ? "지금은 AI를 쓸 수 없어요. 지난 대화는 볼 수 있어요."
+            : noQuota
+              ? "오늘 질문할 수 있는 횟수를 모두 썼어요. 밤 12시에 다시 채워져요."
+              : load !== "ready"
+                ? ""
+                : undefined
         }
         remembersRecentOnly={messages.length >= REMEMBERED_MESSAGES}
         onAsk={ask}

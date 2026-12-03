@@ -142,10 +142,11 @@ class ChatAnswerControllerTest {
     @Test
     @DisplayName("오늘 남은 질문 수를 받는다")
     void 남은_질문_수() throws Exception {
-        given(chatAnswerService.getQuota(7L)).willReturn(new ChatQuotaResult(30, 17));
+        given(chatAnswerService.getQuota(7L)).willReturn(new ChatQuotaResult(true, 30, 17));
 
         mockMvc.perform(get("/api/chat/quota").with(user(LOGIN_USER)))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true))
                 .andExpect(jsonPath("$.limit").value(30))
                 .andExpect(jsonPath("$.remaining").value(17));
     }

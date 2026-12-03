@@ -73,6 +73,9 @@ function QuotaText({ quota }: { quota: ChatQuota | "guest" | null }) {
   if (quota === "guest") {
     return "로그인하면 질문할 수 있어요";
   }
+  if (!quota.enabled) {
+    return "지금은 AI를 쓸 수 없어요";
+  }
   if (quota.remaining === 0) {
     return "오늘 질문을 모두 썼어요. 밤 12시에 다시 채워져요";
   }

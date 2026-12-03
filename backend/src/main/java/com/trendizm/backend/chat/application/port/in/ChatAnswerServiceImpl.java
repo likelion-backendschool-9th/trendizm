@@ -172,7 +172,8 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ChatQuotaResult getQuota(Long userId) {
-        return new ChatQuotaResult(dailyLimit, Math.max(0, dailyLimit - quotaStore.used(userId, today())));
+        return new ChatQuotaResult(embeddingService.isEnabled(), dailyLimit,
+                Math.max(0, dailyLimit - quotaStore.used(userId, today())));
     }
 
     private LocalDate today() {
