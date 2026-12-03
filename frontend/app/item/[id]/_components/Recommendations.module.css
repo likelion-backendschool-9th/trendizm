@@ -37,6 +37,14 @@
   min-width: 0;
 }
 
+/* 추천한 사람·판매처와 "내 추천" 태그 한 줄. 평점의 "내 후기" 태그와 같은 모양이다 */
+.by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .name {
   font-size: 19px;
   font-weight: 700;

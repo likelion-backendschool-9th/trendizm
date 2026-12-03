@@ -277,10 +277,12 @@ function OpenCard({
       )}
       <div className={styles.info}>
         <AdTagRow values={item.adDisclosures} />
-        <p className="b-mut b-fs-meta">
-          {item.authorNickname}님의 추천
-          {item.mine && " (내 추천)"}
-          {item.seller && ` · ${item.seller}`}
+        <p className={`b-mut b-fs-meta ${styles.by}`}>
+          <span>
+            {item.authorNickname}님의 추천
+            {item.seller && ` · ${item.seller}`}
+          </span>
+          {item.mine && <span className="b-tag b-tag-p">내 추천</span>}
         </p>
         <h3 className={styles.name}>{item.title}</h3>
         {item.price !== null && <b className={`num ${styles.price}`}>{formatPrice(item.price)}</b>}
