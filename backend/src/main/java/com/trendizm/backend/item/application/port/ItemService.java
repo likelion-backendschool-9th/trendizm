@@ -23,7 +23,10 @@ public interface ItemService {
     /** 공개 질문 글 목록 (최신순). 질문마다 "추천해요" 많은 추천 아이템 최대 5개를 잠긴 미리보기로 함께 담는다 */
     PageResponse<ItemQuestionSummaryResponse> getQuestions(ItemQuestionQuery query);
 
-    /** 질문 글 상세. 볼 때마다 조회수를 1 올린다 */
+    /**
+     * 질문 글 상세. 조회수를 1 올린다. 로그인한 회원은 글마다 24시간에 한 번만 센다(ItemViewStore).
+     * 로그인하지 않았으면 볼 때마다 센다
+     */
     ItemQuestionResponse getQuestion(Long questionId, Long viewerId);
 
     /** 이전/다음 글 (공개 글 기준). 글이 없거나 숨겨졌으면 ITEM_QUESTION_NOT_FOUND */
