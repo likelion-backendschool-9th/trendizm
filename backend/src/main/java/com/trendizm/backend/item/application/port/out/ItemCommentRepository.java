@@ -20,6 +20,9 @@ public interface ItemCommentRepository {
     /** 댓글을 잠가서 읽는다. 수정·삭제·공감·답글이 같은 댓글에서 겹치면 차례로 처리된다 */
     Optional<ItemComment> findByIdForUpdate(Long id);
 
+    /** 관리자 신고 목록에 붙일 댓글·대댓글. 삭제된 댓글도 준다 */
+    List<ItemComment> findByIdIn(Collection<Long> ids);
+
     /**
      * 목록에 보일 댓글(대댓글 제외): 삭제되지 않은 댓글과, 살아 있는 대댓글이 있는 삭제된 댓글.
      * 정렬은 pageable로 준다(최신순)

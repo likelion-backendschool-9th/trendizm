@@ -6,7 +6,7 @@ import AdDisclosureNote from "@/app/item/[id]/_components/AdDisclosureNote";
 import RecommendForm from "@/app/item/[id]/_components/RecommendForm";
 import styles from "@/app/item/[id]/_components/Recommendations.module.css";
 import AdDisclosureTags from "@/app/item/_components/AdDisclosureTags";
-import { hasAdLabel } from "@/app/item/_lib/adDisclosure";
+import { hasAdLabel, isAdminMarked } from "@/app/item/_lib/adDisclosure";
 import { formatPrice } from "@/app/item/_lib/format";
 import type { ItemRecommendation } from "@/app/item/_lib/types";
 import BModal from "@/components/BModal";
@@ -171,7 +171,11 @@ export default function Recommendations({
         </ul>
       )}
       {recommendations.some((item) => hasAdLabel(item.adDisclosures)) && (
-        <p className="b-mut b-fs-meta">광고 표시는 추천한 사람이 직접 고른 내용이에요.</p>
+        <p className="b-mut b-fs-meta">
+          광고 표시는 추천한 사람이 직접 고른 내용이에요.
+          {recommendations.some((item) => isAdminMarked(item.adDisclosures)) &&
+            " ‘운영자 확인 광고’는 운영자가 붙인 표시로, 작성자가 끌 수 없어요."}
+        </p>
       )}
 
       <BModal

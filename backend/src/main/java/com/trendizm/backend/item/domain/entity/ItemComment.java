@@ -47,7 +47,7 @@ public class ItemComment extends BaseTimeEntity {
     @Column(nullable = false, length = 500)
     private String content;
 
-    /** 작성자가 지운 시각. 지우지 않았으면 null */
+    /** 작성자나 관리자가 지운 시각. 지우지 않았으면 null */
     private LocalDateTime deletedAt;
 
     private ItemComment(Long questionId, Long parentId, Long userId, String content) {

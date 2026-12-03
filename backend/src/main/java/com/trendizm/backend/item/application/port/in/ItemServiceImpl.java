@@ -136,6 +136,9 @@ public class ItemServiceImpl implements ItemService {
         ItemQuestion question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_QUESTION_NOT_FOUND));
         question.changeStatus(visible ? ItemQuestionStatus.PUBLIC : ItemQuestionStatus.HIDDEN);
+        if (!visible) {
+            accuseService.closeOpenAccuses(ItemQuestion.TABLE_NAME, question.getId(), "hidden");
+        }
     }
 
     @Override
@@ -145,7 +148,7 @@ public class ItemServiceImpl implements ItemService {
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
         item.changeStatus(visible ? ItemStatus.PUBLIC : ItemStatus.HIDDEN);
         if (!visible) {
-            accuseService.closeOpenAccuses(Item.TABLE_NAME, item.getId());
+            accuseService.closeOpenAccuses(Item.TABLE_NAME, item.getId(), "hidden");
         }
     }
 

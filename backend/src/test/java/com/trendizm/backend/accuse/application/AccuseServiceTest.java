@@ -182,8 +182,8 @@ class AccuseServiceTest {
         Long otherTarget = accuseService.accuse(new CreateAccuseCommand(TARGET, MEME_ID + 1, OWNER, USER, "hate", null)).id();
         Long otherTable = accuseService.accuse(new CreateAccuseCommand("meme_comments", MEME_ID, OWNER, USER, "hate", null)).id();
 
-        assertThat(accuseService.closeOpenAccuses(TARGET, MEME_ID)).isEqualTo(2);
-        assertThat(accuseService.closeOpenAccuses(TARGET, MEME_ID)).isZero();
+        assertThat(accuseService.closeOpenAccuses(TARGET, MEME_ID, "hidden")).isEqualTo(2);
+        assertThat(accuseService.closeOpenAccuses(TARGET, MEME_ID, "dismissed")).isZero();
 
         entityManager.flush();
         assertThat(jdbcTemplate.queryForObject(
@@ -191,13 +191,29 @@ class AccuseServiceTest {
                 Long.class, TARGET, MEME_ID)).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT closed_at IS NOT NULL FROM accuses WHERE id = ?",
                 Boolean.class, first)).isTrue();
+        assertThat(jdbcTemplate.queryForObject("SELECT close_action FROM accuses WHERE id = ?", String.class, first))
+                .isEqualTo("HIDDEN");
+        assertThat(jdbcTemplate.queryForObject("SELECT close_action FROM accuses WHERE id = ?", String.class,
+                closedBefore)).isNull();
         assertThat(jdbcTemplate.queryForObject("SELECT CAST(closed_at AS DATE) FROM accuses WHERE id = ?",
                 String.class, closedBefore)).isEqualTo("2026-11-01");
         for (Long id : new Long[] {otherTarget, otherTable}) {
             assertThat(jdbcTemplate.queryForObject("SELECT closed_at IS NULL FROM accuses WHERE id = ?",
                     Boolean.class, id)).isTrue();
         }
-        assertThat(accuseService.closeOpenAccuses("ratings", 999L)).isZero();
+        assertThat(accuseService.closeOpenAccuses("ratings", 999L, "dismissed")).isZero();
+    }
+
+    @Test
+    @DisplayName("처리 값이 정해진 slug가 아니면 부른 쪽의 잘못이라 IllegalArgumentException이고 신고를 닫지 않는다")
+    void 잘못된_처리() {
+        accuseService.accuse(command(USER, "hate", null));
+
+        for (String action : new String[] {"hide", "HIDDEN_X", "", null}) {
+            assertThatThrownBy(() -> accuseService.closeOpenAccuses(TARGET, MEME_ID, action))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThat(accuseService.getOpenAccuses(TARGET, MEME_ID)).hasSize(1);
     }
 
     private static void assertError(ThrowingCallable call, ErrorCode errorCode) {
@@ -214,7 +230,7 @@ class AccuseServiceTest {
         accuseService.accuse(new CreateAccuseCommand(TARGET, 11L, OWNER, USER, "ad", null));
         accuseService.accuse(new CreateAccuseCommand(TARGET, 12L, OWNER, OTHER_USER, "ad", null));
         accuseService.accuse(new CreateAccuseCommand("other_table", 13L, OWNER, USER, "ad", null));
-        accuseService.closeOpenAccuses(TARGET, 11L);
+        accuseService.closeOpenAccuses(TARGET, 11L, "dismissed");
 
         assertThat(accuseService.getAccusedTargetIds(TARGET, List.of(MEME_ID, 11L, 12L, 13L), USER))
                 .containsExactlyInAnyOrder(MEME_ID, 11L);

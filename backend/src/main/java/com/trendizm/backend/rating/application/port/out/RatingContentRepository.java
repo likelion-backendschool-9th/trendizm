@@ -6,6 +6,8 @@ import com.trendizm.backend.rating.domain.enums.RatingContentStatus;
 import com.trendizm.backend.rating.domain.enums.RatingContentSubcategory;
 import com.trendizm.backend.rating.domain.enums.RatingContentVisibility;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +22,9 @@ public interface RatingContentRepository {
     RatingContent save(RatingContent content);
 
     Optional<RatingContent> findById(Long id);
+
+    /** 관리자 신고 목록에 붙일 콘텐츠. 숨긴 콘텐츠도 준다 */
+    List<RatingContent> findByIdIn(Collection<Long> ids);
 
     Page<RatingContent> findByVisibility(RatingContentVisibility visibility, Pageable pageable);
 

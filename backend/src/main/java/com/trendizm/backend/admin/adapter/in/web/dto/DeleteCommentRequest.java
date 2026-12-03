@@ -1,4 +1,4 @@
-package com.trendizm.backend.lookup.adapter.in.web.dto;
+package com.trendizm.backend.admin.adapter.in.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

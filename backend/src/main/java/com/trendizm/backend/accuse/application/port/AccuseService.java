@@ -3,8 +3,10 @@ package com.trendizm.backend.accuse.application.port;
 import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
+import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
 import com.trendizm.backend.global.response.PageResponse;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -26,11 +28,13 @@ public interface AccuseService {
     AccuseResponse accuse(CreateAccuseCommand command);
 
     /**
-     * 대상의 처리 대기 중인 신고를 모두 처리 완료로 닫는다(closed_at을 채운다. 행은 지우지 않는다).
-     * 관리자가 대상을 처리(숨김·삭제 등)한 뒤 그 도메인이 부른다. 닫은 신고 수를 돌려주고, 대기 중인 신고가 없으면 0.
-     * 이미 닫힌 신고는 처음 처리한 시각을 그대로 둔다
+     * 대상의 처리 대기 중인 신고를 모두 닫는다(closed_at과 close_action을 채운다. 행은 지우지 않는다).
+     * 관리자가 대상을 처리(숨김·삭제·기각 등)할 때 부른다. action은 처리 slug다:
+     * dismissed(기각), hidden(숨김), warned(경고), deleted(삭제), ad_marked(광고 표시).
+     * 닫은 신고 수를 돌려주고, 대기 중인 신고가 없으면 0. 이미 닫힌 신고는 처음 처리한 시각과 처리를 그대로 둔다.
+     * action이 그 밖의 값이면 부른 쪽의 잘못이라 IllegalArgumentException
      */
-    int closeOpenAccuses(String target, Long targetId);
+    int closeOpenAccuses(String target, Long targetId, String action);
 
     /**
      * 대상들(target의 targetIds) 중 회원이 이미 신고한 대상 id. 처리된 신고도 포함한다(다시 신고할 수 없으므로).
@@ -39,11 +43,22 @@ public interface AccuseService {
     Set<Long> getAccusedTargetIds(String target, Collection<Long> targetIds, Long userId);
 
     /**
-     * 관리자 신고 목록. target(대상 테이블 이름 상수)의 처리 대기 신고가 있는 대상을 신고 수가 많은 순으로.
-     * 같으면 마지막 신고가 최근인 순이다. 처리된 신고는 세지 않는다
+     * 관리자 신고 목록(처리 대기). targets(대상 테이블 이름 상수들)의 처리 대기 신고가 있는 대상을 한 목록으로,
+     * 신고 수가 많은 순으로 준다. 같으면 마지막 신고가 최근인 순이다. 처리된 신고는 세지 않는다. targets가 비었으면 빈 목록
      */
-    PageResponse<AccuseTargetSummary> getOpenAccuseSummaries(String target, int page, int size);
+    PageResponse<AccuseTargetSummary> getOpenAccuseSummaries(Collection<String> targets, int page, int size);
+
+    /**
+     * 관리자 신고 목록(처리됨). targets 중 since 이후에 처리된 신고가 있는 대상을 최근 처리 순으로 준다.
+     * since는 어느 대상을 보일지만 정하고, 신고 수·사유별 건수는 그 대상의 처리된 신고를 모두 센다(getClosedAccuses와 수가 같다).
+     * 처리 뒤 다시 들어온 대기 신고는 세지 않는다(그 대상은 처리 대기 목록에도 나온다). targets가 비었으면 빈 목록
+     */
+    PageResponse<ClosedAccuseSummary> getClosedAccuseSummaries(Collection<String> targets, LocalDateTime since,
+                                                               int page, int size);
 
     /** 관리자용. 대상의 처리 대기 신고를 오래된 순으로. 없으면 빈 목록 */
     List<AccuseDetailResponse> getOpenAccuses(String target, Long targetId);
+
+    /** 관리자용. 대상의 처리된 신고를 오래된 순으로. 없으면 빈 목록 */
+    List<AccuseDetailResponse> getClosedAccuses(String target, Long targetId);
 }

@@ -32,7 +32,7 @@ public interface ItemService {
     ItemQuestionResponse createQuestion(CreateItemQuestionCommand command);
 
     /**
-     * 관리자 숨김·숨김 해제. 관리자 API(PATCH /api/admin/items/{id}/visibility)에서 호출한다.
+     * 관리자 숨김·숨김 해제. 관리자 API(admin 패키지)에서 호출한다. 숨기면 그 글의 처리 대기 신고를 닫는다.
      * 숨긴 글도 찾으며, 없으면 ITEM_QUESTION_NOT_FOUND
      */
     void changeQuestionVisibility(Long questionId, boolean visible);

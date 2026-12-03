@@ -3,6 +3,7 @@ package com.trendizm.backend.accuse.domain.entity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.trendizm.backend.accuse.domain.enums.AccuseCloseAction;
 import com.trendizm.backend.accuse.domain.enums.AccuseReason;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
@@ -11,28 +12,31 @@ import org.junit.jupiter.api.Test;
 class AccuseTest {
 
     @Test
-    @DisplayName("새 신고는 처리 대기 중이고, 처리하면 처리 시각이 들어간다")
+    @DisplayName("새 신고는 처리 대기 중이고, 처리하면 처리 시각과 처리가 들어간다")
     void 처리() {
         Accuse accuse = Accuse.create("memes", 1L, 3L, 2L, AccuseReason.HATE, null);
         assertThat(accuse.isOpen()).isTrue();
 
         LocalDateTime now = LocalDateTime.of(2026, 11, 26, 12, 0);
-        accuse.close(now);
+        assertThat(accuse.getCloseAction()).isNull();
+        accuse.close(now, AccuseCloseAction.HIDDEN);
 
         assertThat(accuse.isOpen()).isFalse();
         assertThat(accuse.getClosedAt()).isEqualTo(now);
+        assertThat(accuse.getCloseAction()).isEqualTo(AccuseCloseAction.HIDDEN);
     }
 
     @Test
-    @DisplayName("이미 처리된 신고를 다시 처리해도 처음 처리한 시각을 그대로 둔다")
+    @DisplayName("이미 처리된 신고를 다시 처리해도 처음 처리한 시각과 처리를 그대로 둔다")
     void 다시_처리() {
         Accuse accuse = Accuse.create("memes", 1L, 3L, 2L, AccuseReason.HATE, null);
         LocalDateTime first = LocalDateTime.of(2026, 11, 26, 12, 0);
-        accuse.close(first);
+        accuse.close(first, AccuseCloseAction.DISMISSED);
 
-        accuse.close(first.plusHours(1));
+        accuse.close(first.plusHours(1), AccuseCloseAction.HIDDEN);
 
         assertThat(accuse.getClosedAt()).isEqualTo(first);
+        assertThat(accuse.getCloseAction()).isEqualTo(AccuseCloseAction.DISMISSED);
     }
 
     @Test

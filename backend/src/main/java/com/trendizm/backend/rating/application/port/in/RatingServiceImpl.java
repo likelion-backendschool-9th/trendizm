@@ -130,7 +130,7 @@ public class RatingServiceImpl implements RatingService {
             throw new BusinessException(RatingErrorCode.RATING_REVIEW_NOT_FOUND);
         }
         if (!visible) {
-            accuseService.closeOpenAccuses(Rating.TABLE_NAME, reviewId);
+            accuseService.closeOpenAccuses(Rating.TABLE_NAME, reviewId, "hidden");
         }
     }
 

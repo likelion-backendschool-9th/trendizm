@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
+import com.trendizm.backend.admin.application.port.AdminAccuseService;
+import com.trendizm.backend.admin.application.port.AdminModerationService;
 import com.trendizm.backend.auth.application.port.AuthService;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import com.trendizm.backend.chat.application.port.ChatService;
@@ -65,7 +67,9 @@ class SecurityConfigTest {
             Map.entry("/api/notifications", false),
             Map.entry("/api/points", false),
             Map.entry("/api/members/me", false),
+            Map.entry("/api/admin/accuses", false),
             Map.entry("/api/admin/lookup", false),
+            Map.entry("/api/admin/moderation", false),
             Map.entry("/api/admin/rankings", false));
 
     /** 가입·로그인·재발급·로그아웃은 로그인 전에 POST로 부르므로 쓰기 검사에서 뺀다 */
@@ -80,6 +84,8 @@ class SecurityConfigTest {
     @Autowired
     private RequestMappingHandlerMapping handlerMapping;
 
+    @MockitoBean private AdminAccuseService adminAccuseService;
+    @MockitoBean private AdminModerationService adminModerationService;
     @MockitoBean private AuthService authService;
     @MockitoBean private FeedService feedService;
     @MockitoBean private ItemService itemService;

@@ -308,7 +308,7 @@ class ItemControllerTest {
     }
 
     @Test
-    @DisplayName("추천 아이템의 광고 표시는 필수(없으면 400 INVALID_INPUT)이고, 없는 값이면 400 ITEM_INVALID_AD_DISCLOSURE")
+    @DisplayName("추천 아이템의 광고 표시는 필수(없으면 400 INVALID_INPUT)이고, 없는 값이나 관리자 전용 값이면 400 ITEM_INVALID_AD_DISCLOSURE")
     void 광고_표시() throws Exception {
         mockMvc.perform(post("/api/items/1/recommendations").with(user(LOGIN_USER))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"양말\",\"description\":\"설명\"}"))
@@ -317,6 +317,12 @@ class ItemControllerTest {
         mockMvc.perform(post("/api/items/1/recommendations").with(user(LOGIN_USER))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"양말\",\"description\":\"설명\",\"adDisclosures\":[\"free\"]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ITEM_INVALID_AD_DISCLOSURE"));
+        // 관리자 전용 값은 추천한 사람이 고를 수 없다
+        mockMvc.perform(post("/api/items/1/recommendations").with(user(LOGIN_USER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"양말\",\"description\":\"설명\",\"adDisclosures\":[\"admin-marked\"]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ITEM_INVALID_AD_DISCLOSURE"));
         verifyNoInteractions(itemService);

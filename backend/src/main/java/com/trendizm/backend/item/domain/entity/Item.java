@@ -14,10 +14,12 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -26,9 +28,11 @@ import org.hibernate.type.SqlTypes;
  * 댓글과 따로 등록한다(댓글로 추천하면 내용이 바로 공개되므로). 잠금 해제는 아이템 하나 단위이고 가격은 unlockPrice다.
  * 등록자 본인에게는 처음부터 열린 상태로 보여 준다.
  * 관리자가 숨기면 status가 HIDDEN이 되고, 등록자와 이미 열람한 회원에게도 보이지 않는다.
+ * 바뀐 칼럼만 저장해서(@DynamicUpdate), 숨김과 광고 표시가 겹쳐도 서로 되돌리지 않는다.
  */
 @Entity
 @Table(name = Item.TABLE_NAME, indexes = @Index(columnList = "question_id"))
+@DynamicUpdate
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Item extends BaseTimeEntity {
@@ -88,7 +92,8 @@ public class Item extends BaseTimeEntity {
 
     /**
      * 추천한 사람이 등록할 때 고른 광고 표시(여러 개, enum 선언 순서). 예: ["FREE_PRODUCT", "AFFILIATE"] (ERD jsonb).
-     * 이 칸이 생기기 전에 등록한 아이템은 null이고, 해당 없음(NONE)으로 본다
+     * 이 칸이 생기기 전에 등록한 아이템은 null이고, 해당 없음(NONE)으로 본다.
+     * 관리자가 광고로 표시하면 고른 값은 두고 ADMIN_MARKED를 덧붙인다
      */
     @JdbcTypeCode(SqlTypes.JSON)
     private List<ItemAdDisclosure> adDisclosures;
@@ -129,6 +134,28 @@ public class Item extends BaseTimeEntity {
     /** 이 칸이 생기기 전에 등록한 아이템은 해당 없음으로 본다 */
     public List<ItemAdDisclosure> getAdDisclosures() {
         return adDisclosures == null ? List.of(ItemAdDisclosure.NONE) : List.copyOf(adDisclosures);
+    }
+
+    /** 관리자가 광고로 표시했는지 */
+    public boolean isAdminAd() {
+        return getAdDisclosures().contains(ItemAdDisclosure.ADMIN_MARKED);
+    }
+
+    /** 관리자가 광고로 표시한다. 이미 표시했으면 그대로 둔다 */
+    public void markAdminAd() {
+        if (!isAdminAd()) {
+            this.adDisclosures = Stream.concat(getAdDisclosures().stream(), Stream.of(ItemAdDisclosure.ADMIN_MARKED))
+                    .toList();
+        }
+    }
+
+    /** 관리자 광고 표시를 푼다. 추천한 사람이 고른 값만 남는다 */
+    public void unmarkAdminAd() {
+        if (isAdminAd()) {
+            this.adDisclosures = getAdDisclosures().stream()
+                    .filter(ItemAdDisclosure::isSelectable)
+                    .toList();
+        }
     }
 
     public boolean isPublic() {

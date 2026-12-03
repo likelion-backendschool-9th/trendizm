@@ -1,21 +1,20 @@
 package com.trendizm.backend.lookup.application.port;
 
-import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
-import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.lookup.application.dto.MemeAccuseSummary;
+import com.trendizm.backend.lookup.application.dto.MemeAccuseTarget;
+import java.util.Collection;
 import java.util.List;
 
 /**
  * 관리자의 밈 단어·문서·의견·댓글 처리. 처리하면 그 대상의 처리 대기 신고를 닫는다(AccuseService.closeOpenAccuses).
- * 관리자 대시보드(admin 패키지)에서도 부를 수 있게 enum 대신 boolean을 받는다.
+ * 관리자 API(admin 패키지)가 부른다. 다른 도메인에서 부를 수 있게 enum 대신 boolean·slug를 받는다.
  */
 public interface MemeModerationService {
 
     /**
      * 댓글·대댓글을 지운다. 작성자가 지울 때와 같이 행은 남기고 좋아요를 정리한 뒤 삭제 표시만 한다(화면에는 "삭제된 댓글").
      * 숨긴 의견·문서의 댓글도 지울 수 있다. reason(sexual, hate, ad, false_info, etc)은 작성자 알림
-     * (MemeContentModeratedEvent)에 담는다. 사유가 잘못되면 MEME_INVALID_MODERATION_REASON,
-     * 없거나 이미 삭제된 댓글이면 MEME_COMMENT_NOT_FOUND
+     * (MemeContentModeratedEvent)에 담는다. 작성자가 이미 지운 댓글이면 남은 대기 신고만 닫고 알림은 보내지 않는다.
+     * 사유가 잘못되면 MEME_INVALID_MODERATION_REASON, 없는 댓글이거나 이미 지웠고 대기 신고도 없으면 MEME_COMMENT_NOT_FOUND
      */
     void deleteComment(Long commentId, String reason);
 
@@ -42,19 +41,12 @@ public interface MemeModerationService {
      */
     void changeMemeVisibility(Long memeId, boolean hidden, String reason);
 
-    /**
-     * 관리자 신고 목록. type(memes, interpretations, comments)의 처리 대기 신고가 있는 대상을 신고 수가 많은 순으로,
-     * 대상이 속한 문서 정보를 붙여 준다. 숨김·경고·삭제된 대상도 대기 신고가 있으면 나온다.
-     * type이 그 밖의 값이면 MEME_INVALID_ACCUSE_TYPE
-     */
-    PageResponse<MemeAccuseSummary> getAccusedTargets(String type, int page, int size);
+    /** 관리자 신고 목록에 붙일 문서 정보. 없는 id는 빠진다. 숨김·경고 문서도 준다 */
+    List<MemeAccuseTarget> getMemeTargets(Collection<Long> memeIds);
 
-    /** 대상 하나의 처리 대기 신고(신고한 회원 id, 사유, 내용)를 오래된 순으로. 없으면 빈 목록. type이 잘못되면 MEME_INVALID_ACCUSE_TYPE */
-    List<AccuseDetailResponse> getOpenAccuses(String type, Long targetId);
+    /** 관리자 신고 목록에 붙일 의견 정보(속한 문서 포함). 없는 id는 빠진다. 숨긴 의견도 준다 */
+    List<MemeAccuseTarget> getInterpretationTargets(Collection<Long> interpretationIds);
 
-    /**
-     * 신고 기각. 대상의 상태는 그대로 두고 처리 대기 신고만 닫는다. 그 뒤 들어오는 신고는 다시 0부터 센다.
-     * type이 잘못되면 MEME_INVALID_ACCUSE_TYPE, 대기 신고가 없으면 MEME_ACCUSE_NOT_FOUND
-     */
-    void dismissAccuses(String type, Long targetId);
+    /** 관리자 신고 목록에 붙일 댓글·대댓글 정보(속한 문서 포함). 없는 id는 빠진다. 삭제된 댓글도 준다 */
+    List<MemeAccuseTarget> getCommentTargets(Collection<Long> commentIds);
 }
