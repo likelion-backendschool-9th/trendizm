@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.trendizm.backend.auth.support.InMemoryEmailVerificationStore;
 import com.trendizm.backend.auth.support.RecordingVerificationMailSender;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
@@ -61,13 +62,20 @@ class EmailVerificationTest {
                 .content("{\"email\": \"%s\", \"code\": \"%s\"}".formatted(email, code)));
     }
 
-    private ResultActions signup(String email) throws Exception {
+    /** 번호를 확인하고 받은 가입 토큰 */
+    private String confirmToken(String email, String code) throws Exception {
+        String body = confirm(email, code).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.verificationToken");
+    }
+
+    private ResultActions signup(String email, String token) throws Exception {
         return mockMvc.perform(post("/api/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"email": "%s", "password": "password123", "nickname": "새회원",
-                         "agreeTerms": true, "agreePrivacy": true, "marketingAgreed": false}
-                        """.formatted(email)));
+                         "agreeTerms": true, "agreePrivacy": true, "marketingAgreed": false,
+                         "emailVerificationToken": %s}
+                        """.formatted(email, token == null ? "null" : "\"" + token + "\"")));
     }
 
     /** 받은 번호와 다른 6자리 번호 */
@@ -82,8 +90,9 @@ class EmailVerificationTest {
         String code = mailSender.lastCode("new@test.com");
         assertThat(code).matches("\\d{6}");
 
-        confirm("new@test.com", code).andExpect(status().isNoContent());
-        signup("NEW@test.com").andExpect(status().isCreated());
+        String token = confirmToken("new@test.com", code);
+        assertThat(token).hasSizeGreaterThanOrEqualTo(40);
+        signup("NEW@test.com", token).andExpect(status().isCreated());
 
         assertThat(memberRepository.findByEmail("new@test.com")).isPresent();
     }
@@ -93,7 +102,7 @@ class EmailVerificationTest {
     void 확인_전에는_가입_불가() throws Exception {
         send("new@test.com").andExpect(status().isNoContent());
 
-        signup("new@test.com")
+        signup("new@test.com", null)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
     }
@@ -131,6 +140,32 @@ class EmailVerificationTest {
     }
 
     @Test
+    @DisplayName("다른 사람이 받은 인증으로는 가입할 수 없다: 토큰이 없거나 틀리면 400 EMAIL_NOT_VERIFIED")
+    void 토큰_없거나_틀림() throws Exception {
+        send("new@test.com");
+        String token = confirmToken("new@test.com", mailSender.lastCode("new@test.com"));
+
+        signup("new@test.com", null).andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        signup("new@test.com", "x" + token).andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        assertThat(memberRepository.findByEmail("new@test.com")).isEmpty();
+
+        signup("new@test.com", token).andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("다시 인증하면 앞에서 받은 토큰은 쓸 수 없다")
+    void 다시_인증하면_앞_토큰_무효() throws Exception {
+        send("new@test.com");
+        String first = confirmToken("new@test.com", mailSender.lastCode("new@test.com"));
+        store.clearCooldown("new@test.com");
+        send("new@test.com");
+        String second = confirmToken("new@test.com", mailSender.lastCode("new@test.com"));
+
+        signup("new@test.com", first).andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        signup("new@test.com", second).andExpect(status().isCreated());
+    }
+
+    @Test
     @DisplayName("틀리면 남은 횟수를 알려 주고, 5번 틀리면 번호가 지워져 맞는 번호도 쓸 수 없다")
     void 틀린_번호() throws Exception {
         send("new@test.com");
@@ -163,7 +198,7 @@ class EmailVerificationTest {
         if (!first.equals(second)) {
             confirm("new@test.com", first).andExpect(jsonPath("$.code").value("EMAIL_CODE_MISMATCH"));
         }
-        confirm("new@test.com", second).andExpect(status().isNoContent());
+        confirm("new@test.com", second).andExpect(status().isOk());
     }
 
     @Test
@@ -179,14 +214,16 @@ class EmailVerificationTest {
     }
 
     @Test
-    @DisplayName("메일을 보내지 못하면 503이고, 기다리지 않고 바로 다시 요청할 수 있다")
+    @DisplayName("메일을 보내지 못하면 503이고, 하루 횟수도 쓰지 않은 것으로 되돌려 바로 다시 요청할 수 있다")
     void 메일_발송_실패() throws Exception {
         mailSender.failNext();
         send("new@test.com")
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("EMAIL_SEND_FAILED"));
         assertThat(store.findCodeHash("new@test.com")).isEmpty();
+        assertThat(store.dailySends("new@test.com")).isZero();
 
         send("new@test.com").andExpect(status().isNoContent());
+        assertThat(store.dailySends("new@test.com")).isEqualTo(1);
     }
 }

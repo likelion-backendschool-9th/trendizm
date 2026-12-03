@@ -3,6 +3,8 @@ package com.trendizm.backend.auth.application.port;
 /**
  * 회원가입 전 이메일 인증. 순서: 인증번호 받기(sendSignupCode) → 번호 확인(confirmSignupCode) → 가입(AuthService.signup).
  * 인증 상태는 Redis에만 잠깐 두고 DB에는 남기지 않는다. 확인한 이메일은 30분 안에 가입해야 한다.
+ * 번호를 확인하면 가입 토큰을 준다. 가입할 때 이 토큰을 함께 보내야 해서, 이메일 주소만 아는 다른 사람은
+ * 그 30분 사이에 그 이메일로 먼저 가입할 수 없다.
  */
 public interface EmailVerificationService {
 
@@ -15,8 +17,8 @@ public interface EmailVerificationService {
     void sendSignupCode(String email);
 
     /**
-     * 인증번호를 확인한다. 맞으면 이 이메일로 30분 안에 가입할 수 있다.
+     * 인증번호를 확인한다. 맞으면 가입 토큰을 돌려준다. 이 토큰과 함께 30분 안에 이 이메일로 가입할 수 있다.
      * 틀리면 EMAIL_CODE_MISMATCH(400, 남은 횟수 포함), 5번 틀렸거나 번호가 없거나 만료됐으면 EMAIL_CODE_EXPIRED(400)
      */
-    void confirmSignupCode(String email, String code);
+    String confirmSignupCode(String email, String code);
 }

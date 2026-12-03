@@ -9,10 +9,12 @@ public interface AuthService {
 
     /**
      * 회원가입 후 바로 로그인 상태로 만든다(로그인 상태 유지는 꺼진 상태).
-     * 이메일 인증(EmailVerificationService)을 30분 안에 마친 이메일만 가입할 수 있다. 아니면 EMAIL_NOT_VERIFIED(400).
+     * 이메일 인증(EmailVerificationService)을 30분 안에 마치고 받은 가입 토큰(emailVerificationToken)이 맞아야 가입할 수 있다.
+     * 인증하지 않았거나, 30분이 지났거나, 토큰이 다르면 EMAIL_NOT_VERIFIED(400).
      * 이메일·닉네임이 이미 있으면 409 (MemberErrorCode.DUPLICATE_*)
      */
-    LoginResponse signup(String email, String password, String nickname, boolean marketingAgreed);
+    LoginResponse signup(String email, String password, String nickname, boolean marketingAgreed,
+                         String emailVerificationToken);
 
     AvailabilityResponse checkEmail(String email);
 

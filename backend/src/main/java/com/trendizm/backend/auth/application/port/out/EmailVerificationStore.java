@@ -22,6 +22,9 @@ public interface EmailVerificationStore {
     /** 서버 전체에서 오늘(dateKey, 예: 2026-12-02) 보낸 수를 1 올리고 올린 값을 돌려준다 */
     long incrementGlobalDailySends(String dateKey);
 
+    /** 메일을 보내지 못했을 때 올린 수를 되돌린다(이메일별·전체 모두) */
+    void undoSendCounts(String email, String dateKey);
+
     /** 인증번호의 해시를 저장한다. 틀린 횟수는 0으로 돌아간다. 앞의 번호는 덮어쓴다 */
     void saveCode(String email, String codeHash, Duration ttl);
 
@@ -33,10 +36,14 @@ public interface EmailVerificationStore {
     /** 인증번호와 틀린 횟수를 지운다 */
     void deleteCode(String email);
 
-    /** 확인을 마친 이메일로 표시한다. ttl 안에 가입해야 한다 */
-    void markVerified(String email, Duration ttl);
+    /**
+     * 확인을 마친 이메일로 표시한다. 확인한 브라우저에 준 가입 토큰의 해시를 함께 둔다. ttl 안에 가입해야 한다.
+     * 다시 확인하면 앞의 토큰은 쓸 수 없다
+     */
+    void markVerified(String email, String tokenHash, Duration ttl);
 
-    boolean isVerified(String email);
+    /** 확인을 마친 이메일이면 가입 토큰의 해시 */
+    Optional<String> findVerifiedTokenHash(String email);
 
     /** 가입이 끝나면 표시를 지운다. 같은 인증으로 두 번 가입하지 못하게 한다 */
     void clearVerified(String email);

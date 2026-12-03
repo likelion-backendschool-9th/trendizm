@@ -74,7 +74,7 @@ const RESEND_COOLDOWN_MS = 60 * 1000;
 type Verification =
   | { step: "idle" }
   | { step: "sent"; email: string; expiresAt: number; resendAt: number }
-  | { step: "verified"; email: string };
+  | { step: "verified"; email: string; token: string };
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -260,11 +260,11 @@ export default function SignupPage() {
     }
     setConfirming(true);
     try {
-      await apiFetch("/api/auth/email-verification/confirm", {
-        method: "POST",
-        body: { email: verification.email, code },
-      });
-      setVerification({ step: "verified", email: verification.email });
+      const { verificationToken } = await apiFetch<{ verificationToken: string }>(
+        "/api/auth/email-verification/confirm",
+        { method: "POST", body: { email: verification.email, code } },
+      );
+      setVerification({ step: "verified", email: verification.email, token: verificationToken });
       setCodeError(undefined);
       setFieldError("email", undefined);
     } catch (error) {
@@ -332,6 +332,8 @@ export default function SignupPage() {
           agreeTerms: agreed.agreeTerms,
           agreePrivacy: agreed.agreePrivacy,
           marketingAgreed: agreed.agreeMarketing,
+          // 이메일 인증을 마친 사람만 받는 토큰. 다른 사람의 인증으로 가입하지 못하게 한다
+          emailVerificationToken: verification.step === "verified" ? verification.token : undefined,
         },
       });
       // 가입하면 바로 로그인 상태다. 헤더도 로그인 상태로 다시 그려지도록 전체 이동한다
@@ -431,6 +433,8 @@ export default function SignupPage() {
                 placeholder={field.placeholder}
                 autoComplete={field.autoComplete}
                 required
+                // 보내거나 확인하는 동안 이메일을 바꾸면 화면과 서버가 서로 다른 이메일을 보게 된다
+                readOnly={field.name === "email" && (sending || confirming)}
                 onBlur={handleBlur}
                 onChange={() => clearError(field.name)}
                 aria-invalid={error ? true : undefined}

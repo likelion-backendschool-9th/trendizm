@@ -55,10 +55,11 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public LoginResponse signup(String email, String password, String nickname, boolean marketingAgreed) {
+    public LoginResponse signup(String email, String password, String nickname, boolean marketingAgreed,
+                                String emailVerificationToken) {
         // 인증 표시는 가입에 성공한 뒤에 지운다. 먼저 지우면 닉네임 중복 같은 오류로 가입이 실패했을 때 인증을 다시 해야 한다
         String normalizedEmail = EmailVerificationServiceImpl.normalize(email);
-        if (!emailVerificationStore.isVerified(normalizedEmail)) {
+        if (!EmailVerificationServiceImpl.matchesToken(emailVerificationStore, normalizedEmail, emailVerificationToken)) {
             throw new BusinessException(AuthErrorCode.EMAIL_NOT_VERIFIED);
         }
         Long memberId = memberService.register(new RegisterMemberCommand(

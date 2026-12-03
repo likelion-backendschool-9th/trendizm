@@ -14,7 +14,6 @@ import com.trendizm.backend.auth.application.port.out.TokenProvider;
 import com.trendizm.backend.auth.support.InMemoryEmailVerificationStore;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
-import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -169,13 +168,14 @@ class AuthLoginTest {
     @Test
     @DisplayName("가입하면 바로 로그인 토큰을 받는다(로그인 상태 유지는 꺼짐)")
     void 가입_후_자동_로그인() throws Exception {
-        verificationStore.markVerified("new@test.com", Duration.ofMinutes(30));
+        String token = verificationStore.verify("new@test.com");
         ResultActions result = mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email": "new@test.com", "password": "password123", "nickname": "새회원",
-                                 "agreeTerms": true, "agreePrivacy": true, "marketingAgreed": false}
-                                """))
+                                 "agreeTerms": true, "agreePrivacy": true, "marketingAgreed": false,
+                                 "emailVerificationToken": "%s"}
+                                """.formatted(token)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.member.nickname").value("새회원"))
                 .andExpect(jsonPath("$.rememberMe").value(false));

@@ -1,7 +1,11 @@
 package com.trendizm.backend.auth.support;
 
 import com.trendizm.backend.auth.application.port.out.EmailVerificationStore;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -23,7 +27,7 @@ public class InMemoryEmailVerificationStore implements EmailVerificationStore {
     private final Map<String, Long> globalSends = new ConcurrentHashMap<>();
     private final Map<String, String> codes = new ConcurrentHashMap<>();
     private final Map<String, Long> attempts = new ConcurrentHashMap<>();
-    private final Set<String> verified = ConcurrentHashMap.newKeySet();
+    private final Map<String, String> verified = new ConcurrentHashMap<>();
 
     public void clear() {
         cooldowns.clear();
@@ -55,6 +59,17 @@ public class InMemoryEmailVerificationStore implements EmailVerificationStore {
     }
 
     @Override
+    public void undoSendCounts(String email, String dateKey) {
+        dailySends.computeIfPresent(email, (key, count) -> count > 0 ? count - 1 : 0L);
+        globalSends.computeIfPresent(dateKey, (key, count) -> count > 0 ? count - 1 : 0L);
+    }
+
+    /** 이 이메일로 오늘 보낸 수(테스트 확인용) */
+    public long dailySends(String email) {
+        return dailySends.getOrDefault(email, 0L);
+    }
+
+    @Override
     public void saveCode(String email, String codeHash, Duration ttl) {
         codes.put(email, codeHash);
         attempts.remove(email);
@@ -77,13 +92,37 @@ public class InMemoryEmailVerificationStore implements EmailVerificationStore {
     }
 
     @Override
-    public void markVerified(String email, Duration ttl) {
-        verified.add(email);
+    public void markVerified(String email, String tokenHash, Duration ttl) {
+        verified.put(email, tokenHash);
     }
 
     @Override
+    public Optional<String> findVerifiedTokenHash(String email) {
+        return Optional.ofNullable(verified.get(email));
+    }
+
+    /** 확인을 마친 이메일인지(테스트 확인용) */
     public boolean isVerified(String email) {
-        return verified.contains(email);
+        return verified.containsKey(email);
+    }
+
+    /**
+     * 다른 테스트에서 인증 단계를 건너뛰고 가입할 때 쓴다. 이 이메일을 확인한 것으로 표시하고 가입 토큰을 돌려준다.
+     * 토큰 해시는 EmailVerificationServiceImpl과 같은 SHA-256
+     */
+    public String verify(String email) {
+        String token = "test-token-" + email;
+        verified.put(email, sha256Hex(token));
+        return token;
+    }
+
+    private static String sha256Hex(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Override
