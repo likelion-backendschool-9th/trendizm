@@ -31,7 +31,11 @@ import org.hibernate.type.SqlTypes;
  * 바뀐 칼럼만 저장해서(@DynamicUpdate), 숨김과 광고 표시가 겹쳐도 서로 되돌리지 않는다.
  */
 @Entity
-@Table(name = Item.TABLE_NAME, indexes = @Index(columnList = "question_id"))
+@Table(name = Item.TABLE_NAME, indexes = {
+        @Index(columnList = "question_id"),
+        // 회원별 추천 아이템 수(관리자 회원 관리)
+        @Index(columnList = "user_id")
+})
 @DynamicUpdate
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
