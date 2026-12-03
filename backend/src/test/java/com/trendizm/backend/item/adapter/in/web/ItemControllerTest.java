@@ -319,6 +319,12 @@ class ItemControllerTest {
                         .content("{\"title\":\"양말\",\"description\":\"설명\",\"adDisclosures\":[\"free\"]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ITEM_INVALID_AD_DISCLOSURE"));
+        // 없앤 항목(직접 구매)도 없는 값이다
+        mockMvc.perform(post("/api/items/1/recommendations").with(user(LOGIN_USER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"양말\",\"description\":\"설명\",\"adDisclosures\":[\"self-paid\"]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ITEM_INVALID_AD_DISCLOSURE"));
         // 관리자 전용 값은 추천한 사람이 고를 수 없다
         mockMvc.perform(post("/api/items/1/recommendations").with(user(LOGIN_USER))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -329,10 +335,10 @@ class ItemControllerTest {
 
         mockMvc.perform(post("/api/items/1/recommendations").with(user(LOGIN_USER))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"양말\",\"description\":\"설명\",\"adDisclosures\":[\"self-paid\"]}"))
+                        .content("{\"title\":\"양말\",\"description\":\"설명\",\"adDisclosures\":[\"free-product\"]}"))
                 .andExpect(status().isCreated());
         verify(itemService).createRecommendation(new CreateItemCommand(1L, 7L, "양말", null, null, List.of(), "설명",
-                null, null, List.of(ItemAdDisclosure.SELF_PAID)));
+                null, null, List.of(ItemAdDisclosure.FREE_PRODUCT)));
     }
 
     @Test

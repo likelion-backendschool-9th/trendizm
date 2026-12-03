@@ -26,7 +26,7 @@ const FIELDS = [
 
 // 추천 아이템 등록 폼. POST /api/items/{id}/recommendations
 // 입력값 오류(400 INVALID_INPUT)는 칸 아래에, 그 밖의 오류는 폼 위에 보여 준다.
-// 광고 표시는 하나 이상 골라야 한다. 대가는 여러 개, 직접 구매와 해당 없음은 하나만 고를 수 있다.
+// 광고 표시는 하나 이상 골라야 한다. 대가는 여러 개 고를 수 있고, 해당 없음은 혼자만 고를 수 있다.
 // 고른 값은 잠긴 카드에도 태그와 안내 문장으로 보인다(AdDisclosureTags.tsx, AdDisclosureNote.tsx).
 // 확인 문구에 체크해야 등록된다. 광고 표시를 바꾸면 확인할 내용이 달라지므로 체크를 푼다.
 export default function RecommendForm({ questionId, onDone, onCancel }: RecommendFormProps) {
@@ -52,7 +52,7 @@ export default function RecommendForm({ questionId, onDone, onCancel }: Recommen
     setPriceError(null);
     // 둘 다 빠뜨렸으면 한 번에 알린다. 하나씩 고치고 다시 누르지 않게
     if (adDisclosures.length === 0) {
-      setAdError("해당하는 항목을 하나 이상 골라 주세요. 대가 없이 직접 산 제품이면 ‘직접 구매’를 골라 주세요.");
+      setAdError("해당하는 항목을 하나 이상 골라 주세요. 대가를 받지 않았다면 ‘해당 없음’을 골라 주세요.");
     }
     if (!confirmed) {
       setConfirmError(true);
@@ -157,8 +157,8 @@ export default function RecommendForm({ questionId, onDone, onCancel }: Recommen
           </span>
         )}
         <span className="b-hint">
-          고른 내용은 추천 아이템 카드에 표시돼요(해당 없음은 표시하지 않아요). 직접 구매와 해당 없음은 다른 항목과 함께 고를 수 없어요.
-          직접 사지 않고 찾아본 정보로 추천한다면 해당 없음을 골라 주세요. 사실과 다르면 운영자가 추천을 숨길 수 있어요.
+          고른 내용은 추천 아이템 카드에 표시돼요(해당 없음은 표시하지 않아요). 대가를 받지 않았다면 해당 없음을 골라 주세요.
+          해당 없음은 다른 항목과 함께 고를 수 없어요. 사실과 다르면 운영자가 추천을 숨길 수 있어요.
         </span>
       </fieldset>
       <div className="b-field">

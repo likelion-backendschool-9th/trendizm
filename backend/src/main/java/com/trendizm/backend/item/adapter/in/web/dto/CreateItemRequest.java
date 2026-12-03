@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * 추천 아이템 등록. title·description·adDisclosures만 필수다.
  * adDisclosures는 추천한 사람이 직접 고르는 광고 표시 slug 목록이다(ItemAdDisclosure). 예: ["free-product", "affiliate"].
- * "self-paid"(직접 구매)와 "none"(해당 없음)은 하나만 보낸다.
+ * "none"(해당 없음)은 혼자만 보낸다.
  * imageUrl·linkUrl은 화면에서 링크·이미지로 쓰므로 http(s) 주소만 받는다 (javascript: 같은 주소로 스크립트가 실행되지 않게).
  * 비어 있거나 공백만 있으면 없는 것으로 보고, http·https는 대소문자를 구분하지 않는다 (예: Https://).
  * 글 칸(이름·판매처·태그·설명)은 제어 문자(NULL 문자 등, 줄바꿈·탭 제외)를 받지 않는다(TextPattern.NO_CONTROL).
