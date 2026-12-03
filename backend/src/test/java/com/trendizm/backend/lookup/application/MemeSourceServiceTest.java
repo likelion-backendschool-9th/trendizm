@@ -5,6 +5,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.trendizm.backend.lookup.application.dto.MemeSource;
+import com.trendizm.backend.lookup.application.dto.MemeSourceLink;
 import com.trendizm.backend.lookup.application.port.MemeEmbeddingService;
 import com.trendizm.backend.lookup.application.port.MemeSourceService;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
@@ -76,5 +77,24 @@ class MemeSourceServiceTest {
         verify(embeddingService).refreshLater(hidden.getId());
         verify(embeddingService).refreshLater(-1L);
         assertThat(memeSourceService.getSources(List.of())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("지난 근거의 단어와 출처는 공개·경고 문서만 주고, 임베딩은 건드리지 않는다")
+    void 지난_근거() {
+        Meme shown = memeRepository.save(Meme.create("럭키비키", 1L, "https://youtube.com/watch?v=lucky01", "원영적 사고"));
+        Meme warned = Meme.create("경고단어", 1L, "https://youtube.com/watch?v=warned1", null);
+        warned.warn();
+        warned = memeRepository.save(warned);
+        Meme hidden = Meme.create("숨김", 1L, "https://youtube.com/watch?v=hidden1", null);
+        hidden.hide();
+        hidden = memeRepository.save(hidden);
+
+        assertThat(memeSourceService.getLinks(List.of(shown.getId(), warned.getId(), hidden.getId(), -1L)))
+                .containsExactlyInAnyOrder(
+                        new MemeSourceLink(shown.getId(), "럭키비키", "원영적 사고", "https://youtube.com/watch?v=lucky01", false),
+                        new MemeSourceLink(warned.getId(), "경고단어", null, "https://youtube.com/watch?v=warned1", true));
+        assertThat(memeSourceService.getLinks(List.of())).isEmpty();
+        verify(embeddingService, never()).refreshLater(hidden.getId());
     }
 }

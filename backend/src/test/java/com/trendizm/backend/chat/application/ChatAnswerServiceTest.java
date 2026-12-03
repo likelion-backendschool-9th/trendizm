@@ -3,6 +3,7 @@ package com.trendizm.backend.chat.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -17,6 +18,7 @@ import com.trendizm.backend.chat.application.dto.AskQuestionCommand;
 import com.trendizm.backend.chat.application.dto.ChatAnswerResult;
 import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
 import com.trendizm.backend.chat.application.dto.ChatMessageResponse;
+import com.trendizm.backend.chat.application.dto.ChatQuotaResult;
 import com.trendizm.backend.chat.application.dto.ChatTurn;
 import com.trendizm.backend.chat.application.exception.ChatErrorCode;
 import com.trendizm.backend.chat.application.port.ChatAnswerListener;
@@ -31,6 +33,7 @@ import com.trendizm.backend.embedding.application.port.EmbeddingService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
 import com.trendizm.backend.lookup.application.dto.MemeSource;
+import com.trendizm.backend.lookup.application.dto.MemeSourceLink;
 import com.trendizm.backend.lookup.application.port.MemeSourceService;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -141,6 +144,8 @@ class ChatAnswerServiceTest {
                 .thenReturn(List.of(new EmbeddingMatch(10L, 0.83), new EmbeddingMatch(11L, 0.41)));
         when(memeSourceService.getSources(anyList())).thenAnswer(invocation ->
                 invocation.<List<Long>>getArgument(0).contains(10L) ? List.of(LUCKY) : List.of());
+        when(memeSourceService.getLinks(anyCollection())).thenReturn(
+                List.of(new MemeSourceLink(10L, "럭키비키", "원영적 사고", "https://youtu.be/1", false)));
         answers("긍정적으로 ", "생각하는 말이에요.");
     }
 
@@ -338,6 +343,8 @@ class ChatAnswerServiceTest {
         assertRejected(ME, null, ChatErrorCode.CHAT_DAILY_LIMIT_EXCEEDED);
         assertThat(usedToday(ME)).isEqualTo(2);
         assertThat(quota().isLocked(ME)).isFalse();
+        assertThat(chatAnswerService.getQuota(ME)).isEqualTo(new ChatQuotaResult(true, 2, 0));
+        assertThat(chatAnswerService.getQuota(OTHER)).isEqualTo(new ChatQuotaResult(true, 2, 2));
     }
 
     @Test
@@ -428,6 +435,7 @@ class ChatAnswerServiceTest {
         assertRejected(OTHER, -1L, ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND);
         when(embeddingService.isEnabled()).thenReturn(false);
         assertRejected(OTHER, null, ChatErrorCode.CHAT_DISABLED);
+        assertThat(chatAnswerService.getQuota(OTHER)).isEqualTo(new ChatQuotaResult(false, 2, 2));
 
         assertThat(usedToday(OTHER)).isZero();
         assertThat(quota().isLocked(OTHER)).isFalse();

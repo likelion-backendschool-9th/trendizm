@@ -55,6 +55,13 @@ public class ChatController {
         return chatService.getMessages(userId, conversationId, before, size);
     }
 
+    /** 내 대화를 메시지·근거와 함께 모두 지운다(대화 비우기). 대화가 없어도 204다 */
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAllConversations(@AuthenticationPrincipal(expression = "id") Long userId) {
+        chatService.deleteAllConversations(userId);
+    }
+
     /** 대화를 메시지·근거와 함께 바로 지운다 */
     @DeleteMapping("/{conversationId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

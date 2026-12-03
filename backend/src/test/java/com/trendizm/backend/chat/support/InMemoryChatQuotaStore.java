@@ -36,6 +36,7 @@ public class InMemoryChatQuotaStore implements ChatQuotaStore {
         counts.computeIfPresent(day + ":" + userId, (key, count) -> Math.max(0, count - 1));
     }
 
+    @Override
     public int used(Long userId, LocalDate day) {
         return counts.getOrDefault(day + ":" + userId, 0);
     }

@@ -3,6 +3,7 @@ package com.trendizm.backend.chat.application.port.in;
 import com.trendizm.backend.chat.application.dto.AskQuestionCommand;
 import com.trendizm.backend.chat.application.dto.ChatAnswerResult;
 import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
+import com.trendizm.backend.chat.application.dto.ChatQuotaResult;
 import com.trendizm.backend.chat.application.dto.ChatTurn;
 import com.trendizm.backend.chat.application.exception.ChatErrorCode;
 import com.trendizm.backend.chat.application.port.ChatAnswerListener;
@@ -148,7 +149,7 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
             throw new BusinessException(ChatErrorCode.CHAT_ANSWER_IN_PROGRESS);
         }
         // 자정을 넘겨 끝나도 쓴 날짜에 돌려주도록 시작한 날짜를 들고 간다
-        LocalDate day = LocalDate.ofInstant(clock.instant(), QUOTA_ZONE);
+        LocalDate day = today();
         boolean used = false;
         boolean started = false;
         try {
@@ -165,6 +166,18 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
                 cleanUp(userId, lock, used ? day : null);
             }
         }
+    }
+
+    /** Redis만 읽는다. 한도를 낮춰 이미 더 썼으면 0으로 준다 */
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public ChatQuotaResult getQuota(Long userId) {
+        return new ChatQuotaResult(embeddingService.isEnabled(), dailyLimit,
+                Math.max(0, dailyLimit - quotaStore.used(userId, today())));
+    }
+
+    private LocalDate today() {
+        return LocalDate.ofInstant(clock.instant(), QUOTA_ZONE);
     }
 
     /** 전용 스레드에서 돈다. 잠금을 먼저 푼 뒤 결과를 알려서, 화면이 답변을 다 받고 바로 다음 질문을 해도 막히지 않게 한다 */
