@@ -7,6 +7,10 @@ import org.springframework.http.HttpStatus;
 public enum MemberErrorCode implements ErrorCode {
 
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
+    /** 관리자 회원 목록: status가 all·active·suspended가 아님 */
+    MEMBER_INVALID_STATUS_FILTER(HttpStatus.BAD_REQUEST, "회원 상태는 all, active, suspended 중 하나여야 합니다."),
+    /** 관리자 계정은 이용을 제한할 수 없음. 실수로 서로 막으면 풀 사람이 없어진다 */
+    MEMBER_ADMIN_SUSPENSION(HttpStatus.CONFLICT, "관리자 계정은 이용을 제한할 수 없습니다."),
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입했거나 탈퇴 후 30일이 지나지 않은 이메일입니다. 탈퇴한 계정이면 로그인해서 복구할 수 있어요."),
     DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
     /** 동시에 같은 값으로 가입해 DB에서 막힌 경우. 이메일인지 닉네임인지 구분할 수 없다 */

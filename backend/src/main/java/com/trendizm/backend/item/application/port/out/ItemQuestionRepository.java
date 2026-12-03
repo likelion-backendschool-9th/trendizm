@@ -32,4 +32,7 @@ public interface ItemQuestionRepository {
 
     /** 다음 글: id가 더 큰 것 중 가장 작은 것 */
     Optional<ItemQuestion> findFirstByStatusAndIdGreaterThanOrderByIdAsc(ItemQuestionStatus status, Long id);
+
+    /** 작성자 id별 질문 글 수(숨긴 글 포함). 하나도 없는 회원은 결과에 없다 */
+    List<CountByKey> countGroupByUserId(Collection<Long> userIds);
 }

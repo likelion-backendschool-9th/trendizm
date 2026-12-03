@@ -1,10 +1,14 @@
 package com.trendizm.backend.member.application.port.out;
 
 import com.trendizm.backend.member.domain.entity.Member;
+import com.trendizm.backend.member.domain.enums.MemberStatus;
 import com.trendizm.backend.member.domain.enums.Role;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /**
  * 구현체는 adapter/out/persistence/JpaMemberRepository (Spring Data가 자동 구현).
@@ -34,4 +38,13 @@ public interface MemberRepository {
 
     /** cutoff보다 먼저 탈퇴했고 아직 익명화하지 않은 회원. 익명화 스케줄러가 쓴다 */
     List<Member> findByDeletedAtBeforeAndAnonymizedAtIsNull(LocalDateTime cutoff);
+
+    /**
+     * 탈퇴하지 않은 회원 중 닉네임이나 이메일에 keyword가 들어간 회원(관리자 검색). keyword는 소문자로 바꿔 넘기고, 빈 글자면 거르지 않는다.
+     * %, _는 글자 그대로 찾는다
+     */
+    Page<Member> searchActiveAccounts(Collection<MemberStatus> statuses, String keyword, Pageable pageable);
+
+    /** 탈퇴하지 않은 회원을 상태별로 한 번에 센다. 회원이 없는 상태는 결과에 없다 */
+    List<MemberStatusCount> countGroupByStatus();
 }

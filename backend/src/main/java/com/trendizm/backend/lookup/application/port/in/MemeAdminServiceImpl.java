@@ -2,11 +2,13 @@ package com.trendizm.backend.lookup.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeActivityCounts;
 import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAdminService;
 import com.trendizm.backend.lookup.application.port.out.CountByKey;
+import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeStatusCount;
@@ -17,6 +19,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -37,14 +40,14 @@ public class MemeAdminServiceImpl implements MemeAdminService {
 
     private final MemeRepository memeRepository;
     private final MemeInterpretationRepository interpretationRepository;
+    private final MemeCommentRepository commentRepository;
 
     /** 문서를 한 페이지 가져온 뒤 그 문서들의 의견 수를 한 번에 센다(쿼리 3번: 목록, 전체 수, 의견 수) */
     @Override
     public PageResponse<MemeAdminSummary> getMemes(String status, String keyword, int page, int size) {
         Page<Meme> memes = findMemes(parseStatuses(status), keyword, PageRequest.of(page, size, LATEST_FIRST));
-        Map<Long, Long> counts = memes.isEmpty() ? Map.of() : interpretationRepository
-                .countPublicGroupByMemeId(memes.map(Meme::getId).getContent()).stream()
-                .collect(Collectors.toMap(CountByKey::key, CountByKey::count));
+        Map<Long, Long> counts = memes.isEmpty() ? Map.of()
+                : toMap(interpretationRepository.countPublicGroupByMemeId(memes.map(Meme::getId).getContent()));
         return PageResponse.from(memes, meme -> new MemeAdminSummary(meme.getId(), meme.getWord(), meme.getTitle(),
                 meme.getSourceUrl(), meme.getStatus().name().toLowerCase(Locale.ROOT),
                 counts.getOrDefault(meme.getId(), 0L), meme.getCreatedAt()));
@@ -58,6 +61,21 @@ public class MemeAdminServiceImpl implements MemeAdminService {
         long visible = counts.get(true);
         long hidden = counts.get(false);
         return new MemeAdminStats(visible + hidden, visible, hidden);
+    }
+
+    @Override
+    public Map<Long, MemeActivityCounts> getActivityCounts(Collection<Long> memberIds) {
+        if (memberIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> interpretations = toMap(interpretationRepository.countGroupByUserId(memberIds));
+        Map<Long, Long> comments = toMap(commentRepository.countGroupByUserId(memberIds));
+        return memberIds.stream().distinct().collect(Collectors.toMap(Function.identity(), id ->
+                new MemeActivityCounts(interpretations.getOrDefault(id, 0L), comments.getOrDefault(id, 0L))));
+    }
+
+    private static Map<Long, Long> toMap(List<CountByKey> counts) {
+        return counts.stream().collect(Collectors.toMap(CountByKey::key, CountByKey::count));
     }
 
     private Page<Meme> findMemes(Collection<MemeStatus> statuses, String keyword, Pageable pageable) {

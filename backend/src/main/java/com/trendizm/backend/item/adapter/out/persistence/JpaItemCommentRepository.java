@@ -49,4 +49,13 @@ public interface JpaItemCommentRepository extends JpaRepository<ItemComment, Lon
             """,
             countQuery = "select count(c) from ItemComment c where " + VISIBLE_COMMENT)
     Page<ItemComment> findVisibleCommentsOrderByLikes(@Param("questionId") Long questionId, Pageable pageable);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.item.application.port.out.CountByKey(c.userId, count(c))
+            from ItemComment c
+            where c.userId in :userIds and c.deletedAt is null
+            group by c.userId
+            """)
+    List<CountByKey> countGroupByUserId(@Param("userIds") Collection<Long> userIds);
 }

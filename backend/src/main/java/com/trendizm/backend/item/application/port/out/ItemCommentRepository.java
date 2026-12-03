@@ -40,4 +40,7 @@ public interface ItemCommentRepository {
 
     /** 질문 id별 삭제되지 않은 댓글 수 (대댓글 포함). 댓글이 없는 질문은 결과에 없다 */
     List<CountByKey> countGroupByQuestionId(Collection<Long> questionIds);
+
+    /** 작성자 id별 댓글 수(대댓글 포함, 삭제한 댓글 제외). 하나도 없는 회원은 결과에 없다 */
+    List<CountByKey> countGroupByUserId(Collection<Long> userIds);
 }
