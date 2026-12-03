@@ -11,7 +11,8 @@ import Logo from "@/components/Logo";
 // - "다시 시도"는 이 화면 아래를 다시 불러온다. 잠깐 백엔드가 응답하지 않은 경우처럼 일시적인 오류를 위해 둔다.
 // - 루트 레이아웃(layout.tsx)에서 난 오류는 여기서 잡히지 않고 global-error.tsx가 보인다.
 
-export default function Error({ error, retry }: { error: unknown; retry: () => void }) {
+// 이름을 Error로 지으면 아래 instanceof Error가 전역 Error 대신 이 컴포넌트와 비교돼 항상 거짓이 된다
+export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);
   }, [error]);

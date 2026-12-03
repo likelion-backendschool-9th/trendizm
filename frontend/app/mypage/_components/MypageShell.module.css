@@ -48,9 +48,15 @@
     color var(--duration-fast) var(--ease);
 }
 
-.menuLink:hover {
+.menuLink:hover:not(:disabled) {
   background: var(--color-bg-muted);
   color: var(--color-text);
+}
+
+/* 로그아웃 처리 중. 헤더 버튼(.btn:disabled)처럼 흐리게 해서 눌렸다는 걸 보여 준다 */
+.menuLink:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .menuLink[aria-current="page"] {
