@@ -44,7 +44,7 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         return questionRepository.findByIdIn(questionIds).stream()
                 .map(question -> new ItemAccuseTarget(question.getId(), question.getUserId(), question.getTitle(),
                         question.getContent(), question.getStatus().name().toLowerCase(Locale.ROOT),
-                        question.getId(), question.getTitle(), null, null))
+                        question.getId(), question.getTitle(), isHidden(question), null, null))
                 .toList();
     }
 
@@ -58,7 +58,8 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         return items.stream()
                 .map(item -> new ItemAccuseTarget(item.getId(), item.getUserId(), item.getTitle(),
                         item.getDescription(), status(item), item.getQuestionId(),
-                        titleOf(questions.get(item.getQuestionId())), null, recommendation(item)))
+                        titleOf(questions.get(item.getQuestionId())), isHidden(questions.get(item.getQuestionId())),
+                        null, recommendation(item)))
                 .toList();
     }
 
@@ -73,6 +74,7 @@ public class ItemModerationServiceImpl implements ItemModerationService {
                 .map(comment -> new ItemAccuseTarget(comment.getId(), comment.getUserId(), null, comment.getContent(),
                         comment.isDeleted() ? "deleted" : "public", comment.getQuestionId(),
                         titleOf(questions.get(comment.getQuestionId())),
+                        isHidden(questions.get(comment.getQuestionId())),
                         comment.isDeleted() ? null : comment.getUpdatedAt(), null))
                 .toList();
     }
@@ -126,6 +128,10 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         }
         return questionRepository.findByIdIn(questionIds.stream().distinct().toList()).stream()
                 .collect(Collectors.toMap(ItemQuestion::getId, Function.identity()));
+    }
+
+    private static boolean isHidden(ItemQuestion question) {
+        return question != null && !question.isPublic();
     }
 
     private static String titleOf(ItemQuestion question) {
