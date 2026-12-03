@@ -35,6 +35,17 @@ public interface MemeRepository {
     /** 단어에 keyword가 들어간 문서. keyword는 Meme.normalizeWord로 바꿔서 넘긴다(%, _는 Spring Data가 이스케이프한다) */
     Page<Meme> findByStatusInAndWordContaining(Collection<MemeStatus> statuses, String keyword, Pageable pageable);
 
+    /**
+     * 단어에 word가, 또는 출처 주소에 sourceUrl이 들어간 문서(관리자 검색). 두 statuses에는 같은 값을 넘긴다.
+     * word는 Meme.normalizeWord, sourceUrl은 SourceUrl.normalize로 바꿔서 넘긴다(%, _는 Spring Data가 이스케이프한다)
+     */
+    Page<Meme> findByStatusInAndWordContainingOrStatusInAndSourceUrlContainingIgnoreCase(
+            Collection<MemeStatus> wordStatuses, String word,
+            Collection<MemeStatus> sourceUrlStatuses, String sourceUrl, Pageable pageable);
+
+    /** 상태별 문서 수를 한 번에. 문서가 없는 상태는 결과에 없다. 따로 세면 그 사이 숨김이 바뀌어 합이 틀어질 수 있다 */
+    List<MemeStatusCount> countGroupByStatus();
+
     /** 단어의 모든 문서(상태 무관). 관리자 단어 경고 걸기·풀기용. word는 Meme.normalizeWord로 바꿔서 넘긴다 */
     List<Meme> findByWord(String word);
 
