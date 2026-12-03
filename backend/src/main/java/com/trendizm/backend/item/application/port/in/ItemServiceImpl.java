@@ -107,12 +107,13 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional
     public ItemQuestionResponse getQuestion(Long questionId, Long viewerId) {
-        ItemQuestion question = getPublicQuestion(questionId);
+        getPublicQuestion(questionId);
         // 화면은 추천 아이템을 열거나 댓글을 쓴 뒤에도 이 조회를 다시 부른다. 로그인하지 않은 사람은 구분할 수 없어 매번 센다
         if (viewerId == null || viewStore.markViewed(questionId, viewerId)) {
-            question.increaseViewCount();
+            questionRepository.increaseViewCount(questionId);
         }
-        return toResponse(question, viewerId);
+        // 오른 조회수로 응답하려고 다시 읽는다. 그사이 숨긴 글이면 없는 글로 본다
+        return toResponse(getPublicQuestion(questionId), viewerId);
     }
 
     @Override

@@ -27,6 +27,8 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      # 명령을 기다리는 최대 시간. 기본값(60초)이면 Redis가 멈췄을 때 요청이 DB 연결을 쥔 채 기다린다
+      timeout: 1s
 
 trendizm:
   jwt:
