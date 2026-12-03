@@ -78,7 +78,7 @@ public class ItemController {
         return itemService.getAdjacentQuestions(itemId);
     }
 
-    /** 질문 글 상세. 볼 때마다 조회수(viewCount)가 1 오른다 */
+    /** 질문 글 상세. 조회수(viewCount)가 1 오른다. 로그인한 회원은 글마다 24시간에 한 번만 센다 */
     @GetMapping("/{itemId}")
     public ItemQuestionResponse getQuestion(
             @PathVariable Long itemId,

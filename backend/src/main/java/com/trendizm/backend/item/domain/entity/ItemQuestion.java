@@ -14,6 +14,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.DynamicUpdate;
 import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -23,9 +24,15 @@ import lombok.NoArgsConstructor;
  * item_questions 테이블. 트렌드 아이템 질문 글.
  * 대분류(category)는 소분류에서 정해지므로 create()에서 소분류로 채운다.
  * 관리자가 숨기면 status가 HIDDEN이 되고, 일반 조회(목록·상세·댓글·추천)에서 보이지 않는다.
+ * 바뀐 칼럼만 저장해서(@DynamicUpdate), 숨길 때 그사이 오른 조회수를 예전 값으로 되돌리지 않는다.
  */
 @Entity
-@Table(name = ItemQuestion.TABLE_NAME, indexes = @Index(columnList = "category, subcategory"))
+@Table(name = ItemQuestion.TABLE_NAME, indexes = {
+        @Index(columnList = "category, subcategory"),
+        // 회원별 질문 글 수(관리자 회원 관리)
+        @Index(columnList = "user_id")
+})
+@DynamicUpdate
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ItemQuestion extends BaseTimeEntity {
@@ -60,7 +67,7 @@ public class ItemQuestion extends BaseTimeEntity {
     private ItemQuestionStatus status;
 
     /**
-     * 조회수. 상세를 볼 때마다 1씩 올린다(같은 사람이 다시 봐도 올라간다).
+     * 조회수. 엔티티로 바꾸지 않고 ItemQuestionRepository.increaseViewCount로만 올린다(로그인한 회원은 24시간에 한 번).
      * 이미 있는 행이 있는 DB(ddl-auto: update)에도 칼럼이 추가되도록 DDL 기본값을 0으로 둔다.
      */
     @ColumnDefault("0")
@@ -82,11 +89,6 @@ public class ItemQuestion extends BaseTimeEntity {
 
     public boolean isPublic() {
         return status == ItemQuestionStatus.PUBLIC;
-    }
-
-    /** 상세 조회 시 조회수를 1 올린다. 동시에 여러 명이 보면 일부가 덮어써질 수 있지만 조회수라 허용한다 */
-    public void increaseViewCount() {
-        this.viewCount++;
     }
 
     /** 관리자 숨김·숨김 해제 */

@@ -14,11 +14,13 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.CommonErrorCode;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberSuspension;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -28,6 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class AuthServiceImpl implements AuthService {
+
+    /** 이용 제한이 끝나는 시각. 서버 시간대(운영은 Asia/Seoul)의 시각을 그대로 보여 준다 */
+    private static final DateTimeFormatter SUSPENDED_UNTIL = DateTimeFormatter.ofPattern("yyyy년 M월 d일 HH:mm");
 
     private final MemberService memberService;
     private final PasswordEncoder passwordEncoder;
@@ -95,18 +100,14 @@ public class AuthServiceImpl implements AuthService {
         if (credentials.withdrawn()) {
             if (isRestorable(credentials)) {
                 // 이용 제한 회원은 복구해도 로그인할 수 없으니 복구 안내 대신 이용 제한을 알려 준다
-                if (credentials.suspended()) {
-                    throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
-                }
+                requireNotSuspended(credentials.id());
                 throw new BusinessException(AuthErrorCode.MEMBER_WITHDRAWN_RESTORABLE,
                         "탈퇴 처리 중인 계정입니다. " + daysLeft(credentials) + "일 안에 복구하면 다시 이용할 수 있어요.");
             }
             throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
         }
         // 비밀번호가 맞을 때만 알려 준다. 틀린 비밀번호로는 이용 제한 여부를 알 수 없다
-        if (credentials.suspended()) {
-            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
-        }
+        requireNotSuspended(credentials.id());
         return issueTokens(memberService.getMember(credentials.id()), rememberMe, loginAt);
     }
 
@@ -128,9 +129,7 @@ public class AuthServiceImpl implements AuthService {
         }
         // 로그인 중에 이용이 제한되면 재발급을 막는다. 쓴 리프레시 토큰은 consume에서 이미 지워졌다.
         // 이미 발급된 액세스 토큰은 만료(30분)까지 쓸 수 있다
-        if (member.suspended()) {
-            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
-        }
+        requireNotSuspended(member.id());
         // 비밀번호를 바꾸기 전에 로그인한 기기는 다시 로그인해야 한다(모든 기기 로그아웃)
         if (member.credentialsChangedAt() != null && entry.loginAt().isBefore(member.credentialsChangedAt())) {
             throw new BusinessException(AuthErrorCode.INVALID_REFRESH_TOKEN);
@@ -158,9 +157,7 @@ public class AuthServiceImpl implements AuthService {
         if (member.withdrawn()) {
             throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
         }
-        if (member.suspended()) {
-            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
-        }
+        requireNotSuspended(member.id());
         return new LoginMember(member.id(), member.nickname(), member.role());
     }
 
@@ -176,9 +173,7 @@ public class AuthServiceImpl implements AuthService {
         if (credentials.withdrawn()) {
             throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
         }
-        if (credentials.suspended()) {
-            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
-        }
+        requireNotSuspended(credentials.id());
         if (!passwordEncoder.matches(currentPassword, credentials.encodedPassword())) {
             throw new BusinessException(AuthErrorCode.WRONG_CURRENT_PASSWORD);
         }
@@ -200,9 +195,7 @@ public class AuthServiceImpl implements AuthService {
         if (credentials.withdrawn()) {
             throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
         }
-        if (credentials.suspended()) {
-            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
-        }
+        requireNotSuspended(credentials.id());
         if ("ADMIN".equals(credentials.role())) {
             throw new BusinessException(AuthErrorCode.ADMIN_CANNOT_WITHDRAW);
         }
@@ -229,9 +222,7 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
         }
         // 이용 제한은 복구하기 전에 확인한다. 복구 뒤에 확인하면 탈퇴만 풀리고(트랜잭션이 되돌리긴 하지만) 로그인은 막히는 이상한 흐름이 된다
-        if (credentials.suspended()) {
-            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED);
-        }
+        requireNotSuspended(credentials.id());
         if (credentials.withdrawn()) {
             memberService.restore(credentials.id());
         }
@@ -252,6 +243,22 @@ public class AuthServiceImpl implements AuthService {
     /** 리프레시 토큰에 밀리초까지만 저장하므로 비교할 시각도 밀리초로 맞춘다 */
     private Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.MILLIS);
+    }
+
+    /** 이용 제한 중이면 언제까지, 왜 제한됐는지 알려 주며 막는다. 본인임을 확인한 뒤(비밀번호·토큰)에만 부른다 */
+    private void requireNotSuspended(Long memberId) {
+        memberService.findSuspension(memberId).ifPresent(suspension -> {
+            throw new BusinessException(AuthErrorCode.MEMBER_SUSPENDED, suspendedMessage(suspension));
+        });
+    }
+
+    /** 예: "2026년 12월 10일 18:00까지 이용이 제한되었습니다. 사유: 욕설·비방 (댓글에서 반복해서 욕설을 했습니다.)" */
+    private static String suspendedMessage(MemberSuspension suspension) {
+        String period = suspension.endsAt() == null
+                ? "이용이 영구 제한되었습니다."
+                : suspension.endsAt().format(SUSPENDED_UNTIL) + "까지 이용이 제한되었습니다.";
+        String detail = suspension.detail() == null ? "" : " (" + suspension.detail() + ")";
+        return period + " 사유: " + suspension.reason() + detail;
     }
 
     private LoginResponse issueTokens(MemberInfo member, boolean rememberMe, Instant loginAt) {

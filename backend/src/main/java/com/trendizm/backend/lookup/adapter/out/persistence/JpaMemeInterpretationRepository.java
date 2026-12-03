@@ -82,4 +82,13 @@ public interface JpaMemeInterpretationRepository
             group by i.memeId
             """)
     List<CountByKey> countPublicGroupByMemeId(@Param("memeIds") Collection<Long> memeIds);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.lookup.application.port.out.CountByKey(i.userId, count(i))
+            from MemeInterpretation i
+            where i.userId in :userIds
+            group by i.userId
+            """)
+    List<CountByKey> countGroupByUserId(@Param("userIds") Collection<Long> userIds);
 }

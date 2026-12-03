@@ -3,8 +3,10 @@ package com.trendizm.backend.item.application.port.in;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.item.application.dto.ItemAccuseTarget;
+import com.trendizm.backend.item.application.dto.ItemActivityCounts;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemModerationService;
+import com.trendizm.backend.item.application.port.out.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemCommentLikeRepository;
 import com.trendizm.backend.item.application.port.out.ItemCommentRepository;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
@@ -108,6 +110,23 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         } else {
             item.unmarkAdminAd();
         }
+    }
+
+    @Override
+    public Map<Long, ItemActivityCounts> getActivityCounts(Collection<Long> memberIds) {
+        if (memberIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> questions = toMap(questionRepository.countGroupByUserId(memberIds));
+        Map<Long, Long> recommendations = toMap(itemRepository.countGroupByUserId(memberIds));
+        Map<Long, Long> comments = toMap(commentRepository.countGroupByUserId(memberIds));
+        return memberIds.stream().distinct().collect(Collectors.toMap(Function.identity(), id ->
+                new ItemActivityCounts(questions.getOrDefault(id, 0L), recommendations.getOrDefault(id, 0L),
+                        comments.getOrDefault(id, 0L))));
+    }
+
+    private static Map<Long, Long> toMap(List<CountByKey> counts) {
+        return counts.stream().collect(Collectors.toMap(CountByKey::key, CountByKey::count));
     }
 
     private static ItemAccuseTarget.Recommendation recommendation(Item item) {
