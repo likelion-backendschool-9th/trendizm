@@ -1,8 +1,11 @@
 package com.trendizm.backend.lookup.adapter.out.persistence;
 
+import com.trendizm.backend.lookup.application.port.out.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,4 +30,15 @@ public interface JpaMemeCommentRepository extends JpaRepository<MemeComment, Lon
                    or exists (select 1 from MemeComment r where r.parentId = c.id and r.deletedAt is null))
             """)
     Page<MemeComment> findVisibleComments(@Param("interpretationId") Long interpretationId, Pageable pageable);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.lookup.application.port.out.CountByKey(c.interpretationId, count(c))
+            from MemeComment c
+            where c.interpretationId in :interpretationIds and c.parentId is null
+              and (c.deletedAt is null
+                   or exists (select 1 from MemeComment r where r.parentId = c.id and r.deletedAt is null))
+            group by c.interpretationId
+            """)
+    List<CountByKey> countVisibleGroupByInterpretationId(@Param("interpretationIds") Collection<Long> interpretationIds);
 }

@@ -2,19 +2,29 @@ package com.trendizm.backend.lookup.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeListQuery;
 import com.trendizm.backend.lookup.application.dto.MemeResponse;
+import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse;
+import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse.TopOpinion;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeService;
+import com.trendizm.backend.lookup.application.port.out.CountByKey;
+import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
+import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
+import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
+import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.port.MemberService;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,18 +33,55 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class MemeServiceImpl implements MemeService {
 
-    /** 최근 등록순. 같은 시각이면 나중에 저장한 문서가 먼저 */
-    private static final Sort LATEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
-
     private final MemeRepository memeRepository;
+    private final MemeInterpretationRepository interpretationRepository;
+    private final MemeCommentRepository commentRepository;
+    private final MemberService memberService;
 
+    /** 문서를 한 페이지 가져온 뒤, 그 문서들의 의견 수·대표 의견·댓글 수·닉네임을 문서마다 묻지 않고 한 번씩만 묻는다 */
     @Override
-    public PageResponse<MemeResponse> getMemes(String keyword, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size, LATEST_FIRST);
-        Page<Meme> memes = (keyword == null || keyword.isBlank())
-                ? memeRepository.findByStatusIn(Meme.VISIBLE_STATUSES, pageable)
-                : memeRepository.findByStatusInAndWordContaining(Meme.VISIBLE_STATUSES, Meme.normalizeWord(keyword), pageable);
-        return PageResponse.from(memes, MemeResponse::from);
+    public PageResponse<MemeSummaryResponse> getMemes(MemeListQuery query) {
+        Page<Meme> memes = findMemes(query);
+        if (memes.isEmpty()) {
+            return PageResponse.from(memes, MemeSummaryResponse::from);
+        }
+        List<Long> memeIds = memes.map(Meme::getId).getContent();
+        Map<Long, Long> opinionCounts = toMap(interpretationRepository.countPublicGroupByMemeId(memeIds));
+        Map<Long, TopOpinion> topOpinions = topOpinions(memeIds);
+        return PageResponse.from(memes, meme -> MemeSummaryResponse.from(meme)
+                .withOpinions(opinionCounts.getOrDefault(meme.getId(), 0L), topOpinions.get(meme.getId())));
+    }
+
+    private Page<Meme> findMemes(MemeListQuery query) {
+        String keyword = query.keyword() == null ? "" : Meme.normalizeWord(query.keyword());
+        String site = query.site().getSlug();
+        Pageable pageable = PageRequest.of(query.page(), query.size());
+        return switch (query.sort()) {
+            case LATEST -> memeRepository.findWithOpinionsOrderByLatest(
+                    Meme.VISIBLE_STATUSES, keyword, site, pageable);
+            case OPINIONS -> memeRepository.findWithOpinionsOrderByOpinionCount(
+                    Meme.VISIBLE_STATUSES, keyword, site, pageable);
+        };
+    }
+
+    /** 문서 id → 동의가 가장 많은 공개 의견 */
+    private Map<Long, TopOpinion> topOpinions(List<Long> memeIds) {
+        List<MemeInterpretation> opinions = interpretationRepository.findMostAgreedByMemeIds(memeIds);
+        if (opinions.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> commentCounts = toMap(commentRepository.countVisibleGroupByInterpretationId(
+                opinions.stream().map(MemeInterpretation::getId).toList()));
+        Map<Long, MemberInfo> authors = memberService.getMembers(
+                opinions.stream().map(MemeInterpretation::getUserId).collect(Collectors.toSet()));
+        return opinions.stream().collect(Collectors.toMap(MemeInterpretation::getMemeId, opinion -> TopOpinion.from(
+                opinion,
+                MemeInterpretationServiceImpl.displayName(authors.get(opinion.getUserId())),
+                commentCounts.getOrDefault(opinion.getId(), 0L))));
+    }
+
+    private static Map<Long, Long> toMap(List<CountByKey> counts) {
+        return counts.stream().collect(Collectors.toMap(CountByKey::key, CountByKey::count));
     }
 
     @Override

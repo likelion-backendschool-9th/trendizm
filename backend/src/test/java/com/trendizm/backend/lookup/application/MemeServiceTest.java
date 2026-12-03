@@ -5,18 +5,30 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeListQuery;
 import com.trendizm.backend.lookup.application.dto.MemeResponse;
+import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
+import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import com.trendizm.backend.lookup.application.port.MemeService;
+import com.trendizm.backend.lookup.application.port.MemeSite;
+import com.trendizm.backend.lookup.application.port.MemeSort;
+import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
+import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import com.trendizm.backend.lookup.domain.enums.MemeStatus;
+import com.trendizm.backend.member.application.port.out.MemberRepository;
+import com.trendizm.backend.member.domain.entity.Member;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
@@ -31,6 +43,15 @@ class MemeServiceTest {
 
     @Autowired
     private MemeInterpretationRepository interpretationRepository;
+
+    @Autowired
+    private MemeCommentRepository commentRepository;
+
+    @Autowired
+    private MemeCommentService commentService;
+
+    @Autowired
+    private MemberRepository memberRepository;
 
     private Meme tmiVideo;
     private Meme tmiPost;
@@ -125,39 +146,125 @@ class MemeServiceTest {
         }
     }
 
+    private static MemeListQuery list(String keyword, MemeSite site, MemeSort sort) {
+        return new MemeListQuery(keyword, site, sort, 0, 20);
+    }
+
+    private List<String> sourceUrls(MemeSite site) {
+        return memeService.getMemes(list(null, site, MemeSort.LATEST)).content().stream()
+                .map(MemeSummaryResponse::sourceUrl).toList();
+    }
+
+    private MemeInterpretation opinion(Meme meme, Long userId, String meaning, int agree) {
+        MemeInterpretation saved = interpretationRepository.save(
+                MemeInterpretation.create(meme.getId(), userId, meaning, "내용"));
+        interpretationRepository.addVoteCounts(saved.getId(), agree, 0);
+        return interpretationRepository.findById(saved.getId()).orElseThrow();
+    }
+
+    /** 목록에는 공개 의견이 있는 문서만 나오므로 모든 문서(숨김 포함)에 의견을 하나씩 단다 */
+    private void addOpinionToAll() {
+        memeRepository.findByStatusIn(List.of(MemeStatus.values()), Pageable.unpaged())
+                .forEach(meme -> opinion(meme, 1L, "뜻", 0));
+    }
+
     @Test
     @DisplayName("목록은 공개 문서만 최근 등록순으로 보여 준다 (같은 단어도 출처별로 나온다)")
     void 최근_목록() {
-        PageResponse<MemeResponse> page = memeService.getMemes(null, 0, 20);
+        addOpinionToAll();
 
-        assertThat(page.content()).extracting(MemeResponse::word)
+        PageResponse<MemeSummaryResponse> page = memeService.getMemes(list(null, MemeSite.ALL, MemeSort.LATEST));
+
+        assertThat(page.content()).extracting(MemeSummaryResponse::word)
                 .containsExactly("tmi", "알빠노", "중꺾마", "알잘딱깔센", "tmi");
         assertThat(page.totalElements()).isEqualTo(5);
     }
 
     @Test
-    @DisplayName("keyword를 주면 단어에 keyword가 들어간 공개 문서만")
-    void 검색() {
-        PageResponse<MemeResponse> page = memeService.getMemes(" 알 ", 0, 20);
+    @DisplayName("공개 의견이 없는 문서(의견이 모두 숨겨진 문서)는 목록과 전체 개수에서 빠진다")
+    void 목록_의견_없는_문서() {
+        opinion(tmiVideo, 1L, "뜻", 0);
+        opinion(tmiPost, 1L, "숨긴 뜻", 0).hide();
 
-        assertThat(page.content()).extracting(MemeResponse::word).containsExactly("알빠노", "알잘딱깔센");
+        PageResponse<MemeSummaryResponse> page = memeService.getMemes(list(null, MemeSite.ALL, MemeSort.LATEST));
+
+        assertThat(page.content()).extracting(MemeSummaryResponse::id).containsExactly(tmiVideo.getId());
+        assertThat(page.totalElements()).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("검색도 대소문자를 무시한다")
-    void 검색_대소문자_무시() {
-        PageResponse<MemeResponse> page = memeService.getMemes("TM", 0, 20);
+    @DisplayName("목록에 공개 의견 수, 동의가 가장 많은 의견(같으면 최신), 그 의견의 댓글 수를 담는다")
+    void 목록_대표_의견() {
+        Long writer = memberRepository.save(Member.create("list@test.com", "pw", "밈장인", false)).getId();
+        opinion(tmiVideo, writer, "먼저 쓴 3표", 3);
+        MemeInterpretation top = opinion(tmiVideo, writer, "나중 쓴 3표", 3);
+        opinion(tmiVideo, writer, "숨긴 9표", 9).hide();
+        opinion(tmiPost, 999_999L, "탈퇴 회원", 0);
+        MemeComment comment = commentRepository.save(MemeComment.create(top.getId(), null, writer, "댓글"));
+        commentRepository.save(MemeComment.create(top.getId(), comment.getId(), writer, "대댓글"));
+        commentRepository.save(MemeComment.create(top.getId(), null, writer, "지운 댓글")).markDeleted();
 
-        assertThat(page.content()).extracting(MemeResponse::id).containsExactly(tmiPost.getId(), tmiVideo.getId());
+        List<MemeSummaryResponse> memes = memeService.getMemes(list("tmi", MemeSite.ALL, MemeSort.OPINIONS)).content();
+
+        assertThat(memes).extracting(MemeSummaryResponse::id).containsExactly(tmiVideo.getId(), tmiPost.getId());
+        assertThat(memes).extracting(MemeSummaryResponse::opinionCount).containsExactly(2L, 1L);
+        assertThat(memes.get(0).topOpinion().id()).isEqualTo(top.getId());
+        assertThat(memes.get(0).topOpinion().agreeCount()).isEqualTo(3);
+        assertThat(memes.get(0).topOpinion().authorNickname()).isEqualTo("밈장인");
+        assertThat(memes.get(0).topOpinion().commentCount())
+                .isEqualTo(commentService.getComments(top.getId(), null, 0, 10).totalElements())
+                .isEqualTo(1);
+        assertThat(memes.get(1).topOpinion().authorNickname()).isEqualTo("탈퇴한 회원");
+        assertThat(memes.get(1).topOpinion().commentCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("사이트로 거른다(하위 주소 포함). 다른 사이트 주소 안에 이름만 들어간 것은 그 사이트로 보지 않고, 나머지는 기타다")
+    void 목록_사이트() {
+        for (String url : List.of("https://vm.tiktok.com/ZS1", "https://www.instagram.com/p/abc/",
+                "https://www.threads.net/@a/post/b", "https://blog.com/?u=https://x.com/a", "https://notx.com/1",
+                "https://www.youtube.com/?app=desktop", "https://lite.tiktok.com/t/1", "https://nottiktok.com/1")) {
+            memeRepository.save(Meme.create("사이트", 1L, url, null));
+        }
+        addOpinionToAll();
+
+        assertThat(sourceUrls(MemeSite.YOUTUBE)).containsExactly("https://youtube.com?app=desktop", "https://youtube.com/watch?v=tmi01");
+        assertThat(sourceUrls(MemeSite.X)).containsExactly("https://x.com/i/status/1");
+        assertThat(sourceUrls(MemeSite.TIKTOK)).containsExactly("https://lite.tiktok.com/t/1", "https://vm.tiktok.com/ZS1");
+        assertThat(sourceUrls(MemeSite.INSTAGRAM)).containsExactly("https://instagram.com/p/abc");
+        assertThat(sourceUrls(MemeSite.THREADS)).containsExactly("https://threads.com/@a/post/b");
+        assertThat(sourceUrls(MemeSite.OTHER)).hasSize(6)
+                .allMatch(url -> url.contains("example.com") || url.contains("blog.com")
+                        || url.contains("notx.com") || url.contains("nottiktok.com"));
+        assertThat(sourceUrls(MemeSite.ALL)).hasSize(13);
+    }
+
+    @Test
+    @DisplayName("keyword를 주면 단어에 keyword가 들어간 공개 문서만 (대소문자 무시, %·_는 글자 그대로)")
+    void 검색() {
+        memeRepository.save(Meme.create("100%", 1L, "https://example.com/percent", null));
+        addOpinionToAll();
+
+        assertThat(memeService.getMemes(list(" 알 ", MemeSite.ALL, MemeSort.LATEST)).content())
+                .extracting(MemeSummaryResponse::word).containsExactly("알빠노", "알잘딱깔센");
+        assertThat(memeService.getMemes(list("TM", MemeSite.ALL, MemeSort.LATEST)).content())
+                .extracting(MemeSummaryResponse::id).containsExactly(tmiPost.getId(), tmiVideo.getId());
+        assertThat(memeService.getMemes(list("%", MemeSite.ALL, MemeSort.LATEST)).content())
+                .extracting(MemeSummaryResponse::word).containsExactly("100%");
     }
 
     @Test
     @DisplayName("페이지 크기만큼 나눠서 보여 준다")
     void 페이지() {
-        PageResponse<MemeResponse> page = memeService.getMemes("", 1, 3);
+        addOpinionToAll();
 
-        assertThat(page.content()).extracting(MemeResponse::word).containsExactly("알잘딱깔센", "tmi");
-        assertThat(page.page()).isEqualTo(1);
-        assertThat(page.hasNext()).isFalse();
+        for (MemeSort sort : MemeSort.values()) {
+            PageResponse<MemeSummaryResponse> page =
+                    memeService.getMemes(new MemeListQuery("", MemeSite.ALL, sort, 1, 3));
+
+            assertThat(page.content()).extracting(MemeSummaryResponse::word).containsExactly("알잘딱깔센", "tmi");
+            assertThat(page.page()).isEqualTo(1);
+            assertThat(page.hasNext()).isFalse();
+        }
     }
 }
