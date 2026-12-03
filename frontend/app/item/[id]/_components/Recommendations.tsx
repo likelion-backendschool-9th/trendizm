@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import AdDisclosureNote from "@/app/item/[id]/_components/AdDisclosureNote";
 import RecommendForm from "@/app/item/[id]/_components/RecommendForm";
 import styles from "@/app/item/[id]/_components/Recommendations.module.css";
 import AdDisclosureTags from "@/app/item/_components/AdDisclosureTags";
+import { hasAdLabel, isAdminMarked } from "@/app/item/_lib/adDisclosure";
 import { formatPrice } from "@/app/item/_lib/format";
 import type { ItemRecommendation } from "@/app/item/_lib/types";
 import BModal from "@/components/BModal";
@@ -168,6 +170,13 @@ export default function Recommendations({
           ))}
         </ul>
       )}
+      {recommendations.some((item) => hasAdLabel(item.adDisclosures)) && (
+        <p className="b-mut b-fs-meta">
+          광고 표시는 추천한 사람이 직접 고른 내용이에요.
+          {recommendations.some((item) => isAdminMarked(item.adDisclosures)) &&
+            " ‘운영자 확인 광고’는 운영자가 붙인 표시로, 작성자가 끌 수 없어요."}
+        </p>
+      )}
 
       <BModal
         open={confirming !== null}
@@ -200,6 +209,15 @@ export default function Recommendations({
   );
 }
 
+/** 카드 맨 위의 광고 표시 태그 줄. 보여 줄 태그가 없으면 빈 줄도 남기지 않는다 */
+function AdTagRow({ values }: { values: ItemRecommendation["adDisclosures"] }) {
+  return hasAdLabel(values) ? (
+    <p className={styles.tags}>
+      <AdDisclosureTags values={values} />
+    </p>
+  ) : null;
+}
+
 function LockedCard({
   item,
   unlocking,
@@ -215,17 +233,16 @@ function LockedCard({
         <Icon name="lock" size={28} />
       </span>
       <div className={styles.info}>
-        <p className={`b-mut b-fs-meta ${styles.meta}`}>
-          <AdDisclosureTags values={item.adDisclosures} />
-          <span>
-            {item.authorNickname}님의 추천 · 추천해요 <span className="num">{item.likeCount}</span>
-          </span>
+        <AdTagRow values={item.adDisclosures} />
+        <p className="b-mut b-fs-meta">
+          {item.authorNickname}님의 추천 · 추천해요 <span className="num">{item.likeCount}</span>
         </p>
         <b className={styles.name}>이름·가격·판매처가 가려져 있어요</b>
         {/* 가려진 추천 이유 자리. 흐린 글자로 두되, 실제 내용이 아니라서 스크린 리더에서는 뺀다 */}
         <p className={`b-sub b-blur ${styles.desc}`} aria-hidden="true">
           추천한 이유와 어떤 점이 질문과 잘 맞는지는 아이템을 연 뒤에 볼 수 있어요.
         </p>
+        <AdDisclosureNote values={item.adDisclosures} />
         <p className="b-mut b-fs-meta">열어 보면 이 아이템을 추천할 수 있어요</p>
         <button type="button" onClick={onUnlock} disabled={unlocking} className={`b-btn b-btn-brand ${styles.cta}`}>
           <Icon name="unlock" size={16} />
@@ -259,13 +276,11 @@ function OpenCard({
         </span>
       )}
       <div className={styles.info}>
-        <p className={`b-mut b-fs-meta ${styles.meta}`}>
-          <AdDisclosureTags values={item.adDisclosures} />
-          <span>
-            {item.authorNickname}님의 추천
-            {item.mine && " (내 추천)"}
-            {item.seller && ` · ${item.seller}`}
-          </span>
+        <AdTagRow values={item.adDisclosures} />
+        <p className="b-mut b-fs-meta">
+          {item.authorNickname}님의 추천
+          {item.mine && " (내 추천)"}
+          {item.seller && ` · ${item.seller}`}
         </p>
         <h3 className={styles.name}>{item.title}</h3>
         {item.price !== null && <b className={`num ${styles.price}`}>{formatPrice(item.price)}</b>}
@@ -279,6 +294,7 @@ function OpenCard({
           </ul>
         )}
         <p className={`b-sub ${styles.desc}`}>{item.description}</p>
+        <AdDisclosureNote values={item.adDisclosures} />
         <div className={styles.likeRow}>
           {item.mine ? (
             <>

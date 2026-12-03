@@ -20,8 +20,8 @@ public enum ItemErrorCode implements ErrorCode {
     ITEM_INVALID_CATEGORY(HttpStatus.BAD_REQUEST, "없는 카테고리입니다."),
     /** 없는 광고 표시 slug (ItemAdDisclosure 참고) */
     ITEM_INVALID_AD_DISCLOSURE(HttpStatus.BAD_REQUEST, "없는 광고 표시입니다."),
-    /** 내돈내산이나 해당 없음을 다른 광고 표시와 함께 고른 경우 */
-    ITEM_AD_DISCLOSURE_CONFLICT(HttpStatus.BAD_REQUEST, "내돈내산과 해당 없음은 다른 항목과 함께 고를 수 없습니다."),
+    /** 직접 구매나 해당 없음을 다른 광고 표시와 함께 고른 경우 */
+    ITEM_AD_DISCLOSURE_CONFLICT(HttpStatus.BAD_REQUEST, "직접 구매와 해당 없음은 다른 항목과 함께 고를 수 없습니다."),
     /** 댓글 정렬 값이 latest·likes가 아닌 경우 */
     ITEM_INVALID_SORT(HttpStatus.BAD_REQUEST, "없는 정렬 방식입니다."),
     /** 목록 필터의 대분류와 소분류가 서로 맞지 않는 경우 */

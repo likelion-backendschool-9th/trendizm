@@ -8,7 +8,7 @@ import java.util.Optional;
 /**
  * 추천한 사람이 등록할 때 직접 고르는 광고 표시. 여러 개를 고를 수 있어 items.ad_disclosures(jsonb)에 이름 목록으로 저장한다.
  * 예: ["FREE_PRODUCT", "AFFILIATE"]. 요청·응답에는 slug(free-product, affiliate)를 쓴다.
- * 내돈내산과 해당 없음은 하나만 고른다(exclusive).
+ * 직접 구매와 해당 없음은 하나만 고른다(exclusive).
  * ADMIN_MARKED는 추천한 사람이 고르는 값이 아니라, 관리자가 광고로 표시할 때 고른 값 뒤에 붙인다. 예: ["SELF_PAID", "ADMIN_MARKED"]
  */
 public enum ItemAdDisclosure {
@@ -16,9 +16,9 @@ public enum ItemAdDisclosure {
     PAID_AD("유료 광고", false),
     FREE_PRODUCT("제품·서비스 무상 제공", false),
     DISCOUNT("할인·쿠폰 제공", false),
-    AFFILIATE("제휴 링크(수수료)", false),
+    AFFILIATE("제휴링크(수수료)", false),
     INSIDER("직원·관계자", false),
-    SELF_PAID("내돈내산", true),
+    SELF_PAID("직접 구매", true),
     /** 대가도 없고 직접 사지도 않음(찾아본 정보로 추천 등) */
     NONE("해당 없음", true),
     /** 관리자가 광고로 확인해 표시함. 등록할 때는 고를 수 없다 */
