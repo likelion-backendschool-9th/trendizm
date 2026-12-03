@@ -35,7 +35,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class MemeControllerTest {
 
     private static final MemeResponse MEME = new MemeResponse(
-            1L, "알잘딱깔센", "https://video.example.com/watch/01", "영상 제목", null, false, LocalDateTime.now());
+            1L, "알잘딱깔센", "https://video.example.com/watch/01", "영상 제목", null, false, false, false, LocalDateTime.now());
 
     @Autowired
     private MockMvc mockMvc;
@@ -46,7 +46,7 @@ class MemeControllerTest {
     @Test
     @DisplayName("로그인 없이 q로 단어가 같은 문서 목록(출처별)을 조회한다")
     void 단어로_목록() throws Exception {
-        given(memeService.getMemesByWord("알잘딱깔센", null, 0, 20))
+        given(memeService.getMemesByWord("알잘딱깔센", null, null, 0, 20))
                 .willReturn(new PageResponse<>(List.of(MEME), 0, 20, 1, 1, false));
 
         mockMvc.perform(get("/api/lookup/memes").param("q", "알잘딱깔센"))
@@ -58,7 +58,7 @@ class MemeControllerTest {
     @Test
     @DisplayName("sourceUrl을 함께 주면 서비스에 넘긴다 (인코딩된 ?·&도 주소 안의 값으로 받는다)")
     void 단어와_출처로_목록() throws Exception {
-        given(memeService.getMemesByWord("알잘딱깔센", "https://youtube.com/watch?v=abc&t=30s", 0, 20))
+        given(memeService.getMemesByWord("알잘딱깔센", "https://youtube.com/watch?v=abc&t=30s", null, 0, 20))
                 .willReturn(new PageResponse<>(List.of(MEME), 0, 20, 1, 1, false));
 
         // 브라우저처럼 값을 인코딩해서 보낸다. MockMvc의 문자열 주소는 %를 한 번 더 인코딩하므로 URI로 넘긴다
@@ -81,7 +81,7 @@ class MemeControllerTest {
     @Test
     @DisplayName("목록에서 고른 문서를 id로 조회한다")
     void 문서_조회() throws Exception {
-        given(memeService.getMeme(1L)).willReturn(MEME);
+        given(memeService.getMeme(1L, null)).willReturn(MEME);
 
         mockMvc.perform(get("/api/lookup/memes/{memeId}", 1L))
                 .andExpect(status().isOk())
@@ -91,7 +91,7 @@ class MemeControllerTest {
     @Test
     @DisplayName("없는 문서는 404 MEME_NOT_FOUND")
     void 없는_문서() throws Exception {
-        given(memeService.getMeme(99L)).willThrow(new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
+        given(memeService.getMeme(99L, null)).willThrow(new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
 
         mockMvc.perform(get("/api/lookup/memes/{memeId}", 99L))
                 .andExpect(status().isNotFound())
@@ -101,7 +101,7 @@ class MemeControllerTest {
     @Test
     @DisplayName("'/'나 '%'가 들어간 단어도 q로 조회할 수 있다")
     void 특수문자_단어() throws Exception {
-        given(memeService.getMemesByWord("50%/할인", null, 0, 20))
+        given(memeService.getMemesByWord("50%/할인", null, null, 0, 20))
                 .willReturn(new PageResponse<>(List.of(MEME), 0, 20, 1, 1, false));
 
         mockMvc.perform(get("/api/lookup/memes").param("q", "50%/할인"))

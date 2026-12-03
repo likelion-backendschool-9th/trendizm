@@ -76,7 +76,7 @@ class MemeServiceTest {
     @Test
     @DisplayName("단어로 찾으면 출처별 공개 문서 목록을 준다. 의견 수가 같으면 최근 등록순 (대소문자·앞뒤 공백 무시, 숨김 제외)")
     void 단어로_목록() {
-        PageResponse<MemeResponse> page = memeService.getMemesByWord(" Tmi ", null, 0, 20);
+        PageResponse<MemeResponse> page = memeService.getMemesByWord(" Tmi ", null, null, 0, 20);
 
         assertThat(page.content()).extracting(MemeResponse::id).containsExactly(tmiPost.getId(), tmiVideo.getId());
         assertThat(page.content()).extracting(MemeResponse::sourceUrl)
@@ -93,10 +93,10 @@ class MemeServiceTest {
             interpretationRepository.save(hiddenOpinion);
         }
 
-        assertThat(memeService.getMemesByWord("TMI", null, 0, 20).content()).extracting(MemeResponse::id)
+        assertThat(memeService.getMemesByWord("TMI", null, null, 0, 20).content()).extracting(MemeResponse::id)
                 .containsExactly(tmiVideo.getId(), tmiPost.getId());
         // 나눠 받아도 순서와 전체 개수가 같다
-        PageResponse<MemeResponse> second = memeService.getMemesByWord("TMI", null, 1, 1);
+        PageResponse<MemeResponse> second = memeService.getMemesByWord("TMI", null, null, 1, 1);
         assertThat(second.content()).extracting(MemeResponse::id).containsExactly(tmiPost.getId());
         assertThat(second.totalElements()).isEqualTo(2);
     }
@@ -104,14 +104,14 @@ class MemeServiceTest {
     @Test
     @DisplayName("띄어쓰기가 다르거나 없는 단어면 빈 목록")
     void 단어로_목록_없음() {
-        assertThat(memeService.getMemesByWord("알잘딱 깔센", null, 0, 20).content()).isEmpty();
-        assertThat(memeService.getMemesByWord("없는단어", null, 0, 20).content()).isEmpty();
+        assertThat(memeService.getMemesByWord("알잘딱 깔센", null, null, 0, 20).content()).isEmpty();
+        assertThat(memeService.getMemesByWord("없는단어", null, null, 0, 20).content()).isEmpty();
     }
 
     @Test
     @DisplayName("출처 주소를 함께 주면 그 출처의 문서만 준다 (모바일 링크로 찾아도 같은 문서)")
     void 단어와_출처로_찾기() {
-        PageResponse<MemeResponse> page = memeService.getMemesByWord("TMI", "https://m.youtube.com/watch?v=tmi01&t=3s", 0, 20);
+        PageResponse<MemeResponse> page = memeService.getMemesByWord("TMI", "https://m.youtube.com/watch?v=tmi01&t=3s", null, 0, 20);
 
         assertThat(page.content()).extracting(MemeResponse::id).containsExactly(tmiVideo.getId());
         assertThat(page.totalElements()).isEqualTo(1);
@@ -120,15 +120,15 @@ class MemeServiceTest {
     @Test
     @DisplayName("출처가 다르거나 숨김 문서면 빈 목록이고, 빈 출처 주소는 출처로 거르지 않는다")
     void 단어와_출처로_찾기_없음() {
-        assertThat(memeService.getMemesByWord("TMI", "https://example.com/other", 0, 20).content()).isEmpty();
-        assertThat(memeService.getMemesByWord("TMI", "https://example.com/hidden", 0, 20).content()).isEmpty();
-        assertThat(memeService.getMemesByWord("TMI", " ", 0, 20).totalElements()).isEqualTo(2);
+        assertThat(memeService.getMemesByWord("TMI", "https://example.com/other", null, 0, 20).content()).isEmpty();
+        assertThat(memeService.getMemesByWord("TMI", "https://example.com/hidden", null, 0, 20).content()).isEmpty();
+        assertThat(memeService.getMemesByWord("TMI", " ", null, 0, 20).totalElements()).isEqualTo(2);
     }
 
     @Test
     @DisplayName("문서 id로 하나를 조회한다")
     void 문서_조회() {
-        MemeResponse meme = memeService.getMeme(tmiVideo.getId());
+        MemeResponse meme = memeService.getMeme(tmiVideo.getId(), null);
 
         assertThat(meme.word()).isEqualTo("tmi");
         assertThat(meme.title()).isEqualTo("영상 제목");
@@ -139,7 +139,7 @@ class MemeServiceTest {
     @DisplayName("없거나 숨김인 문서는 MEME_NOT_FOUND")
     void 없는_문서() {
         for (Long id : new Long[] {-1L, hidden.getId()}) {
-            assertThatThrownBy(() -> memeService.getMeme(id))
+            assertThatThrownBy(() -> memeService.getMeme(id, null))
                     .isInstanceOf(BusinessException.class)
                     .extracting(e -> ((BusinessException) e).getErrorCode())
                     .isEqualTo(MemeErrorCode.MEME_NOT_FOUND);

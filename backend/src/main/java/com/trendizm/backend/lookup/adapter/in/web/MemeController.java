@@ -16,6 +16,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,6 +33,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/lookup/memes")
 @RequiredArgsConstructor
 public class MemeController {
+
+    /** 비로그인 요청이면 principal이 문자열 "anonymousUser"라서 null로 바꾼다 */
+    private static final String OPTIONAL_USER_ID = "#this == 'anonymousUser' ? null : id";
 
     private final MemeService memeService;
 
@@ -74,16 +78,19 @@ public class MemeController {
             @Size(max = 500, message = "출처 주소는 500자 이하여야 합니다.")
             @Pattern(regexp = WebUrlPattern.OPTIONAL, message = "출처 주소는 http:// 또는 https://로 시작하는 올바른 주소여야 합니다.")
             String sourceUrl,
+            @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
-        return memeService.getMemesByWord(q, sourceUrl, page, size);
+        return memeService.getMemesByWord(q, sourceUrl, viewerId, page, size);
     }
 
     /** 문서 하나. 목록에서 고른 문서를 조회한다 */
     @GetMapping("/{memeId}")
-    public MemeResponse getMeme(@PathVariable Long memeId) {
-        return memeService.getMeme(memeId);
+    public MemeResponse getMeme(
+            @PathVariable Long memeId,
+            @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
+        return memeService.getMeme(memeId, viewerId);
     }
 }

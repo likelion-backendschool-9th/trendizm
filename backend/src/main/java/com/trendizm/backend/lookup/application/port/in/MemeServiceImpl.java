@@ -1,5 +1,6 @@
 package com.trendizm.backend.lookup.application.port.in;
 
+import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.MemeListQuery;
@@ -20,6 +21,8 @@ import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -38,6 +41,7 @@ public class MemeServiceImpl implements MemeService {
     private final MemeInterpretationRepository interpretationRepository;
     private final MemeCommentRepository commentRepository;
     private final MemberService memberService;
+    private final AccuseService accuseService;
 
     /** 문서를 한 페이지 가져온 뒤, 그 문서들의 의견 수·대표 의견·댓글 수·닉네임을 문서마다 묻지 않고 한 번씩만 묻는다 */
     @Override
@@ -98,12 +102,12 @@ public class MemeServiceImpl implements MemeService {
     }
 
     @Override
-    public PageResponse<MemeResponse> getMemesByWord(String word, String sourceUrl, int page, int size) {
+    public PageResponse<MemeResponse> getMemesByWord(String word, String sourceUrl, Long viewerId, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
         if (sourceUrl == null || sourceUrl.isBlank()) {
-            return PageResponse.from(
-                    memeRepository.findByWordOrderByOpinionCount(Meme.normalizeWord(word), Meme.VISIBLE_STATUSES, pageable),
-                    MemeResponse::from);
+            Page<Meme> memes = memeRepository.findByWordOrderByOpinionCount(
+                    Meme.normalizeWord(word), Meme.VISIBLE_STATUSES, pageable);
+            return PageResponse.from(memes, responses(memes.getContent(), viewerId));
         }
         // 의견 작성 때와 같은 정규화를 거쳐서, 모바일·웹 링크 어느 쪽으로 찾아도 같은 문서가 나온다
         List<Meme> found = memeRepository.findByWordAndSourceUrl(Meme.normalizeWord(word), SourceUrl.normalize(sourceUrl))
@@ -111,14 +115,24 @@ public class MemeServiceImpl implements MemeService {
                 .stream().toList();
         // 결과는 0개 또는 1개라서 첫 페이지에만 담고, 목록(?q=만 보낼 때)과 같은 PageResponse 모양으로 준다
         Page<Meme> memes = new PageImpl<>(page == 0 ? found : List.of(), pageable, found.size());
-        return PageResponse.from(memes, MemeResponse::from);
+        return PageResponse.from(memes, responses(found, viewerId));
     }
 
     @Override
-    public MemeResponse getMeme(Long memeId) {
-        return memeRepository.findById(memeId)
-                .filter(meme -> !meme.isHidden())
-                .map(MemeResponse::from)
+    public MemeResponse getMeme(Long memeId, Long viewerId) {
+        Meme meme = memeRepository.findById(memeId)
+                .filter(found -> !found.isHidden())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
+        return responses(List.of(meme), viewerId).apply(meme);
+    }
+
+    /** 문서들을 응답으로 바꾸는 함수. 내가 신고했는지를 한 번에 조회해 둔다. 내가 만든 문서는 신고할 수 없으므로 조회하지 않는다 */
+    private Function<Meme, MemeResponse> responses(List<Meme> memes, Long viewerId) {
+        Set<Long> accused = accuseService.getAccusedTargetIds(Meme.TABLE_NAME, memes.stream()
+                .filter(meme -> !meme.getUserId().equals(viewerId))
+                .map(Meme::getId)
+                .toList(), viewerId);
+        return meme -> MemeResponse.from(meme)
+                .withViewer(meme.getUserId().equals(viewerId), accused.contains(meme.getId()));
     }
 }
