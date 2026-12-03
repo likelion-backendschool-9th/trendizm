@@ -9,7 +9,6 @@ import { readListPosition } from "@/app/lookup/_lib/searchParams";
 import type { Meme, MemeOpinion } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
 import RefreshAfterReissue from "@/components/RefreshAfterReissue";
-import { serverFetch } from "@/lib/api/server";
 import { ApiError, toUiPage } from "@/lib/api/types";
 import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 import { lookupHref } from "@/lib/lookupLinks";
@@ -78,7 +77,7 @@ async function OpinionDetail({ params, searchParams }: PageProps<"/lookup/[slug]
 async function fetchOpinion(id: string): Promise<{ opinion: MemeOpinion; meme: Meme }> {
   try {
     const opinion = await fetchAsViewer<MemeOpinion>(`/api/lookup/interpretations/${id}`);
-    const meme = await serverFetch<Meme>(`/api/lookup/memes/${opinion.memeId}`);
+    const meme = await fetchAsViewer<Meme>(`/api/lookup/memes/${opinion.memeId}`);
     return { opinion, meme };
   } catch (error) {
     // 400은 id가 백엔드가 받을 수 없을 만큼 큰 숫자일 때

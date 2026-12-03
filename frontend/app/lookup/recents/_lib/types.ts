@@ -16,17 +16,6 @@ export type MemeSummary = Meme & {
   } | null;
 };
 
-/** 댓글 목록(GET /api/lookup/interpretations/{id}/comments)에서 이 화면이 쓰는 값 */
-export type OpinionComment = {
-  id: number;
-  /** 삭제된 댓글이면 null */
-  authorNickname: string | null;
-  content: string | null;
-  /** 지웠지만 대댓글이 남아 있는 댓글 */
-  deleted: boolean;
-  createdAt: string;
-};
-
 /** 첫 번째가 기본값이다. slug는 백엔드 MemeSort와 같다 */
 export const MEME_SORTS = [
   { slug: "latest", label: "최근 등록순" },
@@ -57,9 +46,4 @@ export function recentsHref(site: MemeSite, sort: MemeSort): string {
     params.set("sort", sort);
   }
   return params.size > 0 ? `/lookup/recents?${params}` : "/lookup/recents";
-}
-
-/** 백엔드 시각(2026-11-24T10:15:30.123)을 2026-11-24 10:15로 */
-export function formatDateTime(value: string): string {
-  return value.slice(0, 16).replace("T", " ");
 }

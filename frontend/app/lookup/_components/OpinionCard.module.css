@@ -104,6 +104,39 @@
   min-height: 88px;
 }
 
+.commentFormFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chevron {
+  transition: transform var(--duration) var(--ease);
+}
+
+[aria-expanded="true"] > .chevron {
+  transform: rotate(180deg);
+}
+
+.commentState {
+  margin-top: var(--space-4);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.commentDeleted {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-md);
+}
+
+.replyForm {
+  margin-left: calc(28px + var(--space-3));
+}
+
+.more {
+  margin-top: var(--space-4);
+}
+
 .commentList {
   margin-top: var(--space-4);
 }
@@ -147,17 +180,20 @@
   margin-top: var(--space-1);
   font-size: var(--text-md);
   line-height: var(--leading-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .commentActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: 0 var(--space-3);
   margin-top: var(--space-1);
   margin-left: calc(var(--space-2) * -1);
 }
 
-/* 공감 수, 대댓글 수 (아직 누르는 동작이 없어 글자로만 둔다) */
+/* 대댓글 수 */
 .replyCount {
   display: inline-flex;
   align-items: center;
@@ -201,7 +237,8 @@
     font-size: var(--text-base);
   }
 
-  .replies {
+  .replies,
+  .replyForm {
     margin-left: 0;
   }
 }

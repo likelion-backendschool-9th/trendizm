@@ -2,12 +2,19 @@ import Image from "next/image";
 import styles from "@/app/lookup/_components/SourceCard.module.css";
 import type { Meme } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
+import ReportButton from "@/components/ReportButton";
 import { thumbnailSrc } from "@/lib/lookupLinks";
 
 // 밈 검색 - 결과·의견 상세의 "콘텐츠 정보": 단어가 나온 콘텐츠의 썸네일과 제목·주소·단어.
 // 위에 썸네일, 아래에 정보를 놓는다. 넓은 화면에서는 화면 왼쪽 칸에 들어가 좁게 보인다(배치는 [slug]/page.module.css).
 
-export default function SourceCard({ meme }: { meme: Meme }) {
+type SourceCardProps = {
+  meme: Meme;
+  /** 신고 버튼을 둘지. 의견 쓰기 화면에서는 두지 않는다 */
+  reportable?: boolean;
+};
+
+export default function SourceCard({ meme, reportable = true }: SourceCardProps) {
   return (
     <section aria-label="콘텐츠 정보" className={`card ${styles.source}`}>
       {/* TODO: 부가 기능으로 들어온 경우 확대 화면에서 단어를 테두리로 강조 */}
@@ -43,6 +50,16 @@ export default function SourceCard({ meme }: { meme: Meme }) {
           <dd className="text-violet">{meme.word}</dd>
         </div>
       </dl>
+      {/* 유해한 출처를 알린다. 내가 만든 문서는 신고할 수 없다 */}
+      {reportable && !meme.mine && (
+        <ReportButton
+          className={`action ${styles.report}`}
+          reported={meme.accusedByMe}
+          target={{ label: `"${meme.word}" 문서`, path: `/api/lookup/memes/${meme.id}/accuses` }}
+        >
+          <Icon name="flag" size={16} /> 신고
+        </ReportButton>
+      )}
     </section>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { formatDateTime, type OpinionComment } from "@/app/lookup/recents/_lib/types";
+import { formatDateTime } from "@/app/lookup/_lib/format";
+import type { MemeComment } from "@/app/lookup/_lib/types";
 import styles from "@/app/lookup/recents/page.module.css";
 import Icon from "@/components/Icon";
 import { apiFetch } from "@/lib/api/client";
@@ -12,7 +13,7 @@ import { ApiError, type PageResponse } from "@/lib/api/types";
 const PAGE_SIZE = 10;
 
 export default function OpinionComments({ opinionId, count }: { opinionId: number; count: number }) {
-  const [comments, setComments] = useState<OpinionComment[]>([]);
+  const [comments, setComments] = useState<MemeComment[]>([]);
   /** 다음에 불러올 페이지(0부터). 다 불러왔으면 null */
   const [nextPage, setNextPage] = useState<number | null>(0);
   /** gone: 목록을 연 뒤 의견이나 문서가 숨겨졌다. 다시 시도해도 받을 수 없다 */
@@ -22,7 +23,7 @@ export default function OpinionComments({ opinionId, count }: { opinionId: numbe
     if (nextPage === null || status === "loading" || status === "gone") return;
     setStatus("loading");
     try {
-      const page = await apiFetch<PageResponse<OpinionComment>>(
+      const page = await apiFetch<PageResponse<MemeComment>>(
         `/api/lookup/interpretations/${opinionId}/comments?page=${nextPage}&size=${PAGE_SIZE}`,
         { redirectOnUnauthorized: false },
       );
