@@ -27,8 +27,11 @@ public interface MemeRepository {
      */
     Optional<Meme> findByWordAndSourceUrl(String word, String sourceUrl);
 
-    /** 단어가 같은 문서들(출처별). word는 Meme.normalizeWord로 바꿔서 넘긴다. 보여 줄 상태는 Meme.VISIBLE_STATUSES */
-    Page<Meme> findByWordAndStatusIn(String word, Collection<MemeStatus> statuses, Pageable pageable);
+    /**
+     * 단어가 같은 문서들(출처별)을 공개 의견이 많은 순(같으면 최근 등록순)으로. pageable의 정렬은 쓰지 않는다.
+     * word는 Meme.normalizeWord로 바꿔서 넘긴다. 보여 줄 상태는 Meme.VISIBLE_STATUSES
+     */
+    Page<Meme> findByWordOrderByOpinionCount(String word, Collection<MemeStatus> statuses, Pageable pageable);
 
     Page<Meme> findByStatusIn(Collection<MemeStatus> statuses, Pageable pageable);
 

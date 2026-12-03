@@ -22,10 +22,11 @@ public interface MemeInterpretationService {
     MemeInterpretationResponse addInterpretation(AddMemeInterpretationCommand command);
 
     /**
-     * 공개 문서의 의견 목록 (신뢰도순: 찬성 - 반대가 큰 순, 같으면 최신순). 문서가 없거나 숨김이면 MEME_NOT_FOUND.
+     * 공개 문서의 의견 목록. 정렬은 MemeInterpretationSort. 문서가 없거나 숨김이면 MEME_NOT_FOUND.
      * viewerId는 로그인한 사용자 id(myVote 표시용)이고 비로그인이면 null
      */
-    PageResponse<MemeInterpretationResponse> getInterpretations(Long memeId, Long viewerId, int page, int size);
+    PageResponse<MemeInterpretationResponse> getInterpretations(
+            Long memeId, Long viewerId, MemeInterpretationSort sort, int page, int size);
 
     /**
      * 의견 하나 (의견 상세 화면·알림 이동용). 의견이 없거나 문서가 숨김이면 MEME_INTERPRETATION_NOT_FOUND.

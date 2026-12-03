@@ -39,10 +39,10 @@ public class MemeServiceImpl implements MemeService {
 
     @Override
     public PageResponse<MemeResponse> getMemesByWord(String word, String sourceUrl, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size, LATEST_FIRST);
+        Pageable pageable = PageRequest.of(page, size);
         if (sourceUrl == null || sourceUrl.isBlank()) {
             return PageResponse.from(
-                    memeRepository.findByWordAndStatusIn(Meme.normalizeWord(word), Meme.VISIBLE_STATUSES, pageable),
+                    memeRepository.findByWordOrderByOpinionCount(Meme.normalizeWord(word), Meme.VISIBLE_STATUSES, pageable),
                     MemeResponse::from);
         }
         // 의견 작성 때와 같은 정규화를 거쳐서, 모바일·웹 링크 어느 쪽으로 찾아도 같은 문서가 나온다

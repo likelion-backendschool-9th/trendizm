@@ -42,7 +42,7 @@ public class MemeController {
     }
 
     /**
-     * 단어가 정확히 같은 문서 목록(출처별). 예: GET /api/lookup/memes?q=알잘딱깔센
+     * 단어가 정확히 같은 문서 목록(출처별, 의견 많은 순). 예: GET /api/lookup/memes?q=알잘딱깔센
      * sourceUrl을 주면 그 출처의 문서만(0개 또는 1개). 예: ?q=알잘딱깔센&amp;sourceUrl=https%3A%2F%2Fyoutu.be%2Fabc
      * 값은 URL 인코딩해서 보낸다. 출처 주소의 ?·&amp;를 인코딩하지 않으면 다른 파라미터로 잘린다
      */
