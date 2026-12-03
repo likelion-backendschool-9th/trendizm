@@ -2,15 +2,29 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { getQuota, type ChatQuota } from "@/app/chat/_lib/chatApi";
 import { MAX_QUESTION_LENGTH, savePendingQuestion } from "@/app/chat/_lib/pendingQuestion";
 import styles from "@/app/lookup/_components/AiSearch.module.css";
 import Icon from "@/components/Icon";
+import { ApiError } from "@/lib/api/types";
 
 // AI에게 묻기: 챗봇(/chat)으로 가는 입구. 질문을 쓰면 챗봇 화면이 바로 이어서 답한다.
 // 챗봇은 로그인이 필요하다. 로그인하지 않았으면 로그인한 뒤 질문이 이어진다.
 export default function AiSearch() {
   const router = useRouter();
+  /** 오늘 남은 질문 수. 아직 모르거나 받지 못했으면 null */
+  const [quota, setQuota] = useState<ChatQuota | "guest" | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getQuota({ redirectOnUnauthorized: false })
+      .then((data) => active && setQuota(data))
+      .catch((error: unknown) => active && setQuota(error instanceof ApiError && error.status === 401 ? "guest" : null));
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,13 +52,34 @@ export default function AiSearch() {
           <Icon name="arrow-right" size={18} strokeWidth={2} />
         </button>
       </form>
-      <p className={styles.notice}>
-        로그인이 필요해요. 질문은 답변을 만들기 위해 Google Gemini로 전송되니 개인정보는 입력하지 마세요.
-      </p>
+      <div className={styles.notice}>
+        <p className={styles.quota}>
+          <QuotaText quota={quota} />
+        </p>
+        <p>질문은 답변을 만들기 위해 Google Gemini로 전송되니 개인정보는 입력하지 마세요.</p>
+      </div>
       {/* 로그인 전에도 보이는 로그인 필요 화면 링크라 미리 불러오지 않는다 */}
       <Link href="/chat" prefetch={false} className="section-more">
         지난 대화 보기 <Icon name="chevron-right" size={14} strokeWidth={2} />
       </Link>
     </div>
+  );
+}
+
+function QuotaText({ quota }: { quota: ChatQuota | "guest" | null }) {
+  if (quota === null) {
+    return null;
+  }
+  if (quota === "guest") {
+    return "로그인하면 질문할 수 있어요";
+  }
+  if (quota.remaining === 0) {
+    return "오늘 질문을 모두 썼어요. 밤 12시에 다시 채워져요";
+  }
+  return (
+    <>
+      오늘 남은 질문 <b className="text-violet num">{quota.remaining}</b>
+      <span className="num">/{quota.limit}</span>
+    </>
   );
 }
