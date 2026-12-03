@@ -183,6 +183,7 @@ cp backend/src/main/resources/data.example.sql backend/src/main/resources/data.s
 | `JWT_SECRET` | 32자 이상의 임의 문자열 |
 | `TRENDIZM_AI_ENABLED` (선택) | AI(Gemini) 호출 스위치. 기본 `false`이고, `true`이면서 `GEMINI_API_KEY`도 있을 때만 실제로 호출합니다. 유료라 AI 기능을 직접 확인할 때만 잠깐 켭니다 |
 | `GEMINI_API_KEY` (선택) | Google AI Studio에서 발급한 Gemini API 키. 밈 임베딩과 챗봇 답변(#65)에 씁니다. 스위치가 꺼져 있으면 키가 있어도 호출하지 않습니다 |
+| `MAIL_HOST` 외 (선택) | 회원가입 인증 메일(SMTP). 비워 두면 메일을 보내지 않고 인증번호를 백엔드 로그에 남기므로, 로컬에서는 로그에 찍힌 번호로 가입하면 됩니다. 실제로 보내 볼 때만 `MAIL_HOST`·`MAIL_USERNAME`·`MAIL_PASSWORD`(Gmail 앱 비밀번호)를 채웁니다 |
 
 로컬의 5432 포트를 이미 쓰고 있다면 `DB_PORT`도 `5433` 등으로 바꿉니다.
 

@@ -24,7 +24,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  * 이 서버는 브라우저가 아니라 Next 서버(BFF, frontend/app/api)만 호출하므로 CORS 설정이 필요 없다.
  *
  * 접근 규칙(위에서부터 먼저 맞는 규칙이 적용된다):
- * 1. /api/auth/** (가입·로그인·재발급·로그아웃·복구) → 누구나. 단 GET /api/auth/me, PATCH /api/auth/password,
+ * 1. /api/auth/** (가입·가입 전 이메일 인증·로그인·재발급·로그아웃·복구) → 누구나. 단 GET /api/auth/me, PATCH /api/auth/password,
  *    POST /api/auth/withdraw는 로그인 필요
  * 2. feed·item·lookup·ranking·rating 조회(GET) → 누구나. 쓰기(POST·PUT·PATCH·DELETE)는 로그인 필요
  * 3. /api/admin/** → ADMIN만

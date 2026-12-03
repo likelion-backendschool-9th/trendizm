@@ -88,6 +88,12 @@ services:
       # 챗봇: 회원 한 명의 하루 질문 수, 답변 근거로 쓰는 문서의 최소 유사도(0~1)
       TRENDIZM_CHAT_DAILY_LIMIT: ${TRENDIZM_CHAT_DAILY_LIMIT:-30}
       TRENDIZM_CHAT_MIN_SIMILARITY: ${TRENDIZM_CHAT_MIN_SIMILARITY:-0.65}
+      # 회원가입 인증 메일(SMTP). 서버 .env의 MAIL_HOST가 비어 있으면 메일을 보내지 않고 인증번호를 로그에만 남긴다(가입 불가)
+      # Gmail: MAIL_HOST=smtp.gmail.com, MAIL_USERNAME=보내는 주소, MAIL_PASSWORD=앱 비밀번호 (docs/deploy.md '인증 메일')
+      TRENDIZM_MAIL_HOST: ${MAIL_HOST:-}
+      TRENDIZM_MAIL_PORT: ${MAIL_PORT:-587}
+      TRENDIZM_MAIL_USERNAME: ${MAIL_USERNAME:-}
+      TRENDIZM_MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       TZ: Asia/Seoul
     volumes:
       # 사용자 업로드 폴더. proxy가 /images/, /files/로 내보낸다
