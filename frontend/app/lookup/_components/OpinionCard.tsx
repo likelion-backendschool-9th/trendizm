@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import Comments from "@/app/lookup/_components/Comments";
 import styles from "@/app/lookup/_components/OpinionCard.module.css";
+import OpinionEditForm from "@/app/lookup/_components/OpinionEditForm";
 import type { MemeOpinion, MemeVote, MemeVoteResult } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
 import ReportButton from "@/components/ReportButton";
@@ -17,6 +18,8 @@ type OpinionCardProps = {
   examples?: string[];
   // 주면 뜻 제목이 의견 상세로 가는 링크가 된다.
   detailHref?: string;
+  /** 의견을 지운 뒤 갈 주소. 의견 상세에서만 준다(결과 화면은 그 자리에서 다시 그린다) */
+  listHref?: string;
   /** 액세스 토큰 없이 그렸는지(renderedAsGuest). 로그인을 확인하면 화면이 곧 다시 그려진다 */
   asGuest?: boolean;
 };
@@ -29,7 +32,7 @@ const VOTES = [
 // 밈 검색 - 결과의 의견 카드. 결과 화면과 의견 상세 화면에서 함께 쓴다.
 // 뜻(제목) → 설명 → 사용 예시 → 동의/비동의 → 댓글 순서로 놓는다.
 // 댓글은 결과 화면에서는 눌러서 펼치고(의견이 여러 개라 화면이 길어진다), 의견 상세에서는 처음부터 펼쳐 둔다.
-export default function OpinionCard({ opinion, examples = [], detailHref, asGuest = false }: OpinionCardProps) {
+export default function OpinionCard({ opinion, examples = [], detailHref, listHref, asGuest = false }: OpinionCardProps) {
   const router = useRouter();
   /**
    * 이 화면에서 투표한 결과. 서버에서 의견을 새로 받으면(opinion이 바뀌면) 버리고 새 값을 쓴다.
@@ -37,11 +40,13 @@ export default function OpinionCard({ opinion, examples = [], detailHref, asGues
    */
   const [voted, setVoted] = useState<{ opinion: MemeOpinion; result: MemeVoteResult } | null>(null);
   const vote: MemeVoteResult = voted?.opinion === opinion ? voted.result : opinion;
+  /** 투표나 삭제 요청을 보내는 중 */
   const [voting, setVoting] = useState(false);
   /** 투표하거나 댓글을 쓴 뒤 화면을 새로 받는 중. 이때 다음 투표를 받으면 그 투표 전에 읽은 값이 잠깐 보인다 */
   const [refreshing, startRefresh] = useTransition();
   const busy = voting || refreshing;
   const [message, setMessage] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(!detailHref);
   /** 댓글을 받거나 쓰고 지운 뒤의 수. 댓글을 펼친 동안은 이 수가 최신이고, 접었으면 voted처럼 의견을 새로 받을 때 버린다 */
   const [counted, setCounted] = useState<{ opinion: MemeOpinion; count: number } | null>(null);
@@ -77,6 +82,34 @@ export default function OpinionCard({ opinion, examples = [], detailHref, asGues
     }
   }
 
+  /** 내 의견 삭제. 다른 사람의 반응이 있으면 서버가 막고, 그 이유를 보인다 */
+  async function remove() {
+    if (voting || !window.confirm("의견을 삭제할까요? 되돌릴 수 없고, 남은 의견이 없으면 문서도 함께 사라져요.")) return;
+    setVoting(true);
+    setMessage(null);
+    try {
+      await apiFetch(`/api/lookup/interpretations/${opinion.id}`, { method: "DELETE" });
+      if (listHref) {
+        router.replace(listHref);
+      }
+      router.refresh();
+    } catch (error) {
+      if (error instanceof ApiError && error.status !== 401) {
+        setMessage(error.message);
+      }
+    } finally {
+      setVoting(false);
+    }
+  }
+
+  if (editing) {
+    return (
+      <article className={`card ${styles.card}`}>
+        <OpinionEditForm opinion={opinion} onClose={() => setEditing(false)} />
+      </article>
+    );
+  }
+
   return (
     <article className={`card ${styles.card}`}>
       <header className={styles.head}>
@@ -86,6 +119,7 @@ export default function OpinionCard({ opinion, examples = [], detailHref, asGues
           </h3>
           <p className={styles.agree}>
             동의자 <b className="text-pink num">{vote.agreeCount}</b>명
+            {opinion.updatedAt !== opinion.createdAt && " · (수정됨)"}
           </p>
         </div>
         <p className={styles.author}>
@@ -125,8 +159,16 @@ export default function OpinionCard({ opinion, examples = [], detailHref, asGues
             {message}
           </span>
         )}
-        {/* 내가 쓴 의견은 신고할 수 없다 */}
-        {!opinion.mine && (
+        {opinion.mine ? (
+          <span className={styles.mine}>
+            <button type="button" className="action" onClick={() => setEditing(true)}>
+              수정
+            </button>
+            <button type="button" className="action" aria-disabled={voting || undefined} onClick={remove}>
+              삭제
+            </button>
+          </span>
+        ) : (
           <ReportButton
             className={`action ${styles.report}`}
             reported={opinion.accusedByMe}

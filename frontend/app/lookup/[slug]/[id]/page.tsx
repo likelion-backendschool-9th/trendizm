@@ -42,7 +42,7 @@ async function OpinionDetail({ params, searchParams }: PageProps<"/lookup/[slug]
         <SourceCard meme={meme} />
       </div>
       <div className={styles.opinions}>
-        <OpinionCard opinion={opinion} asGuest={asGuest} />
+        <OpinionCard opinion={opinion} asGuest={asGuest} listHref={listHref} />
         <div className={styles.back}>
           <Link href={listHref} className="btn btn-secondary">
             <Icon name="list" size={16} /> 목록으로
