@@ -8,8 +8,10 @@ import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.MemeResponse;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeService;
+import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
+import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,9 @@ class MemeServiceTest {
 
     @Autowired
     private MemeRepository memeRepository;
+
+    @Autowired
+    private MemeInterpretationRepository interpretationRepository;
 
     private Meme tmiVideo;
     private Meme tmiPost;
@@ -48,13 +53,31 @@ class MemeServiceTest {
     }
 
     @Test
-    @DisplayName("단어로 찾으면 출처별 공개 문서 목록을 최근 등록순으로 준다 (대소문자·앞뒤 공백 무시, 숨김 제외)")
+    @DisplayName("단어로 찾으면 출처별 공개 문서 목록을 준다. 의견 수가 같으면 최근 등록순 (대소문자·앞뒤 공백 무시, 숨김 제외)")
     void 단어로_목록() {
         PageResponse<MemeResponse> page = memeService.getMemesByWord(" Tmi ", null, 0, 20);
 
         assertThat(page.content()).extracting(MemeResponse::id).containsExactly(tmiPost.getId(), tmiVideo.getId());
         assertThat(page.content()).extracting(MemeResponse::sourceUrl)
                 .containsExactly("https://x.com/i/status/1", "https://youtube.com/watch?v=tmi01");
+    }
+
+    @Test
+    @DisplayName("단어로 찾으면 공개 의견이 많은 문서가 먼저다 (숨긴 의견은 세지 않는다)")
+    void 단어로_목록_의견_많은_순() {
+        interpretationRepository.save(MemeInterpretation.create(tmiVideo.getId(), 1L, "뜻", "내용"));
+        for (int i = 0; i < 2; i++) {
+            MemeInterpretation hiddenOpinion = MemeInterpretation.create(tmiPost.getId(), 1L, "숨긴 뜻", "내용");
+            hiddenOpinion.hide();
+            interpretationRepository.save(hiddenOpinion);
+        }
+
+        assertThat(memeService.getMemesByWord("TMI", null, 0, 20).content()).extracting(MemeResponse::id)
+                .containsExactly(tmiVideo.getId(), tmiPost.getId());
+        // 나눠 받아도 순서와 전체 개수가 같다
+        PageResponse<MemeResponse> second = memeService.getMemesByWord("TMI", null, 1, 1);
+        assertThat(second.content()).extracting(MemeResponse::id).containsExactly(tmiPost.getId());
+        assertThat(second.totalElements()).isEqualTo(2);
     }
 
     @Test

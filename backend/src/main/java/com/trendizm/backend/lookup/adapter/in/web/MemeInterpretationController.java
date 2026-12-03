@@ -1,12 +1,15 @@
 package com.trendizm.backend.lookup.adapter.in.web;
 
+import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.adapter.in.web.dto.AddMemeInterpretationRequest;
 import com.trendizm.backend.lookup.adapter.in.web.dto.CreateMemeInterpretationRequest;
 import com.trendizm.backend.lookup.adapter.in.web.dto.VoteMemeInterpretationRequest;
 import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
 import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
+import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
+import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -40,16 +43,22 @@ public class MemeInterpretationController {
 
     private final MemeInterpretationService interpretationService;
 
-    /** 의견 목록 (신뢰도순). 로그인했으면 의견마다 내 투표(myVote)가 들어간다 */
+    /**
+     * 의견 목록. sort는 trust(기본, 신뢰도순)·latest(최신순). 없는 값이면 MEME_INVALID_SORT.
+     * 로그인했으면 의견마다 내 투표(myVote)가 들어간다
+     */
     @GetMapping("/memes/{memeId}/interpretations")
     public PageResponse<MemeInterpretationResponse> getInterpretations(
             @PathVariable Long memeId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,
+            @RequestParam(defaultValue = "trust") String sort,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
-        return interpretationService.getInterpretations(memeId, viewerId, page, size);
+        MemeInterpretationSort parsedSort = MemeInterpretationSort.fromSlug(sort.strip())
+                .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INVALID_SORT));
+        return interpretationService.getInterpretations(memeId, viewerId, parsedSort, page, size);
     }
 
     /** 의견 하나 (의견 상세 화면·알림 이동용). 로그인했으면 내 투표(myVote)가 들어간다 */

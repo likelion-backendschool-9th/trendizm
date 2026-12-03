@@ -21,6 +21,7 @@ import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
 import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
+import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -183,7 +184,7 @@ class MemeInterpretationControllerTest {
     @Test
     @DisplayName("의견 목록은 로그인 없이 볼 수 있다 (viewerId는 null)")
     void 목록() throws Exception {
-        given(interpretationService.getInterpretations(3L, null, 0, 20))
+        given(interpretationService.getInterpretations(3L, null, MemeInterpretationSort.TRUST, 0, 20))
                 .willReturn(new PageResponse<>(List.of(INTERPRETATION), 0, 20, 1, 1, false));
 
         mockMvc.perform(get(LIST, 3L))
@@ -193,9 +194,23 @@ class MemeInterpretationControllerTest {
     }
 
     @Test
+    @DisplayName("sort=latest면 최신순으로 넘기고, 없는 정렬이면 400 MEME_INVALID_SORT")
+    void 목록_정렬() throws Exception {
+        given(interpretationService.getInterpretations(3L, null, MemeInterpretationSort.LATEST, 0, 20))
+                .willReturn(new PageResponse<>(List.of(INTERPRETATION), 0, 20, 1, 1, false));
+
+        mockMvc.perform(get(LIST, 3L).param("sort", "latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(1));
+        mockMvc.perform(get(LIST, 3L).param("sort", "popular"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MEME_INVALID_SORT"));
+    }
+
+    @Test
     @DisplayName("없는 문서의 의견 목록은 404 MEME_NOT_FOUND")
     void 없는_문서_목록() throws Exception {
-        given(interpretationService.getInterpretations(99L, null, 0, 20))
+        given(interpretationService.getInterpretations(99L, null, MemeInterpretationSort.TRUST, 0, 20))
                 .willThrow(new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
 
         mockMvc.perform(get(LIST, 99L))
@@ -206,7 +221,7 @@ class MemeInterpretationControllerTest {
     @Test
     @DisplayName("로그인하고 목록을 보면 viewerId를 넘긴다 (myVote 표시용)")
     void 로그인_목록() throws Exception {
-        given(interpretationService.getInterpretations(3L, 7L, 0, 20))
+        given(interpretationService.getInterpretations(3L, 7L, MemeInterpretationSort.TRUST, 0, 20))
                 .willReturn(new PageResponse<>(List.of(INTERPRETATION.withMyVote("agree")), 0, 20, 1, 1, false));
 
         mockMvc.perform(get(LIST, 3L).with(user(LOGIN_USER)))
