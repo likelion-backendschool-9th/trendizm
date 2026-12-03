@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { MAX_QUESTION_LENGTH, savePendingQuestion } from "@/app/chat/_lib/pendingQuestion";
-import { lookupHref } from "@/app/lookup/_lib/links";
 import styles from "@/app/page.module.css";
 import Icon from "@/components/Icon";
+import { lookupHref } from "@/lib/lookupLinks";
 
 // 메인페이지의 검색 상자. 아래 구간 선택으로 검색 방식 세 가지를 고른다.
 // 검색 자체는 밈 검색 화면(/lookup)과 챗봇(/chat)이 한다. 여기서는 방식에 맞는 주소로 보내기만 한다.

@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { platformOf } from "@/app/chat/_lib/format";
 import styles from "@/app/lookup/_components/OtherSources.module.css";
-import { lookupHref } from "@/app/lookup/_lib/links";
 import type { Meme } from "@/app/lookup/_lib/types";
+import { lookupHref } from "@/lib/lookupLinks";
+import { platformOf } from "@/lib/platform";
 
 // 같은 단어의 다른 출처 문서. 콘텐츠 정보 카드 아래에 놓고, 누르면 그 문서의 의견을 본다. 없으면 아무것도 보이지 않는다.
 

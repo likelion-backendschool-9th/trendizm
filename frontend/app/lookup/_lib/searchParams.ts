@@ -1,5 +1,5 @@
-import type { OpinionSort } from "@/app/lookup/_lib/types";
 import { toApiPage } from "@/lib/api/types";
+import type { OpinionSort } from "@/lib/lookupLinks";
 
 // 검색 결과와 의견 상세가 주소의 쿼리를 같은 규칙으로 읽는다.
 

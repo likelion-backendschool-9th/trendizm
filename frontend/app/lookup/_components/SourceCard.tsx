@@ -1,8 +1,8 @@
 import Image from "next/image";
 import styles from "@/app/lookup/_components/SourceCard.module.css";
-import { thumbnailSrc } from "@/app/lookup/_lib/links";
 import type { Meme } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
+import { thumbnailSrc } from "@/lib/lookupLinks";
 
 // 밈 검색 - 결과·의견 상세의 "콘텐츠 정보": 단어가 나온 콘텐츠의 썸네일과 제목·주소·단어.
 // 위에 썸네일, 아래에 정보를 놓는다. 넓은 화면에서는 화면 왼쪽 칸에 들어가 좁게 보인다(배치는 [slug]/page.module.css).

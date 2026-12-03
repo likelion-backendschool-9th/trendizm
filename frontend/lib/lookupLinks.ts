@@ -1,4 +1,7 @@
-import type { OpinionSort } from "@/app/lookup/_lib/types";
+// 밈 검색 화면 주소. 메인·챗봇·밈 검색이 함께 쓴다.
+
+/** 의견 목록 정렬: 신뢰도순, 최신순 */
+export type OpinionSort = "trust" | "latest";
 
 /** 의견 목록에서 보던 자리. 기본값(신뢰도순, 1쪽)은 주소에 쓰지 않는다 */
 type ListPosition = {

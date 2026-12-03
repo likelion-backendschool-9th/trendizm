@@ -5,12 +5,12 @@ import styles from "@/app/lookup/[slug]/page.module.css";
 import OpinionCard from "@/app/lookup/_components/OpinionCard";
 import SourceCard from "@/app/lookup/_components/SourceCard";
 import WarningGate from "@/app/lookup/_components/WarningGate";
-import { lookupHref } from "@/app/lookup/_lib/links";
 import { readListPosition } from "@/app/lookup/_lib/searchParams";
 import type { Meme, MemeOpinion } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
 import { serverFetch } from "@/lib/api/server";
 import { ApiError, toUiPage } from "@/lib/api/types";
+import { lookupHref } from "@/lib/lookupLinks";
 
 // 의견 상세. 와이어프레임에 프레임이 없어 밈 검색 - 결과의 의견 카드 한 장을 옮겼다.
 // 단어 제목과 "목록으로"의 모양은 결과 화면(../page.module.css)과 같이 쓴다.

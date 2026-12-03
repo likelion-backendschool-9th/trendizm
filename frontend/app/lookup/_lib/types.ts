@@ -1,5 +1,7 @@
 // 밈 검색 API(/api/lookup) 응답 중 화면에서 쓰는 값.
 
+import type { OpinionSort } from "@/lib/lookupLinks";
+
 /** 밈 문서. 같은 단어라도 출처(sourceUrl)가 다르면 다른 문서다 */
 export type Meme = {
   id: number;
@@ -23,9 +25,7 @@ export type MemeOpinion = {
   agreeCount: number;
 };
 
-export const OPINION_SORTS = [
+export const OPINION_SORTS: { slug: OpinionSort; label: string }[] = [
   { slug: "trust", label: "신뢰도순" },
   { slug: "latest", label: "최신순" },
-] as const;
-
-export type OpinionSort = (typeof OPINION_SORTS)[number]["slug"];
+];

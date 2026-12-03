@@ -2,10 +2,10 @@ import Link from "next/link";
 import { memo } from "react";
 import styles from "@/app/chat/_components/ChatScreen.module.css";
 import type { ChatSource } from "@/app/chat/_lib/chatApi";
-import { platformOf } from "@/app/chat/_lib/format";
-import { lookupHref } from "@/app/lookup/_lib/links";
 import Icon from "@/components/Icon";
 import Logo from "@/components/Logo";
+import { lookupHref } from "@/lib/lookupLinks";
+import { platformOf } from "@/lib/platform";
 
 // 답변 조각이 올 때마다 대화 칸 전체가 다시 그려진다. memo로 감싸 값이 그대로인 지난 메시지는 건너뛴다.
 

@@ -5,12 +5,12 @@ import OpinionCard from "@/app/lookup/_components/OpinionCard";
 import OtherSources from "@/app/lookup/_components/OtherSources";
 import SourceCard from "@/app/lookup/_components/SourceCard";
 import WarningGate from "@/app/lookup/_components/WarningGate";
-import { lookupHref, opinionHref } from "@/app/lookup/_lib/links";
 import { first, readListPosition } from "@/app/lookup/_lib/searchParams";
-import { OPINION_SORTS, type Meme, type MemeOpinion, type OpinionSort } from "@/app/lookup/_lib/types";
+import { OPINION_SORTS, type Meme, type MemeOpinion } from "@/app/lookup/_lib/types";
 import Pagination from "@/components/Pagination";
 import { serverFetch } from "@/lib/api/server";
 import { ApiError, toUiPage, type PageResponse } from "@/lib/api/types";
+import { lookupHref, opinionHref, type OpinionSort } from "@/lib/lookupLinks";
 
 // 와이어프레임: 밈 검색 - 결과
 // 넓은 화면: 왼쪽에 단어가 나온 콘텐츠 정보(썸네일 위, 설명 아래), 오른쪽에 사람들이 남긴 의견(뜻) 카드.

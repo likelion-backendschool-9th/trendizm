@@ -4,8 +4,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import AiSearch from "@/app/lookup/_components/AiSearch";
 import styles from "@/app/lookup/_components/LookupSearch.module.css";
-import { lookupHref } from "@/app/lookup/_lib/links";
 import Icon from "@/components/Icon";
+import { lookupHref } from "@/lib/lookupLinks";
 
 // 밈 검색 입력 화면의 본문. 검색 방식(AI에게 묻기 / 직접 검색)을 고르고 그 방식의 입력을 보여 준다.
 // 방식을 바꿔도 주소는 그대로 두고 화면 상태만 바꾼다. 처음 방식은 주소(?mode=manual)로 정한다.
