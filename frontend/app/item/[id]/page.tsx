@@ -6,9 +6,7 @@ import Recommendations from "@/app/item/[id]/_components/Recommendations";
 import ShareButton from "@/app/item/[id]/_components/ShareButton";
 import styles from "@/app/item/[id]/page.module.css";
 import ItemLoading from "@/app/item/_components/ItemLoading";
-import RefreshAfterReissue from "@/app/item/_components/RefreshAfterReissue";
 import { findCategory } from "@/app/item/_lib/categories";
-import { fetchAsViewer, renderedAsGuest } from "@/app/item/_lib/fetchAsViewer";
 import { answerLabel, formatDate } from "@/app/item/_lib/format";
 import type {
   ItemAdjacentQuestions,
@@ -19,8 +17,10 @@ import type {
 } from "@/app/item/_lib/types";
 import ReportButton from "@/components/ReportButton";
 import Icon from "@/components/Icon";
+import RefreshAfterReissue from "@/components/RefreshAfterReissue";
 import { serverFetch } from "@/lib/api/server";
 import { ApiError, type PageResponse } from "@/lib/api/types";
+import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 
 // 와이어프레임: 트렌드 아이템 - 상세페이지 (item/[id]) - 수정본. 본문 + 오른쪽 보조 영역으로 놓는다.
 // 질문 글, 추천 아이템(잠금 해제·등록), 댓글(작성·답글·공감), 같은 소분류의 다른 질문을 보여 준다.
