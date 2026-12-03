@@ -15,6 +15,29 @@ import org.springframework.data.repository.query.Param;
 /** MemeRepository(out 포트)의 메서드를 Spring Data가 구현한다. 서비스는 MemeRepository만 알고 이 인터페이스는 모른다. */
 public interface JpaMemeRepository extends JpaRepository<Meme, Long>, MemeRepository {
 
+    /** 문서 하나의 공개 의견 */
+    String PUBLIC_OPINIONS = "from MemeInterpretation i where i.memeId = m.id"
+            + " and i.status = com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus.PUBLIC";
+
+    /** 공개 의견이 있는 문서 목록의 조건. locate는 like와 달리 %·_를 글자 그대로 찾고, 빈 문자열은 모든 단어에서 찾는다 */
+    String WITH_OPINIONS = "from Meme m where m.status in :statuses and locate(:keyword, m.word) > 0"
+            + " and (:onlyUrl = '' or m.sourceUrl ilike regexp :onlyUrl)"
+            + " and (:exceptUrl = '' or not m.sourceUrl ilike regexp :exceptUrl)"
+            + " and exists (select 1 " + PUBLIC_OPINIONS + ")";
+
+    @Override
+    @Query(value = "select m " + WITH_OPINIONS + " order by m.createdAt desc, m.id desc",
+            countQuery = "select count(m) " + WITH_OPINIONS)
+    Page<Meme> findWithOpinionsOrderByLatest(@Param("statuses") Collection<MemeStatus> statuses,
+            @Param("keyword") String keyword, @Param("onlyUrl") String onlyUrl, @Param("exceptUrl") String exceptUrl, Pageable pageable);
+
+    @Override
+    @Query(value = "select m " + WITH_OPINIONS
+            + " order by (select count(i) " + PUBLIC_OPINIONS + ") desc, m.createdAt desc, m.id desc",
+            countQuery = "select count(m) " + WITH_OPINIONS)
+    Page<Meme> findWithOpinionsOrderByOpinionCount(@Param("statuses") Collection<MemeStatus> statuses,
+            @Param("keyword") String keyword, @Param("onlyUrl") String onlyUrl, @Param("exceptUrl") String exceptUrl, Pageable pageable);
+
     /** 의견 수는 다른 테이블을 세는 값이라 메서드 이름 정렬로 만들 수 없어 JPQL로 쓴다 */
     @Override
     @Query("""

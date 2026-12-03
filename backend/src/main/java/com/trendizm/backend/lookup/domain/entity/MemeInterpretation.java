@@ -24,7 +24,8 @@ import org.hibernate.annotations.ColumnDefault;
  */
 @Entity
 @Table(name = MemeInterpretation.TABLE_NAME, indexes = {
-        @Index(name = "idx_meme_interpretations_meme_id", columnList = "memeId"),
+        // 문서의 공개 의견을 찾거나 셀 때 테이블 행을 읽지 않고 인덱스만으로 끝낸다. memeId만으로 찾을 때도 쓴다
+        @Index(name = "idx_meme_interpretations_meme_id_status", columnList = "memeId, status"),
         // 회원별 의견 수(관리자 회원 관리)
         @Index(name = "idx_meme_interpretations_user_id", columnList = "userId")
 })

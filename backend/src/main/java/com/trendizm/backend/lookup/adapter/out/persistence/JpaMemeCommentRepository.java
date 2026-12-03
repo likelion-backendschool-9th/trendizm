@@ -33,6 +33,17 @@ public interface JpaMemeCommentRepository extends JpaRepository<MemeComment, Lon
 
     @Override
     @Query("""
+            select new com.trendizm.backend.lookup.application.port.out.CountByKey(c.interpretationId, count(c))
+            from MemeComment c
+            where c.interpretationId in :interpretationIds and c.parentId is null
+              and (c.deletedAt is null
+                   or exists (select 1 from MemeComment r where r.parentId = c.id and r.deletedAt is null))
+            group by c.interpretationId
+            """)
+    List<CountByKey> countVisibleGroupByInterpretationId(@Param("interpretationIds") Collection<Long> interpretationIds);
+
+    @Override
+    @Query("""
             select new com.trendizm.backend.lookup.application.port.out.CountByKey(c.userId, count(c))
             from MemeComment c
             where c.userId in :userIds and c.deletedAt is null

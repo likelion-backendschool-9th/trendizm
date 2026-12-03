@@ -31,6 +31,9 @@ public interface MemeCommentRepository {
      */
     Page<MemeComment> findVisibleComments(Long interpretationId, Pageable pageable);
 
+    /** 의견 id별 댓글 수. findVisibleComments에 나오는 댓글과 같은 조건으로 센다. 댓글이 없는 의견은 결과에 없다 */
+    List<CountByKey> countVisibleGroupByInterpretationId(Collection<Long> interpretationIds);
+
     /** 여러 댓글의 삭제되지 않은 대댓글을 오래된 순으로 */
     List<MemeComment> findByParentIdInAndDeletedAtIsNullOrderByIdAsc(Collection<Long> parentIds);
 

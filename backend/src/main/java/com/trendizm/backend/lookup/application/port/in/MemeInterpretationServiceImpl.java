@@ -249,7 +249,8 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
         return ids.stream().collect(Collectors.toMap(Function.identity(), id -> displayName(members.get(id))));
     }
 
-    private static String displayName(MemberInfo member) {
+    /** 탈퇴했거나 없는 회원은 UNKNOWN_AUTHOR. 문서 목록(MemeServiceImpl)도 쓴다 */
+    static String displayName(MemberInfo member) {
         return member == null || member.withdrawn() ? UNKNOWN_AUTHOR : member.nickname();
     }
 

@@ -7,14 +7,19 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
 import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
 import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.MemeListQuery;
 import com.trendizm.backend.lookup.application.dto.MemeResponse;
+import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.lookup.application.port.MemeService;
+import com.trendizm.backend.lookup.application.port.MemeSite;
+import com.trendizm.backend.lookup.application.port.MemeSort;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
+import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import jakarta.persistence.EntityManager;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -104,17 +109,22 @@ class MemeWarningServiceTest {
     @Test
     @DisplayName("경고 문서도 검색·목록·단어별·단건 조회에 그대로 나오고 warned가 true다")
     void 경고_문서_조회() {
+        // 문서 목록에는 공개 의견이 있는 문서만 나온다
+        for (Meme meme : new Meme[] {youtube, instagram, hiddenSource, otherWord}) {
+            entityManager.persist(MemeInterpretation.create(meme.getId(), 1L, "뜻", "내용"));
+        }
         moderationService.changeWordStatus("tmi", "warned");
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(memeService.getMemes(null, 0, 10).content())
-                .extracting(MemeResponse::id, MemeResponse::warned)
+        assertThat(memeService.getMemes(new MemeListQuery(null, MemeSite.ALL, MemeSort.LATEST, 0, 10)).content())
+                .extracting(MemeSummaryResponse::id, MemeSummaryResponse::warned)
                 .contains(org.assertj.core.groups.Tuple.tuple(youtube.getId(), true),
                         org.assertj.core.groups.Tuple.tuple(otherWord.getId(), false))
                 .extracting(tuple -> tuple.toList().get(0))
                 .doesNotContain(hiddenSource.getId());
-        assertThat(memeService.getMemes("tm", 0, 10).content()).extracting(MemeResponse::id)
+        assertThat(memeService.getMemes(new MemeListQuery("tm", MemeSite.ALL, MemeSort.LATEST, 0, 10)).content())
+                .extracting(MemeSummaryResponse::id)
                 .containsExactlyInAnyOrder(youtube.getId(), instagram.getId());
         assertThat(memeService.getMemesByWord("TMI", null, 0, 10).content()).extracting(MemeResponse::warned)
                 .containsExactly(true, true);
