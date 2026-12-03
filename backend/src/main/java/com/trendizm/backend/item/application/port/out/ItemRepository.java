@@ -31,4 +31,7 @@ public interface ItemRepository {
 
     /** 질문 id별 공개 추천 아이템 수. 공개 추천이 없는 질문은 결과에 없다 */
     List<CountByKey> countGroupByQuestionId(Collection<Long> questionIds);
+
+    /** 작성자 id별 추천 아이템 수(숨긴 아이템 포함). 하나도 없는 회원은 결과에 없다 */
+    List<CountByKey> countGroupByUserId(Collection<Long> userIds);
 }

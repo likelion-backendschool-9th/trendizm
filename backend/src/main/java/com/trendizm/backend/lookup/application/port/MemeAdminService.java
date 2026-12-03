@@ -1,8 +1,11 @@
 package com.trendizm.backend.lookup.application.port;
 
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeActivityCounts;
 import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
+import java.util.Collection;
+import java.util.Map;
 
 /** 관리자용 밈 문서 조회. 관리자 API(admin 패키지)가 부른다. 숨김·경고는 MemeModerationService */
 public interface MemeAdminService {
@@ -17,4 +20,7 @@ public interface MemeAdminService {
     PageResponse<MemeAdminSummary> getMemes(String status, String keyword, int page, int size);
 
     MemeAdminStats getStats();
+
+    /** 회원별 활동 수(관리자 회원 관리). 받은 회원 id는 활동이 없어도 모두 결과에 있다 */
+    Map<Long, MemeActivityCounts> getActivityCounts(Collection<Long> memberIds);
 }

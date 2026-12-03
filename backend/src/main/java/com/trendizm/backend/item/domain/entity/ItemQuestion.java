@@ -27,7 +27,11 @@ import lombok.NoArgsConstructor;
  * 바뀐 칼럼만 저장해서(@DynamicUpdate), 숨길 때 그사이 오른 조회수를 예전 값으로 되돌리지 않는다.
  */
 @Entity
-@Table(name = ItemQuestion.TABLE_NAME, indexes = @Index(columnList = "category, subcategory"))
+@Table(name = ItemQuestion.TABLE_NAME, indexes = {
+        @Index(columnList = "category, subcategory"),
+        // 회원별 질문 글 수(관리자 회원 관리)
+        @Index(columnList = "user_id")
+})
 @DynamicUpdate
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

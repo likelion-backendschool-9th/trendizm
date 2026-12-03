@@ -3,6 +3,7 @@ package com.trendizm.backend.member.application.port;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.MemberProfileResponse;
+import com.trendizm.backend.member.application.dto.MemberSuspension;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.dto.UpdateProfileCommand;
 import java.time.Instant;
@@ -22,6 +23,9 @@ public interface MemberService {
      * 없는 회원이면 예외 대신 false (알림은 만들지 않으면 그만이라서)
      */
     boolean isNotificationEnabled(Long memberId);
+
+    /** 지금 걸려 있는 이용 제한. 제한 중이 아니면(기간이 끝났으면) empty. auth가 로그인·재발급을 막을 때 쓴다 */
+    Optional<MemberSuspension> findSuspension(Long memberId);
 
     /**
      * 탈퇴한 지 30일(Member.RESTORE_PERIOD)이 지난 회원의 개인정보를 익명값으로 바꾼다. 바꾼 회원 수를 돌려준다.
@@ -86,6 +90,6 @@ public interface MemberService {
     /** 탈퇴(소프트 삭제). 비밀번호·이용 제한·관리자 확인은 auth가 먼저 한다. 없으면 MEMBER_NOT_FOUND */
     void withdraw(Long memberId, Instant withdrawnAt);
 
-    /** 탈퇴 취소. 복구 기간 확인은 auth가 먼저 한다. 없으면 MEMBER_NOT_FOUND */
+    /** 탈퇴 취소. 복구 기간 확인은 auth가 먼저 한다. 없거나 그사이 익명화됐으면 MEMBER_NOT_FOUND */
     void restore(Long memberId);
 }

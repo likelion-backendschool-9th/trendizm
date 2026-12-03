@@ -50,4 +50,13 @@ public interface JpaItemRepository extends JpaRepository<Item, Long>, ItemReposi
             ORDER BY ranked.question_id, ranked.rn
             """, nativeQuery = true)
     List<ItemPreviewRow> findTopPreviews(@Param("questionIds") Collection<Long> questionIds, @Param("limit") int limit);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.item.application.port.out.CountByKey(i.userId, count(i))
+            from Item i
+            where i.userId in :userIds
+            group by i.userId
+            """)
+    List<CountByKey> countGroupByUserId(@Param("userIds") Collection<Long> userIds);
 }

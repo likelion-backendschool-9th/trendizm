@@ -4,6 +4,7 @@ import com.trendizm.backend.rating.application.dto.RatingAccuseTarget;
 import com.trendizm.backend.rating.application.port.RatingModerationService;
 import com.trendizm.backend.rating.application.port.out.RatingContentRepository;
 import com.trendizm.backend.rating.application.port.out.RatingRepository;
+import com.trendizm.backend.rating.application.port.out.ReviewCount;
 import com.trendizm.backend.rating.domain.entity.Rating;
 import com.trendizm.backend.rating.domain.entity.RatingContent;
 import java.util.Collection;
@@ -42,6 +43,12 @@ public class RatingModerationServiceImpl implements RatingModerationService {
                             review.getSentiment().getSlug(), review.getUpdatedAt());
                 })
                 .toList();
+    }
+
+    @Override
+    public Map<Long, Long> getReviewCounts(Collection<Long> memberIds) {
+        return memberIds.isEmpty() ? Map.of() : ratingRepository.countGroupByUserId(memberIds).stream()
+                .collect(Collectors.toMap(ReviewCount::userId, ReviewCount::count));
     }
 
     /** 후기 자신의 숨김을 먼저 본다(관리자가 풀 수 있는 쪽) */

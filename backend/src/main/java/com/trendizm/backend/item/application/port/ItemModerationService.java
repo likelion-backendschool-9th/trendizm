@@ -1,8 +1,10 @@
 package com.trendizm.backend.item.application.port;
 
 import com.trendizm.backend.item.application.dto.ItemAccuseTarget;
+import com.trendizm.backend.item.application.dto.ItemActivityCounts;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 관리자의 트렌드 아이템 처리와 신고 대상 조회. 관리자 API(admin 패키지)가 부른다.
@@ -32,4 +34,7 @@ public interface ItemModerationService {
      * 표시할 때는 그 아이템의 대기 신고를 닫는다. 없는 아이템이면 ITEM_RECOMMENDATION_NOT_FOUND
      */
     void changeAdminAd(Long itemId, boolean marked);
+
+    /** 회원별 활동 수(관리자 회원 관리). 받은 회원 id는 활동이 없어도 모두 결과에 있다 */
+    Map<Long, ItemActivityCounts> getActivityCounts(Collection<Long> memberIds);
 }

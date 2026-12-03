@@ -32,7 +32,11 @@ import org.hibernate.annotations.DynamicUpdate;
 @Table(name = Rating.TABLE_NAME,
         uniqueConstraints = @UniqueConstraint(columnNames = {"content_id", "user_id"}),
         // 공개 후기의 호/불호별 목록·개수와 평균 별점을 인덱스만으로 구할 수 있도록 score까지 넣는다
-        indexes = @Index(columnList = "content_id, status, sentiment, score"))
+        indexes = {
+                @Index(columnList = "content_id, status, sentiment, score"),
+                // 회원별 후기 수(관리자 회원 관리)
+                @Index(columnList = "user_id")
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Rating extends BaseTimeEntity {

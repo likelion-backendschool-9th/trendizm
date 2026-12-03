@@ -37,4 +37,7 @@ public interface MemeInterpretationRepository {
 
     /** 문서 id별 공개 의견 수. 공개 의견이 없는 문서는 결과에 없다 */
     List<CountByKey> countPublicGroupByMemeId(Collection<Long> memeIds);
+
+    /** 작성자 id별 의견 수(숨긴 의견 포함). 하나도 없는 회원은 결과에 없다 */
+    List<CountByKey> countGroupByUserId(Collection<Long> userIds);
 }
