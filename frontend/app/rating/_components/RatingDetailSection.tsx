@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import RatingDetail from "@/app/rating/_components/RatingDetail";
-import RefreshAfterReissue from "@/app/rating/_components/RefreshAfterReissue";
-import { fetchAsViewer, fetchMine, renderedAsGuest } from "@/app/rating/_lib/fetchAsViewer";
 import type { RatingContentDetail, RatingReviewItem, Sentiment } from "@/app/rating/_lib/types";
+import RefreshAfterReissue from "@/components/RefreshAfterReissue";
 import { serverFetch } from "@/lib/api/server";
 import { ApiError, type PageResponse } from "@/lib/api/types";
+import { fetchAsViewer, fetchMine, renderedAsGuest } from "@/lib/api/viewer";
 
 export const REVIEW_PAGE_SIZE = 10;
 
