@@ -19,7 +19,8 @@ public class AccuseNotificationListener {
     /**
      * 신고 대상(테이블 이름 상수) → 알림 문구에 쓸 이름. 관리자가 어느 화면의 무엇인지 바로 알도록 도메인 이름을 앞에 붙인다.
      * 다른 도메인 엔티티(Meme.TABLE_NAME 등)는 참조할 수 없어 같은 값을 적어 둔다. 값이 엔티티 상수와 같은지는
-     * AccuseNotificationListenerTest가 확인한다. 새 신고 대상이 생기면 여기와 테스트에 추가한다. 없으면 "게시물"로 보인다.
+     * AccuseNotificationListenerTest가 확인한다. 새 신고 대상이 생기면 여기와 테스트, 화면의 NotificationBell.tsx
+     * ACCUSE_TABS(알림을 누르면 열 신고 내역 탭)에 추가한다. 없으면 "게시물"로 보인다.
      */
     static final Map<String, String> TARGET_LABELS = Map.of(
             LookupNotificationListener.MEMES, "밈 문서",
