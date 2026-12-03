@@ -33,6 +33,7 @@ develop push → GitHub Actions ─ 백엔드 테스트 (실패하면 여기서 
 
 ```
 DB_NAME, DB_USERNAME, DB_PASSWORD, JWT_SECRET, COOKIE_SECURE=true
+MAIL_HOST, MAIL_USERNAME, MAIL_PASSWORD (회원가입 인증 메일. 아래 "인증 메일 설정")
 ```
 
 값에 `$`가 들어가면 docker compose가 변수로 읽어 값이 바뀐다. 영문·숫자만 쓴다.
@@ -152,6 +153,7 @@ POST /api/admin/lookup/embeddings/backfill?afterId=0&limit=50   (관리자 로�
 회원가입은 이메일 인증번호를 확인해야 할 수 있다. 서버 `.env`의 `MAIL_HOST`가 비어 있으면 메일을 보내지 않고 인증번호를 백엔드 로그에만 남기므로 **운영에서는 아무도 가입할 수 없다**. 이 기능이 배포되기 전에 아래를 먼저 해 둔다.
 
 1. 보내는 Gmail 계정에서 2단계 인증을 켜고 앱 비밀번호(16자리)를 만든다. 비밀번호는 채팅·PR·커밋에 적지 않는다.
+   Google은 `abcd efgh ijkl mnop`처럼 네 글자마다 띄어 보여 주는데, `.env`에는 띄어쓰기 없이 16자로 넣는다.
 2. 서버에서 메일 포트가 열려 있는지 확인한다.
    ```bash
    timeout 5 bash -c '</dev/tcp/smtp.gmail.com/587' && echo OPEN || echo BLOCKED

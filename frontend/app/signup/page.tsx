@@ -483,11 +483,11 @@ export default function SignupPage() {
                         name="code"
                         inputMode="numeric"
                         autoComplete="one-time-code"
-                        maxLength={6}
                         placeholder="메일로 받은 6자리"
                         value={code}
                         onChange={(event) => {
-                          setCode(event.target.value.replace(/\D/g, ""));
+                          // maxLength를 쓰면 " 123456"처럼 공백이 섞인 채 붙여 넣을 때 숫자가 잘린다. 숫자만 남긴 뒤 6자리로 자른다
+                          setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
                           setCodeError(undefined);
                         }}
                         onKeyDown={handleCodeKeyDown}
