@@ -394,7 +394,7 @@ button.b-chip:hover {
   white-space: nowrap;
 }
 
-/* 보라: 답변 대기중, 밈 문서 */
+/* 보라: 답변 대기중, 밈 문서, 내 후기·내 추천 */
 .b-tag-p {
   background: var(--b-purple-50);
   color: var(--b-purple);
