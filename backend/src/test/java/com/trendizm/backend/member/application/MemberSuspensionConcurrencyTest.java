@@ -4,7 +4,9 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberAdminService;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
@@ -76,6 +78,26 @@ class MemberSuspensionConcurrencyTest {
         assertThat(requests.stream().map(CompletableFuture::join))
                 .containsOnly("OK", "MEMBER_ALREADY_SANCTIONED").containsOnlyOnce("OK");
         assertThat(memberAdminService.getSanctions(memberId).sanctions()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("탈퇴하는 사이 관리자가 이용을 제한하면 탈퇴하지 않는다(탈퇴와 제한이 함께 저장되지 않는다)")
+    void 탈퇴와_제한이_겹침() {
+        transactionTemplate.executeWithoutResult(status -> {
+            // 탈퇴 요청이 회원을 읽고 "제한 중 아님"을 확인한 뒤 관리자의 영구 제한이 먼저 끝난다
+            memberRepository.findById(memberId).orElseThrow();
+            assertThat(memberService.findSuspension(memberId)).isEmpty();
+            CompletableFuture.runAsync(() -> memberAdminService.sanction(
+                    new SanctionMemberCommand(memberId, 1L, "permanent", "abuse", null))).join();
+            assertThatThrownBy(() -> memberService.withdraw(memberId, Instant.now()))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting(e -> ((BusinessException) e).getErrorCode())
+                    .isEqualTo(MemberErrorCode.MEMBER_SANCTIONED);
+            status.setRollbackOnly();
+        });
+
+        assertThat(memberRepository.findById(memberId).orElseThrow().isWithdrawn()).isFalse();
+        assertThat(memberService.findSuspension(memberId)).isPresent();
     }
 
     @Test

@@ -170,10 +170,19 @@ public class MemberServiceImpl implements MemberService {
         member.changePassword(encodedPassword, changedAt);
     }
 
+    /**
+     * 회원을 잠그고 이용 제한을 한 번 더 확인한다. 탈퇴와 제한이 함께 저장되면 회원은 제한 때문에 복구할 수 없고,
+     * 관리자는 탈퇴한 회원이라 제한을 풀 수 없다. 제한(MemberAdminServiceImpl.sanction)도 같은 회원을 잠가서 차례로 처리된다
+     */
     @Override
     @Transactional
     public void withdraw(Long memberId, Instant withdrawnAt) {
-        findMember(memberId).withdraw(withdrawnAt);
+        Member member = memberRepository.findByIdForUpdate(memberId)
+                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+        if (findSuspension(memberId).isPresent()) {
+            throw new BusinessException(MemberErrorCode.MEMBER_SANCTIONED);
+        }
+        member.withdraw(withdrawnAt);
     }
 
     @Override
@@ -182,11 +191,6 @@ public class MemberServiceImpl implements MemberService {
         if (memberRepository.restoreIfNotAnonymized(memberId) == 0) {
             throw new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND);
         }
-    }
-
-    private Member findMember(Long memberId) {
-        return memberRepository.findById(memberId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
     }
 
     @Override

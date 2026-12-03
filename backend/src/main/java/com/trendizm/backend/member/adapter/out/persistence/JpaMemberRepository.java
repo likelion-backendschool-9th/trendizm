@@ -29,16 +29,17 @@ public interface JpaMemberRepository extends JpaRepository<Member, Long>, Member
 
     /**
      * 양쪽을 모두 DB에서 소문자로 바꾼다. 검색어만 자바에서 바꾸면 두 결과가 다른 글자(예: İ)를 찾지 못한다.
-     * 제한 중인지는 MemberSanction.isActive와 같은 조건이다
+     * 제한 중인지는 MemberSanction.isActive와 같은 조건이다.
+     * 하위 쿼리를 회원마다 실행하지 않고 한 번만 실행하도록 회원과 엮지 않는다(exists 대신 in)
      */
     @Override
     @Query("""
             select m from Member m
             where m.deletedAt is null
               and ((:active = true and :suspended = true)
-                   or :suspended = (case when exists (
-                        select 1 from MemberSanction s
-                        where s.userId = m.id and s.releasedAt is null and (s.endsAt is null or s.endsAt > :now))
+                   or :suspended = (case when m.id in (
+                        select s.userId from MemberSanction s
+                        where s.releasedAt is null and (s.endsAt is null or s.endsAt > :now))
                       then true else false end))
               and (lower(m.nickname) like lower(concat('%', :#{escape(#keyword)}, '%')) escape :#{escapeCharacter()}
                    or m.email like lower(concat('%', :#{escape(#keyword)}, '%')) escape :#{escapeCharacter()})
@@ -50,9 +51,9 @@ public interface JpaMemberRepository extends JpaRepository<Member, Long>, Member
     @Override
     @Query("""
             select count(m) from Member m
-            where m.deletedAt is null and exists (
-                select 1 from MemberSanction s
-                where s.userId = m.id and s.releasedAt is null and (s.endsAt is null or s.endsAt > :now))
+            where m.deletedAt is null and m.id in (
+                select s.userId from MemberSanction s
+                where s.releasedAt is null and (s.endsAt is null or s.endsAt > :now))
             """)
     long countSuspended(@Param("now") LocalDateTime now);
 }

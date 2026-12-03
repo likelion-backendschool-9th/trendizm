@@ -21,6 +21,8 @@ public enum MemberErrorCode implements ErrorCode {
     /** 제한을 푸는 이유가 early·canceled가 아님 */
     MEMBER_INVALID_RELEASE_TYPE(HttpStatus.BAD_REQUEST, "제한을 푸는 이유를 다시 골라 주세요."),
     MEMBER_ALREADY_SANCTIONED(HttpStatus.CONFLICT, "이미 이용이 제한된 회원입니다. 바꾸려면 제한을 푼 뒤 다시 제한해 주세요."),
+    /** 탈퇴하는 사이 관리자가 이용을 제한함 */
+    MEMBER_SANCTIONED(HttpStatus.FORBIDDEN, "이용이 제한된 계정입니다."),
     MEMBER_SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND, "이용 제한 기록을 찾을 수 없습니다."),
     /** 다른 관리자가 먼저 풀었거나 기간이 끝남 */
     MEMBER_SANCTION_ENDED(HttpStatus.CONFLICT, "이미 풀렸거나 기간이 끝난 이용 제한입니다."),
