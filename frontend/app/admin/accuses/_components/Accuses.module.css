@@ -69,16 +69,23 @@
   overflow-wrap: anywhere;
 }
 
-/* 긴 본문은 여섯 줄까지만 보인다 */
+/* 긴 본문은 여섯 줄 높이에서 시작해 스크롤한다. 오른쪽 아래 모서리를 끌어 크기를 바꿀 수 있다 */
 .text {
-  display: -webkit-box;
-  overflow: hidden;
+  overflow: auto;
+  resize: both;
+  min-width: min(240px, 100%);
+  max-width: 100%;
+  min-height: calc(1lh + var(--space-3) * 2);
+  max-height: calc(6lh + var(--space-3) * 2);
   padding: var(--space-3) var(--space-4);
   background: var(--color-bg-subtle);
   overflow-wrap: anywhere;
   white-space: pre-line;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
+}
+
+/* 크기를 끌어 바꾸면 브라우저가 style에 height를 적는다. 그때부터는 여섯 줄보다 크게 늘릴 수 있다 */
+.text[style*="height"] {
+  max-height: none;
 }
 
 .meta {

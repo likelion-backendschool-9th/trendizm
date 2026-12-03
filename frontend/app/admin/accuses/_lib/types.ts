@@ -39,6 +39,8 @@ export type AccuseSummary = {
   contextId: number | null;
   contextTitle: string | null;
   contextUrl: string | null;
+  /** 아이템이 속한 질문 글이 숨김인지. 숨긴 글은 사용자 화면이 404다 */
+  contextHidden: boolean;
   /** 후기·아이템 댓글이 첫 대기 신고(처리됨이면 마지막 처리)보다 늦게 고쳐졌는지 */
   editedAfterAccuse: boolean;
   /** 평점 후기의 경고문(작성자가 본문을 가릴 때 쓴다) */

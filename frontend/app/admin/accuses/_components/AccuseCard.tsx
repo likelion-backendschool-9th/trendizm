@@ -217,7 +217,7 @@ function Recommendation({ recommendation }: { recommendation: AccuseRecommendati
 
 /** 대상이 속한 곳. 사용자 화면에서 볼 수 있으면 링크로 둔다 */
 function Context({ accuse }: { accuse: AccuseSummary }) {
-  const { type, contextId, contextTitle, contextUrl } = accuse;
+  const { type, contextId, contextTitle, contextUrl, contextHidden } = accuse;
   if (!contextTitle) return null;
 
   if (type.startsWith("meme")) {
@@ -237,15 +237,20 @@ function Context({ accuse }: { accuse: AccuseSummary }) {
   if (type === "rating-reviews") {
     return <span>콘텐츠 ‘{contextTitle}’</span>;
   }
-  // 숨긴 질문 글은 사용자 화면이 404다
-  if (type === "item-questions" && accuse.status === "hidden") return null;
   return (
     <>
-      {type !== "item-questions" && <span>질문 ‘{contextTitle}’</span>}
-      <Link href={`/item/${contextId}`} target="_blank" prefetch={false} className={styles.link}>
-        질문 글 열기
-        <Icon name="external" size={12} />
-      </Link>
+      {type !== "item-questions" && (
+        <span>
+          질문 ‘{contextTitle}’{contextHidden && " (숨긴 글)"}
+        </span>
+      )}
+      {/* 숨긴 질문 글은 사용자 화면이 404라 링크를 두지 않는다 */}
+      {!contextHidden && (
+        <Link href={`/item/${contextId}`} target="_blank" prefetch={false} className={styles.link}>
+          질문 글 열기
+          <Icon name="external" size={12} />
+        </Link>
+      )}
     </>
   );
 }

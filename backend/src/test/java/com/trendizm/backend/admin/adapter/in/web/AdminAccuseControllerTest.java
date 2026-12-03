@@ -49,7 +49,7 @@ class AdminAccuseControllerTest {
     @DisplayName("신고 내역: types는 쉼표로 여러 개를 받고, status·days·page·size 기본값은 open, 90, 0, 20이다")
     void 신고_내역() throws Exception {
         AdminAccuseSummary card = new AdminAccuseSummary("memes", "밈 문서", 3L, 2, Map.of("hate", 2L), null, null,
-                1L, "작성자", "TMI 뜻", null, "public", 3L, "tmi", "https://youtu.be/tmi01", false, null, null);
+                1L, "작성자", "TMI 뜻", null, "public", 3L, "tmi", "https://youtu.be/tmi01", false, false, null, null);
         when(accuseService.getAccuses(List.of("memes", "item-questions"), "open", 90, 0, 20))
                 .thenReturn(new PageResponse<>(List.of(card), 0, 20, 1, 1, false));
 

@@ -166,6 +166,27 @@ class AdminAccuseServiceTest {
     }
 
     @Test
+    @DisplayName("질문 글을 숨기면 그 글과 거기 달린 추천 아이템·댓글의 contextHidden이 true다. 공개면 false")
+    void 숨긴_질문_글() {
+        Long itemId = itemService.createRecommendation(new CreateItemCommand(questionId, writer, "울 양말", null, null,
+                List.of(), "설명", null, null, List.of(ItemAdDisclosure.NONE))).id();
+        accuse(Item.TABLE_NAME, itemId, reporter1, "ad");
+        accuse(ItemComment.TABLE_NAME, itemCommentId, reporter1, "ad");
+        List<String> types = List.of("item-recommendations", "item-comments");
+
+        assertThat(adminAccuseService.getAccuses(types, "open", 90, 0, 20).content())
+                .extracting(AdminAccuseSummary::contextHidden).containsExactly(false, false);
+
+        accuse(ItemQuestion.TABLE_NAME, questionId, reporter1, "ad");
+        itemService.changeQuestionVisibility(questionId, false);
+
+        assertThat(adminAccuseService.getAccuses(types, "open", 90, 0, 20).content())
+                .extracting(AdminAccuseSummary::contextHidden).containsExactly(true, true);
+        assertThat(adminAccuseService.getAccuses(List.of("item-questions"), "closed", 90, 0, 20).content())
+                .extracting(AdminAccuseSummary::contextHidden).containsExactly(true);
+    }
+
+    @Test
     @DisplayName("평점 후기: 작성자가 쓴 경고문을 준다. 가리지 않은 후기면 null")
     void 후기_경고문() {
         Long warned = ratingService.saveReview(new SaveRatingReviewCommand(contentId, reporter3, Sentiment.LIKE, 5,
