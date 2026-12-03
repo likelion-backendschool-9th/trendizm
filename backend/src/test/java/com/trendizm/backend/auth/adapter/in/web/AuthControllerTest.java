@@ -6,8 +6,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.trendizm.backend.auth.support.InMemoryEmailVerificationStore;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
+import java.time.Duration;
+import java.util.Locale;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,17 +37,28 @@ class AuthControllerTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private InMemoryEmailVerificationStore verificationStore;
+
     /** 이미 가입한 회원 1명, 탈퇴한 회원 1명. @Transactional이라 테스트가 끝나면 롤백된다 */
     @BeforeEach
     void setUp() {
+        verificationStore.clear();
         memberRepository.save(Member.create("member@test.com", "encoded-password", "테스트회원", false));
         Member withdrawn = Member.create("withdrawn@test.com", "encoded-password", "탈퇴회원", false);
         withdrawn.withdraw();
         memberRepository.save(withdrawn);
     }
 
+    /** 이메일 인증을 마친 상태로 가입한다. 인증 자체는 EmailVerificationTest가 확인한다 */
     private ResultActions signup(String email, String password, String nickname, boolean agreeTerms)
             throws Exception {
+        verificationStore.markVerified(email.strip().toLowerCase(Locale.ROOT), Duration.ofMinutes(30));
+        return signupWithoutVerification(email, password, nickname, agreeTerms);
+    }
+
+    private ResultActions signupWithoutVerification(String email, String password, String nickname,
+            boolean agreeTerms) throws Exception {
         String body = """
                 {"email": "%s", "password": "%s", "nickname": "%s",
                  "agreeTerms": %s, "agreePrivacy": true, "marketingAgreed": true}
@@ -65,6 +79,28 @@ class AuthControllerTest {
         assertThat(saved.isMarketingAgreed()).isTrue();
         assertThat(saved.getPassword()).isNotEqualTo("password123");
         assertThat(passwordEncoder.matches("password123", saved.getPassword())).isTrue();
+    }
+
+    @Test
+    @DisplayName("이메일 인증을 하지 않으면 400 EMAIL_NOT_VERIFIED이고 회원이 생기지 않는다")
+    void 이메일_인증_없이_가입() throws Exception {
+        signupWithoutVerification("new@test.com", "password123", "새회원", true)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        assertThat(memberRepository.findByEmail("new@test.com")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("가입하면 인증 표시가 지워져 같은 인증으로 다시 가입할 수 없고, 가입이 실패하면 인증이 남는다")
+    void 인증은_가입에_한_번만_쓴다() throws Exception {
+        verificationStore.markVerified("new@test.com", Duration.ofMinutes(30));
+        signupWithoutVerification("new@test.com", "password123", "테스트회원", true)
+                .andExpect(status().isConflict());
+        assertThat(verificationStore.isVerified("new@test.com")).isTrue();
+
+        signupWithoutVerification("new@test.com", "password123", "새회원", true)
+                .andExpect(status().isCreated());
+        assertThat(verificationStore.isVerified("new@test.com")).isFalse();
     }
 
     @Test

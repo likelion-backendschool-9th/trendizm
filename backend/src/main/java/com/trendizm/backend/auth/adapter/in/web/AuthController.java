@@ -1,6 +1,8 @@
 package com.trendizm.backend.auth.adapter.in.web;
 
 import com.trendizm.backend.auth.adapter.in.web.dto.ChangePasswordRequest;
+import com.trendizm.backend.auth.adapter.in.web.dto.EmailCodeConfirmRequest;
+import com.trendizm.backend.auth.adapter.in.web.dto.EmailCodeRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.LoginRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.WithdrawRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.LogoutRequest;
@@ -10,6 +12,7 @@ import com.trendizm.backend.auth.application.dto.AvailabilityResponse;
 import com.trendizm.backend.auth.application.dto.LoginMember;
 import com.trendizm.backend.auth.application.dto.LoginResponse;
 import com.trendizm.backend.auth.application.port.AuthService;
+import com.trendizm.backend.auth.application.port.EmailVerificationService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -37,8 +40,23 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final EmailVerificationService emailVerificationService;
 
-    /** 가입 후 바로 로그인 상태가 된다 */
+    /** 가입 전 이메일 인증 1단계: 6자리 인증번호를 메일로 보낸다 */
+    @PostMapping("/email-verification")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sendEmailCode(@Valid @RequestBody EmailCodeRequest request) {
+        emailVerificationService.sendSignupCode(request.email());
+    }
+
+    /** 가입 전 이메일 인증 2단계: 번호를 확인한다. 성공하면 30분 안에 이 이메일로 가입할 수 있다 */
+    @PostMapping("/email-verification/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmEmailCode(@Valid @RequestBody EmailCodeConfirmRequest request) {
+        emailVerificationService.confirmSignupCode(request.email(), request.code());
+    }
+
+    /** 이메일 인증을 마친 이메일만 가입할 수 있다. 가입 후 바로 로그인 상태가 된다 */
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
     public LoginResponse signup(@Valid @RequestBody SignupRequest request) {

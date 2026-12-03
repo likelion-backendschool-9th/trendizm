@@ -147,6 +147,27 @@ POST /api/admin/lookup/embeddings/backfill?afterId=0&limit=50   (관리자 로�
 
 끄려면 `TRENDIZM_AI_ENABLED=false`로 바꾸고 같은 방법으로 백엔드를 다시 띄운다. 저장된 임베딩은 남는다.
 
+### 인증 메일 설정
+
+회원가입은 이메일 인증번호를 확인해야 할 수 있다. 서버 `.env`의 `MAIL_HOST`가 비어 있으면 메일을 보내지 않고 인증번호를 백엔드 로그에만 남기므로 **운영에서는 아무도 가입할 수 없다**. 이 기능이 배포되기 전에 아래를 먼저 해 둔다.
+
+1. 보내는 Gmail 계정에서 2단계 인증을 켜고 앱 비밀번호(16자리)를 만든다. 비밀번호는 채팅·PR·커밋에 적지 않는다.
+2. 서버에서 메일 포트가 열려 있는지 확인한다.
+   ```bash
+   timeout 5 bash -c '</dev/tcp/smtp.gmail.com/587' && echo OPEN || echo BLOCKED
+   ```
+3. 서버 `.env`에 추가하고 백엔드만 다시 띄운다.
+   ```bash
+   MAIL_HOST=smtp.gmail.com
+   MAIL_USERNAME=<보내는 Gmail 주소>
+   MAIL_PASSWORD=<앱 비밀번호>
+   # .env는 컨테이너를 새로 만들 때 읽는다
+   sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml up -d backend
+   ```
+4. 가입 화면에서 내 메일로 인증번호를 받아 본다. 백엔드 로그에 `메일 설정(trendizm.mail.host)이 없어` 경고가 보이면 설정이 들어가지 않은 것이다.
+
+발송 제한: 같은 이메일은 1분에 한 번·하루 5번, 서버 전체는 하루 400건(Gmail 하루 한도보다 낮게). 인증 상태는 Redis에만 있고 DB에는 남지 않는다.
+
 ## 업로드 폴더
 
 사용자가 올린 이미지·파일은 컨테이너 밖의 서버 폴더에 두고, compose의 proxy(nginx)가 직접 내보낸다. 다시 배포해도 파일이 남는다. 저장 규칙은 루트 `AGENTS.md`의 "업로드 파일"을 따른다.

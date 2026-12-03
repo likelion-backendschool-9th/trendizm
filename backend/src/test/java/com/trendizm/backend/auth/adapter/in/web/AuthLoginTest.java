@@ -11,8 +11,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.application.port.out.TokenProvider;
+import com.trendizm.backend.auth.support.InMemoryEmailVerificationStore;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
+import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +38,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Transactional
 @Import(AuthLoginTest.SecurityTestController.class)
 class AuthLoginTest {
+
+    @Autowired
+    private InMemoryEmailVerificationStore verificationStore;
 
     /**
      * 테스트 전용 API. 로그인이 필요한 경로와 관리자 전용 경로가 아직 없어서 보안 설정 확인용으로 만든다.
@@ -164,6 +169,7 @@ class AuthLoginTest {
     @Test
     @DisplayName("가입하면 바로 로그인 토큰을 받는다(로그인 상태 유지는 꺼짐)")
     void 가입_후_자동_로그인() throws Exception {
+        verificationStore.markVerified("new@test.com", Duration.ofMinutes(30));
         ResultActions result = mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

@@ -6,6 +6,7 @@ import com.trendizm.backend.auth.application.dto.LoginResponse;
 import com.trendizm.backend.auth.application.dto.RefreshTokenEntry;
 import com.trendizm.backend.auth.application.exception.AuthErrorCode;
 import com.trendizm.backend.auth.application.port.AuthService;
+import com.trendizm.backend.auth.application.port.out.EmailVerificationStore;
 import com.trendizm.backend.auth.application.port.out.RefreshTokenStore;
 import com.trendizm.backend.auth.application.port.out.TokenProvider;
 import com.trendizm.backend.auth.config.JwtProperties;
@@ -32,6 +33,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenProvider tokenProvider;
     private final RefreshTokenStore refreshTokenStore;
+    private final EmailVerificationStore emailVerificationStore;
     private final JwtProperties jwtProperties;
     private final Clock clock;
 
@@ -39,12 +41,13 @@ public class AuthServiceImpl implements AuthService {
     private final String dummyPasswordHash;
 
     public AuthServiceImpl(MemberService memberService, PasswordEncoder passwordEncoder,
-            TokenProvider tokenProvider, RefreshTokenStore refreshTokenStore, JwtProperties jwtProperties,
-            Clock clock) {
+            TokenProvider tokenProvider, RefreshTokenStore refreshTokenStore,
+            EmailVerificationStore emailVerificationStore, JwtProperties jwtProperties, Clock clock) {
         this.memberService = memberService;
         this.passwordEncoder = passwordEncoder;
         this.tokenProvider = tokenProvider;
         this.refreshTokenStore = refreshTokenStore;
+        this.emailVerificationStore = emailVerificationStore;
         this.jwtProperties = jwtProperties;
         this.clock = clock;
         this.dummyPasswordHash = passwordEncoder.encode("dummy-password-for-timing");
@@ -53,8 +56,14 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public LoginResponse signup(String email, String password, String nickname, boolean marketingAgreed) {
+        // 인증 표시는 가입에 성공한 뒤에 지운다. 먼저 지우면 닉네임 중복 같은 오류로 가입이 실패했을 때 인증을 다시 해야 한다
+        String normalizedEmail = EmailVerificationServiceImpl.normalize(email);
+        if (!emailVerificationStore.isVerified(normalizedEmail)) {
+            throw new BusinessException(AuthErrorCode.EMAIL_NOT_VERIFIED);
+        }
         Long memberId = memberService.register(new RegisterMemberCommand(
                 email, passwordEncoder.encode(password), nickname, marketingAgreed));
+        emailVerificationStore.clearVerified(normalizedEmail);
         return issueTokens(memberService.getMember(memberId), false, now());
     }
 
