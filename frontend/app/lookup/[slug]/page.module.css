@@ -5,6 +5,11 @@
   margin-block: var(--space-3) var(--space-6);
   font-size: var(--text-4xl);
   font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  margin-bottom: var(--space-6);
 }
 
 /* 넓은 화면: 왼쪽에 콘텐츠 정보, 오른쪽에 의견. 왼쪽 칸은 의견을 읽는 동안 화면에 붙어 따라 내려온다 */
@@ -16,6 +21,10 @@
 }
 
 .source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
   position: sticky;
   top: calc(var(--header-height) + var(--space-6));
 }

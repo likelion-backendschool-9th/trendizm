@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { MAX_QUESTION_LENGTH, savePendingQuestion } from "@/app/chat/_lib/pendingQuestion";
+import { lookupHref } from "@/app/lookup/_lib/links";
 import styles from "@/app/page.module.css";
 import Icon from "@/components/Icon";
 
@@ -37,10 +38,9 @@ export default function HomeSearch() {
       router.push("/chat");
       return;
     }
-    // 링크로 검색은 단어를 따로 받는다(단어가 필수라서).
-    // TODO(lookup): 검색 요청이 연결되면 링크(사이트 주소)도 함께 보낸다. 지금은 직접 검색과 똑같이 단어의 결과 화면으로만 간다.
+    // 링크로 검색은 단어를 따로 받는다(단어가 필수라서). 링크는 그 출처의 문서를 먼저 보여 주는 데 쓴다
     const word = mode === "link" ? String(form.get("word") ?? "").trim() : query;
-    router.push(word ? `/lookup/${encodeURIComponent(word)}` : "/lookup?mode=manual");
+    router.push(word ? lookupHref(word, { url: mode === "link" ? query : undefined }) : "/lookup?mode=manual");
   }
 
   return (

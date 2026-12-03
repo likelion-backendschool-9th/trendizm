@@ -3,6 +3,7 @@ import { memo } from "react";
 import styles from "@/app/chat/_components/ChatScreen.module.css";
 import type { ChatSource } from "@/app/chat/_lib/chatApi";
 import { platformOf } from "@/app/chat/_lib/format";
+import { lookupHref } from "@/app/lookup/_lib/links";
 import Icon from "@/components/Icon";
 import Logo from "@/components/Logo";
 
@@ -65,11 +66,11 @@ export const AnswerMessage = memo(function AnswerMessage({
   );
 });
 
-// TODO(lookup): 검색 결과 화면이 API에 연결되면 단어가 아니라 그 문서(targetId)로 바로 보낸다
+/** 근거 문서. 누르면 검색 결과 화면에서 그 문서를 연다 */
 function SourceLink({ source }: { source: ChatSource }) {
   const platform = platformOf(source.sourceUrl);
   return (
-    <Link href={`/lookup/${encodeURIComponent(source.word)}`} className={styles.source}>
+    <Link href={lookupHref(source.word, { meme: source.targetId })} className={styles.source}>
       {platform && (
         <span className="b-plat" data-platform={platform.slug}>
           {platform.label}

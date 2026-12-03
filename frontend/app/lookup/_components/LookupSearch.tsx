@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import AiSearch from "@/app/lookup/_components/AiSearch";
 import styles from "@/app/lookup/_components/LookupSearch.module.css";
+import { lookupHref } from "@/app/lookup/_lib/links";
 import Icon from "@/components/Icon";
 
 // 밈 검색 입력 화면의 본문. 검색 방식(AI에게 묻기 / 직접 검색)을 고르고 그 방식의 입력을 보여 준다.
@@ -44,12 +45,13 @@ export default function LookupSearch() {
 function ManualSearch() {
   const router = useRouter();
 
-  // TODO: 검색 요청 연결 후 /lookup/[slug]로 이동. 지금은 요청 없이 결과 화면으로만 간다.
+  // 검색은 결과 화면이 한다. 사이트 주소를 넣었으면 그 출처의 문서를 먼저 보여 준다
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const word = String(new FormData(event.currentTarget).get("word") ?? "").trim();
+    const form = new FormData(event.currentTarget);
+    const word = String(form.get("word") ?? "").trim();
     if (word) {
-      router.push(`/lookup/${encodeURIComponent(word)}`);
+      router.push(lookupHref(word, { url: String(form.get("url") ?? "").trim() }));
     }
   }
 
