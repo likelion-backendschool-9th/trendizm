@@ -288,14 +288,19 @@ class ItemServiceTest {
     }
 
     @Test
-    @DisplayName("상세를 볼 때마다 조회수가 1씩 오르고, 목록에도 같은 조회수가 보인다")
+    @DisplayName("조회수는 회원마다 글 하나에 한 번만, 비로그인은 볼 때마다 오르고, 목록에도 같은 조회수가 보인다")
     void 조회수() {
         Long questionId = question(ItemSubcategory.CLOTHING);
 
         assertThat(itemService.getQuestion(questionId, null).viewCount()).isEqualTo(1);
-        assertThat(itemService.getQuestion(questionId, asker).viewCount()).isEqualTo(2);
+        assertThat(itemService.getQuestion(questionId, null).viewCount()).isEqualTo(2);
+        assertThat(itemService.getQuestion(questionId, asker).viewCount()).isEqualTo(3);
+        assertThat(itemService.getQuestion(questionId, asker).viewCount()).isEqualTo(3);
+        assertThat(itemService.getQuestion(questionId, recommender).viewCount()).isEqualTo(4);
         assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content().get(0).viewCount())
-                .isEqualTo(2);
+                .isEqualTo(4);
+        // 다른 글은 따로 센다
+        assertThat(itemService.getQuestion(question(ItemSubcategory.SHOES), asker).viewCount()).isEqualTo(1);
     }
 
     @Test

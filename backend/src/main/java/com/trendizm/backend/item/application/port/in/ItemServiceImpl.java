@@ -27,6 +27,7 @@ import com.trendizm.backend.item.application.port.out.ItemPreviewRow;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
 import com.trendizm.backend.item.application.port.out.ItemRepository;
 import com.trendizm.backend.item.application.port.out.ItemUnlockRepository;
+import com.trendizm.backend.item.application.port.out.ItemViewStore;
 import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
@@ -77,6 +78,7 @@ public class ItemServiceImpl implements ItemService {
     private final ItemRepository itemRepository;
     private final ItemUnlockRepository unlockRepository;
     private final ItemLikeRepository itemLikeRepository;
+    private final ItemViewStore viewStore;
     private final MemberService memberService;
     private final PointService pointService;
     /** "내가 신고했는지"를 응답에 채울 때와, 숨긴 아이템의 신고를 닫을 때 쓴다. 호출 방향은 item → accuse만이다 */
@@ -105,9 +107,13 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional
     public ItemQuestionResponse getQuestion(Long questionId, Long viewerId) {
-        ItemQuestion question = getPublicQuestion(questionId);
-        question.increaseViewCount();
-        return toResponse(question, viewerId);
+        getPublicQuestion(questionId);
+        // 화면은 추천 아이템을 열거나 댓글을 쓴 뒤에도 이 조회를 다시 부른다. 로그인하지 않은 사람은 구분할 수 없어 매번 센다
+        if (viewerId == null || viewStore.markViewed(questionId, viewerId)) {
+            questionRepository.increaseViewCount(questionId);
+        }
+        // 오른 조회수로 응답하려고 다시 읽는다. 그사이 숨긴 글이면 없는 글로 본다
+        return toResponse(getPublicQuestion(questionId), viewerId);
     }
 
     @Override

@@ -23,6 +23,11 @@ type PaginationProps = {
   variant?: PaginationVariant;
   /** 한 화면만 다른 모양일 때(포인트 내역) 그 화면의 CSS Module 클래스를 넘긴다 */
   classNames?: PaginationClassNames;
+  /**
+   * 페이지 번호 링크에 꼭 넣을 쿼리. 지금 주소에 같은 키가 있으면 이 값으로 바꾼다.
+   * 예: 주소에 문서 id가 없어도 지금 보는 문서의 다음 페이지로 가게 { meme: "3" }
+   */
+  params?: Record<string, string>;
 };
 
 // 한 번에 이어서 보여 줄 페이지 번호 개수
@@ -52,12 +57,14 @@ function PaginationLinks({
   totalPages,
   variant = "a",
   classNames,
-  query,
+  params,
+  query: currentQuery,
 }: PaginationProps & { query: string }) {
   if (totalPages < 1) {
     return null;
   }
 
+  const query = params ? mergeQuery(currentQuery, params) : currentQuery;
   const classes = classNames ?? VARIANT_CLASSES[variant];
 
   // 현재 페이지가 가운데 오도록 번호 묶음을 정하고, 양 끝은 범위 안으로 맞춘다.
@@ -113,6 +120,14 @@ function PaginationLinks({
       </PageLink>
     </nav>
   );
+}
+
+function mergeQuery(query: string, params: Record<string, string>) {
+  const merged = new URLSearchParams(query);
+  for (const [key, value] of Object.entries(params)) {
+    merged.set(key, value);
+  }
+  return merged.toString();
 }
 
 // 지금 쿼리를 복사한 뒤 page만 바꾼다. ?tag=a&tag=b처럼 반복되는 키도 유지된다.

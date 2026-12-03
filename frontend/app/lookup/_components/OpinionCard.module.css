@@ -19,6 +19,7 @@
 .meaning {
   font-size: var(--text-2xl);
   font-weight: var(--weight-heavy);
+  overflow-wrap: anywhere;
 }
 
 .meaning a:hover {
@@ -46,6 +47,9 @@
   margin-top: var(--space-4);
   font-size: var(--text-lg);
   line-height: var(--leading-relaxed);
+  /* 작성자가 넣은 줄바꿈을 살린다 */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .examples {

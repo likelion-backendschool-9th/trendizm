@@ -6,6 +6,7 @@ import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -20,4 +21,10 @@ public interface JpaItemQuestionRepository extends JpaRepository<ItemQuestion, L
             group by q.userId
             """)
     List<CountByKey> countGroupByUserId(@Param("userIds") Collection<Long> userIds);
+
+    /** 이미 읽어 둔 엔티티가 예전 조회수로 남지 않게 실행 전에 반영하고(flush) 실행 뒤에 비운다(clear) */
+    @Override
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update ItemQuestion q set q.viewCount = q.viewCount + 1 where q.id = :id")
+    void increaseViewCount(@Param("id") Long id);
 }

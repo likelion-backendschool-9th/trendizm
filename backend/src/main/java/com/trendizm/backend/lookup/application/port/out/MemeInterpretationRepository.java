@@ -1,6 +1,7 @@
 package com.trendizm.backend.lookup.application.port.out;
 
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +22,9 @@ public interface MemeInterpretationRepository {
 
     /** 문서의 공개 의견을 신뢰도순(찬성 - 반대 내림차순, 같으면 최신순)으로. 숨긴 의견은 빠진다. pageable의 정렬은 쓰지 않는다 */
     Page<MemeInterpretation> findByMemeIdOrderByTrust(Long memeId, Pageable pageable);
+
+    /** 문서의 의견을 상태로 걸러서. 정렬은 pageable로 준다(예: 최신순) */
+    Page<MemeInterpretation> findByMemeIdAndStatus(Long memeId, MemeInterpretationStatus status, Pageable pageable);
 
     /**
      * findByMemeIdOrderByTrust와 같은 순서로 pageable 크기만큼만 목록으로. 전체 개수(count 쿼리)가 필요 없을 때 쓴다.
