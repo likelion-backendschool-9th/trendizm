@@ -26,8 +26,8 @@ import org.hibernate.annotations.DynamicUpdate;
  * 탈퇴는 소프트 삭제다: deletedAt이 비어 있으면 활동 중, 값이 있으면 탈퇴 시각.
  * 탈퇴 후 RESTORE_PERIOD(30일) 안에는 로그인해서 복구할 수 있다. 30일이 지나면 스케줄러가 이메일·닉네임·비밀번호를
  * 익명값으로 바꾼다(anonymize). 행은 남겨서 작성한 글·포인트 내역의 user_id가 그대로 이어진다.
- * 바뀐 칼럼만 저장한다(@DynamicUpdate). 모든 칼럼을 저장하면, 회원이 닉네임을 바꾸는 사이 관리자가 이용을 제한했을 때
- * 제한이 풀리거나 반대로 방금 바꾼 비밀번호가 옛것으로 돌아간다.
+ * 바뀐 칼럼만 저장한다(@DynamicUpdate). 모든 칼럼을 저장하면, 닉네임을 바꾸는 사이 다른 기기에서 비밀번호를 바꿨을 때
+ * 방금 바꾼 비밀번호가 옛것으로 돌아간다.
  */
 @Entity
 @DynamicUpdate
@@ -76,7 +76,7 @@ public class Member extends BaseTimeEntity {
     @Column(nullable = false)
     private boolean marketingAgreed;
 
-    /** 관리자 이용 제한 상태. 탈퇴는 deletedAt으로 따로 관리한다 */
+    /** 쓰지 않는 칼럼(항상 ACTIVE). 이용 제한은 member_sanctions로 판단하고(MemberSanction), 탈퇴는 deletedAt으로 관리한다 */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private MemberStatus status;
@@ -191,21 +191,7 @@ public class Member extends BaseTimeEntity {
         return anonymizedAt != null;
     }
 
-    /** 관리자 이용 제한. 관리자가 풀 때까지다(unsuspend) */
-    public void suspend() {
-        this.status = MemberStatus.SUSPENDED;
-    }
-
-    /** 이용 제한 해제 */
-    public void unsuspend() {
-        this.status = MemberStatus.ACTIVE;
-    }
-
     public boolean isAdmin() {
         return role == Role.ADMIN;
-    }
-
-    public boolean isSuspended() {
-        return status == MemberStatus.SUSPENDED;
     }
 }

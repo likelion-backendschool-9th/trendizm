@@ -2,6 +2,7 @@ package com.trendizm.backend.member.application;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.trendizm.backend.member.application.port.MemberAdminService;
@@ -9,7 +10,9 @@ import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,7 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** 회원이 자기 정보를 고치는 사이 관리자가 이용을 제한해도 서로 되돌리지 않는지. 실제로 커밋하므로 테스트 뒤에 지운다 */
+/** 같은 회원을 동시에 바꿔도 서로 되돌리거나 섞이지 않는지(회원 정보, 이용 제한, 익명화와 복구). 실제로 커밋하므로 테스트 뒤에 지운다 */
 @SpringBootTest
 class MemberSuspensionConcurrencyTest {
 
@@ -38,21 +41,41 @@ class MemberSuspensionConcurrencyTest {
 
     @AfterEach
     void tearDown() {
+        jdbcTemplate.update("DELETE FROM member_sanctions WHERE user_id = ?", memberId);
         jdbcTemplate.update("DELETE FROM users WHERE id = ?", memberId);
     }
 
     @Test
-    @DisplayName("닉네임을 바꾸는 트랜잭션이 끝나기 전에 이용을 제한해도 제한이 풀리지 않는다")
-    void 닉네임_변경_중_제한() {
+    @DisplayName("닉네임을 바꾸는 트랜잭션이 끝나기 전에 비밀번호를 바꿔도 옛 비밀번호로 돌아가지 않는다")
+    void 닉네임과_비밀번호_변경이_겹침() {
         transactionTemplate.executeWithoutResult(status -> {
             Member member = memberRepository.findById(memberId).orElseThrow();
-            // 다른 트랜잭션(관리자)이 먼저 커밋한다
-            CompletableFuture.runAsync(() -> memberAdminService.changeSuspension(memberId, true)).join();
+            // 다른 기기에서 바꾼 비밀번호가 먼저 커밋된다
+            CompletableFuture.runAsync(() -> memberService.changePassword(memberId, "new-encoded", Instant.now())).join();
             member.changeNickname("바뀐이름");
         });
 
-        assertThat(memberService.getMember(memberId).suspended()).isTrue();
-        assertThat(memberService.getMember(memberId).nickname()).isEqualTo("바뀐이름");
+        Member member = memberRepository.findById(memberId).orElseThrow();
+        assertThat(member.getPassword()).isEqualTo("new-encoded");
+        assertThat(member.getNickname()).isEqualTo("바뀐이름");
+    }
+
+    @Test
+    @DisplayName("관리자들이 동시에 제한해도 하나만 저장되고 나머지는 MEMBER_ALREADY_SANCTIONED")
+    void 동시_제한() {
+        List<CompletableFuture<String>> requests = IntStream.range(0, 5)
+                .mapToObj(i -> CompletableFuture.supplyAsync(() -> {
+                    try {
+                        memberAdminService.sanction(new SanctionMemberCommand(memberId, (long) i, "1d", "abuse", null));
+                        return "OK";
+                    } catch (BusinessException e) {
+                        return e.getErrorCode().code();
+                    }
+                })).toList();
+
+        assertThat(requests.stream().map(CompletableFuture::join))
+                .containsOnly("OK", "MEMBER_ALREADY_SANCTIONED").containsOnlyOnce("OK");
+        assertThat(memberAdminService.getSanctions(memberId).sanctions()).hasSize(1);
     }
 
     @Test

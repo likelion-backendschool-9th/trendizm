@@ -2,22 +2,32 @@ package com.trendizm.backend.member.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.member.application.dto.MemberAdminStats;
 import com.trendizm.backend.member.application.dto.MemberAdminSummary;
+import com.trendizm.backend.member.application.dto.MemberSanctionHistory;
+import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberAdminService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
-import com.trendizm.backend.member.application.port.out.MemberStatusCount;
+import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
 import com.trendizm.backend.member.domain.entity.Member;
-import com.trendizm.backend.member.domain.enums.MemberStatus;
+import com.trendizm.backend.member.domain.entity.MemberSanction;
+import com.trendizm.backend.member.domain.enums.SanctionPeriod;
+import com.trendizm.backend.member.domain.enums.SanctionReason;
+import com.trendizm.backend.member.domain.enums.SanctionReleaseType;
 import java.text.Normalizer;
-import java.util.Collection;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -35,39 +45,94 @@ public class MemberAdminServiceImpl implements MemberAdminService {
             Pattern.compile("[\\s\\p{Z}\\p{Cc}\\p{Cf}\\u115F\\u1160\\u3164\\uFFA0\\u2800]");
 
     private final MemberRepository memberRepository;
+    private final MemberSanctionRepository sanctionRepository;
+    private final Clock clock;
 
     @Override
     public PageResponse<MemberAdminSummary> getMembers(String status, String keyword, int page, int size) {
-        return PageResponse.from(
-                memberRepository.searchNotWithdrawn(parseStatuses(status), normalizeKeyword(keyword),
-                        PageRequest.of(page, size, LATEST_FIRST)),
-                MemberAdminSummary::from);
+        String filter = parseStatus(status);
+        LocalDateTime now = now();
+        Page<Member> members = memberRepository.searchNotWithdrawn(!filter.equals("suspended"),
+                !filter.equals("active"), now, normalizeKeyword(keyword), PageRequest.of(page, size, LATEST_FIRST));
+        List<Long> ids = members.getContent().stream().map(Member::getId).toList();
+        Map<Long, Long> sanctionIds = ids.isEmpty() ? Map.of() : sanctionRepository.findActive(ids, now).stream()
+                .collect(Collectors.toMap(MemberSanction::getUserId, MemberSanction::getId, Math::max));
+        return PageResponse.from(members, member -> MemberAdminSummary.from(member, sanctionIds.get(member.getId())));
     }
 
     @Override
     public MemberAdminStats getStats() {
-        Map<MemberStatus, Long> counts = memberRepository.countGroupByStatus().stream()
-                .collect(Collectors.toMap(MemberStatusCount::status, MemberStatusCount::count));
-        long active = counts.getOrDefault(MemberStatus.ACTIVE, 0L);
-        long suspended = counts.getOrDefault(MemberStatus.SUSPENDED, 0L);
-        return new MemberAdminStats(active + suspended, active, suspended);
+        long total = memberRepository.countByDeletedAtIsNull();
+        long suspended = memberRepository.countSuspended(now());
+        return new MemberAdminStats(total, total - suspended, suspended);
     }
 
-    /** 변경 감지로 저장한다(status 칼럼만) */
+    @Override
+    public MemberSanctionHistory getSanctions(Long memberId) {
+        requireNotWithdrawn(memberRepository.findById(memberId));
+        return MemberSanctionHistory.from(sanctionRepository.findByUserIdOrderByStartedAtDescIdDesc(memberId), now());
+    }
+
+    /** 회원을 잠가서, 두 관리자가 동시에 제한해도 하나만 저장되게 한다 */
     @Override
     @Transactional
-    public void changeSuspension(Long memberId, boolean suspended) {
-        Member member = memberRepository.findById(memberId)
-                .filter(found -> !found.isWithdrawn())
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
-        if (!suspended) {
-            member.unsuspend();
-            return;
-        }
+    public void sanction(SanctionMemberCommand command) {
+        SanctionPeriod period = SanctionPeriod.fromSlug(command.period())
+                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_INVALID_SANCTION_PERIOD));
+        SanctionReason reason = SanctionReason.fromSlug(command.reason())
+                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_INVALID_SANCTION_REASON));
+        String detail = checkDetail(reason, command.detail());
+        Member member = requireNotWithdrawn(memberRepository.findByIdForUpdate(command.memberId()));
         if (member.isAdmin()) {
             throw new BusinessException(MemberErrorCode.MEMBER_ADMIN_SUSPENSION);
         }
-        member.suspend();
+        // 잠금을 기다린 시간이 빠지지 않게 잠근 뒤에 시각을 읽는다
+        LocalDateTime now = now();
+        if (!sanctionRepository.findActive(List.of(member.getId()), now).isEmpty()) {
+            throw new BusinessException(MemberErrorCode.MEMBER_ALREADY_SANCTIONED);
+        }
+        sanctionRepository.save(MemberSanction.create(
+                member.getId(), reason, detail, now, period.endsAt(now), command.adminId()));
+    }
+
+    /** 회원을 잠가서, 두 관리자가 동시에 풀어도 먼저 푼 기록이 바뀌지 않게 한다. 변경 감지로 저장한다 */
+    @Override
+    @Transactional
+    public void releaseSanction(Long memberId, Long sanctionId, Long adminId, String releaseType) {
+        SanctionReleaseType type = SanctionReleaseType.fromSlug(releaseType)
+                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_INVALID_RELEASE_TYPE));
+        requireNotWithdrawn(memberRepository.findByIdForUpdate(memberId));
+        MemberSanction sanction = sanctionRepository.findByIdAndUserId(sanctionId, memberId)
+                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_SANCTION_NOT_FOUND));
+        LocalDateTime now = now();
+        if (!sanction.isActive(now)) {
+            throw new BusinessException(MemberErrorCode.MEMBER_SANCTION_ENDED);
+        }
+        sanction.release(type, adminId, now);
+    }
+
+    /** 제재 시각은 다른 칼럼(createdAt 등)처럼 서버 시간대의 시각으로 저장한다 */
+    private LocalDateTime now() {
+        return LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault());
+    }
+
+    private static Member requireNotWithdrawn(Optional<Member> member) {
+        return member.filter(found -> !found.isWithdrawn())
+                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+    }
+
+    private static String checkDetail(SanctionReason reason, String detail) {
+        String normalized = MemberSanction.normalizeDetail(detail);
+        if (normalized == null) {
+            if (reason.requiresDetail()) {
+                throw new BusinessException(MemberErrorCode.MEMBER_SANCTION_DETAIL_REQUIRED);
+            }
+            return null;
+        }
+        if (normalized.length() > MemberSanction.MAX_DETAIL_LENGTH || !normalized.matches(TextPattern.NO_CONTROL)) {
+            throw new BusinessException(MemberErrorCode.MEMBER_INVALID_SANCTION_DETAIL);
+        }
+        return normalized;
     }
 
     private static String normalizeKeyword(String keyword) {
@@ -78,12 +143,11 @@ public class MemberAdminServiceImpl implements MemberAdminService {
         return NOT_ALLOWED.matcher(composed).replaceAll("");
     }
 
-    private static Collection<MemberStatus> parseStatuses(String status) {
-        return switch (status == null ? "" : status.strip().toLowerCase(Locale.ROOT)) {
-            case "all" -> List.of(MemberStatus.values());
-            case "active" -> List.of(MemberStatus.ACTIVE);
-            case "suspended" -> List.of(MemberStatus.SUSPENDED);
-            default -> throw new BusinessException(MemberErrorCode.MEMBER_INVALID_STATUS_FILTER);
-        };
+    private static String parseStatus(String status) {
+        String filter = status == null ? "" : status.strip().toLowerCase(Locale.ROOT);
+        if (!List.of("all", "active", "suspended").contains(filter)) {
+            throw new BusinessException(MemberErrorCode.MEMBER_INVALID_STATUS_FILTER);
+        }
+        return filter;
     }
 }

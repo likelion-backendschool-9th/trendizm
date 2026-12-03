@@ -6,13 +6,16 @@ import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.MemberProfileResponse;
+import com.trendizm.backend.member.application.dto.MemberSuspension;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.dto.UpdateProfileCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
+import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
 import com.trendizm.backend.member.domain.entity.Member;
 import com.trendizm.backend.member.domain.enums.Role;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -38,6 +41,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class MemberServiceImpl implements MemberService {
 
     private final MemberRepository memberRepository;
+    private final MemberSanctionRepository sanctionRepository;
+    private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate transactionTemplate;
 
@@ -51,8 +56,16 @@ public class MemberServiceImpl implements MemberService {
     @Override
     public boolean isNotificationEnabled(Long memberId) {
         return memberRepository.findById(memberId)
-                .map(member -> member.isNotify() && !member.isWithdrawn() && !member.isSuspended())
+                .map(member -> member.isNotify() && !member.isWithdrawn() && findSuspension(memberId).isEmpty())
                 .orElse(false);
+    }
+
+    @Override
+    public Optional<MemberSuspension> findSuspension(Long memberId) {
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault());
+        return sanctionRepository.findActive(List.of(memberId), now).stream()
+                .findFirst()
+                .map(MemberSuspension::from);
     }
 
     /**

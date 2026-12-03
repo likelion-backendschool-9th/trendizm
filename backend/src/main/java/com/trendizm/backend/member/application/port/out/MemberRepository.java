@@ -1,10 +1,8 @@
 package com.trendizm.backend.member.application.port.out;
 
 import com.trendizm.backend.member.domain.entity.Member;
-import com.trendizm.backend.member.domain.enums.MemberStatus;
 import com.trendizm.backend.member.domain.enums.Role;
 import java.time.LocalDateTime;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -50,10 +48,14 @@ public interface MemberRepository {
 
     /**
      * 탈퇴하지 않은 회원 중 닉네임이나 이메일에 keyword가 들어간 회원(관리자 검색). 대소문자는 구분하지 않고, %·_는 글자 그대로 찾는다.
-     * keyword가 빈 글자면 거르지 않는다
+     * keyword가 빈 글자면 거르지 않는다. active는 활성 회원을, suspended는 now에 이용이 제한된 회원을 넣을지다
      */
-    Page<Member> searchNotWithdrawn(Collection<MemberStatus> statuses, String keyword, Pageable pageable);
+    Page<Member> searchNotWithdrawn(boolean active, boolean suspended, LocalDateTime now, String keyword,
+                                    Pageable pageable);
 
-    /** 탈퇴하지 않은 회원을 상태별로 한 번에 센다. 회원이 없는 상태는 결과에 없다 */
-    List<MemberStatusCount> countGroupByStatus();
+    /** 탈퇴하지 않은 회원 수 */
+    long countByDeletedAtIsNull();
+
+    /** 탈퇴하지 않은 회원 중 now에 이용이 제한된 회원 수 */
+    long countSuspended(LocalDateTime now);
 }

@@ -11,9 +11,13 @@ import com.trendizm.backend.auth.application.port.out.RefreshTokenStore;
 import com.trendizm.backend.auth.application.port.out.TokenProvider;
 import com.trendizm.backend.auth.support.MutableClock;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
+import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
 import com.trendizm.backend.member.domain.entity.Member;
+import com.trendizm.backend.member.domain.entity.MemberSanction;
+import com.trendizm.backend.member.domain.enums.SanctionReason;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,6 +40,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class AuthPasswordChangeTest {
 
+    /** 관리자가 영구 제한한 것과 같게 만든다 */
+    private void suspend(Long memberId) {
+        sanctionRepository.save(MemberSanction.create(
+                memberId, SanctionReason.ABUSE, null, LocalDateTime.now(), null, 1L));
+    }
+
     @TestConfiguration
     static class ClockTestConfig {
 
@@ -52,6 +62,7 @@ class AuthPasswordChangeTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private MemberRepository memberRepository;
+    @Autowired private MemberSanctionRepository sanctionRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private TokenProvider tokenProvider;
     @Autowired private RefreshTokenStore refreshTokenStore;
@@ -195,7 +206,7 @@ class AuthPasswordChangeTest {
     @DisplayName("탈퇴 회원의 토큰이면 401, 이용 제한 회원이면 403이고 비밀번호는 바뀌지 않는다")
     void 회원_상태() throws Exception {
         Member member = memberRepository.findById(memberId).orElseThrow();
-        member.suspend();
+        suspend(memberId);
         changePassword(memberId, PASSWORD, NEW_PASSWORD).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("MEMBER_SUSPENDED"));
 

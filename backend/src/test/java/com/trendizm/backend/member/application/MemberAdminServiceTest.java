@@ -7,12 +7,17 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
 import com.trendizm.backend.member.application.dto.MemberAdminStats;
 import com.trendizm.backend.member.application.dto.MemberAdminSummary;
+import com.trendizm.backend.member.application.dto.MemberSanctionHistory;
+import com.trendizm.backend.member.application.dto.MemberSuspension;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberAdminService;
 import com.trendizm.backend.member.application.port.MemberService;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,13 +49,25 @@ class MemberAdminServiceTest {
         before = memberAdminService.getStats();
         kim = register("Kim.Meme@test.com", "김밈");
         lee = register("lee@example.org", "Lee_100%");
-        memberAdminService.changeSuspension(lee, true);
         admin = register("boss@test.com", "운영자");
         withdrawn = register("gone@test.com", "떠난김밈");
         memberService.withdraw(withdrawn, Instant.now());
         entityManager.flush();
         jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", admin);
         entityManager.clear();
+        sanction(lee, "7d", "abuse", null);
+    }
+
+    private void sanction(Long memberId, String period, String reason, String detail) {
+        memberAdminService.sanction(new SanctionMemberCommand(memberId, admin, period, reason, detail));
+    }
+
+    private MemberSanctionHistory.Entry latest(Long memberId) {
+        return memberAdminService.getSanctions(memberId).sanctions().getFirst();
+    }
+
+    private void release(Long memberId, String type) {
+        memberAdminService.releaseSanction(memberId, latest(memberId).id(), admin, type);
     }
 
     private Long register(String email, String nickname) {
@@ -80,7 +97,7 @@ class MemberAdminServiceTest {
 
         assertThat(members).extracting(MemberAdminSummary::id).containsExactly(admin, lee, kim);
         assertThat(members).extracting(MemberAdminSummary::admin).containsExactly(true, false, false);
-        assertThat(members).extracting(MemberAdminSummary::suspended).containsExactly(false, true, false);
+        assertThat(members).extracting(member -> member.sanctionId() != null).containsExactly(false, true, false);
         assertThat(members.get(2).email()).isEqualTo("kim.meme@test.com");
         assertThat(members.get(2).createdAt()).isNotNull();
     }
@@ -133,34 +150,101 @@ class MemberAdminServiceTest {
     }
 
     @Test
-    @DisplayName("이용 제한과 해제: 회원 정보에 바로 반영되고, 이미 그 상태면 그대로다")
+    @DisplayName("이용 제한: 기간·사유·내용을 저장하고 바로 제한된다. 끝나는 시각은 초를 버린다")
     void 이용_제한() {
-        memberAdminService.changeSuspension(kim, true);
-        memberAdminService.changeSuspension(kim, true);
-        assertThat(memberService.getMember(kim).suspended()).isTrue();
+        sanction(kim, " 3D ", "False_Info", " 틀린 출처를 반복해서 올렸습니다. ");
 
-        memberAdminService.changeSuspension(kim, false);
-        memberAdminService.changeSuspension(kim, false);
-        assertThat(memberService.getMember(kim).suspended()).isFalse();
+        MemberSanctionHistory.Entry entry = latest(kim);
+        assertThat(entry.reason()).isEqualTo("false_info");
+        assertThat(entry.reasonLabel()).isEqualTo("허위 정보 유포");
+        assertThat(entry.detail()).isEqualTo("틀린 출처를 반복해서 올렸습니다.");
+        assertThat(entry.active()).isTrue();
+        assertThat(entry.endsAt()).isEqualTo(entry.startedAt().plusDays(3).truncatedTo(ChronoUnit.MINUTES));
+        assertThat(memberService.findSuspension(kim)).contains(
+                new MemberSuspension(entry.endsAt(), "허위 정보 유포", "틀린 출처를 반복해서 올렸습니다."));
+        assertThat(memberService.isNotificationEnabled(kim)).isFalse();
+        assertThat(jdbcTemplate.queryForObject("SELECT admin_id FROM member_sanctions WHERE id = ?", Long.class, entry.id()))
+                .isEqualTo(admin);
     }
 
     @Test
-    @DisplayName("없거나 탈퇴한 회원이면 MEMBER_NOT_FOUND, 관리자를 제한하려 하면 MEMBER_ADMIN_SUSPENSION")
-    void 이용_제한_실패() {
-        assertError(() -> memberAdminService.changeSuspension(-1L, true), MemberErrorCode.MEMBER_NOT_FOUND);
-        assertError(() -> memberAdminService.changeSuspension(withdrawn, true), MemberErrorCode.MEMBER_NOT_FOUND);
-        assertError(() -> memberAdminService.changeSuspension(admin, true), MemberErrorCode.MEMBER_ADMIN_SUSPENSION);
-        assertThat(memberService.getMember(admin).suspended()).isFalse();
+    @DisplayName("영구 제한은 끝나는 시각이 없다. 기타가 아니면 내용은 없어도 되고, 보이지 않는 문자만 있으면 없는 것으로 본다")
+    void 영구_제한() {
+        sanction(kim, "permanent", "spam", " \u200B ");
+
+        assertThat(memberService.findSuspension(kim)).contains(new MemberSuspension(null, "광고·도배", null));
     }
 
     @Test
-    @DisplayName("DB에서 관리자가 제한된 상태였어도 해제는 할 수 있다")
-    void 제한된_관리자_해제() {
-        jdbcTemplate.update("UPDATE users SET status = 'SUSPENDED' WHERE id = ?", admin);
+    @DisplayName("기간이 끝나면 저절로 풀려 활성 회원이 되고, 이력과 위반 횟수에는 남는다. 다시 제한할 수 있다")
+    void 기간_끝() {
+        jdbcTemplate.update("UPDATE member_sanctions SET ends_at = ? WHERE user_id = ?", LocalDateTime.now().minusSeconds(1), lee);
         entityManager.clear();
 
-        memberAdminService.changeSuspension(admin, false);
+        assertThat(memberService.findSuspension(lee)).isEmpty();
+        assertThat(ids("active", null)).containsExactly(admin, lee, kim);
+        assertThat(ids("suspended", null)).isEmpty();
+        assertThat(memberAdminService.getStats().suspended()).isEqualTo(before.suspended());
+        assertThat(latest(lee).active()).isFalse();
+        assertThat(latest(lee).releaseType()).isNull();
+        assertError(() -> release(lee, "early"), MemberErrorCode.MEMBER_SANCTION_ENDED);
 
-        assertThat(memberService.getMember(admin).suspended()).isFalse();
+        sanction(lee, "1d", "hate", null);
+        MemberSanctionHistory history = memberAdminService.getSanctions(lee);
+        assertThat(history.violationCount()).isEqualTo(2);
+        assertThat(history.sanctions()).extracting(MemberSanctionHistory.Entry::reason).containsExactly("hate", "abuse");
+    }
+
+    @Test
+    @DisplayName("일찍 풀기: 감경은 위반 횟수에 넣고 오처분 취소는 뺀다. 이력에는 둘 다 남고, 다시 풀 수 없다")
+    void 일찍_풀기() {
+        release(lee, "early");
+        assertThat(memberService.findSuspension(lee)).isEmpty();
+        assertThat(latest(lee).releaseTypeLabel()).isEqualTo("감경");
+        assertThat(latest(lee).releasedAt()).isNotNull();
+        assertError(() -> release(lee, "canceled"), MemberErrorCode.MEMBER_SANCTION_ENDED);
+
+        sanction(lee, "30d", "spam", null);
+        release(lee, " Canceled ");
+        MemberSanctionHistory history = memberAdminService.getSanctions(lee);
+        assertThat(history.sanctions()).extracting(MemberSanctionHistory.Entry::releaseType).containsExactly("canceled", "early");
+        assertThat(history.violationCount()).isEqualTo(1);
+        assertThat(ids("suspended", null)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("제한할 수 없는 회원: 없거나 탈퇴했으면 MEMBER_NOT_FOUND, 관리자는 MEMBER_ADMIN_SUSPENSION, 이미 제한 중이면 MEMBER_ALREADY_SANCTIONED")
+    void 제한할_수_없는_회원() {
+        assertError(() -> sanction(-1L, "1d", "abuse", null), MemberErrorCode.MEMBER_NOT_FOUND);
+        assertError(() -> sanction(withdrawn, "1d", "abuse", null), MemberErrorCode.MEMBER_NOT_FOUND);
+        assertError(() -> memberAdminService.getSanctions(withdrawn), MemberErrorCode.MEMBER_NOT_FOUND);
+        assertError(() -> sanction(admin, "1d", "abuse", null), MemberErrorCode.MEMBER_ADMIN_SUSPENSION);
+        assertError(() -> sanction(lee, "1d", "abuse", null), MemberErrorCode.MEMBER_ALREADY_SANCTIONED);
+        assertThat(memberAdminService.getSanctions(lee).sanctions()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("잘못된 값: 기간·사유·푸는 이유가 목록에 없거나, 기타인데 내용이 없거나, 내용이 500자를 넘거나 제어 문자가 있으면 거절한다")
+    void 잘못된_값() {
+        for (String value : new String[] {null, "", "2d"}) {
+            assertError(() -> sanction(kim, value, "abuse", null), MemberErrorCode.MEMBER_INVALID_SANCTION_PERIOD);
+            assertError(() -> sanction(kim, "1d", value, null), MemberErrorCode.MEMBER_INVALID_SANCTION_REASON);
+            assertError(() -> release(lee, value), MemberErrorCode.MEMBER_INVALID_RELEASE_TYPE);
+        }
+        assertError(() -> sanction(kim, "1d", "etc", " \u200B "), MemberErrorCode.MEMBER_SANCTION_DETAIL_REQUIRED);
+        assertError(() -> sanction(kim, "1d", "etc", "가".repeat(501)), MemberErrorCode.MEMBER_INVALID_SANCTION_DETAIL);
+        assertError(() -> sanction(kim, "1d", "etc", "가\u0000나"), MemberErrorCode.MEMBER_INVALID_SANCTION_DETAIL);
+        assertThat(memberAdminService.getSanctions(kim).sanctions()).isEmpty();
+
+        sanction(kim, "1d", "etc", "가".repeat(500));
+        assertThat(latest(kim).detail()).hasSize(500);
+    }
+
+    @Test
+    @DisplayName("다른 회원의 제재 id로는 풀 수 없다")
+    void 다른_회원의_제재() {
+        assertError(() -> memberAdminService.releaseSanction(kim, latest(lee).id(), admin, "early"),
+                MemberErrorCode.MEMBER_SANCTION_NOT_FOUND);
+        assertThat(memberService.findSuspension(lee)).isPresent();
     }
 }

@@ -1,11 +1,14 @@
 package com.trendizm.backend.admin.adapter.in.web;
 
-import com.trendizm.backend.admin.adapter.in.web.dto.ChangeSuspensionRequest;
+import com.trendizm.backend.admin.adapter.in.web.dto.ReleaseSanctionRequest;
+import com.trendizm.backend.admin.adapter.in.web.dto.SanctionMemberRequest;
 import com.trendizm.backend.admin.application.dto.AdminMemberSummary;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.member.application.dto.MemberAdminStats;
+import com.trendizm.backend.member.application.dto.MemberSanctionHistory;
+import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -13,9 +16,10 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -56,10 +60,27 @@ public class AdminMemberController {
         return memberService.getStats();
     }
 
-    /** 이용 제한·해제. 관리자가 풀 때까지 제한된다. 예: PUT /api/admin/members/3/suspension { "suspended": true } */
-    @PutMapping("/{memberId}/suspension")
+    /** 회원의 제재 이력(최근 것부터)과 위반 횟수 */
+    @GetMapping("/{memberId}/sanctions")
+    public MemberSanctionHistory getSanctions(@PathVariable Long memberId) {
+        return memberService.getSanctions(memberId);
+    }
+
+    /** 이용 제한. 기간이 끝나면 저절로 풀린다. 예: POST /api/admin/members/3/sanctions { "period": "7d", "reason": "abuse" } */
+    @PostMapping("/{memberId}/sanctions")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void changeSuspension(@PathVariable Long memberId, @Valid @RequestBody ChangeSuspensionRequest request) {
-        memberService.changeSuspension(memberId, request.suspended());
+    public void sanction(@PathVariable Long memberId, @Valid @RequestBody SanctionMemberRequest request,
+                         @AuthenticationPrincipal(expression = "id") Long adminId) {
+        memberService.sanction(new SanctionMemberCommand(
+                memberId, adminId, request.period(), request.reason(), request.detail()));
+    }
+
+    /** 이용 제한을 일찍 풀기. 예: POST /api/admin/members/3/sanctions/12/release { "type": "early" } */
+    @PostMapping("/{memberId}/sanctions/{sanctionId}/release")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void releaseSanction(@PathVariable Long memberId, @PathVariable Long sanctionId,
+                                @Valid @RequestBody ReleaseSanctionRequest request,
+                                @AuthenticationPrincipal(expression = "id") Long adminId) {
+        memberService.releaseSanction(memberId, sanctionId, adminId, request.type());
     }
 }

@@ -9,6 +9,8 @@ import com.trendizm.backend.lookup.application.dto.MemeActivityCounts;
 import com.trendizm.backend.lookup.application.port.MemeAdminService;
 import com.trendizm.backend.member.application.dto.MemberAdminStats;
 import com.trendizm.backend.member.application.dto.MemberAdminSummary;
+import com.trendizm.backend.member.application.dto.MemberSanctionHistory;
+import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
 import com.trendizm.backend.member.application.port.MemberAdminService;
 import com.trendizm.backend.rating.application.port.RatingModerationService;
 import java.util.List;
@@ -49,15 +51,26 @@ public class AdminMemberServiceImpl implements AdminMemberService {
     }
 
     @Override
+    public MemberSanctionHistory getSanctions(Long memberId) {
+        return memberAdminService.getSanctions(memberId);
+    }
+
+    @Override
     @Transactional
-    public void changeSuspension(Long memberId, boolean suspended) {
-        memberAdminService.changeSuspension(memberId, suspended);
+    public void sanction(SanctionMemberCommand command) {
+        memberAdminService.sanction(command);
+    }
+
+    @Override
+    @Transactional
+    public void releaseSanction(Long memberId, Long sanctionId, Long adminId, String releaseType) {
+        memberAdminService.releaseSanction(memberId, sanctionId, adminId, releaseType);
     }
 
     private static AdminMemberSummary toSummary(MemberAdminSummary member, MemeActivityCounts meme,
                                                 ItemActivityCounts item, long reviews) {
         return new AdminMemberSummary(member.id(), member.nickname(), member.email(), member.admin(),
-                member.suspended(), member.createdAt(),
+                member.sanctionId() != null, member.sanctionId(), member.createdAt(),
                 meme.interpretations() + item.questions() + item.recommendations(),
                 meme.comments() + item.comments(),
                 reviews);
