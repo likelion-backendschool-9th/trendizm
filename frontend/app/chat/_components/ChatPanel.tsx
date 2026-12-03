@@ -15,6 +15,7 @@ import {
   type ChatQuota,
   type ChatSource,
 } from "@/app/chat/_lib/chatApi";
+import { msUntilKoreanMidnight } from "@/app/chat/_lib/format";
 import { savePendingQuestion, takePendingQuestion } from "@/app/chat/_lib/pendingQuestion";
 import BModal from "@/components/BModal";
 import Icon from "@/components/Icon";
@@ -22,7 +23,7 @@ import { ApiError } from "@/lib/api/types";
 
 // 대화 하나: 제목 줄, 메시지, 입력창.
 // 질문과 답변은 서버가 끝까지 만들었을 때만 저장한다. 그래서 저장된 메시지(messages)와 지금 묻는 차례(turn)를 따로 둔다.
-// 멈췄거나 실패한 차례는 turn에 남아 있다가 다음 질문을 하면 사라진다(새로 고침해도 사라진다).
+// 멈췄거나 실패한 차례는 turn에 남아 있다가 다음 질문을 하면 사라진다.
 
 /** 맨 아래에서 이만큼 안쪽을 보고 있으면 새 글이 올 때 따라 내려간다. 위로 올려 읽는 중이면 그대로 둔다 */
 const STICK_DISTANCE = 80;
@@ -104,6 +105,27 @@ export default function ChatPanel({ conversationId, onSaved, onDeleted, onOpenLi
       controllerRef.current?.abort();
     };
   }, [initialId]);
+
+  // 횟수를 다 쓴 채 열어 둔 화면은 한국 시간 자정에 횟수가 채워지면 다시 질문할 수 있게 한다.
+  // 절전이나 숨은 탭에서는 타이머가 늦을 수 있어, 탭으로 돌아왔을 때도 확인한다
+  useEffect(() => {
+    if (!noQuota) return;
+    let active = true;
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
+      getQuota()
+        .then((data) => active && setQuota(data))
+        .catch(() => {});
+    };
+    // 이 컴퓨터의 시계가 조금 빨라도 서버의 날짜가 바뀐 뒤에 묻도록 몇 초 늦춘다
+    const timer = setTimeout(refresh, msUntilKoreanMidnight() + 5000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [noQuota]);
 
   const askPending = useEffectEvent(() => {
     const question = takePendingQuestion();
@@ -193,8 +215,9 @@ export default function ChatPanel({ conversationId, onSaved, onDeleted, onOpenLi
       stoppedRef.current = false;
       onSaved(result);
     } catch (error) {
+      // 저장 여부는 말하지 않는다. 서버는 다음 조각을 보내다 실패해야 멈춘 것을 알아서, 거의 끝난 답변은 저장될 수 있다
       const failure = controller.signal.aborted
-        ? { status: "stopped" as const, notice: "답변을 멈췄어요. 멈춘 질문과 답변은 저장되지 않아요.", retryable: true }
+        ? { status: "stopped" as const, notice: "답변을 멈췄어요.", retryable: true }
         : { status: "failed" as const, ...describe(error) };
       if (error instanceof ApiError && error.status === 401) {
         // apiFetch가 로그인 화면으로 보내는 중이다. 로그인하고 돌아오면 이어서 묻는다

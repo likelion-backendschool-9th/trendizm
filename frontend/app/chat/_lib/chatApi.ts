@@ -70,7 +70,8 @@ type AskHandlers = {
 
 /**
  * 질문하고 답변을 오는 대로 넘긴다. 저장까지 끝나면 결과를 돌려준다.
- * 시작하지 못했거나 도중에 실패하면 ApiError, signal로 멈추면 AbortError를 던진다. 그때는 질문과 답변이 저장되지 않는다
+ * 시작하지 못했거나 도중에 실패하면 ApiError, signal로 멈추면 AbortError를 던진다. 그때는 질문과 답변이
+ * 저장되지 않는다. 단, 거의 끝날 때 멈추거나 끊기면 서버가 끝까지 만든 것으로 보고 저장할 수 있다
  */
 export async function askQuestion(
   body: { conversationId?: number; question: string },

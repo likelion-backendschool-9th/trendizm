@@ -1,19 +1,22 @@
 import Link from "next/link";
+import { memo } from "react";
 import styles from "@/app/chat/_components/ChatScreen.module.css";
 import type { ChatSource } from "@/app/chat/_lib/chatApi";
 import { platformOf } from "@/app/chat/_lib/format";
 import Icon from "@/components/Icon";
 import Logo from "@/components/Logo";
 
+// 답변 조각이 올 때마다 대화 칸 전체가 다시 그려진다. memo로 감싸 값이 그대로인 지난 메시지는 건너뛴다.
+
 /** 내 질문: 오른쪽 말풍선 */
-export function QuestionMessage({ content }: { content: string }) {
+export const QuestionMessage = memo(function QuestionMessage({ content }: { content: string }) {
   return (
     <p className={styles.question}>
       <span className="sr-only">내 질문: </span>
       {content}
     </p>
   );
-}
+});
 
 type AnswerMessageProps = {
   content: string;
@@ -25,7 +28,12 @@ type AnswerMessageProps = {
 };
 
 /** AI 답변: 로고 + (근거 없음 표시) + 글 + 근거 문서 */
-export function AnswerMessage({ content, sources, ungrounded, typing = false }: AnswerMessageProps) {
+export const AnswerMessage = memo(function AnswerMessage({
+  content,
+  sources,
+  ungrounded,
+  typing = false,
+}: AnswerMessageProps) {
   return (
     <div className={styles.answer}>
       <span className={styles.avatar} aria-hidden="true">
@@ -55,7 +63,7 @@ export function AnswerMessage({ content, sources, ungrounded, typing = false }: 
       </div>
     </div>
   );
-}
+});
 
 // TODO(lookup): 검색 결과 화면이 API에 연결되면 단어가 아니라 그 문서(targetId)로 바로 보낸다
 function SourceLink({ source }: { source: ChatSource }) {

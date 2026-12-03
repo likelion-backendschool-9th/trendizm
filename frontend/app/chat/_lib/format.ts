@@ -8,6 +8,11 @@ export function nowInKorea(): string {
   return new Date(Date.now() + KST_OFFSET_MS).toISOString().slice(0, 19);
 }
 
+/** 한국 시간으로 다음 자정까지 남은 시간(ms) */
+export function msUntilKoreanMidnight(): number {
+  return DAY_MS - ((Date.now() + KST_OFFSET_MS) % DAY_MS);
+}
+
 /** 대화 목록을 오늘 / 지난 7일 / 이전으로 나눈다. 받은 순서(최신순)는 그대로이고 빈 묶음은 뺀다 */
 export function groupByDate(conversations: ChatConversation[]): { label: string; items: ChatConversation[] }[] {
   const today = Date.parse(nowInKorea().slice(0, 10));
