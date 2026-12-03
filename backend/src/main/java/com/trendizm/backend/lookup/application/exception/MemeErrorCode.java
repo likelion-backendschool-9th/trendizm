@@ -15,6 +15,18 @@ public enum MemeErrorCode implements ErrorCode {
     /** 의견이 없거나 그 의견의 문서가 숨김 상태 */
     MEME_INTERPRETATION_NOT_FOUND(HttpStatus.NOT_FOUND, "의견을 찾을 수 없습니다."),
 
+    /** 다른 사람의 의견을 수정·삭제하려고 한 경우 */
+    MEME_INTERPRETATION_FORBIDDEN(HttpStatus.FORBIDDEN, "내가 쓴 의견만 수정·삭제할 수 있습니다."),
+
+    /** 다른 사람의 투표·댓글이나 신고가 있는 의견, 신고된 문서의 마지막 의견 */
+    MEME_INTERPRETATION_NOT_DELETABLE(HttpStatus.CONFLICT, "다른 사람이 반응한 의견은 삭제할 수 없습니다. 수정은 할 수 있습니다."),
+
+    /** 다른 사람이 만든 문서를 삭제하려고 한 경우 */
+    MEME_FORBIDDEN(HttpStatus.FORBIDDEN, "내가 만든 문서만 삭제할 수 있습니다."),
+
+    /** 다른 사람의 의견이나 반응, 신고가 있는 문서 */
+    MEME_NOT_DELETABLE(HttpStatus.CONFLICT, "다른 사람이 의견을 쓰거나 반응한 문서는 삭제할 수 없습니다."),
+
     /** 투표 종류가 agree, disagree가 아님 */
     MEME_INVALID_VOTE_TYPE(HttpStatus.BAD_REQUEST, "투표 종류는 agree 또는 disagree여야 합니다."),
 

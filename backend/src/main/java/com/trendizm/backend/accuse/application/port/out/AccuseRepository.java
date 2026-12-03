@@ -14,6 +14,9 @@ public interface AccuseRepository {
 
     boolean existsByTargetAndTargetIdAndUserId(String target, Long targetId, Long userId);
 
+    /** 대상들 중 신고된 것이 있는지(처리된 신고 포함) */
+    boolean existsByTargetAndTargetIdIn(String target, Collection<Long> targetIds);
+
     /** 대상들 중 회원이 신고한 대상 id(처리된 신고 포함). 신고 내용은 읽지 않는다. UNIQUE(target, target_id, user_id) 인덱스를 탄다 */
     List<Long> findAccusedTargetIds(String target, Collection<Long> targetIds, Long userId);
 

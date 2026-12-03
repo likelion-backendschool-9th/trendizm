@@ -87,7 +87,7 @@ public interface JpaMemeInterpretationRepository
     @Query("""
             select new com.trendizm.backend.lookup.application.port.out.CountByKey(i.userId, count(i))
             from MemeInterpretation i
-            where i.userId in :userIds
+            where i.userId in :userIds and i.deletedAt is null
             group by i.userId
             """)
     List<CountByKey> countGroupByUserId(@Param("userIds") Collection<Long> userIds);

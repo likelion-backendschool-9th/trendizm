@@ -2,6 +2,7 @@ package com.trendizm.backend.lookup.application.port.out;
 
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +23,21 @@ public interface MemeRepository {
     Optional<Meme> findById(Long id);
 
     /**
+     * 문서를 행 잠금(SELECT ... FOR UPDATE)으로 읽는다. 의견 쓰기와 문서 삭제가 겹쳐,
+     * 지운 문서에 새 의견이 달려 아무에게도 보이지 않게 되는 것을 막는다
+     */
+    Optional<Meme> findByIdForUpdate(Long id);
+
+    /** findByWordAndSourceUrl을 행 잠금으로. 의견을 쓸 때 쓴다(이유는 findByIdForUpdate와 같다) */
+    Optional<Meme> findByWordAndSourceUrlForUpdate(String word, String sourceUrl);
+
+    /**
+     * 지운 문서를 새로 만든 문서처럼 되살린다. (word, source_url) UNIQUE 때문에 같은 단어·출처로 새 행을 넣을 수 없다.
+     * created_at은 엔티티로 바꿀 수 없어서 쿼리로 바꾼다. 지운 문서가 아니면 0
+     */
+    int revive(Long id, Long userId, String title, MemeStatus status, LocalDateTime now);
+
+    /**
      * 상태와 관계없이 찾는다. 문서를 만들기 전 중복 확인용(숨김 문서도 같은 문서로 본다).
      * word는 Meme.normalizeWord, sourceUrl은 SourceUrl.normalize로 바꿔서 넘긴다
      */
@@ -33,7 +49,8 @@ public interface MemeRepository {
      */
     Page<Meme> findByWordOrderByOpinionCount(String word, Collection<MemeStatus> statuses, Pageable pageable);
 
-    Page<Meme> findByStatusIn(Collection<MemeStatus> statuses, Pageable pageable);
+    /** 만든 사람이 지운 문서는 뺀다(숨김 상태이기도 해서 따로 거른다). 관리자 목록에 쓴다 */
+    Page<Meme> findByStatusInAndDeletedAtIsNull(Collection<MemeStatus> statuses, Pageable pageable);
 
     /**
      * 공개 의견이 있는 문서를 최근 등록순으로. pageable의 정렬은 쓰지 않는다.
@@ -51,11 +68,11 @@ public interface MemeRepository {
      * 단어에 word가, 또는 출처 주소에 sourceUrl이 들어간 문서(관리자 검색). 두 statuses에는 같은 값을 넘긴다.
      * word는 Meme.normalizeWord, sourceUrl은 SourceUrl.normalize로 바꿔서 넘긴다(%, _는 Spring Data가 이스케이프한다)
      */
-    Page<Meme> findByStatusInAndWordContainingOrStatusInAndSourceUrlContainingIgnoreCase(
+    Page<Meme> findByStatusInAndDeletedAtIsNullAndWordContainingOrStatusInAndDeletedAtIsNullAndSourceUrlContainingIgnoreCase(
             Collection<MemeStatus> wordStatuses, String word,
             Collection<MemeStatus> sourceUrlStatuses, String sourceUrl, Pageable pageable);
 
-    /** 상태별 문서 수를 한 번에. 문서가 없는 상태는 결과에 없다. 따로 세면 그 사이 숨김이 바뀌어 합이 틀어질 수 있다 */
+    /** 상태별 문서 수를 한 번에. 만든 사람이 지운 문서는 세지 않는다. 문서가 없는 상태는 결과에 없다. 따로 세면 그 사이 숨김이 바뀌어 합이 틀어질 수 있다 */
     List<MemeStatusCount> countGroupByStatus();
 
     /** 단어의 모든 문서(상태 무관). 관리자 단어 경고 걸기·풀기용. word는 Meme.normalizeWord로 바꿔서 넘긴다 */

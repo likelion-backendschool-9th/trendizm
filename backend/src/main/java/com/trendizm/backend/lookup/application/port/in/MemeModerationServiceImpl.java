@@ -70,7 +70,9 @@ public class MemeModerationServiceImpl implements MemeModerationService {
     @Transactional
     public void changeInterpretationVisibility(Long interpretationId, boolean hidden, String reason) {
         ModerationReason moderationReason = hidden ? parseReason(reason) : null;
+        // 작성자가 지운 의견은 숨김 해제로 되살릴 수 없다
         MemeInterpretation interpretation = interpretationRepository.findById(interpretationId)
+                .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
         boolean changed = interpretation.isHidden() != hidden;
         if (hidden) {
@@ -119,7 +121,9 @@ public class MemeModerationServiceImpl implements MemeModerationService {
     @Transactional
     public void changeMemeVisibility(Long memeId, boolean hidden, String reason) {
         ModerationReason moderationReason = hidden ? parseReason(reason) : null;
+        // 만든 사람이 지운 문서는 숨김 해제로 되살릴 수 없다
         Meme meme = memeRepository.findById(memeId)
+                .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
         boolean changed = meme.isHidden() != hidden;
         if (hidden) {

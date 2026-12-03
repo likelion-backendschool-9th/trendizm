@@ -58,6 +58,18 @@ public class LocalThumbnailStorage implements ThumbnailStorage {
     }
 
     @Override
+    public void delete(String filename) {
+        if (filename == null || !FILENAME.matcher(filename).matches()) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(directory.resolve(filename));
+        } catch (IOException e) {
+            throw new UncheckedIOException("썸네일 삭제 실패: " + filename, e);
+        }
+    }
+
+    @Override
     public Optional<DownloadedImage> load(String filename) {
         if (filename == null) {
             return Optional.empty();

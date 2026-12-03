@@ -61,4 +61,7 @@ public interface AccuseService {
 
     /** 관리자용. 대상의 처리된 신고를 오래된 순으로. 없으면 빈 목록 */
     List<AccuseDetailResponse> getClosedAccuses(String target, Long targetId);
+
+    /** 대상들(target의 targetIds) 중 신고된 적이 있는 것이 하나라도 있는지(처리된 신고 포함). 다른 도메인이 글을 지워도 되는지 볼 때 쓴다 */
+    boolean hasAccuses(String target, Collection<Long> targetIds);
 }

@@ -37,6 +37,9 @@ public interface MemeCommentRepository {
     /** 여러 댓글의 삭제되지 않은 대댓글을 오래된 순으로 */
     List<MemeComment> findByParentIdInAndDeletedAtIsNullOrderByIdAsc(Collection<Long> parentIds);
 
+    /** 의견의 지우지 않은 댓글·대댓글 */
+    List<MemeComment> findByInterpretationIdAndDeletedAtIsNull(Long interpretationId);
+
     /** 여러 개를 한 번에(상태 무관). 관리자 신고 목록에서 대상 정보를 붙일 때 쓴다 */
     List<MemeComment> findByIdIn(Collection<Long> ids);
 

@@ -32,6 +32,12 @@ public interface MemeInterpretationRepository {
      */
     List<MemeInterpretation> findTopByMemeIdOrderByTrust(Long memeId, Pageable pageable);
 
+    /** 문서의 지우지 않은 의견(관리자가 숨긴 의견 포함). 문서를 함께 지워도 되는지 볼 때 쓴다 */
+    List<MemeInterpretation> findByMemeIdAndDeletedAtIsNull(Long memeId);
+
+    /** 변경 감지한 수정을 바로 DB에 반영한다. 응답에 새 updatedAt을 담을 때 쓴다 */
+    void flush();
+
     /** 여러 개를 한 번에(상태 무관). 관리자 신고 목록에서 대상 정보를 붙일 때 쓴다 */
     List<MemeInterpretation> findByIdIn(Collection<Long> ids);
 

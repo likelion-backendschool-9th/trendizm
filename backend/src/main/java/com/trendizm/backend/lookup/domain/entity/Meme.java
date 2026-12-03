@@ -14,6 +14,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.text.Normalizer;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -80,6 +81,12 @@ public class Meme extends BaseCreatedEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private MemeStatus status;
+
+    /**
+     * 만든 사람이 지운 시각. 지우지 않았으면 null(논리 삭제). 지운 문서는 숨김 상태이기도 해서 공개 조회에서 저절로 빠진다.
+     * 같은 단어·출처로 다시 쓰면 되살린다(MemeRepository.revive)
+     */
+    private LocalDateTime deletedAt;
 
     /** 문서를 처음 만든 회원 id (users.id) */
     @Column(nullable = false)
@@ -154,6 +161,17 @@ public class Meme extends BaseCreatedEntity {
         if (status == MemeStatus.WARNED) {
             this.status = MemeStatus.PUBLIC;
         }
+    }
+
+    /** 만든 사람이 지운다. 썸네일 파일은 실제로 지우므로 파일명도 비운다(MemeThumbnailServiceImpl) */
+    public void markDeleted(LocalDateTime now) {
+        this.deletedAt = Objects.requireNonNull(now, "now");
+        this.status = MemeStatus.HIDDEN;
+        this.thumbnail = null;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
     }
 
     public boolean isHidden() {

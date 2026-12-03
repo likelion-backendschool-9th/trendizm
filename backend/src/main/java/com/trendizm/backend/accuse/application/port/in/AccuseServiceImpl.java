@@ -116,6 +116,11 @@ public class AccuseServiceImpl implements AccuseService {
     }
 
     @Override
+    public boolean hasAccuses(String target, Collection<Long> targetIds) {
+        return !targetIds.isEmpty() && accuseRepository.existsByTargetAndTargetIdIn(target, targetIds);
+    }
+
+    @Override
     public Set<Long> getAccusedTargetIds(String target, Collection<Long> targetIds, Long userId) {
         if (userId == null || targetIds.isEmpty()) {
             return Set.of();

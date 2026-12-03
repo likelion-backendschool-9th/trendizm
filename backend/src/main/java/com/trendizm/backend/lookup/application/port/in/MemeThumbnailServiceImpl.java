@@ -1,6 +1,7 @@
 package com.trendizm.backend.lookup.application.port.in;
 
 import com.trendizm.backend.lookup.application.dto.MemeCreatedEvent;
+import com.trendizm.backend.lookup.application.dto.MemeDeletedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeThumbnailImage;
 import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
 import com.trendizm.backend.lookup.application.port.out.DownloadedImage;
@@ -52,6 +53,18 @@ public class MemeThumbnailServiceImpl implements MemeThumbnailService {
         fillThumbnail(event.memeId());
     }
 
+    /** 지운 문서의 이미지 파일을 지운다. 실패해도 문서는 이미 지워졌으므로 기록만 한다 */
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void onMemeDeleted(MemeDeletedEvent event) {
+        try {
+            thumbnailStorage.delete(event.thumbnail());
+        } catch (RuntimeException e) {
+            log.warn("썸네일 삭제 실패 memeId={} thumbnail={}", event.memeId(), event.thumbnail(), e);
+        }
+    }
+
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void fillThumbnail(Long memeId) {
@@ -69,8 +82,15 @@ public class MemeThumbnailServiceImpl implements MemeThumbnailService {
                 return;
             }
             String filename = thumbnailStorage.save(image.get().content(), image.get().type());
-            transactionTemplate.executeWithoutResult(status ->
-                    memeRepository.findById(memeId).ifPresent(found -> found.changeThumbnail(filename)));
+            boolean recorded = Boolean.TRUE.equals(transactionTemplate.execute(status -> {
+                Optional<Meme> found = memeRepository.findByIdForUpdate(memeId).filter(target -> !target.isDeleted());
+                found.ifPresent(target -> target.changeThumbnail(filename));
+                return found.isPresent();
+            }));
+            if (!recorded) {
+                // 이미지를 받는 사이 만든 사람이 문서를 지웠다. 아무도 쓰지 않을 파일을 남기지 않는다
+                thumbnailStorage.delete(filename);
+            }
         } catch (RuntimeException e) {
             // 비동기라 호출한 쪽에 전달되지 않는다. 썸네일은 없어도 되므로 기록만 한다
             log.warn("썸네일 저장 실패 memeId={}", memeId, e);

@@ -6,11 +6,14 @@ import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.AddMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.MemeCreatedEvent;
+import com.trendizm.backend.lookup.application.dto.MemeDeletedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeInterpretationAddedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
 import com.trendizm.backend.lookup.application.dto.MemeInterpretationVotedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
+import com.trendizm.backend.lookup.application.dto.MemeVisibilityChangedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
+import com.trendizm.backend.lookup.application.dto.UpdateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
@@ -23,6 +26,7 @@ import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.application.port.out.MyVote;
 import com.trendizm.backend.lookup.application.port.out.VoteCounts;
 import com.trendizm.backend.lookup.domain.entity.Meme;
+import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
@@ -30,6 +34,7 @@ import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.port.MemberService;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -85,7 +90,8 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
             throw new BusinessException(MemeErrorCode.MEME_SOURCE_URL_TOO_LONG);
         }
         // 숨김 문서도 찾아야 한다. 공개 문서만 찾으면 숨김 문서를 새로 저장하려다 (word, source_url) UNIQUE 위반이 난다
-        Meme meme = memeRepository.findByWordAndSourceUrl(word, sourceUrl)
+        Meme meme = memeRepository.findByWordAndSourceUrlForUpdate(word, sourceUrl)
+                .map(found -> found.isDeleted() ? reviveMeme(found, command) : found)
                 .orElseGet(() -> createMeme(command));
         if (meme.isHidden()) {
             throw new BusinessException(MemeErrorCode.MEME_NOT_FOUND);
@@ -96,7 +102,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
     @Override
     @Transactional
     public MemeInterpretationResponse addInterpretation(AddMemeInterpretationCommand command) {
-        Meme meme = memeRepository.findById(command.memeId())
+        Meme meme = memeRepository.findByIdForUpdate(command.memeId())
                 .filter(found -> !found.isHidden())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
         return saveInterpretation(meme, command.userId(), command.meaning(), command.content());
@@ -123,7 +129,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
      */
     private Meme createMeme(CreateMemeInterpretationCommand command) {
         Meme meme = Meme.create(command.word(), command.userId(), command.sourceUrl(), command.title());
-        if (memeRepository.existsByWordAndStatus(meme.getWord(), MemeStatus.WARNED)) {
+        if (isWarnedWord(meme)) {
             meme.warn();
         }
         try {
@@ -135,6 +141,105 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(MemeErrorCode.MEME_ALREADY_EXISTS);
         }
+    }
+
+    private boolean isWarnedWord(Meme meme) {
+        return memeRepository.existsByWordAndStatus(meme.getWord(), MemeStatus.WARNED);
+    }
+
+    /** 만든 사람이 지운 문서를 새로 쓴 사람의 문서로 되살린다. 옛 의견은 지운 채로 둔다. 새 문서처럼 썸네일도 다시 받는다 */
+    private Meme reviveMeme(Meme deleted, CreateMemeInterpretationCommand command) {
+        MemeStatus status = isWarnedWord(deleted) ? MemeStatus.WARNED : MemeStatus.PUBLIC;
+        memeRepository.revive(deleted.getId(), command.userId(), command.title(), status, LocalDateTime.now());
+        eventPublisher.publishEvent(new MemeCreatedEvent(deleted.getId()));
+        return memeRepository.findById(deleted.getId()).orElseThrow();
+    }
+
+    @Override
+    @Transactional
+    public MemeInterpretationResponse updateInterpretation(UpdateMemeInterpretationCommand command) {
+        MemeInterpretation interpretation = getOwnInterpretation(command.interpretationId(), command.userId());
+        interpretation.edit(command.meaning(), command.content());
+        // updated_at은 flush할 때 채워지므로, 응답에 새 수정 시각이 나가도록 먼저 반영한다 (댓글 수정과 같은 방식)
+        interpretationRepository.flush();
+        eventPublisher.publishEvent(new MemeOpinionsChangedEvent(interpretation.getMemeId()));
+        return responses(List.of(interpretation), command.userId()).apply(interpretation);
+    }
+
+    /** 문서를 잠가서, 지우는 사이 다른 사람이 쓴 의견이 지운 문서에 달리지 않게 한다 */
+    @Override
+    @Transactional
+    public void deleteInterpretation(Long interpretationId, Long userId) {
+        MemeInterpretation interpretation = getOwnInterpretation(interpretationId, userId);
+        Meme meme = memeRepository.findByIdForUpdate(interpretation.getMemeId())
+                .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
+        List<MemeInterpretation> remaining = interpretationRepository.findByMemeIdAndDeletedAtIsNull(meme.getId());
+        if (!remaining.contains(interpretation)) {
+            // 잠금을 기다리는 사이 다른 요청이 먼저 지웠다
+            throw new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND);
+        }
+        boolean last = remaining.size() == 1;
+        if (hasReaction(interpretation) || (last && isAccused(meme))) {
+            throw new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_DELETABLE);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        interpretation.markDeleted(now);
+        if (last) {
+            markDeleted(meme, now);
+        } else {
+            eventPublisher.publishEvent(new MemeOpinionsChangedEvent(meme.getId()));
+        }
+    }
+
+    @Override
+    @Transactional
+    public void deleteMeme(Long memeId, Long userId) {
+        Meme meme = memeRepository.findByIdForUpdate(memeId)
+                .filter(found -> !found.isHidden())
+                .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
+        if (!meme.getUserId().equals(userId)) {
+            throw new BusinessException(MemeErrorCode.MEME_FORBIDDEN);
+        }
+        List<MemeInterpretation> remaining = interpretationRepository.findByMemeIdAndDeletedAtIsNull(memeId);
+        // 관리자가 숨긴 내 의견은 처리 기록이 걸려 있어서 함께 지우지 않는다
+        boolean onlyMine = remaining.stream().allMatch(interpretation ->
+                interpretation.isWrittenBy(userId) && !interpretation.isHidden() && !hasReaction(interpretation));
+        if (!onlyMine || isAccused(meme)) {
+            throw new BusinessException(MemeErrorCode.MEME_NOT_DELETABLE);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        remaining.forEach(interpretation -> interpretation.markDeleted(now));
+        markDeleted(meme, now);
+    }
+
+    private void markDeleted(Meme meme, LocalDateTime now) {
+        String thumbnail = meme.getThumbnail();
+        meme.markDeleted(now);
+        eventPublisher.publishEvent(new MemeDeletedEvent(meme.getId(), thumbnail));
+        eventPublisher.publishEvent(new MemeVisibilityChangedEvent(meme.getId()));
+    }
+
+    /** 다른 사람의 투표나 댓글, 또는 의견·댓글에 들어온 신고가 있는지. 작성자 자신의 투표와 댓글은 세지 않는다 */
+    private boolean hasReaction(MemeInterpretation interpretation) {
+        Long id = interpretation.getId();
+        Long author = interpretation.getUserId();
+        List<MemeComment> comments = commentRepository.findByInterpretationIdAndDeletedAtIsNull(id);
+        return voteRepository.existsByInterpretationIdAndUserIdNot(id, author)
+                || comments.stream().anyMatch(comment -> !comment.isWrittenBy(author))
+                || accuseService.hasAccuses(MemeInterpretation.TABLE_NAME, List.of(id))
+                || accuseService.hasAccuses(MemeComment.TABLE_NAME, comments.stream().map(MemeComment::getId).toList());
+    }
+
+    private boolean isAccused(Meme meme) {
+        return accuseService.hasAccuses(Meme.TABLE_NAME, List.of(meme.getId()));
+    }
+
+    private MemeInterpretation getOwnInterpretation(Long interpretationId, Long userId) {
+        MemeInterpretation interpretation = getVisibleInterpretation(interpretationId);
+        if (!interpretation.isWrittenBy(userId)) {
+            throw new BusinessException(MemeErrorCode.MEME_INTERPRETATION_FORBIDDEN);
+        }
+        return interpretation;
     }
 
     @Override
