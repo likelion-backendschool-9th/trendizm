@@ -1,12 +1,14 @@
 package com.trendizm.backend.member.application;
 
+import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberAdminService;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
+import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,5 +53,25 @@ class MemberSuspensionConcurrencyTest {
 
         assertThat(memberService.getMember(memberId).suspended()).isTrue();
         assertThat(memberService.getMember(memberId).nickname()).isEqualTo("바뀐이름");
+    }
+
+    @Test
+    @DisplayName("복구 기간이 끝나는 순간 익명화와 복구가 겹쳐도 반씩 섞인 계정이 되지 않는다(활동 중인데 이메일이 익명값인 계정)")
+    void 익명화와_복구가_겹침() {
+        memberService.withdraw(memberId, Instant.now().minus(Member.RESTORE_PERIOD).minusSeconds(1));
+        transactionTemplate.executeWithoutResult(status -> {
+            // 복구 요청이 회원을 읽은 뒤(복구 기간 확인 통과) 익명화 스케줄러가 먼저 끝난다
+            memberRepository.findById(memberId).orElseThrow();
+            CompletableFuture.runAsync(() -> memberService.anonymizeExpiredWithdrawals(Instant.now())).join();
+            try {
+                memberService.restore(memberId);
+            } catch (BusinessException e) {
+                status.setRollbackOnly();
+            }
+        });
+
+        Member member = memberRepository.findById(memberId).orElseThrow();
+        assertThat(member.isAnonymized()).isTrue();
+        assertThat(member.isWithdrawn()).isTrue();
     }
 }

@@ -79,9 +79,9 @@ public class MemberServiceImpl implements MemberService {
         return count;
     }
 
-    /** 트랜잭션 안에서 다시 읽어, 그사이 복구했거나 이미 익명화한 회원은 건너뛴다 */
+    /** 트랜잭션 안에서 잠그고 다시 읽어, 그사이 복구했거나 이미 익명화한 회원은 건너뛴다 */
     private boolean anonymize(Long memberId, Instant now) {
-        Member member = memberRepository.findById(memberId).orElse(null);
+        Member member = memberRepository.findByIdForUpdate(memberId).orElse(null);
         if (member == null || !member.isWithdrawn() || member.isAnonymized()) {
             return false;
         }
@@ -166,7 +166,9 @@ public class MemberServiceImpl implements MemberService {
     @Override
     @Transactional
     public void restore(Long memberId) {
-        findMember(memberId).restore();
+        if (memberRepository.restoreIfNotAnonymized(memberId) == 0) {
+            throw new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND);
+        }
     }
 
     private Member findMember(Long memberId) {

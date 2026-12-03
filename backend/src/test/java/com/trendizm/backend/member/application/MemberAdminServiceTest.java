@@ -36,10 +36,12 @@ class MemberAdminServiceTest {
     private Long lee;
     private Long admin;
     private Long withdrawn;
+    private MemberAdminStats before;
 
     /** 활성(김밈), 이용 제한(Lee_100%), 관리자, 탈퇴 회원을 이 순서로 만든다 */
     @BeforeEach
     void setUp() {
+        before = memberAdminService.getStats();
         kim = register("Kim.Meme@test.com", "김밈");
         lee = register("lee@example.org", "Lee_100%");
         memberAdminService.changeSuspension(lee, true);
@@ -56,7 +58,14 @@ class MemberAdminServiceTest {
     }
 
     private List<Long> ids(String status, String keyword) {
-        return memberAdminService.getMembers(status, keyword, 0, 20).content().stream().map(MemberAdminSummary::id).toList();
+        return members(status, keyword).stream().map(MemberAdminSummary::id).toList();
+    }
+
+    /** 커밋하는 다른 테스트가 남긴 회원이 있어도 되도록, 여기서 만든 회원만 본다 */
+    private List<MemberAdminSummary> members(String status, String keyword) {
+        return memberAdminService.getMembers(status, keyword, 0, 100).content().stream()
+                .filter(member -> List.of(kim, lee, admin, withdrawn).contains(member.id()))
+                .toList();
     }
 
     private static void assertError(Runnable call, ErrorCode code) {
@@ -67,7 +76,7 @@ class MemberAdminServiceTest {
     @Test
     @DisplayName("전체는 최근 가입 순이고 탈퇴한 회원은 나오지 않는다")
     void 전체_목록() {
-        List<MemberAdminSummary> members = memberAdminService.getMembers("all", null, 0, 20).content();
+        List<MemberAdminSummary> members = members("all", null);
 
         assertThat(members).extracting(MemberAdminSummary::id).containsExactly(admin, lee, kim);
         assertThat(members).extracting(MemberAdminSummary::admin).containsExactly(true, false, false);
@@ -108,9 +117,19 @@ class MemberAdminServiceTest {
     }
 
     @Test
+    @DisplayName("검색: 소문자로 바꾸면 길이가 달라지는 글자(İ)가 든 닉네임도 찾는다")
+    void 특이한_대소문자() {
+        Long istanbul = register("ist@test.com", "İstanbul");
+
+        assertThat(memberAdminService.getMembers("all", "İstan", 0, 20).content())
+                .extracting(MemberAdminSummary::id).containsExactly(istanbul);
+    }
+
+    @Test
     @DisplayName("회원 수: 탈퇴한 회원은 세지 않는다")
     void 회원_수() {
-        assertThat(memberAdminService.getStats()).isEqualTo(new MemberAdminStats(3, 2, 1));
+        assertThat(memberAdminService.getStats()).isEqualTo(
+                new MemberAdminStats(before.total() + 3, before.active() + 2, before.suspended() + 1));
     }
 
     @Test

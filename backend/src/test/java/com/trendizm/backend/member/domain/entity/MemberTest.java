@@ -84,18 +84,6 @@ class MemberTest {
     }
 
     @Test
-    @DisplayName("복구하면 탈퇴가 취소되고 복구 기한이 없어진다")
-    void 복구() {
-        Member member = Member.create("a@test.com", "encoded", "닉네임", false);
-        member.withdraw(Instant.parse("2026-11-30T09:00:00Z"));
-
-        member.restore();
-
-        assertThat(member.isWithdrawn()).isFalse();
-        assertThat(member.getRestoreDeadline()).isNull();
-    }
-
-    @Test
     @DisplayName("이용을 제한하면 SUSPENDED 상태가 된다")
     void 이용_제한() {
         Member member = Member.create("a@test.com", "encoded", "닉네임", false);

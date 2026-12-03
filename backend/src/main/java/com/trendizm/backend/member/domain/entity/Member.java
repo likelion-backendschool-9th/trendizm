@@ -158,11 +158,6 @@ public class Member extends BaseTimeEntity {
         }
     }
 
-    /** 탈퇴 취소(복구). 탈퇴하지 않았으면 아무것도 바꾸지 않는다 */
-    public void restore() {
-        deletedAt = null;
-    }
-
     /** 복구할 수 있는 마지막 시각(탈퇴 시각 + 30일). 탈퇴하지 않았으면 null */
     public Instant getRestoreDeadline() {
         if (deletedAt == null) {

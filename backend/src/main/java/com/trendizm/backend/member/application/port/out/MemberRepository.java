@@ -23,6 +23,15 @@ public interface MemberRepository {
 
     Optional<Member> findById(Long id);
 
+    /** 회원을 잠가서 읽는다. 익명화가 복구와 겹치지 않게 할 때 쓴다 */
+    Optional<Member> findByIdForUpdate(Long id);
+
+    /**
+     * 탈퇴를 취소한다. 이미 익명화한 회원은 그대로 둔다. 바꾼 행 수(0 또는 1)를 돌려준다.
+     * 읽은 뒤 저장하면 그 사이 익명화가 끝났을 때 활동 중인데 이메일·비밀번호는 지워진 계정이 되므로, 조건과 변경을 한 번에 한다
+     */
+    int restoreIfNotAnonymized(Long id);
+
     List<Member> findAllById(Iterable<Long> ids);
 
     /** email은 Member.normalizeEmail로 바꾼 값을 넘긴다 */
@@ -40,10 +49,10 @@ public interface MemberRepository {
     List<Member> findByDeletedAtBeforeAndAnonymizedAtIsNull(LocalDateTime cutoff);
 
     /**
-     * 탈퇴하지 않은 회원 중 닉네임이나 이메일에 keyword가 들어간 회원(관리자 검색). keyword는 소문자로 바꿔 넘기고, 빈 글자면 거르지 않는다.
-     * %, _는 글자 그대로 찾는다
+     * 탈퇴하지 않은 회원 중 닉네임이나 이메일에 keyword가 들어간 회원(관리자 검색). 대소문자는 구분하지 않고, %·_는 글자 그대로 찾는다.
+     * keyword가 빈 글자면 거르지 않는다
      */
-    Page<Member> searchActiveAccounts(Collection<MemberStatus> statuses, String keyword, Pageable pageable);
+    Page<Member> searchNotWithdrawn(Collection<MemberStatus> statuses, String keyword, Pageable pageable);
 
     /** 탈퇴하지 않은 회원을 상태별로 한 번에 센다. 회원이 없는 상태는 결과에 없다 */
     List<MemberStatusCount> countGroupByStatus();

@@ -39,7 +39,7 @@ public class MemberAdminServiceImpl implements MemberAdminService {
     @Override
     public PageResponse<MemberAdminSummary> getMembers(String status, String keyword, int page, int size) {
         return PageResponse.from(
-                memberRepository.searchActiveAccounts(parseStatuses(status), normalizeKeyword(keyword),
+                memberRepository.searchNotWithdrawn(parseStatuses(status), normalizeKeyword(keyword),
                         PageRequest.of(page, size, LATEST_FIRST)),
                 MemberAdminSummary::from);
     }
@@ -75,7 +75,7 @@ public class MemberAdminServiceImpl implements MemberAdminService {
             return "";
         }
         String composed = Normalizer.normalize(keyword, Normalizer.Form.NFC);
-        return NOT_ALLOWED.matcher(composed).replaceAll("").toLowerCase(Locale.ROOT);
+        return NOT_ALLOWED.matcher(composed).replaceAll("");
     }
 
     private static Collection<MemberStatus> parseStatuses(String status) {
