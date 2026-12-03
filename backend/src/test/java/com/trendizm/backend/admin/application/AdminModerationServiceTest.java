@@ -19,7 +19,6 @@ import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
@@ -121,9 +120,9 @@ class AdminModerationServiceTest {
 
         moderationService.changeVisibility("memes", meme.getId(), true, "hate");
         moderationService.changeVisibility("meme-interpretations", opinion.getId(), true, "hate");
-        moderationService.changeVisibility("item-questions", questionId, true, null);
-        moderationService.changeVisibility("item-recommendations", itemId, true, null);
-        moderationService.changeVisibility("rating-reviews", reviewId, true, null);
+        moderationService.changeVisibility("item-questions", questionId, true, "hate");
+        moderationService.changeVisibility("item-recommendations", itemId, true, "ad");
+        moderationService.changeVisibility("rating-reviews", reviewId, true, "etc");
 
         assertThat(closeAction(Meme.TABLE_NAME, meme.getId())).isEqualTo("HIDDEN");
         assertThat(closeAction(MemeInterpretation.TABLE_NAME, opinion.getId())).isEqualTo("HIDDEN");
@@ -146,10 +145,23 @@ class AdminModerationServiceTest {
     }
 
     @Test
-    @DisplayName("밈을 숨길 때 사유가 잘못되면 lookup의 MEME_INVALID_MODERATION_REASON이 그대로 나간다")
-    void 숨김_사유() {
-        assertError(() -> moderationService.changeVisibility("memes", meme.getId(), true, null),
-                MemeErrorCode.MEME_INVALID_MODERATION_REASON);
+    @DisplayName("숨기거나 지울 때 사유가 없거나 목록에 없으면 모든 종류에서 ADMIN_INVALID_MODERATION_REASON이고 신고도 닫지 않는다")
+    void 잘못된_사유() {
+        accuse(Rating.TABLE_NAME, reviewId);
+        for (String reason : new String[] {null, "", "spam"}) {
+            for (String type : new String[] {"memes", "meme-interpretations", "item-questions", "item-recommendations",
+                    "rating-reviews"}) {
+                assertError(() -> moderationService.changeVisibility(type, reviewId, true, reason),
+                        AdminErrorCode.ADMIN_INVALID_MODERATION_REASON);
+            }
+            for (String type : new String[] {"meme-comments", "item-comments"}) {
+                assertError(() -> moderationService.deleteComment(type, itemCommentId, reason),
+                        AdminErrorCode.ADMIN_INVALID_MODERATION_REASON);
+            }
+        }
+
+        assertThat(closeAction(Rating.TABLE_NAME, reviewId)).isNull();
+        assertThat(status("ratings", reviewId)).isEqualTo("PUBLIC");
     }
 
     @Test

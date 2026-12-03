@@ -115,7 +115,7 @@ class AdminAccuseServiceTest {
         accuse(Rating.TABLE_NAME, reviewId, reporter1, "false_info");
         accuse(MemeComment.TABLE_NAME, memeComment.getId(), reporter1, "hate");
 
-        PageResponse<AdminAccuseSummary> page = adminAccuseService.getAccuses(POSTS, "open", 0, 20);
+        PageResponse<AdminAccuseSummary> page = adminAccuseService.getAccuses(POSTS, "open", 90, 0, 20);
 
         assertThat(page.totalElements()).isEqualTo(3);
         assertThat(page.content()).extracting(AdminAccuseSummary::type)
@@ -145,7 +145,7 @@ class AdminAccuseServiceTest {
         accuse(MemeComment.TABLE_NAME, memeComment.getId(), reporter2, "hate");
         accuse(ItemComment.TABLE_NAME, itemCommentId, reporter1, "ad");
 
-        List<AdminAccuseSummary> cards = adminAccuseService.getAccuses(COMMENTS, "open", 0, 20).content();
+        List<AdminAccuseSummary> cards = adminAccuseService.getAccuses(COMMENTS, "open", 90, 0, 20).content();
 
         assertThat(cards).extracting(AdminAccuseSummary::type).containsExactly("meme-comments", "item-comments");
         assertThat(cards).extracting(AdminAccuseSummary::text).containsExactly("밈 댓글", "아이템 댓글");
@@ -155,7 +155,7 @@ class AdminAccuseServiceTest {
     }
 
     @Test
-    @DisplayName("후기가 마지막 신고보다 늦게 고쳐졌으면 editedAfterAccuse가 true다")
+    @DisplayName("후기가 첫 신고보다 늦게 고쳐졌으면 editedAfterAccuse가 true다")
     void 신고_후_수정() {
         accuse(Rating.TABLE_NAME, reviewId, reporter1, "hate");
         entityManager.flush();
@@ -164,18 +164,33 @@ class AdminAccuseServiceTest {
         jdbcTemplate.update("UPDATE ratings SET updated_at = ? WHERE id = ?", LocalDateTime.of(2026, 10, 1, 9, 0), reviewId);
         entityManager.clear();
 
-        assertThat(adminAccuseService.getAccuses(List.of("rating-reviews"), "open", 0, 20).content().get(0)
+        assertThat(adminAccuseService.getAccuses(List.of("rating-reviews"), "open", 90, 0, 20).content().get(0)
                 .editedAfterAccuse()).isFalse();
 
         jdbcTemplate.update("UPDATE ratings SET updated_at = ? WHERE id = ?", LocalDateTime.of(2026, 11, 2, 9, 0), reviewId);
         entityManager.clear();
 
-        AdminAccuseSummary edited = adminAccuseService.getAccuses(List.of("rating-reviews"), "open", 0, 20).content().get(0);
+        AdminAccuseSummary edited = adminAccuseService.getAccuses(List.of("rating-reviews"), "open", 90, 0, 20).content().get(0);
         assertThat(edited.editedAfterAccuse()).isTrue();
     }
 
     @Test
-    @DisplayName("아이템 댓글도 마지막 신고보다 늦게 고쳐졌으면 editedAfterAccuse가 true다")
+    @DisplayName("신고 → 수정 → 다시 신고여도 editedAfterAccuse가 true다(마지막 신고가 아니라 첫 신고와 비교)")
+    void 신고_사이에_수정() {
+        accuse(Rating.TABLE_NAME, reviewId, reporter1, "hate");
+        accuse(Rating.TABLE_NAME, reviewId, reporter2, "hate");
+        entityManager.flush();
+        jdbcTemplate.update("UPDATE accuses SET created_at = ? WHERE user_id = ?", LocalDateTime.of(2026, 11, 1, 10, 0), reporter1);
+        jdbcTemplate.update("UPDATE ratings SET updated_at = ? WHERE id = ?", LocalDateTime.of(2026, 11, 1, 10, 5), reviewId);
+        jdbcTemplate.update("UPDATE accuses SET created_at = ? WHERE user_id = ?", LocalDateTime.of(2026, 11, 1, 10, 10), reporter2);
+        entityManager.clear();
+
+        assertThat(adminAccuseService.getAccuses(List.of("rating-reviews"), "open", 90, 0, 20).content().get(0)
+                .editedAfterAccuse()).isTrue();
+    }
+
+    @Test
+    @DisplayName("아이템 댓글도 첫 신고보다 늦게 고쳐졌으면 editedAfterAccuse가 true다")
     void 신고_후_댓글_수정() {
         accuse(ItemComment.TABLE_NAME, itemCommentId, reporter1, "hate");
         entityManager.flush();
@@ -186,7 +201,7 @@ class AdminAccuseServiceTest {
                     LocalDateTime.of(2026, 11, day, 8, 0), itemCommentId);
             entityManager.clear();
 
-            assertThat(adminAccuseService.getAccuses(List.of("item-comments"), "open", 0, 20).content().get(0)
+            assertThat(adminAccuseService.getAccuses(List.of("item-comments"), "open", 90, 0, 20).content().get(0)
                     .editedAfterAccuse()).isEqualTo(day == 2);
         }
     }
@@ -198,13 +213,31 @@ class AdminAccuseServiceTest {
         accuse(ItemQuestion.TABLE_NAME, questionId, reporter1, "ad");
         accuseService.closeOpenAccuses(Meme.TABLE_NAME, meme.getId(), "hidden");
 
-        List<AdminAccuseSummary> closed = adminAccuseService.getAccuses(POSTS, "closed", 0, 20).content();
+        List<AdminAccuseSummary> closed = adminAccuseService.getAccuses(POSTS, "closed", 90, 0, 20).content();
 
         assertThat(closed).extracting(AdminAccuseSummary::type).containsExactly("memes");
         assertThat(closed.get(0).closeAction()).isEqualTo("hidden");
         assertThat(closed.get(0).count()).isEqualTo(1);
-        assertThat(adminAccuseService.getAccuses(POSTS, " OPEN ", 0, 20).content())
+        assertThat(adminAccuseService.getAccuses(POSTS, " OPEN ", 90, 0, 20).content())
                 .extracting(AdminAccuseSummary::type).containsExactly("item-questions");
+    }
+
+    @Test
+    @DisplayName("처리됨 보기는 최근 days일 안에 처리된 대상만 준다. 처리 대기 보기는 days와 상관없다")
+    void 처리됨_기간() {
+        accuse(Meme.TABLE_NAME, meme.getId(), reporter1, "hate");
+        accuse(ItemQuestion.TABLE_NAME, questionId, reporter1, "ad");
+        accuseService.closeOpenAccuses(Meme.TABLE_NAME, meme.getId(), "hidden");
+        entityManager.flush();
+        jdbcTemplate.update("UPDATE accuses SET closed_at = ? WHERE target = ?",
+                LocalDateTime.now().minusDays(91), Meme.TABLE_NAME);
+        jdbcTemplate.update("UPDATE accuses SET created_at = ? WHERE target = ?",
+                LocalDateTime.now().minusDays(91), ItemQuestion.TABLE_NAME);
+        entityManager.clear();
+
+        assertThat(adminAccuseService.getAccuses(POSTS, "closed", 90, 0, 20).totalElements()).isZero();
+        assertThat(adminAccuseService.getAccuses(POSTS, "closed", 92, 0, 20).totalElements()).isEqualTo(1);
+        assertThat(adminAccuseService.getAccuses(POSTS, "open", 90, 0, 20).totalElements()).isEqualTo(1);
     }
 
     @Test
@@ -240,7 +273,7 @@ class AdminAccuseServiceTest {
     void 대상_없음() {
         accuse(Meme.TABLE_NAME, -1L, reporter1, "hate");
 
-        AdminAccuseSummary card = adminAccuseService.getAccuses(List.of("memes"), "open", 0, 20).content().get(0);
+        AdminAccuseSummary card = adminAccuseService.getAccuses(List.of("memes"), "open", 90, 0, 20).content().get(0);
 
         assertThat(card.count()).isEqualTo(1);
         assertThat(card.title()).isNull();
@@ -250,10 +283,10 @@ class AdminAccuseServiceTest {
     @Test
     @DisplayName("종류가 없거나 잘못되면 ADMIN_INVALID_ACCUSE_TYPE, 상태가 open·closed가 아니면 ADMIN_INVALID_ACCUSE_STATUS")
     void 잘못된_요청() {
-        assertError(() -> adminAccuseService.getAccuses(List.of(), "open", 0, 20), AdminErrorCode.ADMIN_INVALID_ACCUSE_TYPE);
-        assertError(() -> adminAccuseService.getAccuses(List.of("memes", "meme_comments"), "open", 0, 20),
+        assertError(() -> adminAccuseService.getAccuses(List.of(), "open", 90, 0, 20), AdminErrorCode.ADMIN_INVALID_ACCUSE_TYPE);
+        assertError(() -> adminAccuseService.getAccuses(List.of("memes", "meme_comments"), "open", 90, 0, 20),
                 AdminErrorCode.ADMIN_INVALID_ACCUSE_TYPE);
-        assertError(() -> adminAccuseService.getAccuses(List.of("memes"), "all", 0, 20),
+        assertError(() -> adminAccuseService.getAccuses(List.of("memes"), "all", 90, 0, 20),
                 AdminErrorCode.ADMIN_INVALID_ACCUSE_STATUS);
         assertError(() -> adminAccuseService.getAccuseDetails("items", 1L, "open"), AdminErrorCode.ADMIN_INVALID_ACCUSE_TYPE);
         assertError(() -> adminAccuseService.dismiss(null, 1L), AdminErrorCode.ADMIN_INVALID_ACCUSE_TYPE);

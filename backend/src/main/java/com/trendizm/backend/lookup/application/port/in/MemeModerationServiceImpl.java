@@ -47,8 +47,14 @@ public class MemeModerationServiceImpl implements MemeModerationService {
     public void deleteComment(Long commentId, String reason) {
         ModerationReason moderationReason = parseReason(reason);
         MemeComment comment = commentRepository.findByIdForUpdate(commentId)
-                .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_COMMENT_NOT_FOUND));
+        if (comment.isDeleted()) {
+            // 작성자가 먼저 지운 댓글이다. 남은 신고만 닫고, 관리자가 지웠다는 알림은 보내지 않는다
+            if (accuseService.closeOpenAccuses(MemeComment.TABLE_NAME, comment.getId(), "deleted") == 0) {
+                throw new BusinessException(MemeErrorCode.MEME_COMMENT_NOT_FOUND);
+            }
+            return;
+        }
         commentLikeRepository.deleteByCommentId(comment.getId());
         comment.markDeleted();
         accuseService.closeOpenAccuses(MemeComment.TABLE_NAME, comment.getId(), "deleted");

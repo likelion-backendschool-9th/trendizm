@@ -19,7 +19,7 @@ export type ItemQuestionSummary = {
   topRecommendations: ItemPreview[];
 };
 
-/** 추천한 사람이 등록할 때 고른 광고 표시 (백엔드 ItemAdDisclosure의 slug). 화면 이름은 _lib/adDisclosure.ts에 있다 */
+/** 추천 아이템의 광고 표시 (백엔드 ItemAdDisclosure의 slug). admin-marked만 관리자가 붙이고 나머지는 추천한 사람이 고른다. 화면 이름은 _lib/adDisclosure.ts에 있다 */
 export type ItemAdDisclosure =
   | "paid-ad"
   | "free-product"
@@ -27,7 +27,8 @@ export type ItemAdDisclosure =
   | "affiliate"
   | "insider"
   | "self-paid"
-  | "none";
+  | "none"
+  | "admin-marked";
 
 /** 목록의 추천 아이템 미리보기(캐러셀 카드) */
 export type ItemPreview = {

@@ -3,6 +3,7 @@ package com.trendizm.backend.admin.application.port.in;
 import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
 import com.trendizm.backend.admin.domain.enums.AccuseTargetType;
+import com.trendizm.backend.admin.domain.enums.AdminModerationReason;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.item.application.port.ItemModerationService;
 import com.trendizm.backend.item.application.port.ItemService;
@@ -27,7 +28,11 @@ public class AdminModerationServiceImpl implements AdminModerationService {
     @Override
     @Transactional
     public void changeVisibility(String type, Long targetId, boolean hidden, String reason) {
-        switch (parseType(type)) {
+        AccuseTargetType targetType = parseType(type);
+        if (hidden) {
+            requireReason(reason);
+        }
+        switch (targetType) {
             case MEME -> memeModerationService.changeMemeVisibility(targetId, hidden, reason);
             case MEME_INTERPRETATION -> memeModerationService.changeInterpretationVisibility(targetId, hidden, reason);
             case ITEM_QUESTION -> itemService.changeQuestionVisibility(targetId, !hidden);
@@ -51,7 +56,9 @@ public class AdminModerationServiceImpl implements AdminModerationService {
     @Override
     @Transactional
     public void deleteComment(String type, Long commentId, String reason) {
-        switch (parseType(type)) {
+        AccuseTargetType targetType = parseType(type);
+        requireReason(reason);
+        switch (targetType) {
             case MEME_COMMENT -> memeModerationService.deleteComment(commentId, reason);
             case ITEM_COMMENT -> itemModerationService.deleteComment(commentId);
             default -> throw new BusinessException(AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
@@ -62,6 +69,13 @@ public class AdminModerationServiceImpl implements AdminModerationService {
     @Transactional
     public void changeAdminAd(Long itemId, boolean marked) {
         itemModerationService.changeAdminAd(itemId, marked);
+    }
+
+    /** 대상 종류와 상관없이 같은 사유만 받는다. 아이템·평점은 아직 작성자 알림이 없어 검사만 하고 쓰지 않는다 */
+    private static void requireReason(String reason) {
+        if (AdminModerationReason.fromSlug(reason).isEmpty()) {
+            throw new BusinessException(AdminErrorCode.ADMIN_INVALID_MODERATION_REASON);
+        }
     }
 
     private static AccuseTargetType parseType(String type) {

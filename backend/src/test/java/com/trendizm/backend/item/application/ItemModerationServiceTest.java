@@ -199,6 +199,19 @@ class ItemModerationServiceTest {
     }
 
     @Test
+    @DisplayName("작성자가 먼저 지운 댓글을 관리자가 지우면 남은 대기 신고만 삭제로 닫힌다. 대기 신고도 없으면 ITEM_COMMENT_NOT_FOUND")
+    void 작성자가_지운_댓글() {
+        accuse(ItemComment.TABLE_NAME, commentId, viewer);
+        itemService.deleteComment(commentId, recommender);
+        assertThat(closeAction(ItemComment.TABLE_NAME, commentId)).isNull();
+
+        moderationService.deleteComment(commentId);
+
+        assertThat(closeAction(ItemComment.TABLE_NAME, commentId)).isEqualTo("DELETED");
+        assertError(() -> moderationService.deleteComment(commentId), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+    }
+
+    @Test
     @DisplayName("지운 댓글에는 공감·신고·답글을 할 수 없고, 다시 지우면 ITEM_COMMENT_NOT_FOUND")
     void 삭제된_댓글_막기() {
         moderationService.deleteComment(commentId);

@@ -1,6 +1,7 @@
 package com.trendizm.backend.accuse.application.port.out;
 
 import com.trendizm.backend.accuse.domain.entity.Accuse;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
@@ -25,9 +26,6 @@ public interface AccuseRepository {
     /** 대상의 처리된 신고(closed_at이 있음) */
     List<Accuse> findByTargetAndTargetIdAndClosedAtIsNotNull(String target, Long targetId);
 
-    /** 여러 대상 테이블·id의 처리된 신고. 다른 테이블의 같은 id도 섞여 오므로 호출하는 쪽에서 (target, targetId)로 거른다 */
-    List<Accuse> findByTargetInAndTargetIdInAndClosedAtIsNotNull(Collection<String> targets, Collection<Long> targetIds);
-
     /**
      * 여러 대상 테이블의 처리 대기 신고가 있는 대상을 신고 수가 많은 순(같으면 마지막 신고가 최근인 순, 그다음 테이블 이름 순,
      * 대상 id 큰 순)으로. 집계라서 메서드 이름으로 만들 수 없어 JpaAccuseRepository에 쿼리를 쓴다.
@@ -39,11 +37,17 @@ public interface AccuseRepository {
     List<Long> countOpenTargetsGroupByTarget(Collection<String> targets);
 
     /** 대상들의 처리 대기 신고를 사유별로 센다. 다른 테이블의 같은 id도 섞여 오므로 호출하는 쪽에서 거른다 */
-    List<OpenReasonCount> findOpenReasonCounts(Collection<String> targets, Collection<Long> targetIds);
+    List<AccuseReasonCount> findOpenReasonCounts(Collection<String> targets, Collection<Long> targetIds);
 
-    /** 처리된 신고가 있는 대상을 최근 처리 순(같으면 테이블 이름 순, 대상 id 큰 순)으로. pageable 정렬은 쓰지 않는다 */
-    List<ClosedAccuseCount> findClosedAccuseCounts(Collection<String> targets, Pageable pageable);
+    /** since 이후에 처리된 신고가 있는 대상을 최근 처리 순(같으면 테이블 이름 순, 대상 id 큰 순)으로. pageable 정렬은 쓰지 않는다 */
+    List<ClosedAccuseTarget> findClosedAccuseTargets(Collection<String> targets, LocalDateTime since, Pageable pageable);
 
-    /** 처리된 신고가 있는 대상 수를 테이블별로 센다 */
-    List<Long> countClosedTargetsGroupByTarget(Collection<String> targets);
+    /** since 이후에 처리된 신고가 있는 대상 수를 테이블별로 센다 */
+    List<Long> countClosedTargetsGroupByTarget(Collection<String> targets, LocalDateTime since);
+
+    /** 대상들의 처리된 신고(기간과 상관없이 전부)를 사유별로 센다. 다른 테이블의 같은 id도 섞여 오므로 호출하는 쪽에서 거른다 */
+    List<AccuseReasonCount> findClosedReasonCounts(Collection<String> targets, Collection<Long> targetIds);
+
+    /** 대상들에 한 처리를 시각·처리별로 하나씩. 다른 테이블의 같은 id도 섞여 오므로 호출하는 쪽에서 거른다 */
+    List<ClosedAccuseAction> findClosedActions(Collection<String> targets, Collection<Long> targetIds);
 }

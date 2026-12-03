@@ -1,10 +1,12 @@
 package com.trendizm.backend.accuse.adapter.out.persistence;
 
+import com.trendizm.backend.accuse.application.port.out.AccuseReasonCount;
 import com.trendizm.backend.accuse.application.port.out.AccuseRepository;
-import com.trendizm.backend.accuse.application.port.out.ClosedAccuseCount;
+import com.trendizm.backend.accuse.application.port.out.ClosedAccuseAction;
+import com.trendizm.backend.accuse.application.port.out.ClosedAccuseTarget;
 import com.trendizm.backend.accuse.application.port.out.OpenAccuseCount;
-import com.trendizm.backend.accuse.application.port.out.OpenReasonCount;
 import com.trendizm.backend.accuse.domain.entity.Accuse;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
@@ -28,7 +30,7 @@ public interface JpaAccuseRepository extends JpaRepository<Accuse, Long>, Accuse
     @Override
     @Query("""
             select new com.trendizm.backend.accuse.application.port.out.OpenAccuseCount(
-                a.target, a.targetId, count(a), max(a.createdAt))
+                a.target, a.targetId, count(a), min(a.createdAt), max(a.createdAt))
             from Accuse a
             where a.target in :targets and a.closedAt is null
             group by a.target, a.targetId
@@ -46,31 +48,56 @@ public interface JpaAccuseRepository extends JpaRepository<Accuse, Long>, Accuse
 
     @Override
     @Query("""
-            select new com.trendizm.backend.accuse.application.port.out.OpenReasonCount(
+            select new com.trendizm.backend.accuse.application.port.out.AccuseReasonCount(
                 a.target, a.targetId, a.reason, count(a))
             from Accuse a
             where a.target in :targets and a.closedAt is null and a.targetId in :targetIds
             group by a.target, a.targetId, a.reason
             """)
-    List<OpenReasonCount> findOpenReasonCounts(@Param("targets") Collection<String> targets,
+    List<AccuseReasonCount> findOpenReasonCounts(@Param("targets") Collection<String> targets,
                                                @Param("targetIds") Collection<Long> targetIds);
 
+    /** INDEX(target, closed_at, target_id)에서 기간에 드는 신고만 읽는다 */
     @Override
     @Query("""
-            select new com.trendizm.backend.accuse.application.port.out.ClosedAccuseCount(
-                a.target, a.targetId, count(a), max(a.closedAt))
+            select new com.trendizm.backend.accuse.application.port.out.ClosedAccuseTarget(
+                a.target, a.targetId, max(a.closedAt))
             from Accuse a
-            where a.target in :targets and a.closedAt is not null
+            where a.target in :targets and a.closedAt >= :since
             group by a.target, a.targetId
             order by max(a.closedAt) desc, a.target asc, a.targetId desc
             """)
-    List<ClosedAccuseCount> findClosedAccuseCounts(@Param("targets") Collection<String> targets, Pageable pageable);
+    List<ClosedAccuseTarget> findClosedAccuseTargets(@Param("targets") Collection<String> targets,
+                                                     @Param("since") LocalDateTime since, Pageable pageable);
 
     @Override
     @Query("""
             select count(distinct a.targetId) from Accuse a
-            where a.target in :targets and a.closedAt is not null
+            where a.target in :targets and a.closedAt >= :since
             group by a.target
             """)
-    List<Long> countClosedTargetsGroupByTarget(@Param("targets") Collection<String> targets);
+    List<Long> countClosedTargetsGroupByTarget(@Param("targets") Collection<String> targets,
+                                               @Param("since") LocalDateTime since);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.accuse.application.port.out.AccuseReasonCount(
+                a.target, a.targetId, a.reason, count(a))
+            from Accuse a
+            where a.target in :targets and a.closedAt is not null and a.targetId in :targetIds
+            group by a.target, a.targetId, a.reason
+            """)
+    List<AccuseReasonCount> findClosedReasonCounts(@Param("targets") Collection<String> targets,
+                                                   @Param("targetIds") Collection<Long> targetIds);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.accuse.application.port.out.ClosedAccuseAction(
+                a.target, a.targetId, a.closedAt, a.closeAction)
+            from Accuse a
+            where a.target in :targets and a.closedAt is not null and a.targetId in :targetIds
+            group by a.target, a.targetId, a.closedAt, a.closeAction
+            """)
+    List<ClosedAccuseAction> findClosedActions(@Param("targets") Collection<String> targets,
+                                               @Param("targetIds") Collection<Long> targetIds);
 }

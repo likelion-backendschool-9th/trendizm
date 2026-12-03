@@ -22,7 +22,8 @@ public interface ItemModerationService {
 
     /**
      * 댓글·대댓글을 지운다. 행은 남기고 공감을 정리한 뒤 삭제 표시만 한다(화면에는 "삭제된 댓글").
-     * 숨긴 질문 글의 댓글도 지울 수 있다. 그 댓글의 대기 신고를 닫는다. 없거나 이미 삭제된 댓글이면 ITEM_COMMENT_NOT_FOUND
+     * 숨긴 질문 글의 댓글도 지울 수 있다. 그 댓글의 대기 신고를 닫는다.
+     * 작성자가 이미 지운 댓글이면 남은 대기 신고만 닫는다. 없는 댓글이거나, 이미 지웠고 대기 신고도 없으면 ITEM_COMMENT_NOT_FOUND
      */
     void deleteComment(Long commentId);
 

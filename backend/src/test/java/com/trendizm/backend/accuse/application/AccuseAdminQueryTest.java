@@ -1,6 +1,7 @@
 package com.trendizm.backend.accuse.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
@@ -8,6 +9,7 @@ import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.response.PageResponse;
+import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -24,11 +26,17 @@ class AccuseAdminQueryTest {
 
     private static final String TARGET = "memes";
 
+    /** 처리됨 목록의 기간. 테스트에서 쓰는 처리 시각보다 앞이다 */
+    private static final LocalDateTime SINCE = LocalDateTime.of(2026, 10, 1, 0, 0);
+
     @Autowired
     private AccuseService accuseService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private Long accuse(String target, Long targetId, Long userId, String reason, String description) {
         return accuseService.accuse(new CreateAccuseCommand(target, targetId, 99L, userId, reason, description)).id();
@@ -78,6 +86,12 @@ class AccuseAdminQueryTest {
         assertThat(first.totalElements()).isEqualTo(3);
         assertThat(second.content()).extracting(AccuseTargetSummary::targetId).containsExactly(1L);
         assertThat(first.content().get(0).lastAccusedAt()).isEqualTo(LocalDateTime.of(2026, 11, 3, 9, 0));
+
+        setCreatedAt(accuse(TARGET, 2L, 2L, "hate", null), LocalDateTime.of(2026, 11, 5, 9, 0));
+        AccuseTargetSummary twice = accuseService.getOpenAccuseSummaries(List.of(TARGET), 0, 1).content().get(0);
+        assertThat(twice.targetId()).isEqualTo(2L);
+        assertThat(twice.firstAccusedAt()).isEqualTo(LocalDateTime.of(2026, 11, 3, 9, 0));
+        assertThat(twice.lastAccusedAt()).isEqualTo(LocalDateTime.of(2026, 11, 5, 9, 0));
     }
 
     @Test
@@ -89,7 +103,7 @@ class AccuseAdminQueryTest {
         assertThat(accuseService.getOpenAccuseSummaries(List.of(TARGET), 0, 20).content()).isEmpty();
         assertThat(accuseService.getOpenAccuses(TARGET, 1L)).isEmpty();
         assertThat(accuseService.getOpenAccuseSummaries(List.of(), 0, 20).totalElements()).isZero();
-        assertThat(accuseService.getClosedAccuseSummaries(List.of(), 0, 20).content()).isEmpty();
+        assertThat(accuseService.getClosedAccuseSummaries(List.of(), SINCE, 0, 20).content()).isEmpty();
     }
 
     @Test
@@ -146,7 +160,7 @@ class AccuseAdminQueryTest {
         accuseService.closeOpenAccuses(TARGET, 1L, "warned");
         accuse(TARGET, 1L, 4L, "hate", null);
 
-        PageResponse<ClosedAccuseSummary> page = accuseService.getClosedAccuseSummaries(List.of(TARGET), 0, 20);
+        PageResponse<ClosedAccuseSummary> page = accuseService.getClosedAccuseSummaries(List.of(TARGET), SINCE, 0, 20);
 
         assertThat(page.totalElements()).isEqualTo(2);
         ClosedAccuseSummary warned = page.content().stream().filter(s -> s.targetId().equals(1L)).findFirst().orElseThrow();
@@ -170,13 +184,57 @@ class AccuseAdminQueryTest {
         jdbcTemplate.update("UPDATE accuses SET closed_at = ?, close_action = 'HIDDEN' WHERE id = ?",
                 LocalDateTime.of(2026, 11, 2, 9, 0), recent);
 
-        PageResponse<ClosedAccuseSummary> first = accuseService.getClosedAccuseSummaries(List.of(TARGET), 0, 1);
+        PageResponse<ClosedAccuseSummary> first = accuseService.getClosedAccuseSummaries(List.of(TARGET), SINCE, 0, 1);
 
         assertThat(first.content()).extracting(ClosedAccuseSummary::targetId).containsExactly(2L);
         assertThat(first.hasNext()).isTrue();
         assertThat(first.content().get(0).lastClosedAt()).isEqualTo(LocalDateTime.of(2026, 11, 2, 9, 0));
-        ClosedAccuseSummary legacy = accuseService.getClosedAccuseSummaries(List.of(TARGET), 1, 1).content().get(0);
+        ClosedAccuseSummary legacy = accuseService.getClosedAccuseSummaries(List.of(TARGET), SINCE, 1, 1).content().get(0);
         assertThat(legacy.targetId()).isEqualTo(1L);
         assertThat(legacy.closeAction()).isNull();
+    }
+
+    @Test
+    @DisplayName("처리됨 목록은 since 이후에 처리된 대상만 주고(경계 포함), 신고 수는 그 대상의 처리된 신고를 기간과 상관없이 센다")
+    void 처리됨_기간() {
+        Long before = accuse(TARGET, 1L, 1L, "hate", null);
+        Long boundary = accuse(TARGET, 2L, 1L, "hate", null);
+        Long older = accuse(TARGET, 2L, 2L, "ad", null);
+        accuseService.closeOpenAccuses(TARGET, 1L, "hidden");
+        accuseService.closeOpenAccuses(TARGET, 2L, "dismissed");
+        setClosed(before, SINCE.minusSeconds(1), "HIDDEN");
+        setClosed(boundary, SINCE, "HIDDEN");
+        setClosed(older, SINCE.minusDays(30), "DISMISSED");
+
+        PageResponse<ClosedAccuseSummary> page = accuseService.getClosedAccuseSummaries(List.of(TARGET), SINCE, 0, 20);
+
+        assertThat(page.totalElements()).isEqualTo(1);
+        ClosedAccuseSummary summary = page.content().get(0);
+        assertThat(summary.targetId()).isEqualTo(2L);
+        assertThat(summary.closedCount()).isEqualTo(2);
+        assertThat(summary.closeAction()).isEqualTo("hidden");
+        assertThat(accuseService.getClosedAccuses(TARGET, 2L)).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("처리됨 목록: 테이블이 다르면 id가 같아도 신고 수와 마지막 처리를 따로 구한다")
+    void 처리됨_여러_종류() {
+        accuse(TARGET, 1L, 1L, "hate", null);
+        accuse("ratings", 1L, 1L, "ad", null);
+        accuse("ratings", 1L, 2L, "ad", null);
+        accuseService.closeOpenAccuses(TARGET, 1L, "warned");
+        accuseService.closeOpenAccuses("ratings", 1L, "dismissed");
+
+        List<ClosedAccuseSummary> content = accuseService.getClosedAccuseSummaries(
+                List.of(TARGET, "ratings"), SINCE, 0, 20).content();
+
+        assertThat(content).extracting(ClosedAccuseSummary::target, ClosedAccuseSummary::closedCount,
+                        ClosedAccuseSummary::closeAction)
+                .containsExactlyInAnyOrder(tuple(TARGET, 1L, "warned"), tuple("ratings", 2L, "dismissed"));
+    }
+
+    private void setClosed(Long id, LocalDateTime closedAt, String action) {
+        entityManager.flush();
+        jdbcTemplate.update("UPDATE accuses SET closed_at = ?, close_action = ? WHERE id = ?", closedAt, action, id);
     }
 }

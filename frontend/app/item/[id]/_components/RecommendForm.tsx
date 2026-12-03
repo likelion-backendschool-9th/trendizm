@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import styles from "@/app/item/[id]/_components/RecommendForm.module.css";
-import { AD_DISCLOSURES, toggleAdDisclosure } from "@/app/item/_lib/adDisclosure";
+import { SELECTABLE_AD_DISCLOSURES, toggleAdDisclosure } from "@/app/item/_lib/adDisclosure";
 import type { ItemAdDisclosure } from "@/app/item/_lib/types";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
@@ -127,7 +127,7 @@ export default function RecommendForm({ questionId, onDone, onCancel }: Recommen
           광고 표시 <span className="b-req">*</span>
         </legend>
         <div className="b-optg">
-          {AD_DISCLOSURES.map((option) => (
+          {SELECTABLE_AD_DISCLOSURES.map((option) => (
             <label key={option.slug} className={`b-opt ${styles.opt}`}>
               <input
                 type="checkbox"

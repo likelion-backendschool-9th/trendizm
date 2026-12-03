@@ -32,16 +32,20 @@ public class AdminAccuseController {
     /**
      * 신고 내역. 여러 종류를 한 목록으로 본다(화면의 "전체" 필터).
      * 예: GET /api/admin/accuses?types=memes,meme-interpretations,item-questions&amp;status=open&amp;page=0&amp;size=20
+     * 처리됨(closed)은 최근 days일(기본 90) 안에 처리된 대상만 준다. 더 오래된 처리는 days를 늘려서 본다.
      */
     @GetMapping
     public PageResponse<AdminAccuseSummary> getAccuses(
             @RequestParam List<String> types,
             @RequestParam(defaultValue = "open") String status,
+            @RequestParam(defaultValue = "90")
+            @Min(value = 1, message = "days는 1 이상이어야 합니다.")
+            @Max(value = 3650, message = "days는 3650 이하여야 합니다.") int days,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
-        return accuseService.getAccuses(types, status, page, size);
+        return accuseService.getAccuses(types, status, days, page, size);
     }
 
     /** 대상 하나의 신고 내용. 예: GET /api/admin/accuses/meme-comments/9?status=open */

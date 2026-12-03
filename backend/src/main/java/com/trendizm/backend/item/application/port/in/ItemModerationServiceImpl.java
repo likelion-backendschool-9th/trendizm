@@ -81,8 +81,14 @@ public class ItemModerationServiceImpl implements ItemModerationService {
     @Transactional
     public void deleteComment(Long commentId) {
         ItemComment comment = commentRepository.findByIdForUpdate(commentId)
-                .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
+        if (comment.isDeleted()) {
+            // 작성자가 먼저 지운 댓글이다. 남은 신고만 닫는다
+            if (accuseService.closeOpenAccuses(ItemComment.TABLE_NAME, comment.getId(), "deleted") == 0) {
+                throw new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+            }
+            return;
+        }
         commentLikeRepository.deleteByCommentId(comment.getId());
         comment.markDeleted(LocalDateTime.now());
         accuseService.closeOpenAccuses(ItemComment.TABLE_NAME, comment.getId(), "deleted");

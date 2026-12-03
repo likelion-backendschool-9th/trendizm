@@ -10,14 +10,16 @@ public interface AdminModerationService {
 
     /**
      * 숨기기(hidden = true)·숨김 해제(false). 밈 문서·의견, 질문 글, 추천 아이템, 평점 후기만 된다(댓글은 삭제로 처리).
-     * 밈은 숨길 때 reason(sexual, hate, ad, false_info, etc)이 필수이고 작성자 알림에 쓴다. 나머지는 reason을 쓰지 않는다
+     * 숨길 때는 reason(sexual, hate, ad, false_info, etc)이 필수다. 없거나 다른 값이면 ADMIN_INVALID_MODERATION_REASON.
+     * 밈은 사유를 작성자 알림에 쓰고, 나머지는 아직 알림이 없어 검사만 한다
      */
     void changeVisibility(String type, Long targetId, boolean hidden, String reason);
 
     /** 밈 문서의 단어에 경고 걸기(warned = true)·풀기(false). 같은 단어의 문서 전체가 바뀐다. 문서가 없으면 ADMIN_TARGET_NOT_FOUND */
     void changeWarning(Long memeId, boolean warned);
 
-    /** 댓글 삭제. 밈 댓글·아이템 댓글만 된다. 밈 댓글은 reason이 필수이고 작성자 알림에 쓴다 */
+    /** 댓글 삭제. 밈 댓글·아이템 댓글만 된다. reason은 changeVisibility와 같이 필수다.
+     * 작성자가 이미 지운 댓글이면 남은 대기 신고만 닫고 알림은 보내지 않는다 */
     void deleteComment(String type, Long commentId, String reason);
 
     /** 추천 아이템을 운영자 확인 광고로 표시(marked = true)·표시 해제(false) */

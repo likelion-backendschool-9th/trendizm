@@ -50,14 +50,16 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
 
     /** 신고 묶음(accuse) → 대상 종류별 대상 내용(각 도메인) → 작성자 닉네임(member) 순으로 붙인다 */
     @Override
-    public PageResponse<AdminAccuseSummary> getAccuses(Collection<String> types, String status, int page, int size) {
+    public PageResponse<AdminAccuseSummary> getAccuses(Collection<String> types, String status, int days,
+                                                       int page, int size) {
         List<AccuseTargetType> targetTypes = parseTypes(types);
         boolean open = parseOpen(status);
         List<String> tables = targetTypes.stream().map(AccuseTargetType::tableName).toList();
 
         PageResponse<Row> rows = open
                 ? map(accuseService.getOpenAccuseSummaries(tables, page, size), AdminAccuseServiceImpl::toRow)
-                : map(accuseService.getClosedAccuseSummaries(tables, page, size), AdminAccuseServiceImpl::toRow);
+                : map(accuseService.getClosedAccuseSummaries(tables, LocalDateTime.now().minusDays(days), page, size),
+                        AdminAccuseServiceImpl::toRow);
         Map<Key, TargetInfo> targets = loadTargets(rows.content());
         Map<Long, MemberInfo> authors = members(targets.values().stream().map(TargetInfo::authorId).toList());
         return map(rows, row -> toSummary(row, targets.get(row.key()), authors));
@@ -89,8 +91,9 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
     private record Key(AccuseTargetType type, Long targetId) {
     }
 
-    /** accuse가 준 신고 묶음 하나. 처리 대기·처리됨을 같은 모양으로 다룬다 */
-    private record Row(Key key, long count, Map<String, Long> reasonCounts, LocalDateTime lastAt, String closeAction) {
+    /** accuse가 준 신고 묶음 하나. 처리 대기·처리됨을 같은 모양으로 다룬다. editedSince보다 늦게 고쳐진 대상은 "신고 후 수정됨"이다 */
+    private record Row(Key key, long count, Map<String, Long> reasonCounts, LocalDateTime lastAt,
+                       LocalDateTime editedSince, String closeAction) {
     }
 
     /** 도메인마다 다른 대상 정보를 한 모양으로 */
@@ -100,12 +103,12 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
 
     private static Row toRow(AccuseTargetSummary summary) {
         return new Row(new Key(typeOf(summary.target()), summary.targetId()), summary.openCount(),
-                summary.reasonCounts(), summary.lastAccusedAt(), null);
+                summary.reasonCounts(), summary.lastAccusedAt(), summary.firstAccusedAt(), null);
     }
 
     private static Row toRow(ClosedAccuseSummary summary) {
         return new Row(new Key(typeOf(summary.target()), summary.targetId()), summary.closedCount(),
-                summary.reasonCounts(), summary.lastClosedAt(), summary.closeAction());
+                summary.reasonCounts(), summary.lastClosedAt(), summary.lastClosedAt(), summary.closeAction());
     }
 
     /** accuse는 요청한 테이블의 신고만 주므로 모르는 테이블 이름은 나오지 않는다 */
@@ -159,8 +162,8 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
 
     private static AdminAccuseSummary toSummary(Row row, TargetInfo info, Map<Long, MemberInfo> authors) {
         AccuseTargetType type = row.key().type();
-        boolean edited = info != null && info.updatedAt() != null && row.lastAt() != null
-                && info.updatedAt().isAfter(row.lastAt());
+        boolean edited = info != null && info.updatedAt() != null && row.editedSince() != null
+                && info.updatedAt().isAfter(row.editedSince());
         return new AdminAccuseSummary(
                 type.slug(),
                 type.getLabel(),

@@ -15,9 +15,10 @@ public interface AdminAccuseService {
 
     /**
      * 신고 내역. types의 대상을 한 목록으로 준다. open은 대기 신고가 많은 순, closed는 최근 처리 순이다.
+     * closed는 최근 days일 안에 처리된 대상만 준다(신고 이력 전체를 매번 집계하지 않으려고). open은 days를 쓰지 않는다.
      * types가 비었거나 잘못된 값이 있으면 ADMIN_INVALID_ACCUSE_TYPE, status가 잘못되면 ADMIN_INVALID_ACCUSE_STATUS
      */
-    PageResponse<AdminAccuseSummary> getAccuses(Collection<String> types, String status, int page, int size);
+    PageResponse<AdminAccuseSummary> getAccuses(Collection<String> types, String status, int days, int page, int size);
 
     /** 대상 하나의 신고(open이면 대기 신고, closed면 처리된 신고)를 오래된 순으로. 없으면 빈 목록 */
     List<AdminAccuseDetail> getAccuseDetails(String type, Long targetId, String status);

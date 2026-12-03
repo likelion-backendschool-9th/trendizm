@@ -17,10 +17,13 @@ public enum AdminErrorCode implements ErrorCode {
     /** 기각: 그 대상에 처리 대기 중인 신고가 없음 (이미 처리됐거나 신고가 없는 대상) */
     ADMIN_ACCUSE_NOT_FOUND(HttpStatus.NOT_FOUND, "처리 대기 중인 신고가 없습니다."),
 
+    /** 숨기거나 지울 때 사유가 없거나 정해진 값이 아님 */
+    ADMIN_INVALID_MODERATION_REASON(HttpStatus.BAD_REQUEST, "사유는 sexual, hate, ad, false_info, etc 중 하나여야 합니다."),
+
     /** 처리할 대상(문서 등)을 찾을 수 없음 */
     ADMIN_TARGET_NOT_FOUND(HttpStatus.NOT_FOUND, "처리할 대상을 찾을 수 없습니다."),
 
-    /** 그 대상 종류에는 없는 처리 (예: 평점 후기 숨김, 질문 글 삭제) */
+    /** 그 대상 종류에는 없는 처리 (예: 댓글 숨김, 질문 글 삭제) */
     ADMIN_ACTION_NOT_SUPPORTED(HttpStatus.BAD_REQUEST, "이 대상에는 할 수 없는 처리입니다.");
 
     private final HttpStatus status;

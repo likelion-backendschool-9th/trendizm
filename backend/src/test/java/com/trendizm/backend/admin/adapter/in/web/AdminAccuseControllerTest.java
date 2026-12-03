@@ -46,11 +46,11 @@ class AdminAccuseControllerTest {
     private AdminAccuseService accuseService;
 
     @Test
-    @DisplayName("신고 내역: types는 쉼표로 여러 개를 받고, status·page·size 기본값은 open, 0, 20이다")
+    @DisplayName("신고 내역: types는 쉼표로 여러 개를 받고, status·days·page·size 기본값은 open, 90, 0, 20이다")
     void 신고_내역() throws Exception {
         AdminAccuseSummary card = new AdminAccuseSummary("memes", "밈 문서", 3L, 2, Map.of("hate", 2L), null, null,
                 1L, "작성자", "TMI 뜻", null, "public", 3L, "tmi", "https://youtu.be/tmi01", false);
-        when(accuseService.getAccuses(List.of("memes", "item-questions"), "open", 0, 20))
+        when(accuseService.getAccuses(List.of("memes", "item-questions"), "open", 90, 0, 20))
                 .thenReturn(new PageResponse<>(List.of(card), 0, 20, 1, 1, false));
 
         mockMvc.perform(get("/api/admin/accuses").param("types", "memes,item-questions").with(ADMIN))
@@ -63,21 +63,25 @@ class AdminAccuseControllerTest {
     }
 
     @Test
-    @DisplayName("types가 없거나 page·size가 범위를 벗어나면 400이고 서비스를 부르지 않는다")
+    @DisplayName("types가 없거나 days·page·size가 범위를 벗어나면 400이고 서비스를 부르지 않는다")
     void 신고_내역_잘못된_요청() throws Exception {
         mockMvc.perform(get("/api/admin/accuses").with(ADMIN)).andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/admin/accuses").param("types", "memes").param("size", "101").with(ADMIN))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/admin/accuses").param("types", "memes").param("page", "-1").with(ADMIN))
                 .andExpect(status().isBadRequest());
+        for (String days : new String[] {"0", "3651"}) {
+            mockMvc.perform(get("/api/admin/accuses").param("types", "memes").param("days", days).with(ADMIN))
+                    .andExpect(status().isBadRequest());
+        }
 
-        verify(accuseService, never()).getAccuses(any(), anyString(), anyInt(), anyInt());
+        verify(accuseService, never()).getAccuses(any(), anyString(), anyInt(), anyInt(), anyInt());
     }
 
     @Test
     @DisplayName("잘못된 종류는 서비스의 ADMIN_INVALID_ACCUSE_TYPE이 400으로 나간다")
     void 잘못된_종류() throws Exception {
-        when(accuseService.getAccuses(List.of("items"), "open", 0, 20))
+        when(accuseService.getAccuses(List.of("items"), "open", 90, 0, 20))
                 .thenThrow(new BusinessException(AdminErrorCode.ADMIN_INVALID_ACCUSE_TYPE));
 
         mockMvc.perform(get("/api/admin/accuses").param("types", "items").with(ADMIN))

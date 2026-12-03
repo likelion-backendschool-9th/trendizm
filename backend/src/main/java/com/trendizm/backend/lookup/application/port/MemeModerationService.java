@@ -13,8 +13,8 @@ public interface MemeModerationService {
     /**
      * 댓글·대댓글을 지운다. 작성자가 지울 때와 같이 행은 남기고 좋아요를 정리한 뒤 삭제 표시만 한다(화면에는 "삭제된 댓글").
      * 숨긴 의견·문서의 댓글도 지울 수 있다. reason(sexual, hate, ad, false_info, etc)은 작성자 알림
-     * (MemeContentModeratedEvent)에 담는다. 사유가 잘못되면 MEME_INVALID_MODERATION_REASON,
-     * 없거나 이미 삭제된 댓글이면 MEME_COMMENT_NOT_FOUND
+     * (MemeContentModeratedEvent)에 담는다. 작성자가 이미 지운 댓글이면 남은 대기 신고만 닫고 알림은 보내지 않는다.
+     * 사유가 잘못되면 MEME_INVALID_MODERATION_REASON, 없는 댓글이거나 이미 지웠고 대기 신고도 없으면 MEME_COMMENT_NOT_FOUND
      */
     void deleteComment(Long commentId, String reason);
 

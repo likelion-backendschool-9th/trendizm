@@ -6,6 +6,7 @@ import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
 import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
 import com.trendizm.backend.global.response.PageResponse;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -48,10 +49,12 @@ public interface AccuseService {
     PageResponse<AccuseTargetSummary> getOpenAccuseSummaries(Collection<String> targets, int page, int size);
 
     /**
-     * 관리자 신고 목록(처리됨). targets의 처리된 신고가 있는 대상을 최근 처리 순으로 준다.
+     * 관리자 신고 목록(처리됨). targets 중 since 이후에 처리된 신고가 있는 대상을 최근 처리 순으로 준다.
+     * since는 어느 대상을 보일지만 정하고, 신고 수·사유별 건수는 그 대상의 처리된 신고를 모두 센다(getClosedAccuses와 수가 같다).
      * 처리 뒤 다시 들어온 대기 신고는 세지 않는다(그 대상은 처리 대기 목록에도 나온다). targets가 비었으면 빈 목록
      */
-    PageResponse<ClosedAccuseSummary> getClosedAccuseSummaries(Collection<String> targets, int page, int size);
+    PageResponse<ClosedAccuseSummary> getClosedAccuseSummaries(Collection<String> targets, LocalDateTime since,
+                                                               int page, int size);
 
     /** 관리자용. 대상의 처리 대기 신고를 오래된 순으로. 없으면 빈 목록 */
     List<AccuseDetailResponse> getOpenAccuses(String target, Long targetId);

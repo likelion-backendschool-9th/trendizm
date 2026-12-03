@@ -16,7 +16,8 @@ import java.util.Map;
  * - status: 대상의 지금 상태. 문서 public/warned/hidden, 의견·질문 글 public/hidden, 댓글 public/deleted,
  *   추천 아이템 public/ad_marked/hidden(숨겼으면 광고 표시와 상관없이 hidden), 후기 public/hidden/content_hidden(속한 콘텐츠가 숨김)
  * - contextId, contextTitle, contextUrl: 대상이 속한 곳. 밈은 문서 id·단어·출처 URL, 아이템은 질문 글 id·제목, 후기는 콘텐츠 id·제목
- * - editedAfterAccuse: 후기·아이템 댓글이 lastAt보다 늦게 고쳐졌는지(신고 뒤 내용이 바뀜). 다른 종류는 false
+ * - editedAfterAccuse: 후기·아이템 댓글이 신고된 뒤 고쳐졌는지. 처리 대기 보기는 대기 신고 중 첫 신고 시각, 처리됨 보기는 마지막 처리 시각보다
+ *   늦게 고쳐졌으면 true. 다른 종류는 false
  * 대상을 찾을 수 없으면(지워진 행 등) 신고 정보만 채우고 나머지는 null이다.
  */
 public record AdminAccuseSummary(
