@@ -10,6 +10,7 @@
 // - 실패하면 ApiError를 던진다. code, message, errors(필드별 오류)가 들어 있다.
 //   서버에 닿지 못한 경우도 code "NETWORK_ERROR"인 ApiError라서 instanceof ApiError 하나로 처리한다.
 //   (Next 서버에 못 닿으면 status 0, Next 서버가 백엔드에 못 닿으면 status 502)
+// - 답변처럼 조금씩 오는 응답(SSE)을 POST로 받을 때는 apiStream을 쓴다(EventSource는 GET만 된다).
 
 import { ApiError, fetchOrNetworkError, readErrorResponse } from "./types";
 
@@ -58,7 +59,8 @@ function goToLogin() {
   window.location.assign(`${LOGIN_PATH}?next=${encodeURIComponent(next)}`);
 }
 
-export async function apiFetch<T = void>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+/** 요청을 보내고 성공한 응답을 그대로 돌려준다. 401이면 재발급 후 한 번 더 보내고, 실패하면 ApiError를 던진다 */
+async function request(path: string, options: ApiFetchOptions, accept: string): Promise<Response> {
   const { body, redirectOnUnauthorized = true, headers, ...init } = options;
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
 
@@ -67,7 +69,7 @@ export async function apiFetch<T = void>(path: string, options: ApiFetchOptions 
       ...init,
       credentials: "same-origin",
       headers: {
-        Accept: "application/json",
+        Accept: accept,
         ...(body !== undefined && !isFormData ? { "Content-Type": "application/json" } : {}),
         ...headers,
       },
@@ -91,10 +93,19 @@ export async function apiFetch<T = void>(path: string, options: ApiFetchOptions 
     }
     throw error;
   }
+  return response;
+}
 
+export async function apiFetch<T = void>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+  const response = await request(path, options, "application/json");
   if (response.status === 204 || response.headers.get("Content-Length") === "0") {
     return undefined as T;
   }
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** SSE 응답을 받는다. 본문은 부른 쪽이 response.body로 읽는다. 시작하기 전의 실패는 apiFetch와 같은 ApiError다 */
+export function apiStream(path: string, options: ApiFetchOptions = {}): Promise<Response> {
+  return request(path, options, "text/event-stream, application/json");
 }

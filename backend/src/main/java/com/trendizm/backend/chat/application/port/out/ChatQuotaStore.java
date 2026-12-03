@@ -18,6 +18,9 @@ public interface ChatQuotaStore {
     /** 그날 질문 수를 하나 쓴다. 이미 limit만큼 썼으면 쓰지 않고 false */
     boolean use(Long userId, LocalDate day, int limit);
 
+    /** 그날 쓴 질문 수. 없으면 0 */
+    int used(Long userId, LocalDate day);
+
     /** 쓴 질문 수를 하나 돌려준다(우리 쪽이나 AI 오류로 답하지 못했을 때). 0 아래로는 내려가지 않는다 */
     void refund(Long userId, LocalDate day);
 }

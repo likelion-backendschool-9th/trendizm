@@ -1,12 +1,14 @@
 package com.trendizm.backend.lookup.application.port.in;
 
 import com.trendizm.backend.lookup.application.dto.MemeSource;
+import com.trendizm.backend.lookup.application.dto.MemeSourceLink;
 import com.trendizm.backend.lookup.application.port.MemeEmbeddingService;
 import com.trendizm.backend.lookup.application.port.MemeSourceService;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -51,5 +53,16 @@ public class MemeSourceServiceImpl implements MemeSourceService {
             sources.add(MemeSource.of(meme, opinions));
         }
         return sources;
+    }
+
+    @Override
+    public List<MemeSourceLink> getLinks(Collection<Long> memeIds) {
+        if (memeIds.isEmpty()) {
+            return List.of();
+        }
+        return memeRepository.findByIdIn(memeIds).stream()
+                .filter(meme -> !meme.isHidden())
+                .map(MemeSourceLink::from)
+                .toList();
     }
 }

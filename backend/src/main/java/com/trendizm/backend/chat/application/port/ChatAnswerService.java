@@ -1,6 +1,7 @@
 package com.trendizm.backend.chat.application.port;
 
 import com.trendizm.backend.chat.application.dto.AskQuestionCommand;
+import com.trendizm.backend.chat.application.dto.ChatQuotaResult;
 
 /** 질문을 받아 등록된 밈 문서를 근거로 답변을 만든다(RAG) (in 포트) */
 public interface ChatAnswerService {
@@ -13,4 +14,7 @@ public interface ChatAnswerService {
      * 서버 전체에서 동시에 만드는 답변이 너무 많으면 CHAT_BUSY
      */
     void ask(AskQuestionCommand command, ChatAnswerListener listener);
+
+    /** AI를 쓸 수 있는지와 오늘 남은 질문 수. 한국 시간 자정에 다시 채워진다 */
+    ChatQuotaResult getQuota(Long userId);
 }

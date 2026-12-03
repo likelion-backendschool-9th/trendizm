@@ -80,7 +80,7 @@ public interface ItemService {
      */
     List<ItemResponse> getRecommendations(Long questionId, Long viewerId);
 
-    /** 추천 아이템 등록. 직접 구매나 해당 없음을 다른 광고 표시와 함께 고르면 ITEM_AD_DISCLOSURE_CONFLICT */
+    /** 추천 아이템 등록. 해당 없음을 다른 광고 표시와 함께 고르면 ITEM_AD_DISCLOSURE_CONFLICT */
     ItemResponse createRecommendation(CreateItemCommand command);
 
     /**

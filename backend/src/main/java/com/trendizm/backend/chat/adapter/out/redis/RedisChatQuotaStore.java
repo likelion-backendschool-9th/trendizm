@@ -69,6 +69,12 @@ public class RedisChatQuotaStore implements ChatQuotaStore {
     }
 
     @Override
+    public int used(Long userId, LocalDate day) {
+        String used = redisTemplate.opsForValue().get(countKey(userId, day));
+        return used == null ? 0 : Integer.parseInt(used);
+    }
+
+    @Override
     public void refund(Long userId, LocalDate day) {
         redisTemplate.execute(REFUND, List.of(countKey(userId, day)));
     }

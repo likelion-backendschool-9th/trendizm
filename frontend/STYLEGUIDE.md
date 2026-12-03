@@ -24,7 +24,7 @@
 | 토큰 | 앞머리 없음 (`--color-*`, `--gray-*`, `--accent-*`, `--text-*`, `--space-*`) | `--b-*` |
 | 공용 클래스 | `styles/components.css` (`.btn`, `.chip`, `.card` …) | `styles/components-b.css` (`.b-btn`, `.b-chip`, `.b-tag` …) |
 | 본문 글자 | 15px, 줄 간격 1.5 | 14px, 줄 간격 1.55 |
-| 쓰는 화면 | 헤더, 푸터, 밈 검색, 플랫폼 트렌드, 트렌드 피드, 마이페이지, 관리자, 비밀번호 찾기, 404 | 사이드바, 메인, 호·불호 평점, 트렌드 아이템, 로그인·회원가입, 신고 모달 |
+| 쓰는 화면 | 헤더, 푸터, 밈 검색, 플랫폼 트렌드, 트렌드 피드, 마이페이지, 관리자, 비밀번호 찾기, 404 | 사이드바, 메인, AI 챗봇, 호·불호 평점, 트렌드 아이템, 로그인·회원가입, 신고 모달 |
 
 - 어느 화면이 어느 묶음인지는 [14. 화면 목록](#14-화면-목록)에 있다. 새 화면은 같은 메뉴의 기존 화면과 같은 묶음으로 만든다.
 - 포인트 내역(`/mypage/points`)만 세 번째 토큰 묶음 `--c-*`(보라색 면, 큰 둥근 모서리 12~20px)를 쓴다. 공용 클래스는 없고 그 화면의 CSS Module에만 쓴다. 다른 화면으로 넓히지 않는다.
@@ -106,7 +106,7 @@
 | --- | --- | --- | --- |
 | 기본 | `<main className="page container">` | 1440px | 기본 묶음의 모든 화면 |
 | 기본 | `.container-medium` / `.container-narrow` | 1040px / 760px | 한 줄이 길면 안 되는 고르기·읽기 화면, 입력 폼 |
-| b | `<main className="b-page b-page-wide"><div className="b-wrap">` | 1440px | 메인, 호·불호 평점, 트렌드 아이템 |
+| b | `<main className="b-page b-page-wide"><div className="b-wrap">` | 1440px | 메인, AI 챗봇, 호·불호 평점, 트렌드 아이템 |
 | b | `<main className="b-page b-page-auth"><div className="b-authw">` | 440px, 가운데 | 로그인, 회원가입 |
 
 - `.b-wrap`은 구역을 세로로 쌓는 상자다(구역 사이 36px. 목록·상세 화면은 모듈에서 18~20px로 줄인다).
@@ -253,7 +253,7 @@ b 묶음 화면의 뼈대:
 
 | 묶음 | 규칙 |
 | --- | --- |
-| 기본 | 상자는 기본이 각지다(`border-radius`를 적지 않는다). 둥글리기로 정한 상자에만 토큰을 쓴다: `--radius-sm` 4px(등급 표시), `--radius-md` 12px(영상 썸네일, 평점 대분류 칸, 구간 선택), `--radius-lg` 16px(순위 카드, 직접 검색 상자), `--radius-xl` 24px(AI 검색 입력창), `--radius-full`(알약 버튼·알약, 원, 스위치). |
+| 기본 | 상자는 기본이 각지다(`border-radius`를 적지 않는다). 둥글리기로 정한 상자에만 토큰을 쓴다: `--radius-sm` 4px(등급 표시), `--radius-md` 12px(영상 썸네일, 평점 대분류 칸, 구간 선택), `--radius-lg` 16px(순위 카드, 직접 검색 상자), `--radius-xl` 24px(밈 검색의 AI 입력창), `--radius-full`(알약 버튼·알약, 원, 스위치). |
 | b | `--b-r-1` 6px(버튼, 입력칸), `--b-r-2` 10px(썸네일, 목록 상자, 패널), `--b-r-3` 14px(검색 상자, 팝업, 폼 상자), `--b-r-pill`(칩). |
 
 - 그림자: 기본 묶음 `--shadow-sm`(고른 구간 버튼) / `--shadow-md`(메뉴) / `--shadow-lg`(모달), b 묶음 `--b-shadow-seg` / `--b-shadow-menu` / `--b-shadow-pop`. 카드에는 쓰지 않는다.
@@ -275,7 +275,7 @@ b 묶음 화면의 뼈대:
 | 알약 | `.chip` (`-sm` 30px / 기본 36px / `-lg` 46px), `.chip-static`, `.chip-outline` | 고르는 것: 필터, 소분류, 키워드. 묶음은 `.chip-group`(줄바꿈), `.chip-scroll`(한 줄, 좌우로 밀기) |
 | 배지 | `.badge`, `.badge-ink`, `.badge-outline`, `.badge-danger`, `.badge-ai` | 누르지 않는 짧은 글자(상태, 분류). 알약과 구분되게 각지다 |
 | 탭 | `.tabs` > `.tab` | 화면 안의 큰 갈래(순위 플랫폼) |
-| 구간 선택 | `.segmented` > `.segment` | 둘·셋 중 하나를 고르는 작은 전환(전체/숏폼/롱폼, AI 검색/직접 검색) |
+| 구간 선택 | `.segmented` > `.segment` | 둘·셋 중 하나를 고르는 작은 전환(전체/숏폼/롱폼, AI에게 묻기/직접 검색) |
 | 입력 | `.field` > `.field-label` + `.input` / `.select` / `.textarea` + `.field-hint` / `.field-error`, `.check`, `.search-field` | `.input`·`.select`는 48px(`-sm` 40px). 오류는 `aria-invalid="true"` + `.field-error` |
 | 면 | `.card`(+ `.card-pad`, `.card-link`), `.panel`, `.notice`(+ `.notice-danger`), `.quote`, `.stat`, `.list-divided` | 카드 안에 카드를 넣지 않는다. 한 번 더 묶어야 하면 `.panel`이나 가로선을 쓴다 |
 | 그림 | `.thumb` + `.ratio-16x9` / `-9x16` / `-3x4` / `-1x1` / `-4x3`, `.thumb-label`, `.avatar`(`-sm` 28 / 기본 36 / `-lg` 56 / `-xl` 96) | 그림이 없으면 `.thumb` 안에 `<Icon name="image" />`. 프로필 사진이 없으면 닉네임 첫 글자 |
@@ -439,7 +439,13 @@ b 묶음 화면의 뼈대:
 
 ### AI가 만든 내용
 
-AI 검색 결과에는 `.badge-ai`를 붙이고, AI 입력창에는 `--accent-violet` 색 `sparkle` 아이콘을 둔다. 사람이 쓴 내용과 섞이지 않게 한다.
+기본 묶음에서 AI가 만든 내용에는 `.badge-ai`를 붙이고, AI 입력창에는 `--accent-violet` 색 `sparkle` 아이콘을 둔다. 사람이 쓴 내용과 섞이지 않게 한다.
+
+챗봇(`/chat`)은 대화창 하나만 둔다(대화 목록·제목 없음). 위에 남은 질문 수와 "대화 비우기", 가운데 대화(읽는 폭 720px), 아래 입력창을 놓고, 화면 높이에 맞춘 상자 안에서 메시지만 스크롤한다.
+
+- 내 질문은 오른쪽 말풍선, AI 답변은 로고 마크 + 글 + 근거 문서 링크다. 근거 문서가 없으면 답변 위에 노랑 태그(`.b-tag-y`)로 알린다.
+- 만드는 중에는 글 끝에 보라색 커서가 깜빡이고, 보내기 버튼이 정지로 바뀐다.
+- 질문을 쓰는 곳(메인, 밈 검색, 챗봇)에는 질문이 Google Gemini로 전송된다는 안내를 둔다.
 
 ## 11. 상태
 
@@ -482,7 +488,8 @@ AI 검색 결과에는 `.badge-ai`를 붙이고, AI 입력창에는 `--accent-vi
 | 주소 | 화면 | 묶음 |
 | --- | --- | --- |
 | `/` | 메인페이지 | b |
-| `/lookup` | 밈 검색(AI 검색 / 직접 검색) | 기본 |
+| `/lookup` | 밈 검색(AI에게 묻기 / 직접 검색) | 기본 |
+| `/chat` | AI 챗봇(로그인 필요) | b |
 | `/lookup/[slug]`, `/lookup/[slug]/[id]` | 밈 검색 결과, 의견 상세 | 기본 |
 | `/lookup/recents` | 최근 등록된 문서 | 기본 |
 | `/ranking/[platform]/[category]` | 플랫폼별 트렌드 순위 | 기본 |

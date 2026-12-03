@@ -50,6 +50,13 @@ export const config = {
   // 로그인이 필요한 화면. 새 화면을 만들면 여기에 추가하고, 로그인 전 화면에서 거기로 가는 링크는 prefetch={false}로 둔다
   matcher: [
     {
+      source: "/chat",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
       source: "/mypage/:path*",
       missing: [
         { type: "header", key: "next-router-prefetch" },

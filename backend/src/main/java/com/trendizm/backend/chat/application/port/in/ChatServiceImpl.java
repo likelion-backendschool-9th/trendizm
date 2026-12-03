@@ -1,9 +1,9 @@
 package com.trendizm.backend.chat.application.port.in;
 
+import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
 import com.trendizm.backend.chat.application.dto.ChatConversationResponse;
 import com.trendizm.backend.chat.application.dto.ChatMessageResponse;
 import com.trendizm.backend.chat.application.dto.ChatMessagesResult;
-import com.trendizm.backend.chat.application.dto.ChatSourceResponse;
 import com.trendizm.backend.chat.application.exception.ChatErrorCode;
 import com.trendizm.backend.chat.application.port.ChatService;
 import com.trendizm.backend.chat.application.port.out.ChatConversationRepository;
@@ -14,11 +14,15 @@ import com.trendizm.backend.chat.domain.entity.ChatMessage;
 import com.trendizm.backend.chat.domain.entity.ChatMessageSource;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeSource;
+import com.trendizm.backend.lookup.application.dto.MemeSourceLink;
+import com.trendizm.backend.lookup.application.port.MemeSourceService;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -33,6 +37,8 @@ public class ChatServiceImpl implements ChatService {
     private final ChatConversationRepository conversationRepository;
     private final ChatMessageRepository messageRepository;
     private final ChatMessageSourceRepository sourceRepository;
+    /** 다른 도메인은 in 포트로만 부른다 */
+    private final MemeSourceService memeSourceService;
 
     @Override
     public PageResponse<ChatConversationResponse> getConversations(Long userId, int page, int size) {
@@ -43,7 +49,8 @@ public class ChatServiceImpl implements ChatService {
 
     /**
      * 한 개 더(size + 1) 읽어서 더 먼저 쓴 메시지가 있는지(hasMore) 안다. count 쿼리를 따로 내지 않는다.
-     * 근거는 메시지마다 조회하지 않고, 이번 묶음의 답변 근거를 쿼리 하나로 모아 메시지에 나눠 붙인다
+     * 근거는 메시지마다 조회하지 않고, 이번 묶음의 답변 근거를 쿼리 하나로 모아 메시지에 나눠 붙인다.
+     * 근거 문서의 단어도 한 번에 묻고, 답변한 뒤에 숨긴 문서는 뺀다
      */
     @Override
     public ChatMessagesResult getMessages(Long userId, Long conversationId, Long beforeId, int size) {
@@ -60,12 +67,21 @@ public class ChatServiceImpl implements ChatService {
         if (messages.isEmpty()) {
             return List.of();
         }
-        Map<Long, List<ChatSourceResponse>> sourcesByMessage = sourceRepository
+        List<ChatMessageSource> sources = sourceRepository
                 .findByMessageIdIn(messages.stream().map(ChatMessage::getId).toList()).stream()
+                .filter(source -> MemeSource.TARGET.equals(source.getTarget()))
+                .toList();
+        Map<Long, MemeSourceLink> links = memeSourceService
+                .getLinks(sources.stream().map(ChatMessageSource::getTargetId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(MemeSourceLink::id, Function.identity()));
+        Map<Long, List<ChatAnswerSource>> sourcesByMessage = sources.stream()
+                .filter(source -> links.containsKey(source.getTargetId()))
                 .sorted(Comparator.comparingDouble(ChatMessageSource::getSimilarity).reversed()
                         .thenComparing(ChatMessageSource::getId))
                 .collect(Collectors.groupingBy(ChatMessageSource::getMessageId,
-                        Collectors.mapping(ChatSourceResponse::from, Collectors.toList())));
+                        Collectors.mapping(
+                        source -> ChatAnswerSource.of(links.get(source.getTargetId()), source.getSimilarity()),
+                        Collectors.toList())));
         return messages.stream()
                 .map(message -> ChatMessageResponse.from(message)
                         .withSources(sourcesByMessage.getOrDefault(message.getId(), List.of())))

@@ -54,6 +54,10 @@ class RedisChatQuotaStoreTest {
         assertThat(store.use(7L, DAY, 30)).isFalse();
         store.refund(7L, DAY);
 
+        given(valueOperations.get(COUNT_KEY)).willReturn(null, "3");
+        assertThat(store.used(7L, DAY)).isZero();
+        assertThat(store.used(7L, DAY)).isEqualTo(3);
+
         verify(redisTemplate).execute(RedisChatQuotaStore.REFUND, List.of(COUNT_KEY));
     }
 }
