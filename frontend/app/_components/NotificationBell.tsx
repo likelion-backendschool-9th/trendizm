@@ -53,6 +53,7 @@ const RETRY_MAX_MS = 60_000;
  * 주소 규칙을 백엔드에 두지 않고 여기서 만든다. 밈 화면 주소가 바뀌면 여기만 고친다.
  * - 관리자 조치 알림(숨김·삭제)은 글을 볼 수 없으므로 이동하지 않는다.
  * - 신고 알림은 신고 내역 화면(/admin/accuses)의 그 대상이 있는 탭·필터로 간다(ACCUSE_TABS).
+ *   알림 id(notification)도 주소에 넣는다. 이미 같은 탭·필터를 보고 있어도 주소가 달라져 목록을 다시 불러온다.
  */
 function notificationHref(item: NotificationItem): string | null {
   if (item.type === "meme-vote" || item.type === "meme-interpretation") {
@@ -60,7 +61,7 @@ function notificationHref(item: NotificationItem): string | null {
   }
   if (item.type === "accuse-reached") {
     const tab = ACCUSE_TABS[item.subject];
-    return tab ? `/admin/accuses?${new URLSearchParams(tab)}` : "/admin/accuses";
+    return `/admin/accuses?${new URLSearchParams({ ...tab, notification: String(item.id) })}`;
   }
   return null;
 }

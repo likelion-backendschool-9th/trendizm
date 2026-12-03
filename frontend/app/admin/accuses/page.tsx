@@ -42,6 +42,8 @@ async function AccuseSection({ searchParams }: Pick<Props, "searchParams">) {
   const status = STATUSES.find((option) => option.slug === first(params.status))?.slug ?? "open";
   const { days } = PERIODS.find((option) => String(option.days) === first(params.days)) ?? PERIODS[0];
   const page = toApiPage(first(params.page));
+  // 신고 알림에서 왔으면 그 알림 id(NotificationBell). 목록 key에 넣어, 같은 탭·필터를 보던 중에 알림을 눌러도 다시 불러온다
+  const notification = first(params.notification) ?? "";
 
   // 탭·필터·상태를 바꾸면 첫 페이지부터 본다
   const href = (next: { tab?: string; filter?: string; status?: AccuseStatus; days?: number }) =>
@@ -112,7 +114,7 @@ async function AccuseSection({ searchParams }: Pick<Props, "searchParams">) {
 
       {/* 조건이 바뀌면 목록·처리 표시·펼친 신고를 처음 상태로 되돌린다 */}
       <AccuseList
-        key={`${types}|${status}|${days}|${page}`}
+        key={`${types}|${status}|${days}|${page}|${notification}`}
         types={types}
         status={status}
         days={days}
