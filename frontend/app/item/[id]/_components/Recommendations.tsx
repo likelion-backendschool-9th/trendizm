@@ -6,6 +6,7 @@ import AdDisclosureNote from "@/app/item/[id]/_components/AdDisclosureNote";
 import RecommendForm from "@/app/item/[id]/_components/RecommendForm";
 import styles from "@/app/item/[id]/_components/Recommendations.module.css";
 import AdDisclosureTags from "@/app/item/_components/AdDisclosureTags";
+import { hasAdLabel } from "@/app/item/_lib/adDisclosure";
 import { formatPrice } from "@/app/item/_lib/format";
 import type { ItemRecommendation } from "@/app/item/_lib/types";
 import BModal from "@/components/BModal";
@@ -169,7 +170,7 @@ export default function Recommendations({
           ))}
         </ul>
       )}
-      {recommendations.length > 0 && (
+      {recommendations.some((item) => hasAdLabel(item.adDisclosures)) && (
         <p className="b-mut b-fs-meta">광고 표시는 추천한 사람이 직접 고른 내용이에요.</p>
       )}
 
@@ -204,13 +205,13 @@ export default function Recommendations({
   );
 }
 
-/** 카드 맨 위의 광고 표시 태그 줄. 태그가 없는 "해당 없음"이면 빈 줄도 남기지 않는다 */
+/** 카드 맨 위의 광고 표시 태그 줄. 보여 줄 태그가 없으면 빈 줄도 남기지 않는다 */
 function AdTagRow({ values }: { values: ItemRecommendation["adDisclosures"] }) {
-  return values.includes("none") ? null : (
+  return hasAdLabel(values) ? (
     <p className={styles.tags}>
       <AdDisclosureTags values={values} />
     </p>
-  );
+  ) : null;
 }
 
 function LockedCard({

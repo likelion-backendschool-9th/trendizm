@@ -4,8 +4,17 @@ import type { ItemAdDisclosure } from "@/app/item/_lib/types";
 import Icon from "@/components/Icon";
 
 // 추천 카드 아래에 광고 표시의 뜻을 풀어 쓴 한 줄. 우리 서비스가 확인한 것이 아니라 작성자가 밝힌 내용임을 알린다.
-// "해당 없음"은 아무것도 그리지 않는다.
+// "해당 없음"은 아무것도 그리지 않는다. 대가를 먼저 보는 이유는 AdDisclosureTags.tsx와 같다.
 export default function AdDisclosureNote({ values }: { values: ItemAdDisclosure[] }) {
+  const paid = paidDisclosures(values);
+  if (paid.length > 0) {
+    return (
+      <p className={styles.adNote}>
+        <Icon name="alert" size={14} />
+        <span>광고 표시: {paid.map((option) => option.label).join(", ")} · 작성자가 밝힌 내용이에요.</span>
+      </p>
+    );
+  }
   if (values.includes("self-paid")) {
     return (
       <p className={styles.adNote}>
@@ -14,14 +23,5 @@ export default function AdDisclosureNote({ values }: { values: ItemAdDisclosure[
       </p>
     );
   }
-  const paid = paidDisclosures(values);
-  if (paid.length === 0) {
-    return null;
-  }
-  return (
-    <p className={styles.adNote}>
-      <Icon name="alert" size={14} />
-      <span>광고 표시: {paid.map((option) => option.label).join(", ")} · 작성자가 밝힌 내용이에요.</span>
-    </p>
-  );
+  return null;
 }

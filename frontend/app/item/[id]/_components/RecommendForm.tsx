@@ -50,12 +50,14 @@ export default function RecommendForm({ questionId, onDone, onCancel }: Recommen
     }
 
     setPriceError(null);
+    // 둘 다 빠뜨렸으면 한 번에 알린다. 하나씩 고치고 다시 누르지 않게
     if (adDisclosures.length === 0) {
       setAdError("해당하는 항목을 하나 이상 골라 주세요. 대가 없이 직접 산 제품이면 ‘직접 구매’를 골라 주세요.");
-      return;
     }
     if (!confirmed) {
       setConfirmError(true);
+    }
+    if (adDisclosures.length === 0 || !confirmed) {
       return;
     }
 
@@ -155,7 +157,7 @@ export default function RecommendForm({ questionId, onDone, onCancel }: Recommen
           </span>
         )}
         <span className="b-hint">
-          고른 내용은 추천 아이템 위·아래에 그대로 표시돼요. 직접 구매와 해당 없음은 다른 항목과 함께 고를 수 없어요.
+          고른 내용은 추천 아이템 카드에 표시돼요(해당 없음은 표시하지 않아요). 직접 구매와 해당 없음은 다른 항목과 함께 고를 수 없어요.
           직접 사지 않고 찾아본 정보로 추천한다면 해당 없음을 골라 주세요. 사실과 다르면 운영자가 추천을 숨길 수 있어요.
         </span>
       </fieldset>

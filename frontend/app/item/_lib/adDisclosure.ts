@@ -24,6 +24,11 @@ export function paidDisclosures(values: ItemAdDisclosure[]): AdDisclosureOption[
   return AD_DISCLOSURES.filter((option) => !option.exclusive && values.includes(option.slug));
 }
 
+/** 태그나 안내 문장으로 보여 줄 광고 표시가 있는지. "해당 없음"이거나 화면이 모르는 값뿐이면 false */
+export function hasAdLabel(values: ItemAdDisclosure[]): boolean {
+  return values.includes("self-paid") || paidDisclosures(values).length > 0;
+}
+
 /** 누른 항목을 켜거나 끈 결과. 하나만 고르는 항목을 켜면 나머지를 풀고, 다른 항목을 켜면 하나만 고르는 항목을 푼다 */
 export function toggleAdDisclosure(selected: ItemAdDisclosure[], slug: ItemAdDisclosure): ItemAdDisclosure[] {
   if (selected.includes(slug)) {
