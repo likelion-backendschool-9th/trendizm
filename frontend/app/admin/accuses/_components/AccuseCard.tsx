@@ -33,6 +33,7 @@ export default function AccuseCard({ accuse, view, done, onAction }: AccuseCardP
   const detailId = useId();
   const [opened, setOpened] = useState(false);
   const [details, setDetails] = useState<AccuseDetail[] | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const undo = undoAction(accuse);
   const statusLabel = accuse.status ? STATUS_LABELS[accuse.status] : null;
@@ -40,14 +41,19 @@ export default function AccuseCard({ accuse, view, done, onAction }: AccuseCardP
   /** 처음 펼칠 때만 받는다. 실패했으면 다시 펼칠 때 또 시도한다 */
   async function toggle() {
     setOpened(!opened);
-    if (opened || details) return;
+    if (opened || details || loading) return;
+    setLoading(true);
     setError(null);
     try {
-      setDetails(
-        await apiFetch<AccuseDetail[]>(`/api/admin/accuses/${accuse.type}/${accuse.targetId}?status=${view}`),
+      // 방금 처리한 카드는 대기 신고가 이미 닫혔으므로 처리된 신고에서 찾는다
+      const loaded = await apiFetch<AccuseDetail[]>(
+        `/api/admin/accuses/${accuse.type}/${accuse.targetId}?status=${done ? "closed" : view}`,
       );
+      setDetails(done ? lastClosed(loaded) : loaded);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "신고 내용을 불러오지 못했어요.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -157,6 +163,12 @@ export default function AccuseCard({ accuse, view, done, onAction }: AccuseCardP
   );
 }
 
+/** 마지막 처리로 닫힌 신고만. 한 번의 처리로 닫힌 신고는 처리 시각이 모두 같다. 예전에 처리한 신고가 섞이면 카드의 신고 수와 달라진다 */
+function lastClosed(details: AccuseDetail[]) {
+  const closedAts = details.map((detail) => detail.closedAt ?? "").sort();
+  return details.filter((detail) => detail.closedAt === closedAts.at(-1));
+}
+
 /** 처리 결과를 남기기 전에 닫힌 신고는 어떤 처리였는지 모른다(closeAction null) */
 function doneLabel(action: CloseAction | null) {
   return action ? `${CLOSE_ACTION_LABELS[action]} 처리됨` : "처리됨";
@@ -171,7 +183,16 @@ function Recommendation({ recommendation }: { recommendation: AccuseRecommendati
       {imageUrl && (
         // 사용자가 입력한 외부 이미지 주소라 next/image의 허용 도메인 설정을 쓸 수 없다
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={imageUrl} alt="추천 아이템 이미지" width={96} height={96} className={styles.image} />
+        <img
+          src={imageUrl}
+          alt="추천 아이템 이미지"
+          width={96}
+          height={96}
+          // 화면에 보일 때만 받고, 이미지를 올린 사이트에 관리자 화면 주소를 보내지 않는다
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className={styles.image}
+        />
       )}
       <dl className={styles.facts}>
         <dt>작성자 광고 표시</dt>

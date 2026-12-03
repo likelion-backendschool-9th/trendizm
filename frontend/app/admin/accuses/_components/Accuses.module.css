@@ -28,6 +28,13 @@
   font-size: var(--text-sm);
 }
 
+/* 처리한 카드가 있을 때 페이지 번호 자리에 놓는다 */
+.reload {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-6);
+}
+
 /* ── 신고 카드 ── */
 
 .list {

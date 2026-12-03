@@ -29,12 +29,15 @@ const keyOf = (accuse: AccuseSummary) => `${accuse.type}:${accuse.targetId}`;
 
 // 신고 카드 목록 한 페이지.
 // 처리 대기에서 처리한 카드는 바로 없애지 않고 "○○ 처리됨"으로 남긴다(무엇을 처리했는지 보이게). 다음에 불러올 때 빠진다.
+// 처리한 만큼 뒤 페이지의 대상이 앞으로 당겨진다. 그대로 다음 페이지로 가면 당겨진 대상을 건너뛰므로,
+// 처리한 카드가 있으면 페이지 번호 대신 다시 불러오기를 보여 준다.
 // 처리됨에서 되돌리면 지금 상태가 바뀌므로 목록을 다시 받는다.
 export default function AccuseList({ types, status, days, page, firstPageHref }: AccuseListProps) {
   const [result, setResult] = useState<PageResponse<AccuseSummary> | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** 이 화면에서 처리한 카드 → 처리 */
   const [done, setDone] = useState<Record<string, CloseAction>>({});
+  const [reloading, setReloading] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
   /** 방금 한 처리를 알리는 문구 */
   const [notice, setNotice] = useState<string | null>(null);
@@ -53,6 +56,8 @@ export default function AccuseList({ types, status, days, page, firstPageHref }:
         // 본문을 읽는 사이 취소됐으면(조건이 바뀜) 버린다
         if (signal?.aborted) return;
         setResult(loaded);
+        // 새 목록에는 처리한 대상이 이미 빠져 있다
+        setDone({});
         setError(null);
       } catch (caught) {
         if (signal?.aborted) return;
@@ -69,6 +74,14 @@ export default function AccuseList({ types, status, days, page, firstPageHref }:
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
+
+  async function reload() {
+    setReloading(true);
+    setNotice(null);
+    await load();
+    setReloading(false);
+    window.scrollTo({ top: 0 });
+  }
 
   function afterAction(action: AccuseAction, accuse: AccuseSummary) {
     setNotice(actionInfo(action, accuse).done);
@@ -151,8 +164,21 @@ export default function AccuseList({ types, status, days, page, firstPageHref }:
               />
             ))}
           </ul>
-          {result.totalPages > 1 && (
-            <Pagination currentPage={toUiPage(result.page)} totalPages={result.totalPages} />
+          {status === "open" && Object.keys(done).length > 0 ? (
+            <div className={styles.reload}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={reloading}
+                onClick={() => void reload()}
+              >
+                {reloading ? "불러오는 중..." : "처리한 대상 빼고 다시 불러오기"}
+              </button>
+            </div>
+          ) : (
+            result.totalPages > 1 && (
+              <Pagination currentPage={toUiPage(result.page)} totalPages={result.totalPages} />
+            )
           )}
         </>
       )}

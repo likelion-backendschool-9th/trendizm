@@ -50,10 +50,12 @@ export default function ActionModal({ pending, onClose, onDone }: ActionModalPro
     <Modal
       open={pending !== null}
       onClose={onClose}
+      // 닫으면 실패했을 때 오류를 볼 수 없고, 다른 처리와 요청이 겹칠 수 있다
+      busy={submitting}
       title={info?.title ?? ""}
       actions={
         <>
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
+          <button type="button" className="btn btn-secondary" disabled={submitting} onClick={onClose}>
             취소
           </button>
           <button
