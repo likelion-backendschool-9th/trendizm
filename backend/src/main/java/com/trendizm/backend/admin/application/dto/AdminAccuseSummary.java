@@ -18,6 +18,8 @@ import java.util.Map;
  * - contextId, contextTitle, contextUrl: 대상이 속한 곳. 밈은 문서 id·단어·출처 URL, 아이템은 질문 글 id·제목, 후기는 콘텐츠 id·제목
  * - editedAfterAccuse: 후기·아이템 댓글이 신고된 뒤 고쳐졌는지. 처리 대기 보기는 대기 신고 중 첫 신고 시각, 처리됨 보기는 마지막 처리 시각보다
  *   늦게 고쳐졌으면 true. 다른 종류는 false
+ * - warning: 평점 후기의 경고문(작성자가 본문을 가릴 때 씀). 가리지 않았거나 다른 종류면 null
+ * - recommendation: 추천 아이템의 판매처·링크·이미지·광고 표시. 다른 종류면 null
  * 대상을 찾을 수 없으면(지워진 행 등) 신고 정보만 채우고 나머지는 null이다.
  */
 public record AdminAccuseSummary(
@@ -36,6 +38,8 @@ public record AdminAccuseSummary(
         Long contextId,
         String contextTitle,
         String contextUrl,
-        boolean editedAfterAccuse
+        boolean editedAfterAccuse,
+        String warning,
+        AdminAccuseRecommendation recommendation
 ) {
 }

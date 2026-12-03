@@ -5,6 +5,7 @@ import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
 import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.admin.application.dto.AdminAccuseDetail;
+import com.trendizm.backend.admin.application.dto.AdminAccuseRecommendation;
 import com.trendizm.backend.admin.application.dto.AdminAccuseSummary;
 import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminAccuseService;
@@ -98,7 +99,8 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
 
     /** 도메인마다 다른 대상 정보를 한 모양으로 */
     private record TargetInfo(Long authorId, String title, String text, String status, Long contextId,
-                              String contextTitle, String contextUrl, LocalDateTime updatedAt) {
+                              String contextTitle, String contextUrl, LocalDateTime updatedAt, String warning,
+                              AdminAccuseRecommendation recommendation) {
     }
 
     private static Row toRow(AccuseTargetSummary summary) {
@@ -147,17 +149,22 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
     /** 문서는 제목을 title로, 의견·댓글은 내용을 text로 둔다 */
     private static TargetInfo memeInfo(MemeAccuseTarget target, boolean document) {
         return new TargetInfo(target.authorId(), document ? target.text() : null, document ? null : target.text(),
-                target.status(), target.memeId(), target.word(), target.sourceUrl(), null);
+                target.status(), target.memeId(), target.word(), target.sourceUrl(), null, null, null);
     }
 
     private static TargetInfo itemInfo(ItemAccuseTarget target) {
         return new TargetInfo(target.authorId(), target.title(), target.text(), target.status(), target.questionId(),
-                target.questionTitle(), null, target.updatedAt());
+                target.questionTitle(), null, target.updatedAt(), null, recommendation(target.recommendation()));
+    }
+
+    private static AdminAccuseRecommendation recommendation(ItemAccuseTarget.Recommendation recommendation) {
+        return recommendation == null ? null : new AdminAccuseRecommendation(recommendation.seller(),
+                recommendation.linkUrl(), recommendation.imageUrl(), recommendation.adDisclosures());
     }
 
     private static TargetInfo ratingInfo(RatingAccuseTarget target) {
         return new TargetInfo(target.authorId(), target.title(), target.text(), target.status(), target.contentId(),
-                target.contentTitle(), null, target.updatedAt());
+                target.contentTitle(), null, target.updatedAt(), target.warning(), null);
     }
 
     private static AdminAccuseSummary toSummary(Row row, TargetInfo info, Map<Long, MemberInfo> authors) {
@@ -180,7 +187,9 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
                 info == null ? null : info.contextId(),
                 info == null ? null : info.contextTitle(),
                 info == null ? null : info.contextUrl(),
-                edited);
+                edited,
+                info == null ? null : info.warning(),
+                info == null ? null : info.recommendation());
     }
 
     private Map<Long, MemberInfo> members(Collection<Long> memberIds) {

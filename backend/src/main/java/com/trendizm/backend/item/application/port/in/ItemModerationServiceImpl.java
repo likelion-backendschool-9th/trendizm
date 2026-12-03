@@ -12,6 +12,7 @@ import com.trendizm.backend.item.application.port.out.ItemRepository;
 import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -43,7 +44,7 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         return questionRepository.findByIdIn(questionIds).stream()
                 .map(question -> new ItemAccuseTarget(question.getId(), question.getUserId(), question.getTitle(),
                         question.getContent(), question.getStatus().name().toLowerCase(Locale.ROOT),
-                        question.getId(), question.getTitle(), null))
+                        question.getId(), question.getTitle(), null, null))
                 .toList();
     }
 
@@ -57,7 +58,7 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         return items.stream()
                 .map(item -> new ItemAccuseTarget(item.getId(), item.getUserId(), item.getTitle(),
                         item.getDescription(), status(item), item.getQuestionId(),
-                        titleOf(questions.get(item.getQuestionId())), null))
+                        titleOf(questions.get(item.getQuestionId())), null, recommendation(item)))
                 .toList();
     }
 
@@ -72,7 +73,7 @@ public class ItemModerationServiceImpl implements ItemModerationService {
                 .map(comment -> new ItemAccuseTarget(comment.getId(), comment.getUserId(), null, comment.getContent(),
                         comment.isDeleted() ? "deleted" : "public", comment.getQuestionId(),
                         titleOf(questions.get(comment.getQuestionId())),
-                        comment.isDeleted() ? null : comment.getUpdatedAt()))
+                        comment.isDeleted() ? null : comment.getUpdatedAt(), null))
                 .toList();
     }
 
@@ -105,6 +106,11 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         } else {
             item.unmarkAdminAd();
         }
+    }
+
+    private static ItemAccuseTarget.Recommendation recommendation(Item item) {
+        return new ItemAccuseTarget.Recommendation(item.getSeller(), item.getLinkUrl(), item.getImageUrl(),
+                item.getAdDisclosures().stream().map(ItemAdDisclosure::getSlug).toList());
     }
 
     private static String status(Item item) {

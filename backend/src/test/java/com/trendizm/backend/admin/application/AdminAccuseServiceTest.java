@@ -2,21 +2,26 @@ package com.trendizm.backend.admin.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.admin.application.dto.AdminAccuseDetail;
+import com.trendizm.backend.admin.application.dto.AdminAccuseRecommendation;
 import com.trendizm.backend.admin.application.dto.AdminAccuseSummary;
 import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminAccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.item.application.dto.CreateItemCommand;
 import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.port.ItemService;
+import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
@@ -136,6 +141,41 @@ class AdminAccuseServiceTest {
         AdminAccuseSummary review = page.content().get(2);
         assertThat(review.title()).isEqualTo("전개가 너무 느려요");
         assertThat(review.contextTitle()).isEqualTo("여름의 끝에서");
+    }
+
+    @Test
+    @DisplayName("추천 아이템: 잠겨 있거나 숨긴 아이템도 판매처·링크·이미지·광고 표시를 준다. 다른 종류는 recommendation이 null")
+    void 추천_아이템_내용() {
+        Long itemId = itemService.createRecommendation(new CreateItemCommand(questionId, writer, "울 양말", "무신사", null,
+                List.of(), "설명", "https://img.example.com/1.png", "https://shop.example.com/1",
+                List.of(ItemAdDisclosure.SELF_PAID))).id();
+        accuse(Item.TABLE_NAME, itemId, reporter1, "ad");
+        accuse(ItemQuestion.TABLE_NAME, questionId, reporter1, "ad");
+        itemService.changeRecommendationVisibility(itemId, false);
+        accuse(Item.TABLE_NAME, itemId, reporter2, "ad");
+
+        List<AdminAccuseSummary> cards = adminAccuseService.getAccuses(POSTS, "open", 90, 0, 20).content();
+
+        AdminAccuseSummary item = cards.stream().filter(card -> card.type().equals("item-recommendations"))
+                .findFirst().orElseThrow();
+        assertThat(item.status()).isEqualTo("hidden");
+        assertThat(item.recommendation()).isEqualTo(new AdminAccuseRecommendation("무신사", "https://shop.example.com/1",
+                "https://img.example.com/1.png", List.of("self-paid")));
+        assertThat(cards.stream().filter(card -> card.type().equals("item-questions")).findFirst().orElseThrow()
+                .recommendation()).isNull();
+    }
+
+    @Test
+    @DisplayName("평점 후기: 작성자가 쓴 경고문을 준다. 가리지 않은 후기면 null")
+    void 후기_경고문() {
+        Long warned = ratingService.saveReview(new SaveRatingReviewCommand(contentId, reporter3, Sentiment.LIKE, 5,
+                "제목", "본문", null, "12화 결말 포함")).review().id();
+        accuse(Rating.TABLE_NAME, warned, reporter1, "hate");
+        accuse(Rating.TABLE_NAME, reviewId, reporter1, "hate");
+
+        assertThat(adminAccuseService.getAccuses(List.of("rating-reviews"), "open", 90, 0, 20).content())
+                .extracting(AdminAccuseSummary::targetId, AdminAccuseSummary::warning)
+                .containsExactlyInAnyOrder(tuple(warned, "12화 결말 포함"), tuple(reviewId, null));
     }
 
     @Test

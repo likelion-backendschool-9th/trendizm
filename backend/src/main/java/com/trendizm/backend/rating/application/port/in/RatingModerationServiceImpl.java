@@ -37,7 +37,7 @@ public class RatingModerationServiceImpl implements RatingModerationService {
                 .map(review -> {
                     RatingContent content = contents.get(review.getContentId());
                     return new RatingAccuseTarget(review.getId(), review.getUserId(), review.getTitle(),
-                            review.getBody(), status(review, content),
+                            review.getBody(), review.getWarning(), status(review, content),
                             review.getContentId(), content == null ? null : content.getTitle(),
                             review.getSentiment().getSlug(), review.getUpdatedAt());
                 })
