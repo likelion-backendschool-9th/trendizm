@@ -66,21 +66,21 @@ public class MemeAdminServiceImpl implements MemeAdminService {
         return word.isEmpty()
                 ? memeRepository.findByStatusIn(statuses, pageable)
                 : memeRepository.findByStatusInAndWordContainingOrStatusInAndSourceUrlContainingIgnoreCase(
-                        statuses, word, statuses, sourceUrlKeyword(keyword), pageable);
+                        statuses, word, statuses, sourceUrlKeyword(word), pageable);
     }
 
     /**
-     * 출처 주소에서 찾을 글자. 저장할 때와 같이 정규화해서 공유 링크나 www가 붙은 주소로도 찾는다.
+     * 출처 주소에서 찾을 글자. 복사할 때 딸려 온 보이지 않는 문자를 지우려고 Meme.normalizeWord를 거친 검색어를 받는다
+     * (소문자가 되지만 주소는 대소문자를 구분하지 않고 찾는다). 저장할 때와 같이 정규화해서 공유 링크나 www가 붙은 주소로도 찾는다.
      * https:// 없이 붙여 넣은 주소(youtu.be/abc)는 붙여서 정규화한 뒤 다시 뗀다.
      * 쓰다 만 주소("www.")처럼 정규화하고 남는 글자가 없으면 모든 문서가 나오므로 받은 글자 그대로 찾는다
      */
-    private static String sourceUrlKeyword(String keyword) {
-        String raw = keyword.strip();
-        boolean hasScheme = raw.contains("://");
-        String normalized = SourceUrl.normalize(hasScheme ? raw : HTTPS + raw);
+    private static String sourceUrlKeyword(String word) {
+        boolean hasScheme = word.contains("://");
+        String normalized = SourceUrl.normalize(hasScheme ? word : HTTPS + word);
         String withoutScheme = normalized.startsWith(HTTPS) ? normalized.substring(HTTPS.length()) : normalized;
         if (withoutScheme.isEmpty()) {
-            return raw;
+            return word;
         }
         return hasScheme ? normalized : withoutScheme;
     }

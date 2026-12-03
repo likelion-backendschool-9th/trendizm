@@ -114,6 +114,15 @@ class MemeAdminServiceTest {
     }
 
     @Test
+    @DisplayName("검색: 복사할 때 딸려 온 보이지 않는 문자(NBSP, 폭 없는 공백, BOM)가 주소에 섞여도 찾는다")
+    void 보이지_않는_문자가_섞인_주소_검색() {
+        assertThat(ids("all", "\u00A0youtu.be/AbCdEf")).containsExactly(open.getId());
+        assertThat(ids("all", "https://youtu.be/AbCdEf\u200B")).containsExactly(open.getId());
+        assertThat(ids("all", "\uFEFFwww.example.com/Post/001")).containsExactly(warned.getId());
+        assertThat(ids("all", "https://youtu.be/Ab\u200BCdEf\u00A0")).containsExactly(open.getId());
+    }
+
+    @Test
     @DisplayName("검색: 쓰다 만 주소(www., https://www.)는 정규화하면 빈 글자가 되지만 모든 문서를 주지 않는다")
     void 쓰다_만_주소_검색() {
         assertThat(ids("all", "www.")).isEmpty();
