@@ -121,7 +121,8 @@
     font-weight: var(--weight-semibold);
   }
 
-  .menuLink:hover,
+  /* 위의 넓은 화면 hover와 선택자를 같게 맞춰야 이 규칙이 이긴다(:not까지 우선순위에 들어간다) */
+  .menuLink:hover:not(:disabled),
   .menuLink[aria-current="page"] {
     background: none;
   }
