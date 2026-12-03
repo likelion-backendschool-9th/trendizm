@@ -6,30 +6,33 @@ import OpinionCard from "@/app/lookup/_components/OpinionCard";
 import SourceCard from "@/app/lookup/_components/SourceCard";
 import WarningGate from "@/app/lookup/_components/WarningGate";
 import { lookupHref } from "@/app/lookup/_lib/links";
+import { readListPosition } from "@/app/lookup/_lib/searchParams";
 import type { Meme, MemeOpinion } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
 import { serverFetch } from "@/lib/api/server";
-import { ApiError } from "@/lib/api/types";
+import { ApiError, toUiPage } from "@/lib/api/types";
 
 // 의견 상세. 와이어프레임에 프레임이 없어 밈 검색 - 결과의 의견 카드 한 장을 옮겼다.
 // 단어 제목과 "목록으로"의 모양은 결과 화면(../page.module.css)과 같이 쓴다.
 // 의견은 id로만 찾는다. 주소의 단어는 보기 좋으라고 있는 값이라, 화면에는 문서의 단어를 쓴다.
+// ?sort=, ?page=는 목록에서 보던 자리다. "목록으로"가 그 자리로 돌아간다.
 
-export default function OpinionDetailPage({ params }: PageProps<"/lookup/[slug]/[id]">) {
+export default function OpinionDetailPage({ params, searchParams }: PageProps<"/lookup/[slug]/[id]">) {
   return (
     <Suspense fallback={<p className="empty">불러오는 중...</p>}>
-      <OpinionDetail params={params} />
+      <OpinionDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function OpinionDetail({ params }: Pick<PageProps<"/lookup/[slug]/[id]">, "params">) {
-  const { id } = await params;
+async function OpinionDetail({ params, searchParams }: PageProps<"/lookup/[slug]/[id]">) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!/^\d+$/.test(id)) {
     notFound();
   }
   const { opinion, meme } = await fetchOpinion(id);
-  const listHref = lookupHref(meme.word, { meme: meme.id });
+  const { sort, page } = readListPosition(query);
+  const listHref = lookupHref(meme.word, { meme: meme.id, sort, page: toUiPage(page) });
 
   // 결과 화면과 같은 배치: 왼쪽에 콘텐츠 정보, 오른쪽에 의견
   const content = (

@@ -5,11 +5,12 @@ import OpinionCard from "@/app/lookup/_components/OpinionCard";
 import OtherSources from "@/app/lookup/_components/OtherSources";
 import SourceCard from "@/app/lookup/_components/SourceCard";
 import WarningGate from "@/app/lookup/_components/WarningGate";
-import { lookupHref } from "@/app/lookup/_lib/links";
+import { lookupHref, opinionHref } from "@/app/lookup/_lib/links";
+import { first, readListPosition } from "@/app/lookup/_lib/searchParams";
 import { OPINION_SORTS, type Meme, type MemeOpinion, type OpinionSort } from "@/app/lookup/_lib/types";
 import Pagination from "@/components/Pagination";
 import { serverFetch } from "@/lib/api/server";
-import { ApiError, toApiPage, toUiPage, type PageResponse } from "@/lib/api/types";
+import { ApiError, toUiPage, type PageResponse } from "@/lib/api/types";
 
 // 와이어프레임: 밈 검색 - 결과
 // 넓은 화면: 왼쪽에 단어가 나온 콘텐츠 정보(썸네일 위, 설명 아래), 오른쪽에 사람들이 남긴 의견(뜻) 카드.
@@ -20,14 +21,12 @@ import { ApiError, toApiPage, toUiPage, type PageResponse } from "@/lib/api/type
 // 1. ?meme=3: 그 문서(다른 출처의 문서, 의견 상세의 "목록으로", 챗봇 근거에서 온다)
 // 2. ?url=주소: 그 출처의 문서(직접 검색에서 사이트 주소를 넣었을 때)
 // 3. 의견이 가장 많은 문서
+// 1·2를 찾지 못해 다른 문서를 보일 때는 안내 문구를 띄운다.
+// 고른 뒤의 링크(정렬, 페이지 번호, 의견 상세의 "목록으로")에는 문서 id를 붙인다. 그사이 의견 수가 바뀌어도 같은 문서를 본다.
 
 const OPINION_PAGE_SIZE = 10;
 /** 한 번에 불러오는 같은 단어의 문서 수 */
 const MEME_SIZE = 20;
-/** 주소창에 터무니없이 큰 ?page=를 넣어도 백엔드가 받을 수 있는 값으로 보낸다 */
-const MAX_PAGE = 10_000;
-
-const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 export default function LookupResultPage({ params, searchParams }: PageProps<"/lookup/[slug]">) {
   return (
@@ -58,18 +57,27 @@ async function LookupResult({ params, searchParams }: PageProps<"/lookup/[slug]"
     return <NoResult word={word} title="아직 등록된 문서가 없어요" />;
   }
 
-  const picked = await findById(first(query.meme), memes);
+  const memeId = first(query.meme);
+  const picked = await findById(memeId, memes);
   const bySource = !picked && sourceUrl ? await findBySource(word, sourceUrl) : null;
   const meme = picked ?? bySource ?? memes[0];
-  const sourceNotFound = !picked && !bySource && Boolean(sourceUrl);
+  const { sort, page } = readListPosition(query);
+
+  let notice: string | null = null;
+  if (memeId && !picked) {
+    notice = "찾으시는 문서를 볼 수 없어 같은 단어의 다른 문서를 보여 드려요.";
+  } else if (sourceUrl && !picked && !bySource) {
+    notice = "입력한 사이트 주소로 등록된 문서는 아직 없어요. 같은 단어의 다른 출처 문서를 보여 드려요.";
+  }
 
   const content = (
     <ResultBody
       meme={meme}
       others={memes.filter((other) => other.id !== meme.id)}
-      sort={first(query.sort) === "latest" ? "latest" : "trust"}
-      page={Math.min(toApiPage(first(query.page)), MAX_PAGE)}
-      sourceNotFound={sourceNotFound}
+      sort={sort}
+      // 찾던 문서 대신 다른 문서를 보일 때는 주소의 페이지가 그 문서의 것이 아니라서 처음부터 보인다
+      page={memeId && !picked ? 0 : page}
+      notice={notice}
     />
   );
   return (
@@ -91,15 +99,15 @@ async function ResultBody({
   others,
   sort,
   page,
-  sourceNotFound,
+  notice,
 }: {
   meme: Meme;
   others: Meme[];
   sort: OpinionSort;
   /** 0부터 */
   page: number;
-  /** 사이트 주소도 넣고 찾았지만 그 출처의 문서가 없어 다른 문서를 보이는지 */
-  sourceNotFound: boolean;
+  /** 찾던 문서가 아닌 다른 문서를 보일 때의 안내 */
+  notice: string | null;
 }) {
   let opinions = await fetchOpinions(meme.id, sort, page);
   // 주소창에서 마지막보다 뒤 페이지를 열었거나 그사이 의견이 줄었으면 마지막 페이지를 보인다
@@ -109,11 +117,7 @@ async function ResultBody({
 
   return (
     <>
-      {sourceNotFound && (
-        <p className={`notice ${styles.notice}`}>
-          입력한 사이트 주소로 등록된 문서는 아직 없어요. 같은 단어의 다른 출처 문서를 보여 드려요.
-        </p>
-      )}
+      {notice && <p className={`notice ${styles.notice}`}>{notice}</p>}
       <div className={styles.layout}>
         <div className={styles.source}>
           <SourceCard meme={meme} />
@@ -148,13 +152,21 @@ async function ResultBody({
           ) : (
             <div className={styles.opinionList}>
               {opinions.content.map((opinion) => (
-                <OpinionCard key={opinion.id} opinion={opinion} detailHref={`${lookupHref(meme.word)}/${opinion.id}`} />
+                <OpinionCard
+                  key={opinion.id}
+                  opinion={opinion}
+                  detailHref={opinionHref(meme.word, opinion.id, { sort, page: toUiPage(opinions.page) })}
+                />
               ))}
             </div>
           )}
 
           {opinions.totalPages > 1 && (
-            <Pagination currentPage={toUiPage(opinions.page)} totalPages={opinions.totalPages} />
+            <Pagination
+              currentPage={toUiPage(opinions.page)}
+              totalPages={opinions.totalPages}
+              params={{ meme: String(meme.id) }}
+            />
           )}
         </section>
       </div>
