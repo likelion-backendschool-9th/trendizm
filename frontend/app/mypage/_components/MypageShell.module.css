@@ -48,9 +48,15 @@
     color var(--duration-fast) var(--ease);
 }
 
-.menuLink:hover {
+.menuLink:hover:not(:disabled) {
   background: var(--color-bg-muted);
   color: var(--color-text);
+}
+
+/* 로그아웃 처리 중. 헤더 버튼(.btn:disabled)처럼 흐리게 해서 눌렸다는 걸 보여 준다 */
+.menuLink:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .menuLink[aria-current="page"] {
@@ -115,7 +121,8 @@
     font-weight: var(--weight-semibold);
   }
 
-  .menuLink:hover,
+  /* 위의 넓은 화면 hover와 선택자를 같게 맞춰야 이 규칙이 이긴다(:not까지 우선순위에 들어간다) */
+  .menuLink:hover:not(:disabled),
   .menuLink[aria-current="page"] {
     background: none;
   }

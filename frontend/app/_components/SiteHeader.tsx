@@ -10,6 +10,7 @@ import Icon from "@/components/Icon";
 import Logo from "@/components/Logo";
 import { apiFetch } from "@/lib/api/client";
 import type { LoginMember } from "@/lib/api/types";
+import { logout } from "@/lib/logout";
 
 // 와이어프레임: 공통 · 헤더 (header)
 // 현재 주소로 관리자 화면 여부와 선택된 메뉴를 정해야 해서 클라이언트 컴포넌트로 둔다.
@@ -37,16 +38,6 @@ function useLoginMember(): LoginState {
     };
   }, []);
   return member;
-}
-
-async function logout() {
-  try {
-    await apiFetch("/api/auth/logout", { method: "POST" });
-  } finally {
-    // 화면 상태도 비우도록 전체 이동한다. 실패했으면 쿠키가 남아 있어 다시 로그인 상태로 보인다
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/");
-  }
 }
 
 /** 로그아웃은 미리 불러오기(prefetch)로 실행되지 않게 링크가 아닌 버튼 + POST로 둔다. */
