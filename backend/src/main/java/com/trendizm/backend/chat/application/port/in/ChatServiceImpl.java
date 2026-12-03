@@ -60,7 +60,7 @@ public class ChatServiceImpl implements ChatService {
         boolean hasMore = newestFirst.size() > size;
         List<ChatMessage> messages = new ArrayList<>(newestFirst.subList(0, Math.min(size, newestFirst.size())));
         Collections.reverse(messages);
-        return new ChatMessagesResult(conversation.getTitle(), withSources(messages), hasMore);
+        return new ChatMessagesResult(withSources(messages), hasMore);
     }
 
     private List<ChatMessageResponse> withSources(List<ChatMessage> messages) {

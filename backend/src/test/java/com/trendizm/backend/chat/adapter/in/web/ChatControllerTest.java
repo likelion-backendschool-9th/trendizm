@@ -71,19 +71,18 @@ class ChatControllerTest {
     @Test
     @DisplayName("메시지는 역할·근거와 함께 받는다. before가 없으면 최근부터 50개, 있으면 그 이전 묶음이다")
     void 메시지() throws Exception {
-        ChatMessagesResult result = new ChatMessagesResult("럭키비키 뜻이 뭐야?", List.of(
+        ChatMessagesResult result = new ChatMessagesResult(List.of(
                 new ChatMessageResponse(1L, "user", "럭키비키 뜻이 뭐야?", false, T0, List.of()),
                 new ChatMessageResponse(2L, "assistant", "긍정적으로 생각하는 말이에요.", true, T0,
                         List.of(new ChatAnswerSource("memes", 11L, 0.83, "럭키비키", "원영적 사고", "https://youtu.be/1", true)))), true);
         given(chatService.getMessages(7L, 3L, null, 50)).willReturn(result);
-        given(chatService.getMessages(7L, 3L, 120L, 10)).willReturn(new ChatMessagesResult("제목", List.of(), false));
+        given(chatService.getMessages(7L, 3L, 120L, 10)).willReturn(new ChatMessagesResult(List.of(), false));
 
         mockMvc.perform(get(CONVERSATIONS + "/3/messages").with(user(LOGIN_USER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasMore").value(true))
                 .andExpect(jsonPath("$.messages[0].role").value("user"))
                 .andExpect(jsonPath("$.messages[1].grounded").value(true))
-                .andExpect(jsonPath("$.title").value("럭키비키 뜻이 뭐야?"))
                 .andExpect(jsonPath("$.messages[1].sources[0].targetId").value(11))
                 .andExpect(jsonPath("$.messages[1].sources[0].word").value("럭키비키"))
                 .andExpect(jsonPath("$.messages[1].sources[0].warned").value(true));
@@ -112,6 +111,13 @@ class ChatControllerTest {
     }
 
     @Test
+    @DisplayName("대화를 비우면 내 대화를 모두 지우고 204다")
+    void 대화_비우기() throws Exception {
+        mockMvc.perform(delete(CONVERSATIONS).with(user(LOGIN_USER))).andExpect(status().isNoContent());
+        verify(chatService).deleteAllConversations(7L);
+    }
+
+    @Test
     @DisplayName("남의 대화나 없는 대화는 404 CHAT_CONVERSATION_NOT_FOUND다")
     void 없는_대화() throws Exception {
         given(chatService.getMessages(7L, 99L, null, 50))
@@ -133,6 +139,7 @@ class ChatControllerTest {
         mockMvc.perform(get(CONVERSATIONS)).andExpect(status().isUnauthorized());
         mockMvc.perform(get(CONVERSATIONS + "/3/messages")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete(CONVERSATIONS + "/3")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete(CONVERSATIONS)).andExpect(status().isUnauthorized());
         verifyNoInteractions(chatService);
     }
 }

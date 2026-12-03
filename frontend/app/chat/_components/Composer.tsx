@@ -72,8 +72,8 @@ export default function Composer({ answering, blockedReason, remembersRecentOnly
           )}
         </div>
         <p id="chat-notice" className={styles.notice}>
-          질문은 답변을 만들기 위해 Google Gemini로 전송돼요. 개인정보는 입력하지 마세요. 대화는 언제든 삭제할 수 있어요.
-          {remembersRecentOnly && " AI는 이 대화의 최근 질문 3개까지만 기억해요."}
+          질문은 답변을 만들기 위해 Google Gemini로 전송돼요. 개인정보는 입력하지 마세요. 대화는 언제든 비울 수 있어요.
+          {remembersRecentOnly && " AI는 최근 질문 3개까지만 기억해요."}
         </p>
       </div>
     </form>

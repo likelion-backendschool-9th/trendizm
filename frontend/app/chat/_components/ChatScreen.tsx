@@ -1,134 +1,476 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import ChatPanel from "@/app/chat/_components/ChatPanel";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { AnswerMessage, QuestionMessage } from "@/app/chat/_components/ChatMessages";
 import styles from "@/app/chat/_components/ChatScreen.module.css";
-import ConversationList from "@/app/chat/_components/ConversationList";
-import { getConversations, type ChatAnswerResult, type ChatConversation } from "@/app/chat/_lib/chatApi";
-import { nowInKorea } from "@/app/chat/_lib/format";
+import Composer from "@/app/chat/_components/Composer";
+import {
+  askQuestion,
+  clearConversations,
+  getLatestConversation,
+  getMessages,
+  getQuota,
+  type ChatAnswerResult,
+  type ChatMessage,
+  type ChatQuota,
+  type ChatSource,
+} from "@/app/chat/_lib/chatApi";
+import { msUntilKoreanMidnight } from "@/app/chat/_lib/format";
+import { savePendingQuestion, takePendingQuestion } from "@/app/chat/_lib/pendingQuestion";
+import BModal from "@/components/BModal";
 import { useBToast } from "@/components/BToast";
+import Icon from "@/components/Icon";
+import { ApiError } from "@/lib/api/types";
 
-// 챗봇 화면의 틀: 왼쪽 대화 목록 + 오른쪽 대화. 어느 대화를 볼지는 주소(?id=)가 정한다.
-// 대화 칸(ChatPanel)은 대화가 바뀌면 key로 새로 만든다. 그러면 만들던 답변도 함께 끊긴다.
+// 챗봇 화면: 남은 질문 수와 대화 비우기, 메시지, 입력창.
+// 대화는 회원마다 하나만 쓴다. 들어오면 이어서 열리고, 새로 시작하려면 대화를 비운다.
+// 서버에는 대화를 여러 개 저장할 수 있어서, 마지막에 쓴 대화를 내 대화로 본다.
+// 질문과 답변은 서버가 끝까지 만들었을 때만 저장한다. 그래서 저장된 메시지(messages)와 지금 묻는 차례(turn)를 따로 둔다.
+// 멈췄거나 실패한 차례는 turn에 남아 있다가 다음 질문을 하면 사라진다.
 
-const PAGE_SIZE = 20;
+/** 맨 아래에서 이만큼 안쪽을 보고 있으면 새 글이 올 때 따라 내려간다. 위로 올려 읽는 중이면 그대로 둔다 */
+const STICK_DISTANCE = 80;
 
-type ListState = "loading" | "ready" | "failed";
+/** AI가 기억하는 이전 메시지 수. 백엔드 ChatAnswerServiceImpl.HISTORY_SIZE와 같다 */
+const REMEMBERED_MESSAGES = 6;
 
-/** 주소의 id. 숫자가 아니면 새 대화로 본다 */
-function parseId(value: string | null): number | null {
-  const id = Number(value);
-  return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
+/** 지금 묻는 차례 */
+type Turn = {
+  question: string;
+  answer: string;
+  /** 아직 안 왔으면 null */
+  sources: ChatSource[] | null;
+  status: "answering" | "stopped" | "failed";
+  /** 멈췄거나 실패한 까닭 */
+  notice?: string;
+  retryable?: boolean;
+};
 
 export default function ChatScreen() {
-  const conversationId = parseId(useSearchParams().get("id"));
   const [toast, showToast] = useBToast();
+  /** 아직 나눈 대화가 없으면 null. 첫 답변이 저장되면 생긴다 */
+  const [conversationId, setConversationId] = useState<number | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [load, setLoad] = useState<"loading" | "ready" | "failed">("loading");
+  /** "다시 불러오기"를 누른 횟수. 바뀌면 처음부터 다시 불러온다 */
+  const [reloads, setReloads] = useState(0);
+  const [turn, setTurn] = useState<Turn | null>(null);
+  const [quota, setQuota] = useState<ChatQuota | null>(null);
+  const [clearing, setClearing] = useState<{ busy: boolean; error?: string } | null>(null);
 
-  const [conversations, setConversations] = useState<ChatConversation[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [listState, setListState] = useState<ListState>("loading");
-  /** 좁은 화면에서 대화 목록을 펼쳤는지. 넓은 화면에서는 늘 보여서 쓰지 않는다 */
-  const [listOpen, setListOpen] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  /** 맨 아래를 따라갈지 */
+  const stickRef = useRef(true);
+  /** 이전 메시지를 위에 붙이기 직전의 높이. 붙인 뒤 늘어난 만큼 내려서 보던 자리를 지킨다 */
+  const heightBeforeOlderRef = useRef<number | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
+  const stoppedRef = useRef(false);
 
-  /** 새 대화 칸의 번호. "새 대화"를 누를 때마다 올려서 빈 칸으로 다시 만든다 */
-  const [newCount, setNewCount] = useState(0);
-  /** 새 대화 칸에서 첫 답변을 저장해 id가 생긴 대화. 주소가 바뀌어도 같은 칸을 그대로 쓴다(다시 불러오지 않는다) */
-  const [started, setStarted] = useState<{ id: number; key: string } | null>(null);
-  const newKey = `new-${newCount}`;
-  // 주소에 id가 들어온 뒤에 다음 새 대화 번호로 넘긴다. 저장할 때 바로 넘기면 주소가 바뀌기 전 잠깐 빈 칸으로 다시 만들어진다
-  if (started?.key === newKey && started.id === conversationId) {
-    setNewCount(newCount + 1);
-  }
-  const panelKey =
-    conversationId === null ? newKey : started?.id === conversationId ? started.key : `conversation-${conversationId}`;
+  const answering = turn?.status === "answering";
+  const noQuota = quota?.remaining === 0;
 
   useEffect(() => {
     let active = true;
-    getConversations(0, PAGE_SIZE)
-      .then((page) => {
+    getQuota()
+      .then((data) => active && setQuota(data))
+      .catch(() => {});
+    getLatestConversation()
+      .then((latest) => {
         if (active) {
-          // 불러오는 사이 첫 답변이 저장됐을 수 있어 덮어쓰지 않고 합친다
-          setConversations((previous) => merge(previous, page.content));
-          setHasMore(page.hasNext);
-          setListState("ready");
+          setConversationId(latest?.id ?? null);
+          setMessages(latest?.messages ?? []);
+          setHasOlder(latest?.hasMore ?? false);
+          setLoad("ready");
         }
       })
-      .catch(() => active && setListState("failed"));
+      .catch(() => active && setLoad("failed"));
     return () => {
       active = false;
+      // 화면을 나가면 만들던 답변을 끊는다
+      controllerRef.current?.abort();
     };
+  }, [reloads]);
+
+  // 횟수를 다 쓴 채 열어 둔 화면은 한국 시간 자정에 횟수가 채워지면 다시 질문할 수 있게 한다.
+  // 절전이나 숨은 탭에서는 타이머가 늦을 수 있어, 탭으로 돌아왔을 때도 확인한다
+  useEffect(() => {
+    if (!noQuota) return;
+    let active = true;
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
+      getQuota()
+        .then((data) => active && setQuota(data))
+        .catch(() => {});
+    };
+    // 이 컴퓨터의 시계가 조금 빨라도 서버의 날짜가 바뀐 뒤에 묻도록 몇 초 늦춘다
+    const timer = setTimeout(refresh, msUntilKoreanMidnight() + 5000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [noQuota]);
+
+  const askPending = useEffectEvent(() => {
+    const question = takePendingQuestion();
+    if (question) {
+      void ask(question);
+    }
+  });
+
+  // 메인·밈 검색에서 쓴 질문이나 로그인 때문에 보내지 못한 질문을 이어서 보낸다.
+  // 바로 하지 않고 미루는 까닭: 개발 모드는 effect를 두 번 돌리는데, 첫 번째에서 꺼내면 질문이 바로 끊기고 사라진다
+  useEffect(() => {
+    if (load !== "ready") return;
+    const timer = setTimeout(askPending, 0);
+    return () => clearTimeout(timer);
+  }, [load]);
+
+  useLayoutEffect(() => {
+    const box = scrollRef.current;
+    if (!box) return;
+    if (heightBeforeOlderRef.current !== null) {
+      box.scrollTop += box.scrollHeight - heightBeforeOlderRef.current;
+      heightBeforeOlderRef.current = null;
+    } else if (stickRef.current) {
+      box.scrollTop = box.scrollHeight;
+    }
+  }, [messages, turn, load]);
+
+  // 입력창이 늘거나 안내가 떠서 메시지 칸이 줄어도 맨 아래 글이 가려지지 않게 한다
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => {
+      if (stickRef.current) {
+        box.scrollTop = box.scrollHeight;
+      }
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
   }, []);
 
-  /**
-   * 지금 가진 개수로 다음 페이지를 정한다. 대화를 지우거나 새로 만들면 서버의 페이지가 밀리는데,
-   * 이렇게 하면 빠지는 대화 없이 겹치기만 하고, 겹친 것은 합칠 때 걸러진다
-   */
-  async function loadMore() {
-    setListState("loading");
+  async function loadOlder() {
+    if (conversationId === null || loadingOlder) return;
+    setLoadingOlder(true);
     try {
-      const page = await getConversations(Math.floor(conversations.length / PAGE_SIZE), PAGE_SIZE);
-      setConversations((previous) => merge(previous, page.content));
-      setHasMore(page.hasNext);
-      setListState("ready");
+      const page = await getMessages(conversationId, messages[0].id);
+      heightBeforeOlderRef.current = scrollRef.current?.scrollHeight ?? null;
+      setMessages((previous) => [...page.messages, ...previous]);
+      setHasOlder(page.hasMore);
     } catch {
-      setListState("failed");
+      // 버튼이 그대로 남아 다시 누를 수 있다
     }
+    setLoadingOlder(false);
   }
 
-  function startNew() {
-    setNewCount((count) => count + 1);
-    setListOpen(false);
-  }
-
-  /** 답변이 저장되면 그 대화를 목록 맨 위로 올린다. 새 대화였으면 주소에 id를 넣는다 */
-  function handleSaved(result: ChatAnswerResult) {
-    const { conversationId: id, title } = result;
-    setConversations((previous) => [
-      { id, title, lastMessageAt: nowInKorea() },
-      ...previous.filter((item) => item.id !== id),
-    ]);
-    if (conversationId === null) {
-      setStarted({ id, key: newKey });
-      window.history.replaceState(null, "", `/chat?id=${id}`);
+  async function ask(question: string) {
+    if (controllerRef.current) return;
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    stickRef.current = true;
+    let answer = "";
+    let sources: ChatSource[] = [];
+    setTurn({ question, answer, sources: null, status: "answering" });
+    try {
+      let id = conversationId;
+      if (id === null) {
+        // 다른 창에서 먼저 대화를 시작했으면 거기에 잇는다. 확인하지 않으면 대화가 둘로 나뉘어 하나가 보이지 않게 된다
+        const latest = await getLatestConversation(controller.signal);
+        if (latest) {
+          id = latest.id;
+          setConversationId(latest.id);
+          setMessages(latest.messages);
+          setHasOlder(latest.hasMore);
+        }
+      }
+      const result = await askWhenReady(
+        { conversationId: id ?? undefined, question },
+        {
+          onSources: (found) => {
+            sources = found;
+            setTurn((previous) => previous && { ...previous, sources: found });
+          },
+          onDelta: (text) => {
+            answer += text;
+            const soFar = answer;
+            setTurn((previous) => previous && { ...previous, answer: soFar });
+          },
+        },
+        controller.signal,
+        stoppedRef.current,
+      );
+      setConversationId(result.conversationId);
+      setMessages((previous) => [
+        ...previous,
+        { id: result.questionId, role: "user", content: question, grounded: false, sources: [] },
+        { id: result.answerId, role: "assistant", content: answer, grounded: result.grounded, sources },
+      ]);
+      setTurn(null);
+      stoppedRef.current = false;
+    } catch (error) {
+      // 저장 여부는 말하지 않는다. 서버는 다음 조각을 보내다 실패해야 멈춘 것을 알아서, 거의 끝난 답변은 저장될 수 있다
+      const failure = controller.signal.aborted
+        ? { status: "stopped" as const, notice: "답변을 멈췄어요.", retryable: true }
+        : { status: "failed" as const, ...describe(error) };
+      if (error instanceof ApiError && error.status === 401) {
+        // apiFetch가 로그인 화면으로 보내는 중이다. 로그인하고 돌아오면 이어서 묻는다
+        savePendingQuestion(question);
+      }
+      if (error instanceof ApiError && error.code === "CHAT_CONVERSATION_NOT_FOUND") {
+        // 다른 창에서 대화를 비웠다. 이 화면도 비우고, 다시 질문하면 처음부터 시작한다
+        reset();
+      }
+      setTurn((previous) => previous && { ...previous, ...failure });
+    } finally {
+      controllerRef.current = null;
     }
+    // 남은 횟수를 못 받아도 질문은 할 수 있다. 실제 제한은 서버가 한다
+    getQuota()
+      .then(setQuota)
+      .catch(() => {});
   }
 
-  function handleDeleted(id: number) {
-    setConversations((previous) => previous.filter((item) => item.id !== id));
-    showToast("대화를 삭제했어요");
-    startNew();
-    window.history.replaceState(null, "", "/chat");
+  function stop() {
+    stoppedRef.current = true;
+    controllerRef.current?.abort();
   }
+
+  function reset() {
+    setConversationId(null);
+    setMessages([]);
+    setHasOlder(false);
+  }
+
+  async function confirmClear() {
+    setClearing({ busy: true });
+    try {
+      await clearConversations();
+    } catch {
+      setClearing({ busy: false, error: "대화를 비우지 못했어요. 잠시 뒤 다시 시도해 주세요." });
+      return;
+    }
+    reset();
+    setTurn(null);
+    setClearing(null);
+    showToast("대화를 비웠어요");
+  }
+
+  const empty = load === "ready" && messages.length === 0 && !turn;
 
   return (
-    <div className={styles.chat} data-list-open={listOpen ? "" : undefined}>
-      <ConversationList
-        conversations={conversations}
-        currentId={conversationId}
-        state={listState}
-        hasMore={hasMore}
-        onLoadMore={loadMore}
-        onNew={startNew}
-        onClose={() => setListOpen(false)}
+    <section className={styles.chat} aria-label="대화">
+      <header className={styles.head}>
+        {quota && (
+          <span className={`b-tag ${noQuota ? "b-tag-k" : "b-tag-m"}`}>
+            오늘 남은 질문{" "}
+            <span className="num">
+              {quota.remaining}/{quota.limit}
+            </span>
+          </span>
+        )}
+        {conversationId !== null && (
+          <button
+            type="button"
+            className={`b-btn b-btn-ghost b-btn-sm ${styles.clear}`}
+            disabled={answering}
+            onClick={() => setClearing({ busy: false })}
+          >
+            <Icon name="trash" size={16} /> 대화 비우기
+          </button>
+        )}
+      </header>
+
+      <div
+        ref={scrollRef}
+        className={styles.messages}
+        // 글만 있는 칸이라 키보드로도 내릴 수 있게 초점을 받는다
+        tabIndex={0}
+        role="log"
+        aria-label="메시지"
+        aria-busy={answering}
+        onScroll={(event) => {
+          const box = event.currentTarget;
+          stickRef.current = box.scrollHeight - box.scrollTop - box.clientHeight < STICK_DISTANCE;
+        }}
+      >
+        <div className={styles.messagesIn}>
+          {load === "loading" && (
+            <div className="b-loading" role="status" aria-label="대화를 불러오는 중">
+              <i />
+              <i />
+              <i />
+            </div>
+          )}
+          {load === "failed" && (
+            <div className="b-empty" role="alert">
+              <b>대화를 불러오지 못했어요</b>
+              <button
+                type="button"
+                className="b-btn b-btn-sec"
+                onClick={() => {
+                  setLoad("loading");
+                  setReloads((count) => count + 1);
+                }}
+              >
+                다시 불러오기
+              </button>
+            </div>
+          )}
+          {empty && (
+            <div className="b-empty">
+              <span className="b-empty-em">
+                <Icon name="comment" size={22} />
+              </span>
+              <b>궁금한 밈이나 유행어를 물어보세요</b>
+              <p>등록된 밈 문서를 찾아 뜻과 출처를 알려 드려요</p>
+            </div>
+          )}
+
+          {hasOlder && (
+            <button
+              type="button"
+              className={`b-btn b-btn-ghost b-btn-sm ${styles.older}`}
+              disabled={loadingOlder}
+              onClick={loadOlder}
+            >
+              {loadingOlder ? "불러오는 중" : "이전 메시지 보기"}
+            </button>
+          )}
+          {messages.map((message) =>
+            message.role === "user" ? (
+              <QuestionMessage key={message.id} content={message.content} />
+            ) : (
+              <AnswerMessage
+                key={message.id}
+                content={message.content}
+                sources={message.sources}
+                ungrounded={!message.grounded}
+              />
+            ),
+          )}
+          {turn && (
+            <>
+              <QuestionMessage content={turn.question} />
+              {(answering || turn.answer) && (
+                <AnswerMessage
+                  content={turn.answer}
+                  sources={turn.sources ?? []}
+                  ungrounded={turn.sources?.length === 0}
+                  typing={answering}
+                />
+              )}
+              {turn.notice && (
+                <div className={`b-note ${turn.status === "failed" ? "b-note-err" : ""} ${styles.turnNote}`} role="alert">
+                  <p>{turn.notice}</p>
+                  {turn.retryable && !noQuota && (
+                    <button type="button" className="b-btn b-btn-sec b-btn-sm" onClick={() => ask(turn.question)}>
+                      다시 질문하기
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      <Composer
+        answering={answering}
+        blockedReason={
+          noQuota
+            ? "오늘 질문할 수 있는 횟수를 모두 썼어요. 밤 12시에 다시 채워져요."
+            : load !== "ready"
+              ? ""
+              : undefined
+        }
+        remembersRecentOnly={messages.length >= REMEMBERED_MESSAGES}
+        onAsk={ask}
+        onStop={stop}
       />
-      <ChatPanel
-        key={panelKey}
-        conversationId={conversationId}
-        onSaved={handleSaved}
-        onDeleted={handleDeleted}
-        onOpenList={() => setListOpen(true)}
-      />
+
+      <BModal
+        open={clearing !== null}
+        onClose={() => setClearing(null)}
+        title="대화를 비울까요?"
+        actions={
+          <>
+            <button type="button" className="b-btn b-btn-sec" onClick={() => setClearing(null)}>
+              취소
+            </button>
+            <button type="button" className="b-btn b-btn-danger" disabled={clearing?.busy} onClick={confirmClear}>
+              비우기
+            </button>
+          </>
+        }
+      >
+        <p className="b-sub">지금까지의 질문과 답변이 모두 지워지고 되돌릴 수 없어요.</p>
+        {clearing?.error && (
+          <p className="b-err" role="alert">
+            {clearing.error}
+          </p>
+        )}
+      </BModal>
       {toast}
-    </div>
+    </section>
   );
 }
 
-/** 이미 있는 대화는 두고 없는 것만 뒤에 붙인 뒤, 최신순으로 맞춘다 */
-function merge(previous: ChatConversation[], loaded: ChatConversation[]): ChatConversation[] {
-  const known = new Set(previous.map((item) => item.id));
-  return [...previous, ...loaded.filter((item) => !known.has(item.id))].sort((a, b) =>
-    b.lastMessageAt.localeCompare(a.lastMessageAt),
-  );
+/** 멈춘 답변을 서버가 정리하는 동안 다시 보내 보는 횟수와 간격 */
+const READY_RETRIES = 5;
+const READY_RETRY_MS = 1000;
+
+/**
+ * 방금 답변을 멈췄다면 서버가 그 답변을 정리하기 전까지 새 질문을 막는다(CHAT_ANSWER_IN_PROGRESS).
+ * 정리는 곧 끝나므로 오류로 보이지 않고 잠깐씩 기다렸다 다시 보낸다
+ */
+async function askWhenReady(
+  body: Parameters<typeof askQuestion>[0],
+  handlers: Parameters<typeof askQuestion>[1],
+  signal: AbortSignal,
+  justStopped: boolean,
+): Promise<ChatAnswerResult> {
+  for (let retry = 0; ; retry++) {
+    try {
+      return await askQuestion(body, handlers, signal);
+    } catch (error) {
+      const inProgress = error instanceof ApiError && error.code === "CHAT_ANSWER_IN_PROGRESS";
+      if (!inProgress || !justStopped || retry === READY_RETRIES) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, READY_RETRY_MS));
+    }
+  }
+}
+
+/** 실패를 화면 문구로. 다시 물어도 같은 결과인 실패는 다시 질문하기 버튼을 두지 않는다 */
+function describe(error: unknown): { notice: string; retryable: boolean } {
+  const code = error instanceof ApiError ? error.code : "";
+  switch (code) {
+    case "CHAT_ANSWER_IN_PROGRESS":
+      return { notice: "아직 다른 답변을 만들고 있어요. 끝난 뒤 다시 질문해 주세요.", retryable: true };
+    case "CHAT_DAILY_LIMIT_EXCEEDED":
+      return { notice: "오늘 질문할 수 있는 횟수를 모두 썼어요.", retryable: false };
+    case "CHAT_DISABLED":
+      return { notice: "지금은 AI를 쓸 수 없어요.", retryable: false };
+    case "CHAT_BUSY":
+    case "CHAT_RATE_LIMITED":
+      return { notice: "질문이 몰리고 있어요. 잠시 뒤 다시 질문해 주세요.", retryable: true };
+    case "CHAT_ANSWER_BLOCKED":
+      return { notice: "이 질문에는 답할 수 없어요.", retryable: false };
+    case "CHAT_CONVERSATION_NOT_FOUND":
+      return { notice: "다른 창에서 대화를 비웠어요. 다시 질문하면 처음부터 시작해요.", retryable: true };
+    case "NETWORK_ERROR":
+      return { notice: "연결이 끊겨 답변을 받지 못했어요.", retryable: true };
+    case "INVALID_INPUT":
+      return {
+        notice: (error as ApiError).fieldMessage("question") ?? "질문을 다시 확인해 주세요.",
+        retryable: false,
+      };
+    default:
+      return { notice: "답변을 만들지 못했어요. 잠시 뒤 다시 질문해 주세요.", retryable: true };
+  }
 }

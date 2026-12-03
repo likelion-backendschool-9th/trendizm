@@ -2,14 +2,6 @@
 import { apiFetch, apiStream } from "@/lib/api/client";
 import { ApiError, networkError, type ErrorResponse, type PageResponse } from "@/lib/api/types";
 
-export type ChatConversation = {
-  id: number;
-  /** 첫 질문 앞 30글자 */
-  title: string;
-  /** 마지막 메시지 시각(한국 시간, 예: 2026-12-03T10:15:30) */
-  lastMessageAt: string;
-};
-
 /** 답변의 근거 문서 */
 export type ChatSource = {
   target: string;
@@ -43,23 +35,39 @@ export type ChatAnswerResult = {
 
 const CONVERSATIONS = "/api/chat/conversations";
 
-export function getConversations(page: number, size: number) {
-  return apiFetch<PageResponse<ChatConversation>>(`${CONVERSATIONS}?page=${page}&size=${size}`);
+type MessagePage = { messages: ChatMessage[]; hasMore: boolean };
+
+/** 마지막에 쓴 대화와 최근 메시지. 나눈 대화가 없으면 null */
+export async function getLatestConversation(signal?: AbortSignal): Promise<({ id: number } & MessagePage) | null> {
+  const { content } = await apiFetch<PageResponse<{ id: number }>>(`${CONVERSATIONS}?page=0&size=1`, { signal });
+  if (content.length === 0) {
+    return null;
+  }
+  const { id } = content[0];
+  try {
+    return { id, ...(await apiFetch<MessagePage>(`${CONVERSATIONS}/${id}/messages`, { signal })) };
+  } catch (error) {
+    // 두 요청 사이에 다른 창에서 비웠다
+    if (error instanceof ApiError && error.code === "CHAT_CONVERSATION_NOT_FOUND") {
+      return null;
+    }
+    throw error;
+  }
 }
 
-/** 최근 메시지부터 한 묶음. before를 넘기면 그 메시지보다 먼저 쓴 묶음이다 */
-export function getMessages(conversationId: number, before?: number) {
-  return apiFetch<{ title: string; messages: ChatMessage[]; hasMore: boolean }>(
-    `${CONVERSATIONS}/${conversationId}/messages${before ? `?before=${before}` : ""}`,
-  );
+/** before 메시지보다 먼저 쓴 메시지 한 묶음 */
+export function getMessages(conversationId: number, before: number) {
+  return apiFetch<MessagePage>(`${CONVERSATIONS}/${conversationId}/messages?before=${before}`);
 }
 
-export function deleteConversation(conversationId: number) {
-  return apiFetch(`${CONVERSATIONS}/${conversationId}`, { method: "DELETE" });
+/** 내 대화를 모두 지운다 */
+export function clearConversations() {
+  return apiFetch(CONVERSATIONS, { method: "DELETE" });
 }
 
-export function getQuota() {
-  return apiFetch<ChatQuota>("/api/chat/quota");
+/** 로그인하지 않아도 볼 수 있는 화면에서는 redirectOnUnauthorized: false로 부른다(401이면 ApiError만 던진다) */
+export function getQuota(options?: { redirectOnUnauthorized: boolean }) {
+  return apiFetch<ChatQuota>("/api/chat/quota", options);
 }
 
 type AskHandlers = {

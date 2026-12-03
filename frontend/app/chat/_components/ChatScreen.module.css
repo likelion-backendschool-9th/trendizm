@@ -1,9 +1,8 @@
-/* AI 챗봇: 왼쪽 대화 목록 + 오른쪽 대화. 바깥 상자의 높이를 화면에 맞추고 메시지 칸만 스크롤한다 */
+/* AI 챗봇: 위 줄 + 메시지 + 입력창. 상자의 높이를 화면에 맞추고 메시지 칸만 스크롤한다 */
 
 .chat {
-  position: relative;
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   /* 화면 높이에서 헤더와 본문 위 여백, 아래로 조금 보일 여백을 뺀다 */
   height: calc(100dvh - var(--header-height) - var(--space-10) - var(--space-6));
   min-height: 560px;
@@ -12,105 +11,17 @@
   overflow: hidden;
 }
 
-/* ── 대화 목록 ── */
-
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 0;
-  padding: 10px;
-  border-right: 1px solid var(--b-line);
-  background: var(--b-bg-2);
-  overflow-y: auto;
-}
-
-/* 목록을 내려도 "새 대화"는 위에 남는다 */
-.listHead {
-  position: sticky;
-  top: -10px;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: -10px -10px 0;
-  padding: 10px 10px 6px;
-  background: var(--b-bg-2);
-}
-
-.listHead .new {
-  flex: 1;
-  justify-content: flex-start;
-}
-
-.listHead .closeList {
-  display: none;
-}
-
-.listLabel {
-  margin: 8px 8px 4px;
-  color: var(--b-ink-2);
-  font-size: var(--b-fs-meta);
-  font-weight: 600;
-}
-
-.conversation {
-  display: block;
-  padding: 8px;
-  border-radius: var(--b-r-1);
-  color: var(--b-ink-2);
-  font-size: var(--b-fs-small);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.conversation:hover {
-  background: var(--b-bg-3);
-}
-
-.conversation[aria-current="page"] {
-  background: var(--b-bg);
-  box-shadow: 0 0 0 1px var(--b-line);
-  color: var(--b-ink);
-  font-weight: 600;
-}
-
-.listNote {
-  padding: 12px 8px;
-  color: var(--b-ink-2);
-  font-size: var(--b-fs-small);
-}
-
-/* ── 대화 칸 ── */
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
 .head {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 49px;
+  min-height: 45px;
   padding: 8px 16px;
   border-bottom: 1px solid var(--b-line);
 }
 
-.head .openList {
-  display: none;
-}
-
-.head .title {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--b-fs-body);
-  font-weight: 700;
-  /* b 묶음의 제목 줄바꿈(balance)이 한 줄 자르기를 되돌려서 다시 막는다 */
-  text-wrap: nowrap;
+.head .clear {
+  margin-left: auto;
 }
 
 .messages {
@@ -118,7 +29,7 @@
   min-height: 0;
   padding: 24px 16px;
   overflow-y: auto;
-  /* 이전 메시지를 붙일 때 보던 자리는 ChatPanel이 맞춘다. 브라우저도 같이 맞추면 두 번 움직인다 */
+  /* 이전 메시지를 붙일 때 보던 자리는 ChatScreen이 맞춘다. 브라우저도 같이 맞추면 두 번 움직인다 */
   overflow-anchor: none;
 }
 
@@ -288,38 +199,6 @@
 .notice {
   color: var(--b-ink-2);
   font-size: var(--b-fs-meta);
-}
-
-/* ── 좁은 화면: 목록을 숨기고 "목록" 버튼으로 연다 ── */
-
-@media (max-width: 900px) {
-  .chat {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* 목록은 대화 칸 위에 겹쳐 연다. 대화 칸을 display로 숨기면 보던 자리(스크롤)를 잃는다 */
-  .list {
-    position: absolute;
-    inset: 0;
-    display: none;
-    border-right: 0;
-  }
-
-  .head .openList {
-    display: inline-flex;
-  }
-
-  .chat[data-list-open] .list {
-    display: flex;
-  }
-
-  .chat[data-list-open] .panel {
-    visibility: hidden;
-  }
-
-  .listHead .closeList {
-    display: flex;
-  }
 }
 
 @media (max-width: 767px) {

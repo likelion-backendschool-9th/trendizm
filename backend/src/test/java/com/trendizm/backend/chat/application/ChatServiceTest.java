@@ -155,7 +155,7 @@ class ChatServiceTest {
         assertThat(older.hasMore()).isFalse();
         assertThat(older.messages()).extracting(ChatMessageResponse::content).containsExactly("럭키비키 뜻이 뭐야?");
         assertThat(chatService.getMessages(ME, mine.getId(), older.messages().getFirst().id(), 3))
-                .isEqualTo(new ChatMessagesResult("럭키비키 뜻이 뭐야?", List.of(), false));
+                .isEqualTo(new ChatMessagesResult(List.of(), false));
     }
 
     @Test
@@ -172,7 +172,7 @@ class ChatServiceTest {
     void 빈_대화() {
         ChatConversation empty = conversationRepository.save(ChatConversation.create(ME, "빈 대화", T0));
 
-        assertThat(chatService.getMessages(ME, empty.getId(), null, 50)).isEqualTo(new ChatMessagesResult("빈 대화", List.of(), false));
+        assertThat(chatService.getMessages(ME, empty.getId(), null, 50)).isEqualTo(new ChatMessagesResult(List.of(), false));
     }
 
     @Test
@@ -213,5 +213,21 @@ class ChatServiceTest {
         assertNotFound(() -> messagesOf(ME, mine.getId()));
         assertThat(messagesOf(ME, kept.getId())).singleElement()
                 .satisfies(message -> assertThat(message.sources()).hasSize(1));
+    }
+
+    @Test
+    @DisplayName("대화를 비우면 내 대화만 모두 지워지고 남의 대화는 그대로다. 지울 대화가 없어도 오류가 나지 않는다")
+    void 대화_비우기() {
+        conversationRepository.save(ChatConversation.create(ME, "내 다른 대화", T0));
+        ChatConversation others = conversationRepository.save(ChatConversation.create(OTHER, "남의 대화", T0));
+        message(others, ChatRole.USER, "남의 질문", false);
+
+        chatService.deleteAllConversations(ME);
+        chatService.deleteAllConversations(ME);
+
+        assertThat(chatService.getConversations(ME, 0, 20).content()).isEmpty();
+        assertThat(count("chat_messages")).isEqualTo(1);
+        assertThat(count("chat_message_sources")).isZero();
+        assertThat(messagesOf(OTHER, others.getId())).hasSize(1);
     }
 }
