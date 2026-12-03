@@ -1,8 +1,10 @@
 package com.trendizm.backend.lookup.adapter.out.persistence;
 
+import com.trendizm.backend.lookup.application.port.out.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.VoteCounts;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -54,4 +56,14 @@ public interface JpaMemeInterpretationRepository
             where i.id = :id
             """)
     Optional<VoteCounts> findVoteCountsById(@Param("id") Long id);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.lookup.application.port.out.CountByKey(i.memeId, count(i))
+            from MemeInterpretation i
+            where i.memeId in :memeIds
+              and i.status = com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus.PUBLIC
+            group by i.memeId
+            """)
+    List<CountByKey> countPublicGroupByMemeId(@Param("memeIds") Collection<Long> memeIds);
 }

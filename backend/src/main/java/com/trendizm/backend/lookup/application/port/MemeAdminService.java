@@ -1,0 +1,20 @@
+package com.trendizm.backend.lookup.application.port;
+
+import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
+import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
+
+/** 관리자용 밈 문서 조회. 관리자 API(admin 패키지)가 부른다. 숨김·경고는 MemeModerationService */
+public interface MemeAdminService {
+
+    /**
+     * 문서 목록을 최신순으로. 사용자용 MemeService와 달리 숨긴 문서도 준다.
+     * status는 all(전체), visible(공개 중: 경고 문서 포함), hidden(숨김)이고 그 밖의 값이면 MEME_INVALID_STATUS_FILTER.
+     * keyword가 단어나 출처 주소에 들어간 문서만 준다. 비었으면(보이지 않는 문자만 있는 경우 포함) 거르지 않는다.
+     * 단어는 저장할 때와 같이 정규화해서 찾고, 출처 주소도 정규화해서 공유 링크(예: youtu.be)로도 찾을 수 있다.
+     * https://는 빼고 보내도 된다
+     */
+    PageResponse<MemeAdminSummary> getMemes(String status, String keyword, int page, int size);
+
+    MemeAdminStats getStats();
+}

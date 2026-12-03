@@ -1,0 +1,148 @@
+package com.trendizm.backend.lookup.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
+import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
+import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
+import com.trendizm.backend.lookup.application.port.MemeAdminService;
+import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
+import com.trendizm.backend.lookup.application.port.out.MemeRepository;
+import com.trendizm.backend.lookup.domain.entity.Meme;
+import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 관리자 밈 등록 관리: 숨긴 문서도 나오는 목록과 문서 수 */
+@SpringBootTest
+@Transactional
+class MemeAdminServiceTest {
+
+    private static final Long WRITER = 1L;
+
+    @Autowired private MemeAdminService memeAdminService;
+    @Autowired private MemeRepository memeRepository;
+    @Autowired private MemeInterpretationRepository interpretationRepository;
+
+    private Meme open;
+    private Meme warned;
+    private Meme hidden;
+
+    /** 공개(TMI), 경고(억까), 숨김(100% 실화) 문서를 이 순서로 만든다 */
+    @BeforeEach
+    void setUp() {
+        open = memeRepository.save(Meme.create("TMI", WRITER, "https://youtu.be/AbCdEf", "TMI 뜻"));
+        warned = memeRepository.save(Meme.create("억까", WRITER, "https://www.example.com/Post/001", null));
+        warned.warn();
+        hidden = memeRepository.save(Meme.create("100% 실화", WRITER, "https://example.com/post/002", null));
+        hidden.hide();
+    }
+
+    private List<Long> ids(String status, String keyword) {
+        return memeAdminService.getMemes(status, keyword, 0, 20).content().stream().map(MemeAdminSummary::id).toList();
+    }
+
+    @Test
+    @DisplayName("전체는 숨긴 문서까지 최신순으로 주고, 상태·원문 URL과 공개 의견 수를 붙인다(숨긴 의견은 세지 않는다)")
+    void 전체_목록() {
+        interpretationRepository.save(MemeInterpretation.create(open.getId(), WRITER, "너무 많은 정보", "설명"));
+        interpretationRepository.save(MemeInterpretation.create(open.getId(), WRITER, "다른 뜻", "설명"));
+        interpretationRepository.save(MemeInterpretation.create(open.getId(), WRITER, "나쁜 뜻", "설명")).hide();
+
+        PageResponse<MemeAdminSummary> page = memeAdminService.getMemes("all", null, 0, 20);
+
+        assertThat(page.totalElements()).isEqualTo(3);
+        assertThat(page.content()).extracting(MemeAdminSummary::status).containsExactly("hidden", "warned", "public");
+        MemeAdminSummary tmi = page.content().get(2);
+        assertThat(tmi.word()).isEqualTo("tmi");
+        assertThat(tmi.title()).isEqualTo("TMI 뜻");
+        assertThat(tmi.sourceUrl()).isEqualTo(open.getSourceUrl());
+        assertThat(tmi.interpretationCount()).isEqualTo(2);
+        assertThat(tmi.createdAt()).isNotNull();
+        assertThat(page.content().get(0).interpretationCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("상태 필터: 공개 중에는 경고 문서도 들어가고, 숨김은 숨긴 문서만. 대소문자·앞뒤 공백은 무시한다")
+    void 상태_필터() {
+        assertThat(ids("visible", null)).containsExactly(warned.getId(), open.getId());
+        assertThat(ids(" Hidden ", null)).containsExactly(hidden.getId());
+    }
+
+    @Test
+    @DisplayName("상태가 없거나 정해진 값이 아니면 MEME_INVALID_STATUS_FILTER")
+    void 잘못된_상태() {
+        for (String status : new String[] {null, "", "public", "warned"}) {
+            assertThatThrownBy(() -> memeAdminService.getMemes(status, null, 0, 20))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting(e -> ((BusinessException) e).getErrorCode())
+                    .isEqualTo(MemeErrorCode.MEME_INVALID_STATUS_FILTER);
+        }
+    }
+
+    @Test
+    @DisplayName("검색: 단어나 원문 URL 일부로 찾는다. 대소문자는 구분하지 않고, 상태 필터와 함께 쓸 수 있다")
+    void 검색() {
+        assertThat(ids("all", "Tm")).containsExactly(open.getId());
+        assertThat(ids("all", "example.com/post")).containsExactly(hidden.getId(), warned.getId());
+        assertThat(ids("visible", "example.com/post")).containsExactly(warned.getId());
+        assertThat(ids("hidden", "억까")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("검색: 저장된 주소와 모양이 다른 공유 링크로도 찾는다")
+    void 공유_링크_검색() {
+        assertThat(ids("all", "https://www.youtube.com/watch?v=AbCdEf&feature=shared")).containsExactly(open.getId());
+        assertThat(ids("all", "http://www.example.com/Post/001/?utm_source=x")).containsExactly(warned.getId());
+    }
+
+    @Test
+    @DisplayName("검색: https:// 없이 붙여 넣은 주소로도 찾는다")
+    void 스킴_없는_주소_검색() {
+        assertThat(ids("all", "youtu.be/AbCdEf")).containsExactly(open.getId());
+        assertThat(ids("all", "www.youtube.com/watch?v=AbCdEf&feature=shared")).containsExactly(open.getId());
+        assertThat(ids("all", " www.example.com/Post/001/ ")).containsExactly(warned.getId());
+        assertThat(ids("all", "watch?v=AbC")).containsExactly(open.getId());
+    }
+
+    @Test
+    @DisplayName("검색: 쓰다 만 주소(www., https://www.)는 정규화하면 빈 글자가 되지만 모든 문서를 주지 않는다")
+    void 쓰다_만_주소_검색() {
+        assertThat(ids("all", "www.")).isEmpty();
+        assertThat(ids("all", "https://www.")).isEmpty();
+        assertThat(ids("all", "m.")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("검색: %와 _는 글자 그대로 찾고, 공백이나 보이지 않는 문자만 있으면 거르지 않는다")
+    void 특수_검색어() {
+        assertThat(ids("all", "100%")).containsExactly(hidden.getId());
+        assertThat(ids("all", "_")).isEmpty();
+        assertThat(ids("all", "  ")).hasSize(3);
+        assertThat(ids("visible", "​")).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("페이지로 나눠 주고 전체 수는 조건에 맞는 문서 수다")
+    void 페이지() {
+        PageResponse<MemeAdminSummary> second = memeAdminService.getMemes("all", null, 1, 2);
+
+        assertThat(second.content()).extracting(MemeAdminSummary::id).containsExactly(open.getId());
+        assertThat(second.totalElements()).isEqualTo(3);
+        assertThat(second.hasNext()).isFalse();
+    }
+
+    @Test
+    @DisplayName("문서 수: 경고 문서는 공개 중에 넣어 센다")
+    void 문서_수() {
+        assertThat(memeAdminService.getStats()).isEqualTo(new MemeAdminStats(3, 2, 1));
+    }
+}

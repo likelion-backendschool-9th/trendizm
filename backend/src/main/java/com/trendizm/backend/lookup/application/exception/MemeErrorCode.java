@@ -39,6 +39,9 @@ public enum MemeErrorCode implements ErrorCode {
     /** 관리자 단어 경고: status가 public·warned가 아님 */
     MEME_INVALID_WORD_STATUS(HttpStatus.BAD_REQUEST, "단어 상태는 public, warned 중 하나여야 합니다."),
 
+    /** 관리자 문서 목록: status가 all·visible·hidden이 아님 */
+    MEME_INVALID_STATUS_FILTER(HttpStatus.BAD_REQUEST, "문서 상태는 all, visible, hidden 중 하나여야 합니다."),
+
     /** 관리자 숨김·삭제: 사유가 없거나 sexual, hate, ad, false_info, etc가 아님 */
     MEME_INVALID_MODERATION_REASON(HttpStatus.BAD_REQUEST, "처리 사유는 sexual, hate, ad, false_info, etc 중 하나여야 합니다."),
 
