@@ -49,7 +49,7 @@ public interface RatingService {
 
     /**
      * 이 회원이 이 콘텐츠에 쓴 후기(호/불호와 상관없이 하나). 후기 목록의 정렬·페이지에 없어도 "내 후기 수정" 폼을 채우는 데 쓴다.
-     * 관리자가 숨긴 후기도 작성자 본인에게는 돌려준다. 쓴 후기가 없으면 빈 값, 숨겼거나 없는 콘텐츠면 RATING_CONTENT_NOT_FOUND
+     * 관리자가 숨긴 후기도 작성자 본인에게는 돌려준다(hiddenByAdmin = true, 수정은 할 수 없다). 쓴 후기가 없으면 빈 값, 숨겼거나 없는 콘텐츠면 RATING_CONTENT_NOT_FOUND
      */
     Optional<RatingReviewResponse> getMyReview(Long contentId, Long userId);
 

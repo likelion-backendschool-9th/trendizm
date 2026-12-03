@@ -186,7 +186,8 @@ class RatingControllerTest {
         given(ratingService.getMyReview(1L, 7L)).willReturn(java.util.Optional.of(review()));
         mockMvc.perform(get("/api/ratings/1/reviews/me").with(user(LOGIN_USER)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title").value("최고"));
+                .andExpect(jsonPath("$.title").value("최고"))
+                .andExpect(jsonPath("$.hiddenByAdmin").value(false));
 
         given(ratingService.getMyReview(2L, 7L)).willReturn(java.util.Optional.empty());
         mockMvc.perform(get("/api/ratings/2/reviews/me").with(user(LOGIN_USER)))

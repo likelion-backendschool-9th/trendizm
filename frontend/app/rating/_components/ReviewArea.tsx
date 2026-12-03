@@ -171,7 +171,11 @@ export default function ReviewArea({
             <span className="b-empty-em" aria-hidden>
               <Icon name="comment" />
             </span>
-            <p>아직 {SENTIMENT_NAME[sentiment]} 후기가 없어요. 첫 후기를 남겨 보세요.</p>
+            {/* 내 후기가 숨겨졌으면 새로 쓸 수 없으므로 작성을 권하지 않는다 */}
+            <p>
+              아직 {SENTIMENT_NAME[sentiment]} 후기가 없어요.
+              {!myReview?.hiddenByAdmin && " 첫 후기를 남겨 보세요."}
+            </p>
           </div>
         ) : (
           <ul>
@@ -289,16 +293,20 @@ export default function ReviewArea({
         </p>
       )}
 
-      <ReviewForm
-        // 내 후기를 찾으면 그 내용으로 폼을 다시 채운다
-        key={myReview ? `mine-${myReview.id}-${myReview.updatedAt}` : "new"}
-        contentId={contentId}
-        sentiment={sentiment}
-        myReview={myReview}
-        askProgress={askProgress}
-        onSaved={afterSave}
-        onInvalid={(text) => setNotice({ text, invalid: true })}
-      />
+      {myReview?.hiddenByAdmin ? (
+        <HiddenReview review={myReview} />
+      ) : (
+        <ReviewForm
+          // 내 후기를 찾으면 그 내용으로 폼을 다시 채운다
+          key={myReview ? `mine-${myReview.id}-${myReview.updatedAt}` : "new"}
+          contentId={contentId}
+          sentiment={sentiment}
+          myReview={myReview}
+          askProgress={askProgress}
+          onSaved={afterSave}
+          onInvalid={(text) => setNotice({ text, invalid: true })}
+        />
+      )}
 
       <ReportModal
         target={
@@ -313,6 +321,35 @@ export default function ReviewArea({
       />
       {toast}
     </>
+  );
+}
+
+/** 관리자가 숨긴 내 후기. 저장하면 RATING_REVIEW_HIDDEN(403)이라 수정 폼 대신 안내와 내가 쓴 내용을 보인다 */
+function HiddenReview({ review }: { review: RatingReviewItem }) {
+  return (
+    <section aria-label="내 후기" className={`b-formcol ${styles.form}`}>
+      <h2 className="b-h-sec">내 후기</h2>
+      <p className="b-note">
+        <Icon name="alert" size={16} />
+        <span>관리자가 숨긴 후기예요. 다른 사람에게 보이지 않고, 수정하거나 새로 쓸 수 없어요.</span>
+      </p>
+      <div className={styles.rv}>
+        <p className={styles.score}>
+          <span className="b-tag">{SENTIMENT_NAME[review.sentiment.slug as Sentiment]}</span>
+          <Stars score={review.score} />
+          <span className="num b-fs-meta">{review.score.toFixed(1)}</span>
+          {review.progress !== null && <span className="b-tag">{review.progress}화까지 시청</span>}
+        </p>
+        <strong className={styles.title}>{review.title}</strong>
+        {review.warning && (
+          <p className={styles.warning}>
+            <Icon name="alert" size={14} strokeWidth={2} />
+            {review.warning}
+          </p>
+        )}
+        <p className={styles.body}>{review.body}</p>
+      </div>
+    </section>
   );
 }
 

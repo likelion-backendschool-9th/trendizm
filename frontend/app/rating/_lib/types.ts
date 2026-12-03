@@ -66,6 +66,8 @@ export type RatingReviewItem = {
   likedByMe: boolean;
   /** 보는 사람이 이 후기를 이미 신고했는지 (처리된 신고 포함) */
   accusedByMe: boolean;
+  /** 관리자가 숨긴 후기인지. 목록에는 없고 내 후기 조회로만 온다. 수정할 수 없다 */
+  hiddenByAdmin: boolean;
   createdAt: string;
   updatedAt: string;
 };
