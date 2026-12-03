@@ -362,17 +362,13 @@ class ItemServiceTest {
     }
 
     @Test
-    @DisplayName("대가는 여러 개 고를 수 있고(중복은 하나로, enum 순서로 저장), 직접 구매·해당 없음을 섞으면 ITEM_AD_DISCLOSURE_CONFLICT")
+    @DisplayName("대가는 여러 개 고를 수 있고(중복은 하나로, enum 순서로 저장), 해당 없음을 섞으면 ITEM_AD_DISCLOSURE_CONFLICT")
     void 광고_표시_조합() {
         Long questionId = question(ItemSubcategory.CLOTHING);
 
         assertThat(recommendWith(questionId, ItemAdDisclosure.AFFILIATE, ItemAdDisclosure.FREE_PRODUCT,
                 ItemAdDisclosure.AFFILIATE).adDisclosures()).containsExactly("free-product", "affiliate");
-        for (ItemAdDisclosure alone : List.of(ItemAdDisclosure.SELF_PAID, ItemAdDisclosure.NONE)) {
-            assertError(() -> recommendWith(questionId, alone, ItemAdDisclosure.PAID_AD),
-                    ItemErrorCode.ITEM_AD_DISCLOSURE_CONFLICT);
-        }
-        assertError(() -> recommendWith(questionId, ItemAdDisclosure.SELF_PAID, ItemAdDisclosure.NONE),
+        assertError(() -> recommendWith(questionId, ItemAdDisclosure.NONE, ItemAdDisclosure.PAID_AD),
                 ItemErrorCode.ITEM_AD_DISCLOSURE_CONFLICT);
     }
 
@@ -392,6 +388,34 @@ class ItemServiceTest {
                 .singleElement().satisfies(question -> assertThat(question.topRecommendations())
                         .singleElement().satisfies(preview ->
                                 assertThat(preview.adDisclosures()).containsExactly("none")));
+    }
+
+    @Test
+    @DisplayName("없앤 항목인 직접 구매(SELF_PAID)로 저장된 아이템은 상세와 목록 미리보기에서 해당 없음이고, 관리자 광고 표시는 그대로 읽는다")
+    void 직접_구매로_저장된_아이템() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        Long itemId = recommendWith(questionId, ItemAdDisclosure.PAID_AD).id();
+        storeAdDisclosures(itemId, "[\"SELF_PAID\"]");
+
+        assertThat(itemService.getRecommendations(questionId, null)).singleElement()
+                .satisfies(item -> assertThat(item.adDisclosures()).containsExactly("none"));
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content())
+                .filteredOn(question -> question.id().equals(questionId))
+                .singleElement().satisfies(question -> assertThat(question.topRecommendations())
+                        .singleElement().satisfies(preview ->
+                                assertThat(preview.adDisclosures()).containsExactly("none")));
+
+        storeAdDisclosures(itemId, "[\"SELF_PAID\", \"ADMIN_MARKED\"]");
+        assertThat(itemService.getRecommendations(questionId, null)).singleElement()
+                .satisfies(item -> assertThat(item.adDisclosures()).containsExactly("none", "admin-marked"));
+    }
+
+    /** 엔티티로는 만들 수 없는 예전 값을 DB에 직접 넣는다 */
+    private void storeAdDisclosures(Long itemId, String json) {
+        entityManager.flush();
+        entityManager.createNativeQuery("UPDATE items SET ad_disclosures = '" + json + "' FORMAT JSON WHERE id = " + itemId)
+                .executeUpdate();
+        entityManager.clear();
     }
 
     private ItemResponse recommendWith(Long questionId, ItemAdDisclosure... adDisclosures) {

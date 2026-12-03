@@ -406,7 +406,7 @@ button.b-chip:hover {
   color: var(--b-pink);
 }
 
-/* 민트: 해결됨, 직접 구매 */
+/* 민트: 해결됨 */
 .b-tag-m {
   background: var(--b-mint-50);
   color: var(--b-mint);

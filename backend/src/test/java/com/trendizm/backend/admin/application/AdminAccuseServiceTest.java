@@ -148,7 +148,7 @@ class AdminAccuseServiceTest {
     void 추천_아이템_내용() {
         Long itemId = itemService.createRecommendation(new CreateItemCommand(questionId, writer, "울 양말", "무신사", null,
                 List.of(), "설명", "https://img.example.com/1.png", "https://shop.example.com/1",
-                List.of(ItemAdDisclosure.SELF_PAID))).id();
+                List.of(ItemAdDisclosure.NONE))).id();
         accuse(Item.TABLE_NAME, itemId, reporter1, "ad");
         accuse(ItemQuestion.TABLE_NAME, questionId, reporter1, "ad");
         itemService.changeRecommendationVisibility(itemId, false);
@@ -160,7 +160,7 @@ class AdminAccuseServiceTest {
                 .findFirst().orElseThrow();
         assertThat(item.status()).isEqualTo("hidden");
         assertThat(item.recommendation()).isEqualTo(new AdminAccuseRecommendation("무신사", "https://shop.example.com/1",
-                "https://img.example.com/1.png", List.of("self-paid")));
+                "https://img.example.com/1.png", List.of("none")));
         assertThat(cards.stream().filter(card -> card.type().equals("item-questions")).findFirst().orElseThrow()
                 .recommendation()).isNull();
     }

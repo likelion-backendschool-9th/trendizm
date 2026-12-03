@@ -26,7 +26,6 @@ export type ItemAdDisclosure =
   | "discount"
   | "affiliate"
   | "insider"
-  | "self-paid"
   | "none"
   | "admin-marked";
 
