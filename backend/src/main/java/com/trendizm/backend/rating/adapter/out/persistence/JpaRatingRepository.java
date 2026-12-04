@@ -39,7 +39,7 @@ public interface JpaRatingRepository extends JpaRepository<Rating, Long>, Rating
     /** 이미 읽어 둔 엔티티가 예전 상태로 남지 않게 실행 전에 반영하고(flush) 실행 뒤에 비운다(clear) */
     @Override
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update Rating r set r.status = :status where r.id = :id")
+    @Query("update Rating r set r.status = :status where r.id = :id and r.status <> :status")
     int updateStatus(@Param("id") Long id, @Param("status") RatingStatus status);
 
     @Override

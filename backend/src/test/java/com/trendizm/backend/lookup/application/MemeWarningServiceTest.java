@@ -126,11 +126,11 @@ class MemeWarningServiceTest {
         assertThat(memeService.getMemes(new MemeListQuery("tm", MemeSite.ALL, MemeSort.LATEST, 0, 10)).content())
                 .extracting(MemeSummaryResponse::id)
                 .containsExactlyInAnyOrder(youtube.getId(), instagram.getId());
-        assertThat(memeService.getMemesByWord("TMI", null, 0, 10).content()).extracting(MemeResponse::warned)
+        assertThat(memeService.getMemesByWord("TMI", null, null, 0, 10).content()).extracting(MemeResponse::warned)
                 .containsExactly(true, true);
-        assertThat(memeService.getMemesByWord("TMI", "https://youtu.be/tmi01", 0, 10).content())
+        assertThat(memeService.getMemesByWord("TMI", "https://youtu.be/tmi01", null, 0, 10).content())
                 .extracting(MemeResponse::id).containsExactly(youtube.getId());
-        assertThat(memeService.getMeme(youtube.getId()).warned()).isTrue();
+        assertThat(memeService.getMeme(youtube.getId(), null).warned()).isTrue();
     }
 
     @Test
@@ -177,8 +177,8 @@ class MemeWarningServiceTest {
         Long publicNew = interpretationService.createInterpretation(new CreateMemeInterpretationCommand(
                 "알잘딱깔센", 2L, "뜻", "내용", "https://www.tiktok.com/@a/video/2", null)).memeId();
 
-        assertThat(memeService.getMeme(warnedNew).warned()).isTrue();
-        assertThat(memeService.getMeme(publicNew).warned()).isFalse();
+        assertThat(memeService.getMeme(warnedNew, null).warned()).isTrue();
+        assertThat(memeService.getMeme(publicNew, null).warned()).isFalse();
     }
 
     @Test
@@ -190,7 +190,7 @@ class MemeWarningServiceTest {
         assertThat(status(youtube)).isEqualTo(MemeStatus.HIDDEN);
         assertThat(status(instagram)).isEqualTo(MemeStatus.PUBLIC);
         assertThat(openAccuses(youtube)).isZero();
-        assertError(() -> memeService.getMeme(youtube.getId()), MemeErrorCode.MEME_NOT_FOUND);
+        assertError(() -> memeService.getMeme(youtube.getId(), null), MemeErrorCode.MEME_NOT_FOUND);
 
         moderationService.changeMemeVisibility(youtube.getId(), false, null);
         assertThat(status(youtube)).isEqualTo(MemeStatus.PUBLIC);

@@ -1,5 +1,6 @@
 package com.trendizm.backend.admin.application.port.in;
 
+import com.trendizm.backend.admin.application.dto.AdminContentModeratedEvent;
 import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
 import com.trendizm.backend.admin.domain.enums.AccuseTargetType;
@@ -12,18 +13,29 @@ import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.rating.application.port.RatingService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 관리자 숨김·삭제를 대상 종류에 맞는 도메인으로 나눠 준다.
+ * 밈은 lookup이 사유를 받아 작성자 알림 이벤트까지 발행한다. 아이템·평점은 사유를 받지 않으므로, item·rating이 대상을 잠그고
+ * 처리하며 "이번 호출로 숨김·삭제됐으면 작성자 id"를 돌려주고, 그때만 여기서 AdminContentModeratedEvent를 발행한다.
+ * 처리 전 상태를 여기서 미리 읽지 않는다. 미리 읽으면 같은 트랜잭션에 옛 엔티티가 남아 item의 잠금 뒤 판단을 가린다(#139 리뷰).
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class AdminModerationServiceImpl implements AdminModerationService {
 
+    private static final String HIDDEN = "hidden";
+    private static final String DELETED = "deleted";
+
     private final MemeModerationService memeModerationService;
     private final ItemService itemService;
     private final ItemModerationService itemModerationService;
     private final RatingService ratingService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -35,9 +47,12 @@ public class AdminModerationServiceImpl implements AdminModerationService {
         switch (targetType) {
             case MEME -> memeModerationService.changeMemeVisibility(targetId, hidden, reason);
             case MEME_INTERPRETATION -> memeModerationService.changeInterpretationVisibility(targetId, hidden, reason);
-            case ITEM_QUESTION -> itemService.changeQuestionVisibility(targetId, !hidden);
-            case ITEM_RECOMMENDATION -> itemService.changeRecommendationVisibility(targetId, !hidden);
-            case RATING_REVIEW -> ratingService.changeReviewVisibility(targetId, !hidden);
+            case ITEM_QUESTION -> itemService.changeQuestionVisibility(targetId, !hidden)
+                    .ifPresent(author -> publishModerated(targetType, targetId, author, HIDDEN, reason));
+            case ITEM_RECOMMENDATION -> itemService.changeRecommendationVisibility(targetId, !hidden)
+                    .ifPresent(author -> publishModerated(targetType, targetId, author, HIDDEN, reason));
+            case RATING_REVIEW -> ratingService.changeReviewVisibility(targetId, !hidden)
+                    .ifPresent(author -> publishModerated(targetType, targetId, author, HIDDEN, reason));
             default -> throw new BusinessException(AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
         }
     }
@@ -60,7 +75,8 @@ public class AdminModerationServiceImpl implements AdminModerationService {
         requireReason(reason);
         switch (targetType) {
             case MEME_COMMENT -> memeModerationService.deleteComment(commentId, reason);
-            case ITEM_COMMENT -> itemModerationService.deleteComment(commentId);
+            case ITEM_COMMENT -> itemModerationService.deleteComment(commentId)
+                    .ifPresent(author -> publishModerated(targetType, commentId, author, DELETED, reason));
             default -> throw new BusinessException(AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
         }
     }
@@ -71,7 +87,14 @@ public class AdminModerationServiceImpl implements AdminModerationService {
         itemModerationService.changeAdminAd(itemId, marked);
     }
 
-    /** 대상 종류와 상관없이 같은 사유만 받는다. 아이템·평점은 아직 작성자 알림이 없어 검사만 하고 쓰지 않는다 */
+    /** 상태가 실제로 바뀌었을 때(item·rating이 작성자 id를 돌려줬을 때)만 부른다. 커밋된 뒤 notification이 받는다 */
+    private void publishModerated(AccuseTargetType type, Long targetId, Long authorId, String action, String reason) {
+        AdminModerationReason parsed = AdminModerationReason.fromSlug(reason).orElseThrow();
+        eventPublisher.publishEvent(new AdminContentModeratedEvent(type.tableName(), targetId, authorId, action,
+                parsed.slug(), parsed.label()));
+    }
+
+    /** 대상 종류와 상관없이 같은 사유만 받는다 */
     private static void requireReason(String reason) {
         if (AdminModerationReason.fromSlug(reason).isEmpty()) {
             throw new BusinessException(AdminErrorCode.ADMIN_INVALID_MODERATION_REASON);

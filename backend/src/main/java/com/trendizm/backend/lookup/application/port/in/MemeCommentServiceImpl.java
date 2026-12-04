@@ -1,5 +1,6 @@
 package com.trendizm.backend.lookup.application.port.in;
 
+import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.CreateMemeCommentCommand;
@@ -44,6 +45,7 @@ public class MemeCommentServiceImpl implements MemeCommentService {
     private final MemeCommentRepository commentRepository;
     private final MemeCommentLikeRepository commentLikeRepository;
     private final MemberService memberService;
+    private final AccuseService accuseService;
 
     @Override
     public PageResponse<MemeCommentResponse> getComments(Long interpretationId, Long viewerId, int page, int size) {
@@ -153,7 +155,7 @@ public class MemeCommentServiceImpl implements MemeCommentService {
         return comment;
     }
 
-    /** 댓글들을 응답으로 바꾸는 함수. 작성자 닉네임·좋아요 수·내가 좋아요했는지를 한 번에 조회해 둔다 */
+    /** 댓글들을 응답으로 바꾸는 함수. 작성자 닉네임·좋아요 수·내가 좋아요하거나 신고했는지를 한 번에 조회해 둔다 */
     private Function<MemeComment, MemeCommentResponse> commentResponses(Collection<MemeComment> comments, Long viewerId) {
         if (comments.isEmpty()) {
             return MemeCommentResponse::from;
@@ -169,9 +171,16 @@ public class MemeCommentServiceImpl implements MemeCommentService {
                 ? Set.of()
                 : new HashSet<>(commentLikeRepository.findLikedCommentIds(viewerId, commentIds));
 
+        // 내 댓글은 신고할 수 없으므로 조회하지 않는다
+        Set<Long> accused = accuseService.getAccusedTargetIds(MemeComment.TABLE_NAME, comments.stream()
+                .filter(comment -> !comment.isWrittenBy(viewerId))
+                .map(MemeComment::getId)
+                .toList(), viewerId);
+
         return comment -> MemeCommentResponse.from(comment)
                 .withAuthor(authors.get(comment.getUserId()))
-                .withLikes(likeCounts.getOrDefault(comment.getId(), 0L), likedByViewer.contains(comment.getId()));
+                .withLikes(likeCounts.getOrDefault(comment.getId(), 0L), likedByViewer.contains(comment.getId()))
+                .withViewer(comment.isWrittenBy(viewerId), accused.contains(comment.getId()));
     }
 
     /** 회원 id → 닉네임. 탈퇴했거나 없는 회원은 UNKNOWN_AUTHOR */
