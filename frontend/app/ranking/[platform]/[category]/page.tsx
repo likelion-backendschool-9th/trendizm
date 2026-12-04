@@ -2,13 +2,15 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import RankingList from "@/app/ranking/_components/RankingList";
 import RankingSkeleton from "@/app/ranking/_components/RankingSkeleton";
-import type { RankingSnapshot, RankingTabs } from "@/app/ranking/_lib/types";
+import { fetchTabs } from "@/app/ranking/_lib/tabs";
+import type { RankingSnapshot } from "@/app/ranking/_lib/types";
 import { serverFetch } from "@/lib/api/server";
 import { ApiError } from "@/lib/api/types";
 
 // 플랫폼·카테고리의 가장 최근 순위. 예: /ranking/instagram/challenge
 // 주소의 두 slug를 그대로 순위 API(GET /api/rankings?platform=instagram&category=challenge)에 보낸다.
-// 탭 목록과 순위는 서로 기다릴 필요가 없어 함께 부른다.
+// 탭 목록(그 플랫폼의 카테고리, GET /api/rankings/tabs?platform=)과 순위는 서로 기다릴 필요가 없어 함께 부른다.
+// 카테고리는 플랫폼마다 따로라서, 그 플랫폼에 없는 카테고리 slug면 순위 API가 404를 준다.
 export default function RankingCategoryPage({
   params,
 }: PageProps<"/ranking/[platform]/[category]">) {
@@ -23,10 +25,10 @@ async function RankingCategory({
   params,
 }: Pick<PageProps<"/ranking/[platform]/[category]">, "params">) {
   const { platform, category } = await params;
-  const [tabs, snapshot] = await Promise.all([
-    serverFetch<RankingTabs>("/api/rankings/tabs"),
-    fetchSnapshot(platform, category),
-  ]);
+  const [tabs, snapshot] = await Promise.all([fetchTabs(platform), fetchSnapshot(platform, category)]);
+  if (!tabs) {
+    notFound();
+  }
 
   return (
     <RankingList

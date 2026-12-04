@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.trendizm.backend.ranking.application.port.out.RankingTabRepository;
 import com.trendizm.backend.ranking.domain.entity.TrendRankingCategory;
+import com.trendizm.backend.ranking.domain.enums.Platform;
 import java.io.InputStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Python 파이프라인(python/ranking/instagram/instagram_keyword_pipeline.py)이 만든 CSV를 그대로 올려서
  * 저장하고 조회 API로 다시 읽는다. 테스트 파일 ranking/ranking_instagram_sample.csv는 그 스크립트의 save_csv로 만든 것이다
  * (UTF-8 BOM, JSON 배열 칸, 순위가 빈 줄, 255자로 자른 캡션, 따옴표가 들어간 제목 포함).
+ * ranking/ranking_instagram_sample_published_at.csv는 설명·게시일 열을 넣은 뒤의 형식이다(같은 save_csv와 RANKING 열 순서로 만든 가짜 값).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -39,8 +41,8 @@ class RankingCsvUploadTest {
 
     @BeforeEach
     void setUp() {
-        challengeId = tabRepository.save(TrendRankingCategory.create("challenge", "챌린지")).getId();
-        tabRepository.save(TrendRankingCategory.create("meme", "밈"));
+        challengeId = tabRepository.save(TrendRankingCategory.create(Platform.instagram, "challenge", "챌린지")).getId();
+        tabRepository.save(TrendRankingCategory.create(Platform.instagram, "meme", "밈"));
     }
 
     @Test
@@ -76,8 +78,30 @@ class RankingCsvUploadTest {
                 .andExpect(jsonPath("$.code").value("RANKING_SNAPSHOT_ALREADY_EXISTS"));
     }
 
+    @Test
+    @DisplayName("설명·게시일 열이 있는 CSV(ranking_instagram_sample_published_at.csv)를 올리면 링크의 설명·게시일도 저장해 조회 API로 준다")
+    void 설명과_게시일_업로드() throws Exception {
+        mockMvc.perform(post("/api/admin/rankings").contentType(MediaType.parseMediaType("text/csv"))
+                        .content(sample("ranking_instagram_sample_published_at.csv"))
+                        .with(user("admin").roles("ADMIN")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.savedLinkCount").value(2));
+
+        mockMvc.perform(get("/api/rankings").param("platform", "instagram").param("category", "challenge"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rankings[0].links[0].description").isEmpty())
+                .andExpect(jsonPath("$.rankings[0].links[0].publishedAt").value("2026-11-20T18:30:00"))
+                .andExpect(jsonPath("$.rankings[0].links[1].description")
+                        .value("542 likes, 26 comments - dancer.kim on November 20, 2026: \"곶감 챌린지\""))
+                .andExpect(jsonPath("$.rankings[0].links[1].publishedAt").isEmpty());
+    }
+
     private static byte[] sample() throws Exception {
-        try (InputStream in = RankingCsvUploadTest.class.getResourceAsStream("/ranking/ranking_instagram_sample.csv")) {
+        return sample("ranking_instagram_sample.csv");
+    }
+
+    private static byte[] sample(String name) throws Exception {
+        try (InputStream in = RankingCsvUploadTest.class.getResourceAsStream("/ranking/" + name)) {
             return in.readAllBytes();
         }
     }

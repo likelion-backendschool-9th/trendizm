@@ -169,7 +169,6 @@ POST /api/admin/lookup/embeddings/backfill?afterId=0&limit=50   (관리자 로�
 4. 가입 화면에서 내 메일로 인증번호를 받아 본다. 백엔드 로그에 `메일 설정(trendizm.mail.host)이 없어` 경고가 보이면 설정이 들어가지 않은 것이다.
 
 발송 제한: 같은 이메일은 1분에 한 번·하루 5번, 서버 전체는 하루 400건(Gmail 하루 한도보다 낮게). 인증 상태는 Redis에만 있고 DB에는 남지 않는다.
-
 비밀번호 찾기 메일도 같은 설정으로 보낸다(서버 전체 하루 400건에 같이 센다). 메일 속 링크의 사이트 주소는 `.env`의 `SITE_URL`이고, 없으면 `https://trendizm.newlecture.com`이다(compose.prod.yaml). 도메인을 바꿀 때만 넣는다.
 
 ### 사용자화 정보 질문 (#142 배포 뒤 한 번)
@@ -188,6 +187,39 @@ sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER"
 ```
 
 질문 문구를 고칠 때는 같은 방법으로 `UPDATE`를 실행한다(이 파일은 이미 있는 행을 바꾸지 않는다). 운영에서 고친 내용은 SQL 파일과 `data.example.sql`에도 반영해 둔다.
+
+### 순위 썸네일 파이프라인 키 (#6)
+
+관리자 API `POST /api/admin/rankings/snapshots-ranked?platform={플랫폼}`은 그 플랫폼 링크의 썸네일 주소를 플랫폼마다 정해진 파이프라인 파일로 찾는다. 백엔드가 플랫폼의 키 설정(서버 `.env` → `compose.prod.yaml`의 환경 변수)을 읽고, 파이프라인 파일을 실행할 때 같은 이름의 환경 변수로 넘긴다. 이미 파일이 있는 링크는 다시 찾지 않는다.
+
+| 플랫폼 | 파이프라인 파일 | 키 설정 |
+| --- | --- | --- |
+| YouTube | `youtube_ranking_links_snapshots.py` (YouTube Data API `videos.list`) | `PLATFORM_YOUTUBE_DATA_API_KEY` |
+| Instagram | `instagram_ranking_links_snapshots.py` | `RANKING_PLATFORM_KEY` |
+
+Python 폴더는 저장소 루트의 `python/`과 같은 구조이고, 저장소와 이미지에는 넣지 않는다(`.gitignore`의 `python/`). 팀에서 따로 받아 서버 `/home/trendizm/python`에 두면 백엔드 컨테이너의 `/data/python`으로 읽기 전용 연결된다(`compose.prod.yaml`의 `TRENDIZM_PYTHON_PIPELINE_DIR`).
+
+| 서버 경로 | 쓰는 곳 |
+| --- | --- |
+| `/home/trendizm/python/ranking/youtube/youtube_ranking_links_snapshots.py` | YouTube 썸네일 받아오기(`POST /api/admin/rankings/snapshots-ranked?platform=youtube`) |
+| `/home/trendizm/python/ranking/instagram/instagram_ranking_links_snapshots.py` | Instagram 썸네일 받아오기(`POST /api/admin/rankings/snapshots-ranked?platform=instagram`) |
+| `/home/trendizm/python/cache/ranking_{플랫폼}_{YYYYMMDD}_{HHmmss}/ranking_{플랫폼}.csv` | 관리자 화면의 '서버에서 최신 스냅샷 가져오기'(`GET /api/admin/rankings/server`). 이름의 날짜·시각이 가장 늦은 폴더를 쓴다 |
+
+파일이나 키가 없어도 백엔드는 시작한다(경고 로그). 파이프라인 파일이나 키가 없으면 썸네일 받아오기는 실패로 남고, 수집 결과 폴더가 없으면 가져오기는 "서버에 가져올 순위 CSV가 없습니다"(404)로 끝난다.
+
+```bash
+# 1. Python 폴더를 서버에 둔다 (컨테이너 사용자 uid 100이 읽을 수 있으면 된다. 기본 권한 파일 644, 폴더 755로 충분하다)
+#    폴더 없이 배포하면 Docker가 root 소유 빈 폴더로 만든다. 그때는 sudo chown -R trendizm: /home/trendizm/python 뒤에 복사한다
+sudo -u trendizm mkdir -p /home/trendizm/python/ranking/youtube /home/trendizm/python/ranking/instagram /home/trendizm/python/cache
+sudo -u trendizm cp youtube_ranking_links_snapshots.py /home/trendizm/python/ranking/youtube/
+sudo -u trendizm cp instagram_ranking_links_snapshots.py /home/trendizm/python/ranking/instagram/
+#    수집 결과는 폴더째 복사한다. 예: sudo -u trendizm cp -r ranking_instagram_20261201_111323 /home/trendizm/python/cache/
+# 2. 서버 .env에 추가한다
+PLATFORM_YOUTUBE_DATA_API_KEY=<YouTube Data API 키>
+RANKING_PLATFORM_KEY=<기타 플랫폼 서비스 키>
+# 3. 백엔드만 다시 띄운다 (.env는 컨테이너를 새로 만들 때 읽는다)
+sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml up -d backend
+```
 
 ## 업로드 폴더
 
@@ -225,7 +257,7 @@ sudo -u trendizm setfacl -m u:100:rwx,d:u:100:rwx /home/trendizm/images /home/tr
 - 서버에서 `nginx/proxy.conf`를 직접 고치지 않는다. 다음 배포 때 덮어쓴다.
 - `/images/`, `/files/`는 proxy가 직접 응답해서 `next.config.ts`의 보안 헤더가 붙지 않는다. 필요한 헤더(SVG 스크립트 막기, `/files/`는 항상 내려받기)는 `proxy.conf`의 `location`에 직접 넣는다.
   - 사용자가 올린 HTML이 우리 도메인에서 열리면, 그 안의 스크립트가 로그인한 사용자의 쿠키로 BFF(`/api/**`)를 부를 수 있다. 그래서 `/files/`는 항상 내려받기로 보낸다.
-- 요청 크기는 바깥 서버 nginx의 `client_max_body_size`가 먼저 막는다. 따로 정하지 않았으면 1MB이고 우리가 바꿀 수 없다. 1MB보다 큰 업로드가 필요하면 서버 관리자에게 요청한다. proxy는 20MB로 두어 그보다 먼저 막지 않는다.
+- 요청 크기는 개발중 기준 운영 서버 nginx의 `client_max_body_size 11m`이 먼저 막고 있어서, 임의로 바꿀 수 없다. 11MB보다 큰 업로드가 필요하면 서버 관리자에게 요청한다. proxy는 20MB로 두어 그보다 먼저 막지 않는다.
 - proxy 로그의 `the "user" directive makes sense only if the master process runs with super-user privileges` 경고는 root가 아닌 사용자(uid 101)로 돌려서 나오는 것이라 무시한다.
 
 확인 (배포 뒤 서버에서):

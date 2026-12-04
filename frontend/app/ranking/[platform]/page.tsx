@@ -2,11 +2,11 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import RankingList from "@/app/ranking/_components/RankingList";
 import RankingSkeleton from "@/app/ranking/_components/RankingSkeleton";
-import type { RankingTabs } from "@/app/ranking/_lib/types";
-import { serverFetch } from "@/lib/api/server";
+import { fetchTabs } from "@/app/ranking/_lib/tabs";
 
-// 플랫폼만 고른 주소는 그 플랫폼의 첫 번째 카테고리로 보낸다. 예: /ranking/youtube → /ranking/youtube/challenge
-// 카테고리가 하나도 없으면(로컬 DB에 아직 넣지 않은 경우 등) 탭과 빈 순위를 보여 준다.
+// 플랫폼만 고른 주소는 그 플랫폼의 첫 번째 카테고리로 보낸다. 예: /ranking/instagram → /ranking/instagram/challenge
+// 카테고리는 플랫폼마다 따로 있다(GET /api/rankings/tabs?platform=). 그 플랫폼에 카테고리가 하나도 없으면
+// 다른 플랫폼의 카테고리로 넘어가지 않고, 탭과 '카테고리가 없습니다' 화면을 보여 준다.
 export default function RankingPlatformPage(
   { params } : PageProps<"/ranking/[platform]">
 ) {
@@ -21,8 +21,8 @@ async function RankingPlatform({
   params,
 }: Pick<PageProps<"/ranking/[platform]">, "params">) {
   const { platform } = await params;
-  const tabs = await serverFetch<RankingTabs>("/api/rankings/tabs");
-  if (!tabs.platforms.some((item) => item.slug === platform)) {
+  const tabs = await fetchTabs(platform);
+  if (!tabs) {
     notFound();
   }
 

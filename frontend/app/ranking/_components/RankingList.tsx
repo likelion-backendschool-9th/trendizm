@@ -15,7 +15,7 @@ const ROTATION_INTERVAL_MS = 10_000;
 const TOP_RANK = 3;
 
 type RankingListProps = {
-  /** 플랫폼·카테고리 탭 (GET /api/rankings/tabs) */
+  /** 플랫폼 탭과 고른 플랫폼의 카테고리 탭 (GET /api/rankings/tabs?platform=). 카테고리가 없으면 빈 목록 */
   tabs: RankingTabs;
   /** 고른 플랫폼 slug */
   platform: string;
@@ -55,9 +55,9 @@ export default function RankingList({
 
             return (
               <li key={item.slug}>
-                {/* 플랫폼을 바꿔도 고른 카테고리는 그대로 둔다. */}
+                {/* 카테고리는 플랫폼마다 따로라서, 플랫폼을 바꾸면 그 플랫폼의 첫 카테고리로 간다(/ranking/[platform]이 보낸다). */}
                 <Link
-                  href={category ? `/ranking/${item.slug}/${category}` : `/ranking/${item.slug}`}
+                  href={`/ranking/${item.slug}`}
                   aria-current={selected ? "page" : undefined}
                   className="tab"
                 >
@@ -92,7 +92,14 @@ export default function RankingList({
         </ul>
       </nav>
 
-      {rankings.length === 0 ? (
+      {tabs.categories.length === 0 ? (
+        // 카테고리는 플랫폼마다 따로 있다. 이 플랫폼에 하나도 없으면 다른 플랫폼의 것을 보여 주지 않고 그대로 알린다
+        <div className={`panel empty ${styles.empty}`}>
+          <Icon name="trend" size={28} />
+          <p className="empty-title">이 플랫폼에는 아직 카테고리가 없습니다.</p>
+          <p>카테고리가 생기면 이 자리에 순위를 보여 드려요.</p>
+        </div>
+      ) : rankings.length === 0 ? (
         <div className={`panel empty ${styles.empty}`}>
           <Icon name="trend" size={28} />
           <p className="empty-title">아직 수집한 순위가 없습니다.</p>

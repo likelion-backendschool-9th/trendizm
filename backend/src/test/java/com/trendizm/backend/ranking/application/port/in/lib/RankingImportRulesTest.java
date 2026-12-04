@@ -1,4 +1,4 @@
-package com.trendizm.backend.ranking.application.port.in;
+package com.trendizm.backend.ranking.application.port.in.lib;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

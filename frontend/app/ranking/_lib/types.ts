@@ -1,7 +1,10 @@
 // 순위 API 응답 형식. 백엔드 ranking 도메인의 application/dto(RankingTabs, RankingSnapshot 등)와 같다.
 // 날짜는 시간대 없는 문자열이다. 예: "2026-11-20T18:00:00"
 
-/** GET /api/rankings/tabs. 플랫폼은 정해진 순서, 카테고리는 미분류를 뺀 id 순이다 */
+/**
+ * GET /api/rankings/tabs?platform=. 플랫폼은 늘 전체(정해진 순서)다.
+ * 카테고리는 플랫폼마다 따로 있어서 요청한 플랫폼의 것(미분류 제외, sort_order 순이고 번호가 없으면 그 뒤에 id 순)이고, platform을 주지 않았거나 없으면 빈 배열이다
+ */
 export type RankingTabs = {
   platforms: RankingPlatform[];
   categories: RankingCategory[];

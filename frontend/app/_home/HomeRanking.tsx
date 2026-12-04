@@ -4,7 +4,8 @@ import type { RankingCategory, RankingPlatform, RankingSnapshot, RankingTabs } f
 import { serverFetch } from "@/lib/api/server";
 
 // 메인페이지의 플랫폼별 트렌드 순위. 앞의 세 플랫폼의 1~3위를 세 칸에 나란히 보여 준다.
-// 순위는 카테고리마다 따로라서 첫 카테고리의 것을 쓴다. 나머지 플랫폼은 아래 한 줄로 이름만 알린다.
+// 카테고리는 플랫폼마다 따로 있어서(GET /api/rankings/tabs?platform=) 칸마다 그 플랫폼의 첫 카테고리 순위를 쓴다.
+// 카테고리가 없는 플랫폼의 칸은 비어 있다고 알린다. 나머지 플랫폼은 아래 한 줄로 이름만 알린다.
 // serverFetch를 부르므로 app/page.tsx에서 <Suspense>로 감싼다.
 // 순위 변화(NEW, ↑2)는 응답에 없어서 그리지 않는다.
 
@@ -29,26 +30,20 @@ export default async function HomeRanking() {
     return <p className={`b-empty ${styles.blockEmpty}`}>순위를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>;
   }
 
-  const [category] = tabs.categories;
   const platforms = tabs.platforms.slice(0, PLATFORM_COUNT);
-  if (!category || platforms.length === 0) {
+  if (platforms.length === 0) {
     return <p className={`b-empty ${styles.blockEmpty}`}>아직 수집된 순위가 없어요.</p>;
   }
 
-  // 한 플랫폼을 못 불러와도 나머지 칸은 보여 준다(못 불러온 칸은 null)
-  const snapshots = await Promise.all(
-    platforms.map((platform) => {
-      const query = new URLSearchParams({ platform: platform.slug, category: category.slug });
-      return serverFetch<RankingSnapshot>(`/api/rankings?${query}`).catch(() => null);
-    }),
-  );
+  // 칸마다 그 플랫폼의 첫 카테고리와 순위를 받는다. 한 플랫폼을 못 불러와도 나머지 칸은 보여 준다
+  const columns = await Promise.all(platforms.map(loadColumn));
   const rest = tabs.platforms.slice(PLATFORM_COUNT);
 
   return (
     <>
       <div className={styles.rank3}>
         {platforms.map((platform, index) => (
-          <RankColumn key={platform.slug} platform={platform} category={category} snapshot={snapshots[index]} />
+          <RankColumn key={platform.slug} platform={platform} column={columns[index]} />
         ))}
       </div>
       {rest.length > 0 && (
@@ -60,18 +55,33 @@ export default async function HomeRanking() {
   );
 }
 
-function RankColumn({
-  platform,
-  category,
-  snapshot,
-}: {
-  platform: RankingPlatform;
-  category: RankingCategory;
-  /** 불러오지 못했으면 null */
-  snapshot: RankingSnapshot | null;
-}) {
+/**
+ * 한 칸의 내용. 카테고리가 없으면 category가 null이다.
+ * 카테고리 목록이나 순위를 불러오지 못했으면 failed가 true다
+ */
+type Column = { category: RankingCategory | null; snapshot: RankingSnapshot | null; failed: boolean };
+
+async function loadColumn(platform: RankingPlatform): Promise<Column> {
+  let category: RankingCategory | undefined;
+  try {
+    const query = new URLSearchParams({ platform: platform.slug });
+    [category] = (await serverFetch<RankingTabs>(`/api/rankings/tabs?${query}`)).categories;
+  } catch {
+    return { category: null, snapshot: null, failed: true };
+  }
+  if (!category) {
+    return { category: null, snapshot: null, failed: false };
+  }
+  const query = new URLSearchParams({ platform: platform.slug, category: category.slug });
+  const snapshot = await serverFetch<RankingSnapshot>(`/api/rankings?${query}`).catch(() => null);
+  return { category, snapshot, failed: snapshot === null };
+}
+
+function RankColumn({ platform, column }: { platform: RankingPlatform; column: Column }) {
+  const { category, snapshot, failed } = column;
   const rankings = snapshot?.rankings.slice(0, TOP_COUNT) ?? [];
-  const boardHref = `/ranking/${platform.slug}/${category.slug}`;
+  // 카테고리가 없으면 플랫폼 화면(/ranking/{platform})으로 보낸다. 그 화면이 '카테고리가 없습니다'를 보인다
+  const boardHref = category ? `/ranking/${platform.slug}/${category.slug}` : `/ranking/${platform.slug}`;
 
   return (
     <div className={styles.rankCol}>
@@ -80,13 +90,13 @@ function RankColumn({
           {platform.label}
         </span>
         <span className={`b-mut num ${styles.rankTime}`}>
-          {category.title}
+          {category?.title}
           {snapshot?.collectedAt && ` · ${formatCollectedAt(snapshot.collectedAt)} 기준`}
         </span>
       </div>
       {rankings.length === 0 ? (
         <p className={`b-mut b-fs-small ${styles.rankNone}`}>
-          {snapshot ? "아직 수집된 순위가 없어요." : "순위를 불러오지 못했어요."}
+          {failed ? "순위를 불러오지 못했어요." : "아직 수집된 순위가 없어요."}
         </p>
       ) : (
         <ol>
