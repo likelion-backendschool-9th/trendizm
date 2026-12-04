@@ -100,12 +100,17 @@ public class TrendRankingLink {
 
     /**
      * 제목과 주소를 바꾼다(관리자 편집). 제목은 만들 때와 같이 다듬는다(normalizeTitle).
-     * 주소가 URL_MAX_LENGTH자를 넘으면 IllegalArgumentException. 주소 형식은 요청 DTO가 검사한다
+     * 주소가 URL_MAX_LENGTH자를 넘으면 IllegalArgumentException. 주소 형식은 요청 DTO가 검사한다.
+     * 주소가 바뀌면 thumbnail을 비운다. 예전 게시물에서 받은 썸네일이라, 남겨 두면 썸네일 받아오기가 파일이 있다며 건너뛴다.
+     * 예전 파일은 지우지 않는다(직접 올리기가 예전 파일을 남기는 것과 같다)
      */
     public void edit(String title, String url) {
         Objects.requireNonNull(url, "url");
         if (url.length() > URL_MAX_LENGTH) {
             throw new IllegalArgumentException("url은 " + URL_MAX_LENGTH + "자까지 저장할 수 있습니다.");
+        }
+        if (!url.equals(this.url)) {
+            this.thumbnail = null;
         }
         this.title = normalizeTitle(title);
         this.url = url;

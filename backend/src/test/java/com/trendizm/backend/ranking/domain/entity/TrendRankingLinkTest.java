@@ -40,4 +40,28 @@ class TrendRankingLinkTest {
         assertThat(title.codePointCount(0, title.length())).isEqualTo(255);
         assertThat(title).endsWith("😀");
     }
+
+    @Test
+    @DisplayName("주소를 바꾸면 예전 게시물의 썸네일 파일명을 비운다")
+    void 주소_변경_썸네일_비움() {
+        TrendRankingLink link = TrendRankingLink.create(1L, "곶감", "https://www.instagram.com/p/abc/",
+                "20261204-020000-instagram-food-곶감-01.jpg", null, null, 0);
+
+        link.edit("곶감", "https://www.instagram.com/p/xyz/");
+
+        assertThat(link.getUrl()).isEqualTo("https://www.instagram.com/p/xyz/");
+        assertThat(link.getThumbnail()).isNull();
+    }
+
+    @Test
+    @DisplayName("주소가 그대로면 제목만 바꿔도 썸네일 파일명을 그대로 둔다")
+    void 주소_그대로_썸네일_유지() {
+        TrendRankingLink link = TrendRankingLink.create(1L, "곶감", "https://www.instagram.com/p/abc/",
+                "20261204-020000-instagram-food-곶감-01.jpg", null, null, 0);
+
+        link.edit("곶감 챌린지", "https://www.instagram.com/p/abc/");
+
+        assertThat(link.getTitle()).isEqualTo("곶감 챌린지");
+        assertThat(link.getThumbnail()).isEqualTo("20261204-020000-instagram-food-곶감-01.jpg");
+    }
 }
