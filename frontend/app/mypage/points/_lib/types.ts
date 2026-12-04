@@ -55,7 +55,8 @@ export const HISTORY_LABELS: Record<PointType, { kind: "적립" | "사용" | "�
   UNLOCK: { kind: "사용", tag: "사용", description: "추천 아이템 열람" },
   EARN: { kind: "적립", tag: "적립", description: "내 추천 아이템 열람 적립" },
   REWARD: { kind: "적립", tag: "적립", description: "후기 작성 보상" },
-  REFUND: { kind: "사용", tag: "환불", description: "충전 환불" },
+  // 환불은 충전 탭에 나오므로(백엔드 CHARGE 필터가 CHARGE·REFUND) 충전 색을 쓴다. 금액은 −로 보인다
+  REFUND: { kind: "충전", tag: "환불", description: "충전 환불" },
 };
 
 /** 충전 금액 규칙. 백엔드 PointChargeServiceImpl과 같다 */

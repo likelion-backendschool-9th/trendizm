@@ -49,9 +49,12 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
   /** 모바일 결제창에서 돌아왔을 때 주소에 붙은 결과. 처음 그릴 때 한 번만 읽는다 */
   const [returned] = useState(() => readReturn(searchParams));
   const [charging, setCharging] = useState(() => returned !== null && returned.code === null);
+  // 주소의 message는 누구나 넣을 수 있어서(피싱 문구 등) 보여 주지 않고, pgCode로 취소인지만 보고 고정 문구를 쓴다
   const [notice, setNotice] = useState<Notice | null>(() =>
-    returned?.code ? { tone: "danger", text: failText(returned.pgCode, returned.message) } : null,
+    returned?.code ? { tone: "danger", text: failText(returned.pgCode, null) } : null,
   );
+  /** 포트원 SDK를 받지 못함. SDK가 실패를 기억해서 새로고침 전에는 다시 눌러도 실패하고 주문만 쌓이므로 버튼을 끈다 */
+  const [sdkFailed, setSdkFailed] = useState(false);
 
   const amount = choice === "custom" ? Number(customAmount) : Number(choice);
   const amountValid =
@@ -65,17 +68,28 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
         ? "1,000 P 단위로 입력해 주세요."
         : "1,000 P부터 100,000 P까지 충전할 수 있어요.";
 
+  // 잔액은 충전 뒤에만 다시 받는다(탭·페이지를 바꿀 때는 받지 않는다). 받지 못하면 "-"로 둔다
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<PointBalance>("/api/points/me")
+      .then((response) => {
+        if (!cancelled) setBalance(response.balance);
+      })
+      .catch(() => {
+        // 401이면 apiFetch가 로그인 화면으로 보낸다. 다른 실패는 내역 쪽 안내로 충분하다
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
   useEffect(() => {
     let cancelled = false;
     const query = new URLSearchParams({ type: filter.api, page: String(page), size: String(HISTORY_PAGE_SIZE) });
-    Promise.all([
-      apiFetch<PointBalance>("/api/points/me"),
-      apiFetch<PageResponse<PointHistory>>(`/api/points?${query}`),
-    ])
-      .then(([balanceResponse, historyResponse]) => {
+    apiFetch<PageResponse<PointHistory>>(`/api/points?${query}`)
+      .then((response) => {
         if (!cancelled) {
-          setBalance(balanceResponse.balance);
-          setHistories(historyResponse);
+          setHistories(response);
           setLoadError(null);
         }
       })
@@ -107,7 +121,7 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
     handledReturn.current = true;
     const rest = new URLSearchParams(window.location.search);
     RETURN_PARAMS.forEach((name) => rest.delete(name));
-    router.replace(rest.size > 0 ? `${pathname}?${rest}` : pathname, { scroll: false });
+    router.replace(withQuery(pathname, rest), { scroll: false });
     if (returned.code === null) {
       confirmCharge(returned.orderId)
         .then(showConfirmed)
@@ -126,7 +140,7 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
   async function charge(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const selected = payment.methods.find((item) => item.value === method);
-    if (!amountValid || !selected || charging) {
+    if (!amountValid || !selected || charging || sdkFailed) {
       return;
     }
     setCharging(true);
@@ -149,7 +163,7 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
         return;
       }
       if (response.code !== undefined) {
-        // 사용자가 결제창을 닫았거나 결제가 실패한 경우. 주문은 그대로 두고(포인트 없음) 다시 시도할 수 있다
+        // 사용자가 결제창을 닫았거나 결제가 실패한 경우. 이 주문은 READY로 남고(포인트 없음), 다시 누르면 새 주문을 만든다
         setNotice({ tone: "danger", text: failText(response.pgCode, response.message) });
         return;
       }
@@ -160,9 +174,11 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
           setNotice({ tone: "danger", text: error.message });
         }
       } else {
-        // 포트원 SDK가 결제창을 열기 전에 던진 오류(잘못된 채널·값 등). 원인은 콘솔에서 확인한다
+        // 포트원 SDK를 받지 못했거나 결제창을 열기 전에 던진 오류(잘못된 채널·값 등). 원인은 콘솔에서 확인한다.
+        // SDK는 한 번 실패하면 새로고침 전까지 같은 실패를 돌려주므로, 버튼을 끄고 새로고침을 안내한다
         console.error("포트원 결제창 오류", error);
-        setNotice({ tone: "danger", text: "결제창을 열지 못했어요. 잠시 뒤 다시 시도해 주세요." });
+        setSdkFailed(true);
+        setNotice({ tone: "danger", text: "결제창을 열지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요." });
       }
     } finally {
       setCharging(false);
@@ -177,7 +193,7 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
     } else {
       query.set("type", slug);
     }
-    router.replace(query.size > 0 ? `${pathname}?${query}` : pathname, { scroll: false });
+    router.replace(withQuery(pathname, query), { scroll: false });
   }
 
   return (
@@ -276,7 +292,7 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
               </b>
             </p>
 
-            <button type="submit" className={styles.submit} disabled={!amountValid || charging || !paymentReady}>
+            <button type="submit" className={styles.submit} disabled={!amountValid || charging || !paymentReady || sdkFailed}>
               {charging ? "결제 진행 중..." : "포인트 충전하기"}
             </button>
             <p className={styles.chargeNote}>
@@ -322,7 +338,7 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
         ) : (
           <ul className={styles.list}>
             {histories.content.map((history) => {
-              const label = HISTORY_LABELS[history.type];
+              const label = historyLabel(history);
               return (
                 <li key={history.id} className={styles.row}>
                   <span className={styles.kind} data-kind={label.kind}>
@@ -389,6 +405,22 @@ function readReturn(
   return orderId
     ? { orderId, code: params.get("code"), pgCode: params.get("pgCode"), message: params.get("message") }
     : null;
+}
+
+/** 쿼리가 비었으면 경로만. URLSearchParams.size는 Safari 17부터라(Next 16은 Safari 16.4부터 지원) toString()으로 본다 */
+function withQuery(pathname: string, query: URLSearchParams): string {
+  const qs = query.toString();
+  return qs ? `${pathname}?${qs}` : pathname;
+}
+
+/** 내역 종류의 화면 이름. 백엔드에 종류가 늘었는데 표에 없으면 금액 부호로 적립·사용 기본값을 쓴다(화면이 깨지지 않게) */
+function historyLabel(history: PointHistory) {
+  return (
+    HISTORY_LABELS[history.type] ??
+    (history.amount > 0
+      ? { kind: "적립", tag: "적립", description: "포인트 적립" }
+      : { kind: "사용", tag: "사용", description: "포인트 사용" })
+  );
 }
 
 /** 결제창 실패 문구. 사용자가 결제창을 닫은 경우는 우리 문구로, 그 밖에는 포트원 메시지를 그대로 보여 준다 */
