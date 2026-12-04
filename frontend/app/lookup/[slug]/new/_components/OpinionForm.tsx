@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import styles from "@/app/lookup/[slug]/new/page.module.css";
+import resultStyles from "@/app/lookup/[slug]/page.module.css";
+import SourceCard from "@/app/lookup/_components/SourceCard";
 import type { Meme, MemeOpinion } from "@/app/lookup/_lib/types";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
@@ -24,6 +26,7 @@ type OpinionFormProps = {
 // 쓰다가 로그인이 풀려 내용을 잃지 않게, 처음 열 때 로그인 여부를 먼저 확인한다.
 export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: OpinionFormProps) {
   const router = useRouter();
+  const formId = useId();
   const [error, setError] = useState<ApiError | null>(null);
   const [sourceError, setSourceError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -87,86 +90,92 @@ export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: 
   const formMessage = error && messageOf(error, meme !== null);
 
   return (
-    <form onSubmit={submit} className={`card ${styles.form}`}>
-      {formMessage && (
-        <p role="alert" className="notice notice-danger">
-          {formMessage}
-        </p>
-      )}
-
-      {meme ? (
-        <div className="field">
-          <span className="field-label">사이트 주소</span>
-          <span className={`text-blue ${styles.source}`}>{meme.sourceUrl.replace(/^https?:\/\//, "")}</span>
-        </div>
-      ) : (
-        <>
-          <label className="field">
-            <span className="field-label">사이트 주소</span>
-            <input
-              className="input"
-              name="sourceUrl"
-              inputMode="url"
-              defaultValue={initialSourceUrl}
-              required
-              maxLength={500}
-              placeholder="이 단어를 본 피드·동영상·게시물의 링크"
-              aria-invalid={sourceMessage ? true : undefined}
-            />
-            {sourceMessage && (
-              <span role="alert" className="field-error">
-                {sourceMessage}
-              </span>
-            )}
-          </label>
-          <label className="field">
-            <span className="field-label">콘텐츠 제목 (선택)</span>
-            <input
-              className="input"
-              name="title"
-              maxLength={255}
-              placeholder="예: 영상이나 게시물의 제목"
-              aria-invalid={error?.fieldMessage("title") ? true : undefined}
-            />
-            {error?.fieldMessage("title") && <span className="field-error">{error.fieldMessage("title")}</span>}
-          </label>
-        </>
-      )}
-
-      <label className="field">
-        <span className="field-label">뜻</span>
-        <input
-          className="input"
-          name="meaning"
-          required
-          maxLength={100}
-          placeholder="한 줄로 적어 주세요"
-          aria-invalid={error?.fieldMessage("meaning") ? true : undefined}
-        />
-        {error?.fieldMessage("meaning") && <span className="field-error">{error.fieldMessage("meaning")}</span>}
-      </label>
-      <label className="field">
-        <span className="field-label">설명</span>
-        <textarea
-          className={`textarea ${styles.content}`}
-          name="content"
-          required
-          maxLength={5000}
-          placeholder="어디서 나온 말인지, 어떨 때 쓰는지, 사용 예시를 함께 적어 주세요"
-          aria-invalid={error?.fieldMessage("content") ? true : undefined}
-        />
-        {error?.fieldMessage("content") && <span className="field-error">{error.fieldMessage("content")}</span>}
-      </label>
-
-      <div className={styles.actions}>
-        <Link href={backHref} className="btn btn-secondary">
-          취소
-        </Link>
-        <button type="submit" className="btn btn-primary" disabled={submitting}>
-          {submitting ? "등록 중..." : "등록하기"}
-        </button>
+    // 의견 상세와 같은 배치: 왼쪽에 콘텐츠 정보, 오른쪽에 의견. 새 출처면 왼쪽 자리에서 출처를 받는다
+    <div className={resultStyles.layout}>
+      <div className={resultStyles.source}>
+        {meme ? (
+          <SourceCard meme={meme} />
+        ) : (
+          <section aria-label="콘텐츠 정보" className={`card ${styles.newSource}`}>
+            {/* 폼 밖에 있지만 form으로 이어서 함께 보낸다 */}
+            <label className="field">
+              <span className="field-label">사이트 주소</span>
+              <input
+                className="input"
+                form={formId}
+                name="sourceUrl"
+                inputMode="url"
+                defaultValue={initialSourceUrl}
+                required
+                maxLength={500}
+                placeholder="이 단어를 본 게시물의 링크"
+                aria-invalid={sourceMessage ? true : undefined}
+              />
+              {sourceMessage && (
+                <span role="alert" className="field-error">
+                  {sourceMessage}
+                </span>
+              )}
+            </label>
+            <label className="field">
+              <span className="field-label">컨텐츠 제목 (선택)</span>
+              <input
+                className="input"
+                form={formId}
+                name="title"
+                maxLength={255}
+                placeholder="예: 영상이나 게시물의 제목"
+                aria-invalid={error?.fieldMessage("title") ? true : undefined}
+              />
+              {error?.fieldMessage("title") && <span className="field-error">{error.fieldMessage("title")}</span>}
+            </label>
+          </section>
+        )}
       </div>
-    </form>
+
+      <form id={formId} onSubmit={submit} className={`card ${styles.form}`}>
+        <h2 className="section-title">의견 쓰기</h2>
+        {formMessage && (
+          <p role="alert" className="notice notice-danger">
+            {formMessage}
+          </p>
+        )}
+
+        <label className="field">
+          <span className="field-label">뜻</span>
+          <input
+            className="input"
+            name="meaning"
+            required
+            maxLength={100}
+            placeholder="한 줄로 적어 주세요"
+            aria-invalid={error?.fieldMessage("meaning") ? true : undefined}
+          />
+          {error?.fieldMessage("meaning") && <span className="field-error">{error.fieldMessage("meaning")}</span>}
+        </label>
+        <label className="field">
+          <span className="field-label">설명</span>
+          <textarea
+            className={`textarea ${styles.content}`}
+            name="content"
+            required
+            maxLength={5000}
+            placeholder="어디서 나온 말인지, 어떨 때 쓰는지, 사용 예시를 함께 적어 주세요"
+            aria-invalid={error?.fieldMessage("content") ? true : undefined}
+          />
+          {error?.fieldMessage("content") && <span className="field-error">{error.fieldMessage("content")}</span>}
+        </label>
+
+        <div className={styles.actions}>
+          <Link href={backHref} className="btn btn-secondary">
+            취소
+          </Link>
+          <button type="submit" className="btn btn-primary" disabled={submitting}>
+            {submitting ? "등록 중..." : "등록하기"}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
 

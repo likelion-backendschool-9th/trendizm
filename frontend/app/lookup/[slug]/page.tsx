@@ -131,15 +131,16 @@ async function ResultBody({
       <div className={styles.layout}>
         <div className={styles.source}>
           <SourceCard meme={meme} />
+          {/* 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게) */}
+          <div className={styles.write}>
+            <Link href={newOpinionHref(meme.word, { meme: meme.id })} prefetch={false} className="btn btn-primary btn-sm">
+              의견 쓰기
+            </Link>
+            <Link href={newOpinionHref(meme.word, { url: newSourceUrl })} prefetch={false} className="btn btn-secondary btn-sm">
+              다른 출처로 의견 쓰기
+            </Link>
+          </div>
           <OtherSources memes={others} />
-          <Link
-            href={newOpinionHref(meme.word, { url: newSourceUrl })}
-            // 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게)
-            prefetch={false}
-            className="btn btn-secondary btn-sm"
-          >
-            다른 출처로 의견 쓰기
-          </Link>
         </div>
 
         <section className={styles.opinions}>
@@ -150,23 +151,18 @@ async function ResultBody({
                 <b className="text-violet num">{opinions.totalElements}</b>개
               </span>
             </h2>
-            <div className={styles.tools}>
-              <div className="segmented" role="group" aria-label="정렬">
-                {OPINION_SORTS.map(({ slug, label }) => (
-                  <Link
-                    key={slug}
-                    href={lookupHref(meme.word, { meme: meme.id, sort: slug })}
-                    className="segment"
-                    aria-current={slug === sort ? "true" : undefined}
-                    scroll={false}
-                  >
-                    {label}
-                  </Link>
-                ))}
-              </div>
-              <Link href={newOpinionHref(meme.word, { meme: meme.id })} prefetch={false} className="btn btn-primary btn-sm">
-                의견 쓰기
-              </Link>
+            <div className="segmented" role="group" aria-label="정렬">
+              {OPINION_SORTS.map(({ slug, label }) => (
+                <Link
+                  key={slug}
+                  href={lookupHref(meme.word, { meme: meme.id, sort: slug })}
+                  className="segment"
+                  aria-current={slug === sort ? "true" : undefined}
+                  scroll={false}
+                >
+                  {label}
+                </Link>
+              ))}
             </div>
           </header>
 

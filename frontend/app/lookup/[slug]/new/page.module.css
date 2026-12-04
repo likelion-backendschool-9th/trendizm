@@ -1,12 +1,11 @@
-/* 밈 검색 - 의견 쓰기. 단어 제목의 모양은 결과 화면(../page.module.css)과 같이 쓴다 */
+/* 밈 검색 - 의견 쓰기. 단어 제목과 두 칸 배치는 결과 화면(../page.module.css)과 같이 쓴다 */
 
-.body {
-  max-width: 720px;
-}
-
-.desc {
-  margin-bottom: var(--space-6);
-  color: var(--color-text-secondary);
+/* 새 출처로 쓸 때 콘텐츠 정보 카드 자리에 놓는 입력칸 */
+.newSource {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5);
 }
 
 .form {
@@ -14,11 +13,6 @@
   flex-direction: column;
   gap: var(--space-5);
   padding: var(--space-8);
-}
-
-/* 있는 문서에 쓸 때 보이는 출처. 고칠 수 없다 */
-.source {
-  overflow-wrap: anywhere;
 }
 
 .content {

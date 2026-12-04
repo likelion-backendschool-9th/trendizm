@@ -2,8 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import OpinionForm from "@/app/lookup/[slug]/new/_components/OpinionForm";
-import styles from "@/app/lookup/[slug]/new/page.module.css";
-import resultStyles from "@/app/lookup/[slug]/page.module.css";
+import styles from "@/app/lookup/[slug]/page.module.css";
 import { first } from "@/app/lookup/_lib/searchParams";
 import type { Meme } from "@/app/lookup/_lib/types";
 import { serverFetch } from "@/lib/api/server";
@@ -40,18 +39,15 @@ async function NewOpinion({ params, searchParams }: PageProps<"/lookup/[slug]/ne
         <Link href={backHref}>{word}</Link>
         <span aria-current="page">의견 쓰기</span>
       </nav>
-      <h1 className={resultStyles.word}>{word}</h1>
-      <div className={styles.body}>
-        <p className={styles.desc}>이 단어를 어떤 뜻으로 쓰는지 알려 주세요.</p>
-        <OpinionForm
-          // 다른 단어나 출처로 다시 들어오면 새 폼으로 시작한다
-          key={`${word} ${meme?.id ?? ""} ${sourceUrl}`}
-          word={word}
-          meme={meme}
-          initialSourceUrl={sourceUrl}
-          backHref={backHref}
-        />
-      </div>
+      <h1 className={styles.word}>{word}</h1>
+      <OpinionForm
+        // 다른 단어나 출처로 다시 들어오면 새 폼으로 시작한다
+        key={`${word} ${meme?.id ?? ""} ${sourceUrl}`}
+        word={word}
+        meme={meme}
+        initialSourceUrl={sourceUrl}
+        backHref={backHref}
+      />
     </main>
   );
 }

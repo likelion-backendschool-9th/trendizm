@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import styles from "@/app/lookup/_components/OpinionCard.module.css";
 import type { MemeOpinion, MemeVote, MemeVoteResult } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
@@ -37,11 +37,14 @@ export default function OpinionCard({ opinion, examples = [], detailHref, asGues
   const [voted, setVoted] = useState<{ opinion: MemeOpinion; result: MemeVoteResult } | null>(null);
   const vote: MemeVoteResult = voted?.opinion === opinion ? voted.result : opinion;
   const [voting, setVoting] = useState(false);
+  /** 투표한 뒤 화면을 새로 받는 중. 이때 다음 투표를 받으면 앞 투표까지만 읽은 값이 잠깐 보인다 */
+  const [refreshing, startRefresh] = useTransition();
+  const busy = voting || refreshing;
   const [message, setMessage] = useState<string | null>(null);
 
   /** 누른 쪽에 투표한다. 이미 투표한 쪽이면 취소한다. 로그인하지 않았으면 apiFetch가 로그인 화면으로 보낸다 */
   async function change(type: MemeVote) {
-    if (voting) return;
+    if (busy) return;
     setVoting(true);
     setMessage(null);
     const path = `/api/lookup/interpretations/${opinion.id}/vote`;
@@ -55,7 +58,7 @@ export default function OpinionCard({ opinion, examples = [], detailHref, asGues
       // 상세에서 투표하면 기억해 둔 목록 화면도 새로 받게 한다. 목록에서는 순서가 바로 바뀌어 헷갈리므로 하지 않는다.
       // 로그인을 확인해 다시 그리는 중이었다면, 투표하기 전에 읽은 값으로 덮일 수 있어 한 번 더 받는다
       if (!detailHref || asGuest) {
-        router.refresh();
+        startRefresh(() => router.refresh());
       }
     } catch (error) {
       if (!(error instanceof ApiError)) {
@@ -106,7 +109,7 @@ export default function OpinionCard({ opinion, examples = [], detailHref, asGues
             className="btn btn-secondary btn-sm"
             aria-pressed={vote.myVote === type}
             // disabled로 막으면 키보드로 누른 뒤 초점이 사라진다
-            aria-disabled={voting || undefined}
+            aria-disabled={busy || undefined}
             onClick={() => change(type)}
           >
             <Icon name={icon} size={16} /> {label}
