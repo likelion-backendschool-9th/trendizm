@@ -1,9 +1,15 @@
 package com.trendizm.backend.lookup.adapter.in.web;
 
+import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
+import com.trendizm.backend.lookup.application.dto.MemeListQuery;
 import com.trendizm.backend.lookup.application.dto.MemeResponse;
+import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse;
+import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeService;
+import com.trendizm.backend.lookup.application.port.MemeSite;
+import com.trendizm.backend.lookup.application.port.MemeSort;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -29,20 +35,32 @@ public class MemeController {
 
     private final MemeService memeService;
 
-    /** 최근 등록된 문서 목록. keyword를 주면 단어에 keyword가 들어간 문서만. q가 있으면 getMeme이 처리한다 */
+    /**
+     * 공개 의견이 있는 문서 목록. keyword를 주면 단어에 keyword가 들어간 문서만. q가 있으면 getMemesByWord가 처리한다.
+     * site는 all(기본)·youtube·instagram·tiktok·threads·x·other(나머지), 없는 값이면 MEME_INVALID_SITE.
+     * sort는 latest(기본, 최근 등록순)·opinions(의견 많은 순), 없는 값이면 MEME_INVALID_SORT
+     */
     @GetMapping(params = "!q")
-    public PageResponse<MemeResponse> getMemes(
+    public PageResponse<MemeSummaryResponse> getMemes(
             @RequestParam(required = false)
             @Pattern(regexp = TextPattern.NO_CONTROL, message = "검색어에 쓸 수 없는 문자가 들어 있습니다.") String keyword,
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
+            @RequestParam(defaultValue = "all") String site,
+            @RequestParam(defaultValue = "latest") String sort,
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "page는 0 이상이어야 합니다.")
+            @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
-        return memeService.getMemes(keyword, page, size);
+        MemeSite parsedSite = MemeSite.fromSlug(site.strip())
+                .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INVALID_SITE));
+        MemeSort parsedSort = MemeSort.fromSlug(sort.strip())
+                .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INVALID_SORT));
+        return memeService.getMemes(new MemeListQuery(keyword, parsedSite, parsedSort, page, size));
     }
 
     /**
-     * 단어가 정확히 같은 문서 목록(출처별). 예: GET /api/lookup/memes?q=알잘딱깔센
+     * 단어가 정확히 같은 문서 목록(출처별, 의견 많은 순). 예: GET /api/lookup/memes?q=알잘딱깔센
      * sourceUrl을 주면 그 출처의 문서만(0개 또는 1개). 예: ?q=알잘딱깔센&amp;sourceUrl=https%3A%2F%2Fyoutu.be%2Fabc
      * 값은 URL 인코딩해서 보낸다. 출처 주소의 ?·&amp;를 인코딩하지 않으면 다른 파라미터로 잘린다
      */

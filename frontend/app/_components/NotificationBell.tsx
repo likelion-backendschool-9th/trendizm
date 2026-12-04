@@ -22,6 +22,8 @@ type NotificationItem = {
   /**
    * "meme-vote"(내 해석에 동의), "meme-interpretation"(내 문서에 새 해석),
    * "meme-hidden"·"interpretation-hidden"·"comment-deleted"(관리자가 내 글을 숨김·삭제),
+   * "item-question-hidden"·"item-recommendation-hidden"·"rating-review-hidden"(관리자가 아이템·평점 글을 숨김),
+   * "item-recommendation"·"item-comment"·"item-reply"·"item-unlocked"(내 질문·댓글·추천에 일어난 일),
    * "accuse-reached"(관리자에게: 신고가 쌓임)
    */
   type: string;
@@ -29,9 +31,9 @@ type NotificationItem = {
   memeId: number | null;
   /** 해석 관련 알림이 아니면 null */
   interpretationId: number | null;
-  /** 관리자 조치·신고 대상 id. 밈 알림은 null */
+  /** 관리자 조치·신고 대상 id, 아이템 활동 알림은 질문 글 id. 밈 알림은 null */
   targetId: number | null;
-  /** 밈 알림은 밈 단어, 관리자 조치 알림은 사유 이름, 신고 알림은 대상 이름 */
+  /** 밈 알림은 밈 단어, 관리자 조치 알림은 사유 이름, 신고 알림은 대상 이름, 아이템 활동 알림은 질문 제목 */
   subject: string;
   count: number;
   message: string;
@@ -48,21 +50,45 @@ const LIST_SIZE = 10;
 const RETRY_MIN_MS = 2_000;
 const RETRY_MAX_MS = 60_000;
 
+/** 누르면 질문 글로 가는 아이템 알림 */
+const ITEM_ACTIVITY_TYPES = new Set(["item-recommendation", "item-comment", "item-reply", "item-unlocked"]);
+
 /**
  * 알림을 누르면 갈 화면. 갈 곳이 없으면 null. 밈 화면 주소(/lookup/[slug]/[id])의 slug는 밈 단어다.
  * 주소 규칙을 백엔드에 두지 않고 여기서 만든다. 밈 화면 주소가 바뀌면 여기만 고친다.
  * - 관리자 조치 알림(숨김·삭제)은 글을 볼 수 없으므로 이동하지 않는다.
- * - 신고 알림은 공용 신고 관리 화면(/admin/accuses)으로 간다. 신고 대상(밈·평점·아이템)은 그 화면의 탭으로 나눈다.
+ * - 아이템 활동 알림(추천·댓글·답글·잠금 해제)은 그 질문 글(/item/[id])로 간다. targetId가 질문 글 id다.
+ * - 신고 알림은 신고 내역 화면(/admin/accuses)의 그 대상이 있는 탭·필터로 간다(ACCUSE_TABS).
+ *   알림 id(notification)도 주소에 넣는다. 이미 같은 탭·필터를 보고 있어도 주소가 달라져 목록을 다시 불러온다.
  */
 function notificationHref(item: NotificationItem): string | null {
   if (item.type === "meme-vote" || item.type === "meme-interpretation") {
     return `/lookup/${encodeURIComponent(item.subject)}/${item.interpretationId}`;
   }
+  if (ITEM_ACTIVITY_TYPES.has(item.type) && item.targetId !== null) {
+    return `/item/${item.targetId}`;
+  }
   if (item.type === "accuse-reached") {
-    return "/admin/accuses";
+    const tab = ACCUSE_TABS[item.subject];
+    return `/admin/accuses?${new URLSearchParams({ ...tab, notification: String(item.id) })}`;
   }
   return null;
 }
+
+/**
+ * 신고 알림의 대상 이름(subject) → 신고 내역 화면의 탭(tab)·필터(filter). 값은 admin/accuses/_lib/types.ts의 TABS와 같다.
+ * 대상 이름은 백엔드 AccuseNotificationListener.TARGET_LABELS에서 온다. 거기에 새 대상이 생기면 여기도 추가한다.
+ * 없는 이름(예: "게시물")이면 기본 탭(게시물 전체)으로 간다.
+ */
+const ACCUSE_TABS: Record<string, { tab: string; filter: string }> = {
+  "밈 문서": { tab: "post", filter: "meme" },
+  "밈 해석": { tab: "post", filter: "meme" },
+  "아이템 질문 글": { tab: "post", filter: "item" },
+  "추천 아이템": { tab: "post", filter: "item" },
+  "평점 후기": { tab: "post", filter: "rating" },
+  "밈 댓글": { tab: "comment", filter: "meme" },
+  "아이템 댓글": { tab: "comment", filter: "item" },
+};
 
 /** "방금 전", "5분 전", "3시간 전", "2일 전", 그 이상은 날짜 */
 function timeAgo(iso: string, now: number): string {

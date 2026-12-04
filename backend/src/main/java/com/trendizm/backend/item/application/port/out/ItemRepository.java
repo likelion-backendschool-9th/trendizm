@@ -13,6 +13,9 @@ public interface ItemRepository {
 
     Optional<Item> findById(Long id);
 
+    /** 추천 아이템을 잠가서 읽는다. 관리자 숨김이 겹쳐도 차례로 처리돼 상태 변화를 한 번만 판단한다 */
+    Optional<Item> findByIdForUpdate(Long id);
+
     List<Item> findByQuestionIdAndStatusOrderByIdAsc(Long questionId, ItemStatus status);
 
     /** 관리자 신고 목록에 붙일 추천 아이템 */
@@ -31,4 +34,7 @@ public interface ItemRepository {
 
     /** 질문 id별 공개 추천 아이템 수. 공개 추천이 없는 질문은 결과에 없다 */
     List<CountByKey> countGroupByQuestionId(Collection<Long> questionIds);
+
+    /** 작성자 id별 추천 아이템 수(숨긴 아이템 포함). 하나도 없는 회원은 결과에 없다 */
+    List<CountByKey> countGroupByUserId(Collection<Long> userIds);
 }

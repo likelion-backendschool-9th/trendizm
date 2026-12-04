@@ -24,7 +24,28 @@ public enum AuthErrorCode implements ErrorCode {
     MEMBER_WITHDRAWN_RESTORABLE(HttpStatus.FORBIDDEN, "탈퇴 처리 중인 계정입니다. 복구하면 다시 이용할 수 있어요."),
 
     /** 탈퇴: 관리자 계정은 탈퇴할 수 없음 */
-    ADMIN_CANNOT_WITHDRAW(HttpStatus.FORBIDDEN, "관리자 계정은 탈퇴할 수 없습니다.");
+    ADMIN_CANNOT_WITHDRAW(HttpStatus.FORBIDDEN, "관리자 계정은 탈퇴할 수 없습니다."),
+
+    /** 가입: 이메일 인증을 마치지 않았거나, 인증한 지 30분이 지남 */
+    EMAIL_NOT_VERIFIED(HttpStatus.BAD_REQUEST, "이메일 인증을 먼저 해 주세요."),
+
+    /** 이메일 인증: 이미 가입했거나 탈퇴 후 익명화 전인 이메일. 가입 화면의 중복 확인과 같은 문구 */
+    EMAIL_ALREADY_REGISTERED(HttpStatus.CONFLICT, "이미 가입했거나 탈퇴 후 30일이 지나지 않은 이메일입니다."),
+
+    /** 이메일 인증: 1분 안에 다시 요청 */
+    EMAIL_CODE_COOLDOWN(HttpStatus.TOO_MANY_REQUESTS, "인증번호는 1분에 한 번 받을 수 있어요. 잠시 후 다시 시도해 주세요."),
+
+    /** 이메일 인증: 이 이메일 또는 서버 전체의 하루 발송 수를 넘음 */
+    EMAIL_SEND_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘은 인증번호를 더 보낼 수 없어요. 내일 다시 시도해 주세요."),
+
+    /** 이메일 인증: 메일 서버 오류로 보내지 못함 */
+    EMAIL_SEND_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "인증 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요."),
+
+    /** 이메일 인증: 번호가 틀림. 실제 메시지에는 남은 횟수가 들어간다 */
+    EMAIL_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "인증번호가 맞지 않아요."),
+
+    /** 이메일 인증: 번호가 없거나 10분이 지났거나 5번 틀림. 다시 받아야 한다 */
+    EMAIL_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "인증번호가 만료됐어요. 인증번호를 다시 받아 주세요.");
 
     private final HttpStatus status;
     private final String message;

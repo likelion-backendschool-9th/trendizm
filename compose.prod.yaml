@@ -74,6 +74,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
+      # Redis 명령을 기다리는 최대 시간. 기본값(60초)이면 Redis가 멈췄을 때 요청이 DB 연결을 쥔 채 기다린다
+      SPRING_DATA_REDIS_TIMEOUT: 1s
       # 1차 검사까지는 엔티티 기준으로 테이블을 만든다. 칼럼 삭제·변경은 반영되지 않는다 (Flyway 도입은 팀에서 정하기)
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_JPA_OPEN_IN_VIEW: "false"
@@ -88,6 +90,12 @@ services:
       # 챗봇: 회원 한 명의 하루 질문 수, 답변 근거로 쓰는 문서의 최소 유사도(0~1)
       TRENDIZM_CHAT_DAILY_LIMIT: ${TRENDIZM_CHAT_DAILY_LIMIT:-30}
       TRENDIZM_CHAT_MIN_SIMILARITY: ${TRENDIZM_CHAT_MIN_SIMILARITY:-0.65}
+      # 회원가입 인증 메일(SMTP). 서버 .env의 MAIL_HOST가 비어 있으면 메일을 보내지 않고 인증번호를 로그에만 남긴다(가입 불가)
+      # Gmail: MAIL_HOST=smtp.gmail.com, MAIL_USERNAME=보내는 주소, MAIL_PASSWORD=앱 비밀번호 (docs/deploy.md '인증 메일')
+      TRENDIZM_MAIL_HOST: ${MAIL_HOST:-}
+      TRENDIZM_MAIL_PORT: ${MAIL_PORT:-587}
+      TRENDIZM_MAIL_USERNAME: ${MAIL_USERNAME:-}
+      TRENDIZM_MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       # Python 폴더(저장소 루트의 python/과 같은 구조). 저장소에 없어서 서버 폴더를 아래 볼륨으로 연결한다(docs/deploy.md)
       # - ranking/{플랫폼}/: 순위 썸네일 파이프라인(.py)
       # - cache/ranking_{플랫폼}_{YYYYMMDD}_{HHmmss}/: 수집 결과 CSV(관리자 화면의 '서버에서 최신 스냅샷 가져오기')

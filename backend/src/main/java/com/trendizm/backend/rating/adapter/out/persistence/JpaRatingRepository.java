@@ -1,6 +1,7 @@
 package com.trendizm.backend.rating.adapter.out.persistence;
 
 import com.trendizm.backend.rating.application.port.out.RatingRepository;
+import com.trendizm.backend.rating.application.port.out.ReviewCount;
 import com.trendizm.backend.rating.application.port.out.SentimentCount;
 import com.trendizm.backend.rating.domain.entity.Rating;
 import com.trendizm.backend.rating.domain.enums.RatingStatus;
@@ -38,7 +39,7 @@ public interface JpaRatingRepository extends JpaRepository<Rating, Long>, Rating
     /** 이미 읽어 둔 엔티티가 예전 상태로 남지 않게 실행 전에 반영하고(flush) 실행 뒤에 비운다(clear) */
     @Override
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update Rating r set r.status = :status where r.id = :id")
+    @Query("update Rating r set r.status = :status where r.id = :id and r.status <> :status")
     int updateStatus(@Param("id") Long id, @Param("status") RatingStatus status);
 
     @Override
@@ -94,4 +95,13 @@ public interface JpaRatingRepository extends JpaRepository<Rating, Long>, Rating
             """)
     Page<Rating> findByContentIdAndSentimentOrderByLikes(@Param("contentId") Long contentId,
                                                          @Param("sentiment") Sentiment sentiment, Pageable pageable);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.rating.application.port.out.ReviewCount(r.userId, count(r))
+            from Rating r
+            where r.userId in :userIds
+            group by r.userId
+            """)
+    List<ReviewCount> countGroupByUserId(@Param("userIds") Collection<Long> userIds);
 }

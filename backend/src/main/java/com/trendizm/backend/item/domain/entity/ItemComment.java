@@ -23,7 +23,9 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = ItemComment.TABLE_NAME, indexes = {
         @Index(columnList = "question_id, parent_id"),
-        @Index(columnList = "parent_id")
+        @Index(columnList = "parent_id"),
+        // 회원별 댓글 수(관리자 회원 관리)
+        @Index(columnList = "user_id")
 })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

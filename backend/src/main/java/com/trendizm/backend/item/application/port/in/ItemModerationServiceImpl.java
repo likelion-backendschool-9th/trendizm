@@ -3,8 +3,10 @@ package com.trendizm.backend.item.application.port.in;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.item.application.dto.ItemAccuseTarget;
+import com.trendizm.backend.item.application.dto.ItemActivityCounts;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemModerationService;
+import com.trendizm.backend.item.application.port.out.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemCommentLikeRepository;
 import com.trendizm.backend.item.application.port.out.ItemCommentRepository;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
@@ -16,6 +18,7 @@ import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
@@ -44,7 +47,7 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         return questionRepository.findByIdIn(questionIds).stream()
                 .map(question -> new ItemAccuseTarget(question.getId(), question.getUserId(), question.getTitle(),
                         question.getContent(), question.getStatus().name().toLowerCase(Locale.ROOT),
-                        question.getId(), question.getTitle(), null, null))
+                        question.getId(), question.getTitle(), isHidden(question), null, null))
                 .toList();
     }
 
@@ -58,7 +61,8 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         return items.stream()
                 .map(item -> new ItemAccuseTarget(item.getId(), item.getUserId(), item.getTitle(),
                         item.getDescription(), status(item), item.getQuestionId(),
-                        titleOf(questions.get(item.getQuestionId())), null, recommendation(item)))
+                        titleOf(questions.get(item.getQuestionId())), isHidden(questions.get(item.getQuestionId())),
+                        null, recommendation(item)))
                 .toList();
     }
 
@@ -73,6 +77,7 @@ public class ItemModerationServiceImpl implements ItemModerationService {
                 .map(comment -> new ItemAccuseTarget(comment.getId(), comment.getUserId(), null, comment.getContent(),
                         comment.isDeleted() ? "deleted" : "public", comment.getQuestionId(),
                         titleOf(questions.get(comment.getQuestionId())),
+                        isHidden(questions.get(comment.getQuestionId())),
                         comment.isDeleted() ? null : comment.getUpdatedAt(), null))
                 .toList();
     }
@@ -80,7 +85,7 @@ public class ItemModerationServiceImpl implements ItemModerationService {
     /** 작성자의 수정·삭제, 답글·공감과 겹치지 않게 댓글을 잠그고 지운다(ItemServiceImpl의 댓글 처리와 같다) */
     @Override
     @Transactional
-    public void deleteComment(Long commentId) {
+    public Optional<Long> deleteComment(Long commentId) {
         ItemComment comment = commentRepository.findByIdForUpdate(commentId)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
         if (comment.isDeleted()) {
@@ -88,11 +93,12 @@ public class ItemModerationServiceImpl implements ItemModerationService {
             if (accuseService.closeOpenAccuses(ItemComment.TABLE_NAME, comment.getId(), "deleted") == 0) {
                 throw new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
             }
-            return;
+            return Optional.empty();
         }
         commentLikeRepository.deleteByCommentId(comment.getId());
         comment.markDeleted(LocalDateTime.now());
         accuseService.closeOpenAccuses(ItemComment.TABLE_NAME, comment.getId(), "deleted");
+        return Optional.of(comment.getUserId());
     }
 
     @Override
@@ -106,6 +112,23 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         } else {
             item.unmarkAdminAd();
         }
+    }
+
+    @Override
+    public Map<Long, ItemActivityCounts> getActivityCounts(Collection<Long> memberIds) {
+        if (memberIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> questions = toMap(questionRepository.countGroupByUserId(memberIds));
+        Map<Long, Long> recommendations = toMap(itemRepository.countGroupByUserId(memberIds));
+        Map<Long, Long> comments = toMap(commentRepository.countGroupByUserId(memberIds));
+        return memberIds.stream().distinct().collect(Collectors.toMap(Function.identity(), id ->
+                new ItemActivityCounts(questions.getOrDefault(id, 0L), recommendations.getOrDefault(id, 0L),
+                        comments.getOrDefault(id, 0L))));
+    }
+
+    private static Map<Long, Long> toMap(List<CountByKey> counts) {
+        return counts.stream().collect(Collectors.toMap(CountByKey::key, CountByKey::count));
     }
 
     private static ItemAccuseTarget.Recommendation recommendation(Item item) {
@@ -126,6 +149,10 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         }
         return questionRepository.findByIdIn(questionIds.stream().distinct().toList()).stream()
                 .collect(Collectors.toMap(ItemQuestion::getId, Function.identity()));
+    }
+
+    private static boolean isHidden(ItemQuestion question) {
+        return question != null && !question.isPublic();
     }
 
     private static String titleOf(ItemQuestion question) {

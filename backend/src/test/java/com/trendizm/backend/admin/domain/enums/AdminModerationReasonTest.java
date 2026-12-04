@@ -22,6 +22,14 @@ class AdminModerationReasonTest {
     }
 
     @Test
+    @DisplayName("화면 이름(label)이 밈 처리 사유와 같다. 아이템·평점 알림과 밈 알림의 사유 문구가 달라지지 않게 한다")
+    void 같은_이름() {
+        assertThat(Arrays.stream(AdminModerationReason.values()).map(AdminModerationReason::label).toList())
+                .containsExactlyElementsOf(
+                        Arrays.stream(ModerationReason.values()).map(ModerationReason::getLabel).toList());
+    }
+
+    @Test
     @DisplayName("slug는 대소문자·앞뒤 공백을 무시하고, 없는 값은 받지 않는다")
     void slug() {
         assertThat(AdminModerationReason.fromSlug(" False_Info ")).contains(AdminModerationReason.FALSE_INFO);

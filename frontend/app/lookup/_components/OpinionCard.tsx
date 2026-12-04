@@ -1,43 +1,77 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import styles from "@/app/lookup/_components/OpinionCard.module.css";
+import type { MemeOpinion, MemeVote, MemeVoteResult } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
-import ReportButton from "@/components/ReportButton";
-
-export type OpinionReply = {
-  id: number;
-  author: string;
-  body: string;
-  createdAt: string;
-  likeCount: number;
-};
-
-export type OpinionComment = OpinionReply & {
-  replies: OpinionReply[];
-};
-
-export type Opinion = {
-  id: number;
-  meaning: string;
-  author: string;
-  agreeCount: number;
-  description: string;
-  examples: string[];
-  comments: OpinionComment[];
-};
+import { apiFetch } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/types";
 
 type OpinionCardProps = {
-  opinion: Opinion;
+  opinion: MemeOpinion;
+  /** 작성자가 남긴 사용 예시. 아직 따로 저장하지 않아 넘기는 곳이 없고, 없으면 칸을 보이지 않는다 */
+  examples?: string[];
   // 주면 뜻 제목이 의견 상세로 가는 링크가 된다.
   detailHref?: string;
+  /** 액세스 토큰 없이 그렸는지(renderedAsGuest). 로그인을 확인하면 화면이 곧 다시 그려진다 */
+  asGuest?: boolean;
 };
 
+const VOTES = [
+  { type: "agree", label: "동의", icon: "thumb-up" },
+  { type: "disagree", label: "비동의", icon: "thumb-down" },
+] as const;
+
 // 밈 검색 - 결과의 의견 카드. 결과 화면과 의견 상세 화면에서 함께 쓴다.
-// 뜻(제목) → 설명 → 사용 예시 → 동의/비동의 → 댓글 순서로 놓는다.
-// 의견과 댓글·대댓글마다 "신고" 버튼이 있고, 누르면 신고 모달(components/ReportModal.tsx)이 열린다.
-// TODO(lookup): 지금은 예시 데이터라 신고를 보내지 않는다(모달이 준비 중이라고 알린다). 의견·댓글을 API로 불러오면
-//   target에 path를 넘긴다: 의견 /api/lookup/interpretations/{id}/accuses, 댓글·대댓글 /api/lookup/comments/{id}/accuses
-export default function OpinionCard({ opinion, detailHref }: OpinionCardProps) {
+// 뜻(제목) → 설명 → 사용 예시 → 동의/비동의 순서로 놓는다.
+// TODO(lookup): 댓글, 신고는 요청을 연결하는 PR에서 다시 넣는다(모양은 OpinionCard.module.css에 남아 있다).
+//   신고 주소: 의견 /api/lookup/interpretations/{id}/accuses, 댓글·대댓글 /api/lookup/comments/{id}/accuses
+export default function OpinionCard({ opinion, examples = [], detailHref, asGuest = false }: OpinionCardProps) {
+  const router = useRouter();
+  /**
+   * 이 화면에서 투표한 결과. 서버에서 의견을 새로 받으면(opinion이 바뀌면) 버리고 새 값을 쓴다.
+   * Next가 화면 상태를 기억해 두므로, 값만 들고 있으면 다른 화면에서 투표를 바꾸고 돌아왔을 때 옛 투표가 보인다
+   */
+  const [voted, setVoted] = useState<{ opinion: MemeOpinion; result: MemeVoteResult } | null>(null);
+  const vote: MemeVoteResult = voted?.opinion === opinion ? voted.result : opinion;
+  const [voting, setVoting] = useState(false);
+  /** 투표한 뒤 화면을 새로 받는 중. 이때 다음 투표를 받으면 앞 투표까지만 읽은 값이 잠깐 보인다 */
+  const [refreshing, startRefresh] = useTransition();
+  const busy = voting || refreshing;
+  const [message, setMessage] = useState<string | null>(null);
+
+  /** 누른 쪽에 투표한다. 이미 투표한 쪽이면 취소한다. 로그인하지 않았으면 apiFetch가 로그인 화면으로 보낸다 */
+  async function change(type: MemeVote) {
+    if (busy) return;
+    setVoting(true);
+    setMessage(null);
+    const path = `/api/lookup/interpretations/${opinion.id}/vote`;
+    try {
+      // 그사이 다른 사람이 투표했을 수 있어, 화면에서 더하고 빼지 않고 응답의 수를 쓴다
+      const result =
+        vote.myVote === type
+          ? await apiFetch<MemeVoteResult>(path, { method: "DELETE" })
+          : await apiFetch<MemeVoteResult>(path, { method: "PUT", body: { type } });
+      setVoted({ opinion, result });
+      // 상세에서 투표하면 기억해 둔 목록 화면도 새로 받게 한다. 목록에서는 순서가 바로 바뀌어 헷갈리므로 하지 않는다.
+      // 로그인을 확인해 다시 그리는 중이었다면, 투표하기 전에 읽은 값으로 덮일 수 있어 한 번 더 받는다
+      if (!detailHref || asGuest) {
+        startRefresh(() => router.refresh());
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError)) {
+        throw error;
+      }
+      if (error.status !== 401) {
+        setMessage(error.status === 404 ? "지금은 볼 수 없는 의견이에요." : error.message);
+      }
+    } finally {
+      setVoting(false);
+    }
+  }
+
   return (
     <article className={`card ${styles.card}`}>
       <header className={styles.head}>
@@ -46,117 +80,47 @@ export default function OpinionCard({ opinion, detailHref }: OpinionCardProps) {
             {detailHref ? <Link href={detailHref}>{opinion.meaning}</Link> : opinion.meaning}
           </h3>
           <p className={styles.agree}>
-            동의자 <b className="text-pink num">{opinion.agreeCount}</b>명
+            동의자 <b className="text-pink num">{vote.agreeCount}</b>명
           </p>
         </div>
         <p className={styles.author}>
           <span className="avatar avatar-sm" aria-hidden="true">
-            {opinion.author.slice(0, 1)}
+            {opinion.authorNickname.slice(0, 1)}
           </span>
-          {opinion.author}
+          {opinion.authorNickname}
         </p>
       </header>
 
-      <p className={styles.description}>{opinion.description}</p>
+      <p className={styles.description}>{opinion.content}</p>
 
-      <ul aria-label="사용 예시" className={`quote ${styles.examples}`}>
-        {opinion.examples.map((example) => (
-          <li key={example}>{example}</li>
-        ))}
-      </ul>
+      {examples.length > 0 && (
+        <ul aria-label="사용 예시" className={`quote ${styles.examples}`}>
+          {examples.map((example) => (
+            <li key={example}>{example}</li>
+          ))}
+        </ul>
+      )}
 
-      {/* TODO: 동의/비동의 요청 연결 */}
       <div className={styles.votes}>
-        <button type="button" className="btn btn-secondary btn-sm">
-          <Icon name="thumb-up" size={16} /> 동의
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm">
-          <Icon name="thumb-down" size={16} /> 비동의
-        </button>
-        <ReportButton className={`action ${styles.report}`} target={{ label: `${opinion.author} 님의 의견` }}>
-          <Icon name="flag" size={16} /> 신고
-        </ReportButton>
-      </div>
-
-      <section className={styles.comments}>
-        <h4 className={styles.commentsTitle}>
-          댓글
-          {opinion.comments.length > 0 && <span className="section-count">{opinion.comments.length}</span>}
-        </h4>
-
-        {/* TODO: 댓글 작성 요청 연결 */}
-        <form className={styles.commentForm}>
-          <textarea className="textarea" name="comment" aria-label="댓글" placeholder="댓글을 입력하세요" />
-          <button type="submit" className="btn btn-primary btn-sm">
-            전송
+        {VOTES.map(({ type, label, icon }) => (
+          <button
+            key={type}
+            type="button"
+            className="btn btn-secondary btn-sm"
+            aria-pressed={vote.myVote === type}
+            // disabled로 막으면 키보드로 누른 뒤 초점이 사라진다
+            aria-disabled={busy || undefined}
+            onClick={() => change(type)}
+          >
+            <Icon name={icon} size={16} /> {label}
           </button>
-        </form>
-
-        {opinion.comments.length > 0 && (
-          <ul className={`list-divided ${styles.commentList}`}>
-            {opinion.comments.map((comment) => (
-              <li key={comment.id} className={styles.comment}>
-                <CommentBody comment={comment}>
-                  <span className={styles.replyCount}>
-                    <Icon name="comment" size={14} strokeWidth={2} />
-                    <span className="sr-only">대댓글 </span>
-                    <span className="num">{comment.replies.length}</span>
-                  </span>
-                  {/* TODO: 대댓글 입력창 열기 */}
-                  <button type="button" className="action">
-                    대댓글 작성
-                  </button>
-                </CommentBody>
-
-                {comment.replies.length > 0 && (
-                  <ul className={`panel ${styles.replies}`}>
-                    {comment.replies.map((reply) => (
-                      <li key={reply.id} className={styles.reply}>
-                        <Icon name="reply" size={16} className={styles.replyIcon} />
-                        <CommentBody comment={reply} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </article>
-  );
-}
-
-function CommentBody({
-  comment,
-  children,
-}: {
-  comment: OpinionReply;
-  // 행동 줄 끝에 붙일 내용 (답글 수, 대댓글 버튼 등)
-  children?: ReactNode;
-}) {
-  return (
-    <div className={styles.commentBody}>
-      <span className="avatar avatar-sm" aria-hidden="true">
-        {comment.author.slice(0, 1)}
-      </span>
-      <div className={styles.commentText}>
-        <p className={styles.commentMeta}>
-          <span className={styles.commentAuthor}>{comment.author}</span>
-          <time className="num">{comment.createdAt}</time>
-        </p>
-        <p className={styles.commentContent}>{comment.body}</p>
-        <div className={styles.commentActions}>
-          {/* TODO: 댓글 공감 요청 연결 */}
-          <span className={styles.replyCount}>
-            <Icon name="heart" size={14} strokeWidth={2} />
-            <span className="sr-only">공감 </span>
-            <span className="num">{comment.likeCount}</span>
+        ))}
+        {message && (
+          <span role="alert" className="field-error">
+            {message}
           </span>
-          {children}
-          <ReportButton className="action" target={{ label: `${comment.author} 님의 댓글` }} />
-        </div>
+        )}
       </div>
-    </div>
+    </article>
   );
 }

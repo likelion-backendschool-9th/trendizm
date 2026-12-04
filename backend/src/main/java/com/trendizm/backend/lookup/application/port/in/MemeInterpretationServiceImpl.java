@@ -13,6 +13,7 @@ import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
 import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
+import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationVoteRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
@@ -20,6 +21,7 @@ import com.trendizm.backend.lookup.application.port.out.MyVote;
 import com.trendizm.backend.lookup.application.port.out.VoteCounts;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
@@ -37,6 +39,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +50,9 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
 
     /** 탈퇴했거나 없는 회원의 표시 이름 (item·rating과 같은 문구) */
     static final String UNKNOWN_AUTHOR = "탈퇴한 회원";
+
+    /** 최신순. 같은 시각이면 나중에 저장한 의견이 먼저 */
+    private static final Sort LATEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
     private final MemeRepository memeRepository;
     private final MemeInterpretationRepository interpretationRepository;
@@ -125,12 +131,16 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
     }
 
     @Override
-    public PageResponse<MemeInterpretationResponse> getInterpretations(Long memeId, Long viewerId, int page, int size) {
+    public PageResponse<MemeInterpretationResponse> getInterpretations(
+            Long memeId, Long viewerId, MemeInterpretationSort sort, int page, int size) {
         Meme meme = memeRepository.findById(memeId)
                 .filter(found -> !found.isHidden())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
-        Page<MemeInterpretation> interpretations =
-                interpretationRepository.findByMemeIdOrderByTrust(meme.getId(), PageRequest.of(page, size));
+        Page<MemeInterpretation> interpretations = switch (sort) {
+            case TRUST -> interpretationRepository.findByMemeIdOrderByTrust(meme.getId(), PageRequest.of(page, size));
+            case LATEST -> interpretationRepository.findByMemeIdAndStatus(
+                    meme.getId(), MemeInterpretationStatus.PUBLIC, PageRequest.of(page, size, LATEST_FIRST));
+        };
         List<MemeInterpretation> content = interpretations.getContent();
         Map<Long, String> nicknames = nicknames(content.stream().map(MemeInterpretation::getUserId).toList());
         Map<Long, String> myVotes = myVotes(viewerId, content.stream().map(MemeInterpretation::getId).toList());
@@ -239,7 +249,8 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
         return ids.stream().collect(Collectors.toMap(Function.identity(), id -> displayName(members.get(id))));
     }
 
-    private static String displayName(MemberInfo member) {
+    /** 탈퇴했거나 없는 회원은 UNKNOWN_AUTHOR. 문서 목록(MemeServiceImpl)도 쓴다 */
+    static String displayName(MemberInfo member) {
         return member == null || member.withdrawn() ? UNKNOWN_AUTHOR : member.nickname();
     }
 

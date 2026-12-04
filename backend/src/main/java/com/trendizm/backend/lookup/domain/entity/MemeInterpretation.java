@@ -23,7 +23,12 @@ import org.hibernate.annotations.ColumnDefault;
  * 관리자가 숨기면(status = HIDDEN) 목록·단건 조회·투표·댓글에서 없는 의견으로 본다. 행과 투표는 그대로 남는다.
  */
 @Entity
-@Table(name = MemeInterpretation.TABLE_NAME, indexes = @Index(name = "idx_meme_interpretations_meme_id", columnList = "memeId"))
+@Table(name = MemeInterpretation.TABLE_NAME, indexes = {
+        // 문서의 공개 의견을 찾거나 셀 때 테이블 행을 읽지 않고 인덱스만으로 끝낸다. memeId만으로 찾을 때도 쓴다
+        @Index(name = "idx_meme_interpretations_meme_id_status", columnList = "memeId, status"),
+        // 회원별 의견 수(관리자 회원 관리)
+        @Index(name = "idx_meme_interpretations_user_id", columnList = "userId")
+})
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MemeInterpretation extends BaseTimeEntity {

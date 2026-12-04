@@ -1,79 +1,90 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import styles from "@/app/lookup/[slug]/page.module.css";
-import OpinionCard, { type Opinion } from "@/app/lookup/_components/OpinionCard";
+import OpinionCard from "@/app/lookup/_components/OpinionCard";
 import SourceCard from "@/app/lookup/_components/SourceCard";
+import WarningGate from "@/app/lookup/_components/WarningGate";
+import { readListPosition } from "@/app/lookup/_lib/searchParams";
+import type { Meme, MemeOpinion } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
+import RefreshAfterReissue from "@/components/RefreshAfterReissue";
+import { serverFetch } from "@/lib/api/server";
+import { ApiError, toUiPage } from "@/lib/api/types";
+import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
+import { lookupHref } from "@/lib/lookupLinks";
 
 // 의견 상세. 와이어프레임에 프레임이 없어 밈 검색 - 결과의 의견 카드 한 장을 옮겼다.
 // 단어 제목과 "목록으로"의 모양은 결과 화면(../page.module.css)과 같이 쓴다.
+// 의견은 id로만 찾는다. 주소의 단어는 보기 좋으라고 있는 값이라, 화면에는 문서의 단어를 쓴다.
+// ?sort=, ?page=는 목록에서 보던 자리다. "목록으로"가 그 자리로 돌아간다.
 
-const OPINION: Opinion = {
-  id: 1,
-  meaning: "A라는 뜻",
-  author: "아무개1",
-  agreeCount: 12,
-  description:
-    "A라는 뜻에 대한 설명이고 B라는 내용이 있으며 C를 통해 화제가 되었다.",
-  examples: ["아 역시 ‘A’하죠~", "역시 ‘A’보단 ‘A’지~"],
-  comments: [
-    {
-      id: 1,
-      author: "댓글작성자 A",
-      body: "댓글입니다 댓글입니다",
-      createdAt: "2026-01-01 14:00:00",
-      likeCount: 100,
-      replies: [
-        {
-          id: 2,
-          author: "댓글작성자 AB",
-          body: "댓글입니다 댓글입니다",
-          createdAt: "2026-01-01 14:00:00",
-          likeCount: 80,
-        },
-      ],
-    },
-  ],
-};
-
-export default function OpinionDetailPage({
-  params,
-}: PageProps<"/lookup/[slug]/[id]">) {
+export default function OpinionDetailPage({ params, searchParams }: PageProps<"/lookup/[slug]/[id]">) {
   return (
     <Suspense fallback={<p className="empty">불러오는 중...</p>}>
-      <OpinionDetail params={params} />
+      <OpinionDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function OpinionDetail({
-  params,
-}: Pick<PageProps<"/lookup/[slug]/[id]">, "params">) {
-  const { slug } = await params;
+async function OpinionDetail({ params, searchParams }: PageProps<"/lookup/[slug]/[id]">) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  if (!/^\d+$/.test(id)) {
+    notFound();
+  }
+  const [{ opinion, meme }, asGuest] = await Promise.all([fetchOpinion(id), renderedAsGuest()]);
+  const { sort, page } = readListPosition(query);
+  const listHref = lookupHref(meme.word, { meme: meme.id, sort, page: toUiPage(page) });
 
-  // params에는 인코딩된 값이 그대로 들어온다.
-  const word = decodeURIComponent(slug);
+  // 결과 화면과 같은 배치: 왼쪽에 콘텐츠 정보, 오른쪽에 의견
+  const content = (
+    <div className={styles.layout}>
+      <div className={styles.source}>
+        <SourceCard meme={meme} />
+      </div>
+      <div className={styles.opinions}>
+        <OpinionCard opinion={opinion} asGuest={asGuest} />
+        <div className={styles.back}>
+          <Link href={listHref} className="btn btn-secondary">
+            <Icon name="list" size={16} /> 목록으로
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <main className="page container">
+      {/* 액세스 토큰 없이 그렸으면, 브라우저에서 로그인을 확인한 뒤 로그인 상태면 내 투표까지 보이게 다시 그린다 */}
+      {asGuest && <RefreshAfterReissue />}
       <nav className="breadcrumb" aria-label="경로">
         <Link href="/lookup">밈 검색</Link>
-        <Link href={`/lookup/${slug}`}>{word}</Link>
+        <Link href={listHref}>{meme.word}</Link>
         <span aria-current="page">의견</span>
       </nav>
-      <h1 className={styles.word}>{word}</h1>
-      {/* 결과 화면과 같은 배치: 왼쪽에 콘텐츠 정보, 오른쪽에 의견 */}
-      <div className={styles.layout}>
-        <SourceCard word={word} className={styles.source} />
-        <div className={styles.opinions}>
-          <OpinionCard opinion={OPINION} />
-          <div className={styles.back}>
-            <Link href={`/lookup/${slug}`} className="btn btn-secondary">
-              <Icon name="list" size={16} /> 목록으로
-            </Link>
-          </div>
-        </div>
-      </div>
+      <h1 className={styles.word}>{meme.word}</h1>
+      {meme.warned ? (
+        <WarningGate key={meme.word} word={meme.word}>
+          {content}
+        </WarningGate>
+      ) : (
+        content
+      )}
     </main>
   );
+}
+
+/** 의견과 그 문서. 없거나 숨겼으면 404 화면 */
+async function fetchOpinion(id: string): Promise<{ opinion: MemeOpinion; meme: Meme }> {
+  try {
+    const opinion = await fetchAsViewer<MemeOpinion>(`/api/lookup/interpretations/${id}`);
+    const meme = await serverFetch<Meme>(`/api/lookup/memes/${opinion.memeId}`);
+    return { opinion, meme };
+  } catch (error) {
+    // 400은 id가 백엔드가 받을 수 없을 만큼 큰 숫자일 때
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
+      notFound();
+    }
+    throw error;
+  }
 }

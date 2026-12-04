@@ -6,13 +6,16 @@ import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.MemberProfileResponse;
+import com.trendizm.backend.member.application.dto.MemberSuspension;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.dto.UpdateProfileCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
+import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
 import com.trendizm.backend.member.domain.entity.Member;
 import com.trendizm.backend.member.domain.enums.Role;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -38,6 +41,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class MemberServiceImpl implements MemberService {
 
     private final MemberRepository memberRepository;
+    private final MemberSanctionRepository sanctionRepository;
+    private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate transactionTemplate;
 
@@ -51,8 +56,16 @@ public class MemberServiceImpl implements MemberService {
     @Override
     public boolean isNotificationEnabled(Long memberId) {
         return memberRepository.findById(memberId)
-                .map(member -> member.isNotify() && !member.isWithdrawn() && !member.isSuspended())
+                .map(member -> member.isNotify() && !member.isWithdrawn() && findSuspension(memberId).isEmpty())
                 .orElse(false);
+    }
+
+    @Override
+    public Optional<MemberSuspension> findSuspension(Long memberId) {
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault());
+        return sanctionRepository.findActive(List.of(memberId), now).stream()
+                .findFirst()
+                .map(MemberSuspension::from);
     }
 
     /**
@@ -79,9 +92,9 @@ public class MemberServiceImpl implements MemberService {
         return count;
     }
 
-    /** 트랜잭션 안에서 다시 읽어, 그사이 복구했거나 이미 익명화한 회원은 건너뛴다 */
+    /** 트랜잭션 안에서 잠그고 다시 읽어, 그사이 복구했거나 이미 익명화한 회원은 건너뛴다 */
     private boolean anonymize(Long memberId, Instant now) {
-        Member member = memberRepository.findById(memberId).orElse(null);
+        Member member = memberRepository.findByIdForUpdate(memberId).orElse(null);
         if (member == null || !member.isWithdrawn() || member.isAnonymized()) {
             return false;
         }
@@ -157,21 +170,27 @@ public class MemberServiceImpl implements MemberService {
         member.changePassword(encodedPassword, changedAt);
     }
 
+    /**
+     * 회원을 잠그고 이용 제한을 한 번 더 확인한다. 탈퇴와 제한이 함께 저장되면 회원은 제한 때문에 복구할 수 없고,
+     * 관리자는 탈퇴한 회원이라 제한을 풀 수 없다. 제한(MemberAdminServiceImpl.sanction)도 같은 회원을 잠가서 차례로 처리된다
+     */
     @Override
     @Transactional
     public void withdraw(Long memberId, Instant withdrawnAt) {
-        findMember(memberId).withdraw(withdrawnAt);
+        Member member = memberRepository.findByIdForUpdate(memberId)
+                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+        if (findSuspension(memberId).isPresent()) {
+            throw new BusinessException(MemberErrorCode.MEMBER_SANCTIONED);
+        }
+        member.withdraw(withdrawnAt);
     }
 
     @Override
     @Transactional
     public void restore(Long memberId) {
-        findMember(memberId).restore();
-    }
-
-    private Member findMember(Long memberId) {
-        return memberRepository.findById(memberId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+        if (memberRepository.restoreIfNotAnonymized(memberId) == 0) {
+            throw new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND);
+        }
     }
 
     @Override

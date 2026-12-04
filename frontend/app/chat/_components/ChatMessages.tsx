@@ -2,9 +2,10 @@ import Link from "next/link";
 import { memo } from "react";
 import styles from "@/app/chat/_components/ChatScreen.module.css";
 import type { ChatSource } from "@/app/chat/_lib/chatApi";
-import { platformOf } from "@/app/chat/_lib/format";
 import Icon from "@/components/Icon";
 import Logo from "@/components/Logo";
+import { lookupHref } from "@/lib/lookupLinks";
+import { platformOf } from "@/lib/platform";
 
 // 답변 조각이 올 때마다 대화 칸 전체가 다시 그려진다. memo로 감싸 값이 그대로인 지난 메시지는 건너뛴다.
 
@@ -65,11 +66,11 @@ export const AnswerMessage = memo(function AnswerMessage({
   );
 });
 
-// TODO(lookup): 검색 결과 화면이 API에 연결되면 단어가 아니라 그 문서(targetId)로 바로 보낸다
+/** 근거 문서. 누르면 검색 결과 화면에서 그 문서를 연다 */
 function SourceLink({ source }: { source: ChatSource }) {
   const platform = platformOf(source.sourceUrl);
   return (
-    <Link href={`/lookup/${encodeURIComponent(source.word)}`} className={styles.source}>
+    <Link href={lookupHref(source.word, { meme: source.targetId })} className={styles.source}>
       {platform && (
         <span className="b-plat" data-platform={platform.slug}>
           {platform.label}

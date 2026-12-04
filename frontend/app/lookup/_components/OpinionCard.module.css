@@ -19,6 +19,7 @@
 .meaning {
   font-size: var(--text-2xl);
   font-weight: var(--weight-heavy);
+  overflow-wrap: anywhere;
 }
 
 .meaning a:hover {
@@ -46,6 +47,9 @@
   margin-top: var(--space-4);
   font-size: var(--text-lg);
   line-height: var(--leading-relaxed);
+  /* 작성자가 넣은 줄바꿈을 살린다 */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .examples {
@@ -61,6 +65,14 @@
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-5);
+}
+
+/* 내가 투표한 쪽. 올렸을 때도 .btn-secondary의 밝은 배경으로 바뀌지 않게 한다 */
+.votes button[aria-pressed="true"],
+.votes button[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--gray-900);
+  background: var(--gray-900);
+  color: var(--color-text-inverse);
 }
 
 /* 신고는 동의/비동의와 떨어뜨려 줄 끝에 둔다 */

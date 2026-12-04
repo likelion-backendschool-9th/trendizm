@@ -1,0 +1,114 @@
+package com.trendizm.backend.lookup.application.port.in;
+
+import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeActivityCounts;
+import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
+import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
+import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
+import com.trendizm.backend.lookup.application.port.MemeAdminService;
+import com.trendizm.backend.lookup.application.port.out.CountByKey;
+import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
+import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
+import com.trendizm.backend.lookup.application.port.out.MemeRepository;
+import com.trendizm.backend.lookup.application.port.out.MemeStatusCount;
+import com.trendizm.backend.lookup.domain.entity.Meme;
+import com.trendizm.backend.lookup.domain.enums.MemeStatus;
+import com.trendizm.backend.lookup.domain.vo.SourceUrl;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class MemeAdminServiceImpl implements MemeAdminService {
+
+    private static final Sort LATEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt", "id");
+    private static final String HTTPS = "https://";
+    private static final List<MemeStatus> HIDDEN = List.of(MemeStatus.HIDDEN);
+
+    private final MemeRepository memeRepository;
+    private final MemeInterpretationRepository interpretationRepository;
+    private final MemeCommentRepository commentRepository;
+
+    /** 문서를 한 페이지 가져온 뒤 그 문서들의 의견 수를 한 번에 센다(쿼리 3번: 목록, 전체 수, 의견 수) */
+    @Override
+    public PageResponse<MemeAdminSummary> getMemes(String status, String keyword, int page, int size) {
+        Page<Meme> memes = findMemes(parseStatuses(status), keyword, PageRequest.of(page, size, LATEST_FIRST));
+        Map<Long, Long> counts = memes.isEmpty() ? Map.of()
+                : toMap(interpretationRepository.countPublicGroupByMemeId(memes.map(Meme::getId).getContent()));
+        return PageResponse.from(memes, meme -> new MemeAdminSummary(meme.getId(), meme.getWord(), meme.getTitle(),
+                meme.getSourceUrl(), meme.getStatus().name().toLowerCase(Locale.ROOT),
+                counts.getOrDefault(meme.getId(), 0L), meme.getCreatedAt()));
+    }
+
+    @Override
+    public MemeAdminStats getStats() {
+        Map<Boolean, Long> counts = memeRepository.countGroupByStatus().stream()
+                .collect(Collectors.partitioningBy(row -> Meme.VISIBLE_STATUSES.contains(row.status()),
+                        Collectors.summingLong(MemeStatusCount::count)));
+        long visible = counts.get(true);
+        long hidden = counts.get(false);
+        return new MemeAdminStats(visible + hidden, visible, hidden);
+    }
+
+    @Override
+    public Map<Long, MemeActivityCounts> getActivityCounts(Collection<Long> memberIds) {
+        if (memberIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> interpretations = toMap(interpretationRepository.countGroupByUserId(memberIds));
+        Map<Long, Long> comments = toMap(commentRepository.countGroupByUserId(memberIds));
+        return memberIds.stream().distinct().collect(Collectors.toMap(Function.identity(), id ->
+                new MemeActivityCounts(interpretations.getOrDefault(id, 0L), comments.getOrDefault(id, 0L))));
+    }
+
+    private static Map<Long, Long> toMap(List<CountByKey> counts) {
+        return counts.stream().collect(Collectors.toMap(CountByKey::key, CountByKey::count));
+    }
+
+    private Page<Meme> findMemes(Collection<MemeStatus> statuses, String keyword, Pageable pageable) {
+        String word = keyword == null ? "" : Meme.normalizeWord(keyword);
+        // 빈 검색어는 모든 문서에 들어 있는 것으로 나오므로 아예 거르지 않는다
+        return word.isEmpty()
+                ? memeRepository.findByStatusIn(statuses, pageable)
+                : memeRepository.findByStatusInAndWordContainingOrStatusInAndSourceUrlContainingIgnoreCase(
+                        statuses, word, statuses, sourceUrlKeyword(word), pageable);
+    }
+
+    /**
+     * 출처 주소에서 찾을 글자. 복사할 때 딸려 온 보이지 않는 문자를 지우려고 Meme.normalizeWord를 거친 검색어를 받는다
+     * (소문자가 되지만 주소는 대소문자를 구분하지 않고 찾는다). 저장할 때와 같이 정규화해서 공유 링크나 www가 붙은 주소로도 찾는다.
+     * https:// 없이 붙여 넣은 주소(youtu.be/abc)는 붙여서 정규화한 뒤 다시 뗀다.
+     * 쓰다 만 주소("www.")처럼 정규화하고 남는 글자가 없으면 모든 문서가 나오므로 받은 글자 그대로 찾는다
+     */
+    private static String sourceUrlKeyword(String word) {
+        boolean hasScheme = word.contains("://");
+        String normalized = SourceUrl.normalize(hasScheme ? word : HTTPS + word);
+        String withoutScheme = normalized.startsWith(HTTPS) ? normalized.substring(HTTPS.length()) : normalized;
+        if (withoutScheme.isEmpty()) {
+            return word;
+        }
+        return hasScheme ? normalized : withoutScheme;
+    }
+
+    private static Collection<MemeStatus> parseStatuses(String status) {
+        return switch (status == null ? "" : status.strip().toLowerCase(Locale.ROOT)) {
+            case "all" -> List.of(MemeStatus.values());
+            case "visible" -> Meme.VISIBLE_STATUSES;
+            case "hidden" -> HIDDEN;
+            default -> throw new BusinessException(MemeErrorCode.MEME_INVALID_STATUS_FILTER);
+        };
+    }
+}

@@ -8,12 +8,15 @@ import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
 import com.trendizm.backend.item.application.dto.ItemQuestionLinkResponse;
 import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.ItemCommentAddedEvent;
 import com.trendizm.backend.item.application.dto.ItemCommentResponse;
 import com.trendizm.backend.item.application.dto.ItemPreviewResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
+import com.trendizm.backend.item.application.dto.ItemRecommendationAddedEvent;
 import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.ItemUnlockedEvent;
 import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
@@ -27,6 +30,7 @@ import com.trendizm.backend.item.application.port.out.ItemPreviewRow;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
 import com.trendizm.backend.item.application.port.out.ItemRepository;
 import com.trendizm.backend.item.application.port.out.ItemUnlockRepository;
+import com.trendizm.backend.item.application.port.out.ItemViewStore;
 import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
@@ -45,11 +49,13 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -77,10 +83,13 @@ public class ItemServiceImpl implements ItemService {
     private final ItemRepository itemRepository;
     private final ItemUnlockRepository unlockRepository;
     private final ItemLikeRepository itemLikeRepository;
+    private final ItemViewStore viewStore;
     private final MemberService memberService;
     private final PointService pointService;
     /** "내가 신고했는지"를 응답에 채울 때와, 숨긴 아이템의 신고를 닫을 때 쓴다. 호출 방향은 item → accuse만이다 */
     private final AccuseService accuseService;
+    /** 작성자 알림용 이벤트. item은 notification을 모르고 이벤트만 발행한다(커밋된 뒤 notification이 받는다) */
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public PageResponse<ItemQuestionSummaryResponse> getQuestions(ItemQuestionQuery query) {
@@ -105,9 +114,13 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional
     public ItemQuestionResponse getQuestion(Long questionId, Long viewerId) {
-        ItemQuestion question = getPublicQuestion(questionId);
-        question.increaseViewCount();
-        return toResponse(question, viewerId);
+        getPublicQuestion(questionId);
+        // 화면은 추천 아이템을 열거나 댓글을 쓴 뒤에도 이 조회를 다시 부른다. 로그인하지 않은 사람은 구분할 수 없어 매번 센다
+        if (viewerId == null || viewStore.markViewed(questionId, viewerId)) {
+            questionRepository.increaseViewCount(questionId);
+        }
+        // 오른 조회수로 응답하려고 다시 읽는다. 그사이 숨긴 글이면 없는 글로 본다
+        return toResponse(getPublicQuestion(questionId), viewerId);
     }
 
     @Override
@@ -132,24 +145,28 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     @Transactional
-    public void changeQuestionVisibility(Long questionId, boolean visible) {
-        ItemQuestion question = questionRepository.findById(questionId)
+    public Optional<Long> changeQuestionVisibility(Long questionId, boolean visible) {
+        ItemQuestion question = questionRepository.findByIdForUpdate(questionId)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_QUESTION_NOT_FOUND));
+        boolean newlyHidden = !visible && question.isPublic();
         question.changeStatus(visible ? ItemQuestionStatus.PUBLIC : ItemQuestionStatus.HIDDEN);
         if (!visible) {
             accuseService.closeOpenAccuses(ItemQuestion.TABLE_NAME, question.getId(), "hidden");
         }
+        return newlyHidden ? Optional.of(question.getUserId()) : Optional.empty();
     }
 
     @Override
     @Transactional
-    public void changeRecommendationVisibility(Long recommendationId, boolean visible) {
-        Item item = itemRepository.findById(recommendationId)
+    public Optional<Long> changeRecommendationVisibility(Long recommendationId, boolean visible) {
+        Item item = itemRepository.findByIdForUpdate(recommendationId)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
+        boolean newlyHidden = !visible && item.isPublic();
         item.changeStatus(visible ? ItemStatus.PUBLIC : ItemStatus.HIDDEN);
         if (!visible) {
             accuseService.closeOpenAccuses(Item.TABLE_NAME, item.getId(), "hidden");
         }
+        return newlyHidden ? Optional.of(item.getUserId()) : Optional.empty();
     }
 
     @Override
@@ -181,20 +198,21 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional
     public ItemCommentResponse createComment(CreateItemCommentCommand command) {
-        getPublicQuestion(command.questionId());
+        ItemQuestion question = getPublicQuestion(command.questionId());
+        Long parentAuthorId = null;
         if (command.parentId() != null) {
             // 부모를 잠가서, 부모 삭제와 답글 작성이 겹쳐 삭제된 댓글에 답글이 달리는 것을 막는다
-            boolean validParent = commentRepository.findByIdForUpdate(command.parentId())
-                    .filter(parent -> parent.getQuestionId().equals(command.questionId()))
-                    .filter(parent -> !parent.isReply())
-                    .filter(parent -> !parent.isDeleted())
-                    .isPresent();
-            if (!validParent) {
-                throw new BusinessException(ItemErrorCode.ITEM_INVALID_PARENT_COMMENT);
-            }
+            ItemComment parent = commentRepository.findByIdForUpdate(command.parentId())
+                    .filter(found -> found.getQuestionId().equals(command.questionId()))
+                    .filter(found -> !found.isReply())
+                    .filter(found -> !found.isDeleted())
+                    .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_INVALID_PARENT_COMMENT));
+            parentAuthorId = parent.getUserId();
         }
         ItemComment comment = commentRepository.save(ItemComment.create(
                 command.questionId(), command.parentId(), command.userId(), command.content()));
+        eventPublisher.publishEvent(new ItemCommentAddedEvent(question.getId(), question.getTitle(),
+                question.getUserId(), comment.getId(), command.userId(), parentAuthorId));
         return commentResponses(List.of(comment), command.userId()).apply(comment);
     }
 
@@ -278,8 +296,13 @@ public class ItemServiceImpl implements ItemService {
             ItemUnlock unlock = unlockRepository.findByItemIdAndUserId(item.getId(), userId)
                     .orElseThrow(() -> new IllegalStateException("저장한 열람 기록을 찾을 수 없습니다."));
             // 포인트가 부족하면 예외가 나서 이 트랜잭션 전체(열람 기록 포함)가 롤백된다
+            int earnAmount = price * EARN_RATE_PERCENT / 100;
             pointService.payForUnlock(new UnlockPaymentCommand(userId, item.getUserId(), unlock.getId(), price,
-                    price * EARN_RATE_PERCENT / 100));
+                    earnAmount));
+            // 결제가 끝난 뒤에만 알린다. 롤백되면 커밋 뒤 받는 리스너도 불리지 않는다
+            questionRepository.findById(item.getQuestionId()).ifPresent(question ->
+                    eventPublisher.publishEvent(new ItemUnlockedEvent(question.getId(), question.getTitle(),
+                            item.getId(), item.getUserId(), userId, earnAmount)));
         }
         return toResponse(item, author, userId, true);
     }
@@ -310,7 +333,7 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional
     public ItemResponse createRecommendation(CreateItemCommand command) {
-        getPublicQuestion(command.questionId());
+        ItemQuestion question = getPublicQuestion(command.questionId());
         if (!ItemAdDisclosure.isValidSelection(command.adDisclosures())) {
             throw new BusinessException(ItemErrorCode.ITEM_AD_DISCLOSURE_CONFLICT);
         }
@@ -319,6 +342,8 @@ public class ItemServiceImpl implements ItemService {
         Item item = itemRepository.save(Item.create(command.questionId(), command.userId(), command.title(),
                 command.seller(), command.price(), command.tags(), command.description(),
                 command.imageUrl(), command.linkUrl(), command.adDisclosures()));
+        eventPublisher.publishEvent(new ItemRecommendationAddedEvent(question.getId(), question.getTitle(),
+                question.getUserId(), item.getId(), command.userId()));
         return toResponse(item, nickname(command.userId()), command.userId(), false);
     }
 

@@ -1,3 +1,5 @@
+import Form from "next/form";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import styles from "@/app/admin/_components/AdminParts.module.css";
 import Icon from "@/components/Icon";
@@ -55,13 +57,34 @@ export function AdminToolbar({ children }: { children: ReactNode }) {
   return <div className={styles.toolbar}>{children}</div>;
 }
 
+/** 누르면 주소의 조건을 바꾸는 필터 */
+export type AdminFilterLink = { label: string; href: string; current: boolean };
+
+// 글자만 주면 아직 연결하지 않은 화면의 예시 모습이고, AdminFilterLink를 주면 실제로 조건을 바꾸는 링크다.
 export function AdminFilters({
   label,
   filters,
 }: {
   label: string;
-  filters: string[];
+  filters: string[] | AdminFilterLink[];
 }) {
+  if (isLinks(filters)) {
+    return (
+      <nav aria-label={label} className={`chip-group ${styles.filters}`}>
+        {filters.map((filter) => (
+          <Link
+            key={filter.label}
+            href={filter.href}
+            aria-current={filter.current ? "true" : undefined}
+            className="chip"
+          >
+            {filter.label}
+          </Link>
+        ))}
+      </nav>
+    );
+  }
+
   return (
     // TODO: 필터 연결
     <div role="group" aria-label={label} className={`chip-group ${styles.filters}`}>
@@ -74,23 +97,38 @@ export function AdminFilters({
   );
 }
 
+function isLinks(filters: string[] | AdminFilterLink[]): filters is AdminFilterLink[] {
+  return typeof filters[0] === "object";
+}
+
+// action을 주면 그 주소로 검색어(name)와 hidden 값을 붙여 이동한다. 주지 않으면 아직 연결하지 않은 예시 모습이다.
 export function AdminSearch({
   placeholder,
   button = "검색",
   name = "query",
   type = "search",
+  action,
+  defaultValue,
+  hidden = {},
+  maxLength,
 }: {
   placeholder: string;
   button?: string;
   name?: string;
   // 검색이 아닌 입력(예: 영상 URL 등록)에도 같은 모양을 쓴다.
   type?: "search" | "url";
+  action?: string;
+  /** 지금 검색어 */
+  defaultValue?: string;
+  /** 검색할 때 함께 유지할 조건. 예: { status: "hidden" } */
+  hidden?: Record<string, string>;
+  maxLength?: number;
 }) {
   const isSearch = type === "search";
 
-  return (
-    // TODO: 검색(또는 등록) 요청 연결
-    <form role={isSearch ? "search" : undefined} className={styles.search}>
+  const role = isSearch ? "search" : undefined;
+  const fields = (
+    <>
       <span className={styles.searchField}>
         <Icon name={isSearch ? "search" : "link"} size={16} className={styles.searchIcon} />
         <input
@@ -98,6 +136,8 @@ export function AdminSearch({
           name={name}
           aria-label={placeholder}
           placeholder={placeholder}
+          defaultValue={defaultValue}
+          maxLength={maxLength}
           className="input input-sm"
         />
       </span>
@@ -106,6 +146,25 @@ export function AdminSearch({
         {!isSearch && <Icon name="plus" size={16} />}
         {button}
       </button>
+    </>
+  );
+
+  if (action) {
+    return (
+      // 뒤로 가기 등으로 검색어가 바뀌면 입력칸도 새 검색어로 다시 그린다
+      <Form key={defaultValue} action={action} role={role} className={styles.search}>
+        {Object.entries(hidden).map(([key, value]) => (
+          <input key={key} type="hidden" name={key} value={value} />
+        ))}
+        {fields}
+      </Form>
+    );
+  }
+
+  return (
+    // TODO: 검색(또는 등록) 요청 연결
+    <form role={role} className={styles.search}>
+      {fields}
     </form>
   );
 }
@@ -114,12 +173,15 @@ export function AdminTable({
   columns,
   rows,
   selectedId,
+  onSelect,
 }: {
   // width는 표 너비에 대한 비율(%)
   columns: { label: string; width: number }[];
   rows: { id: number; cells: ReactNode[] }[];
   // 아래 '선택한 항목' 카드에 보이는 줄. 그 줄을 표에서도 표시한다.
   selectedId?: number;
+  // "보기"를 누르면 불린다. 주지 않으면 아직 연결하지 않은 예시 모습이다.
+  onSelect?: (id: number) => void;
 }) {
   return (
     <div className="table-wrap">
@@ -148,8 +210,13 @@ export function AdminTable({
                 </td>
               ))}
               <td>
-                {/* TODO: 누르면 아래 '선택한 항목' 상자에 보여 주기 */}
-                <button type="button" className="btn btn-sm btn-secondary">
+                {/* TODO: onSelect를 주지 않은 화면 연결 */}
+                <button
+                  type="button"
+                  aria-pressed={onSelect && row.id === selectedId}
+                  className="btn btn-sm btn-secondary"
+                  onClick={onSelect && (() => onSelect(row.id))}
+                >
                   보기
                   <Icon name="arrow-right" size={14} strokeWidth={2} />
                 </button>
@@ -174,7 +241,10 @@ export function AdminStatus({ status }: { status: string }) {
 }
 
 // 글자만 주면 보조 버튼이다. 저장 같은 주 행동은 primary, 삭제처럼 되돌리기 어려운 행동은 danger로 준다.
-type AdminAction = string | { label: string; variant: "primary" | "danger" };
+// onClick이 없으면 아직 연결하지 않은 예시 버튼이다.
+type AdminAction =
+  | string
+  | { label: string; variant?: "primary" | "danger"; disabled?: boolean; onClick?: () => void };
 
 export function AdminDetail({
   title,
@@ -205,11 +275,17 @@ export function AdminDetail({
       {/* TODO: 각 동작 연결 */}
       <div className={styles.detailActions}>
         {actions.map((action) => {
-          const label = typeof action === "string" ? action : action.label;
-          const variant = typeof action === "string" ? "secondary" : action.variant;
+          const { label, variant = "secondary", disabled, onClick } =
+            typeof action === "string" ? { label: action } : action;
 
           return (
-            <button key={label} type="button" className={`btn btn-${variant}`}>
+            <button
+              key={label}
+              type="button"
+              className={`btn btn-${variant}`}
+              disabled={disabled}
+              onClick={onClick}
+            >
               {label}
             </button>
           );

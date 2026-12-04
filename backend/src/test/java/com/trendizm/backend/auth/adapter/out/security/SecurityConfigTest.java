@@ -7,8 +7,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 import com.trendizm.backend.admin.application.port.AdminAccuseService;
+import com.trendizm.backend.admin.application.port.AdminMemberService;
+import com.trendizm.backend.admin.application.port.AdminMemeService;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
 import com.trendizm.backend.auth.application.port.AuthService;
+import com.trendizm.backend.auth.application.port.EmailVerificationService;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import com.trendizm.backend.chat.application.port.ChatService;
 import com.trendizm.backend.feed.application.port.FeedService;
@@ -71,6 +74,8 @@ class SecurityConfigTest {
             Map.entry("/api/members/me", false),
             Map.entry("/api/admin/accuses", false),
             Map.entry("/api/admin/lookup", false),
+            Map.entry("/api/admin/members", false),
+            Map.entry("/api/admin/memes", false),
             Map.entry("/api/admin/moderation", false),
             Map.entry("/api/admin/rankings", false));
 
@@ -87,8 +92,11 @@ class SecurityConfigTest {
     private RequestMappingHandlerMapping handlerMapping;
 
     @MockitoBean private AdminAccuseService adminAccuseService;
+    @MockitoBean private AdminMemberService adminMemberService;
+    @MockitoBean private AdminMemeService adminMemeService;
     @MockitoBean private AdminModerationService adminModerationService;
     @MockitoBean private AuthService authService;
+    @MockitoBean private EmailVerificationService emailVerificationService;
     @MockitoBean private FeedService feedService;
     @MockitoBean private ItemService itemService;
     @MockitoBean private ItemAccuseService itemAccuseService;

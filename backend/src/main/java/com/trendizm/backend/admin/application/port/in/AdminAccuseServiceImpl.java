@@ -99,7 +99,8 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
 
     /** 도메인마다 다른 대상 정보를 한 모양으로 */
     private record TargetInfo(Long authorId, String title, String text, String status, Long contextId,
-                              String contextTitle, String contextUrl, LocalDateTime updatedAt, String warning,
+                              String contextTitle, String contextUrl, boolean contextHidden,
+                              LocalDateTime updatedAt, String warning,
                               AdminAccuseRecommendation recommendation) {
     }
 
@@ -149,12 +150,13 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
     /** 문서는 제목을 title로, 의견·댓글은 내용을 text로 둔다 */
     private static TargetInfo memeInfo(MemeAccuseTarget target, boolean document) {
         return new TargetInfo(target.authorId(), document ? target.text() : null, document ? null : target.text(),
-                target.status(), target.memeId(), target.word(), target.sourceUrl(), null, null, null);
+                target.status(), target.memeId(), target.word(), target.sourceUrl(), false, null, null, null);
     }
 
     private static TargetInfo itemInfo(ItemAccuseTarget target) {
         return new TargetInfo(target.authorId(), target.title(), target.text(), target.status(), target.questionId(),
-                target.questionTitle(), null, target.updatedAt(), null, recommendation(target.recommendation()));
+                target.questionTitle(), null, target.questionHidden(), target.updatedAt(), null,
+                recommendation(target.recommendation()));
     }
 
     private static AdminAccuseRecommendation recommendation(ItemAccuseTarget.Recommendation recommendation) {
@@ -164,7 +166,7 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
 
     private static TargetInfo ratingInfo(RatingAccuseTarget target) {
         return new TargetInfo(target.authorId(), target.title(), target.text(), target.status(), target.contentId(),
-                target.contentTitle(), null, target.updatedAt(), target.warning(), null);
+                target.contentTitle(), null, false, target.updatedAt(), target.warning(), null);
     }
 
     private static AdminAccuseSummary toSummary(Row row, TargetInfo info, Map<Long, MemberInfo> authors) {
@@ -187,6 +189,7 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
                 info == null ? null : info.contextId(),
                 info == null ? null : info.contextTitle(),
                 info == null ? null : info.contextUrl(),
+                info != null && info.contextHidden(),
                 edited,
                 info == null ? null : info.warning(),
                 info == null ? null : info.recommendation());

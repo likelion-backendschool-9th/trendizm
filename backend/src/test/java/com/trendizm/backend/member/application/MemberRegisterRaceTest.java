@@ -11,6 +11,8 @@ import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.in.MemberServiceImpl;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
+import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
+import java.time.Clock;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -28,7 +30,8 @@ class MemberRegisterRaceTest {
         given(repository.existsByNickname(anyString())).willReturn(false);
         given(repository.saveAndFlush(any())).willThrow(new DataIntegrityViolationException("unique"));
         MemberServiceImpl service = new MemberServiceImpl(
-                repository, mock(ApplicationEventPublisher.class), mock(TransactionTemplate.class));
+                repository, mock(MemberSanctionRepository.class), Clock.systemUTC(),
+                mock(ApplicationEventPublisher.class), mock(TransactionTemplate.class));
 
         assertThatThrownBy(() -> service.register(
                 new RegisterMemberCommand("a@test.com", "encoded", "닉네임", false)))

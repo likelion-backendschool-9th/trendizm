@@ -36,8 +36,9 @@ public interface RatingRepository {
                        Integer progress, String warning);
 
     /**
-     * 노출 상태만 바꾼다. updated_at은 작성자가 수정한 시각이라 건드리지 않는다
-     * @return 바꾼 행 수. 없는 후기면 0
+     * 노출 상태만 바꾼다. updated_at은 작성자가 수정한 시각이라 건드리지 않는다.
+     * 이미 그 상태인 후기는 바꾸지 않는다. 확인과 변경이 쿼리 하나라 관리자 숨김이 겹쳐도 한 번만 1이 된다
+     * @return 바꾼 행 수. 없는 후기이거나 이미 그 상태면 0
      */
     int updateStatus(Long id, RatingStatus status);
 
@@ -59,4 +60,7 @@ public interface RatingRepository {
 
     /** 목록 미리보기용. 콘텐츠·호불호마다 공감 많은 후기를 limit개씩 (같으면 최신 후기). 순서는 보장하지 않는다 */
     List<Rating> findTopLikedByContentIds(Collection<Long> contentIds, int limit);
+
+    /** 작성자 id별 후기 수(숨긴 후기 포함). 하나도 없는 회원은 결과에 없다 */
+    List<ReviewCount> countGroupByUserId(Collection<Long> userIds);
 }

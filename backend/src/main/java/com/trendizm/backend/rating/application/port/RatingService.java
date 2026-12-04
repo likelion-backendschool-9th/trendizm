@@ -40,16 +40,17 @@ public interface RatingService {
      * 후기 관리자 숨김·숨김 해제. 작성자가 경고문으로 가리는 것(warning)과는 별개다.
      * 숨기면 목록·미리보기·호/불호 집계·평균 별점·콘텐츠 정렬에서 빠지고, 공감·신고는 RATING_REVIEW_NOT_FOUND가 된다.
      * 숨길 때는 그 후기의 처리 대기 신고를 닫는다. 후기 수정 시각(updatedAt)과 작성 보상 포인트는 바꾸지 않는다.
-     * 숨긴 후기와 숨긴 콘텐츠의 후기도 찾으며, 없으면 RATING_REVIEW_NOT_FOUND
+     * 숨긴 후기와 숨긴 콘텐츠의 후기도 찾으며, 없으면 RATING_REVIEW_NOT_FOUND.
+     * 이번 호출로 공개 → 숨김이 됐으면 작성자 id를 돌려준다(관리자 조치 알림용). 이미 그 상태였거나 숨김 해제면 비어 있다
      */
-    void changeReviewVisibility(Long reviewId, boolean visible);
+    Optional<Long> changeReviewVisibility(Long reviewId, boolean visible);
 
     /** 공개 콘텐츠의 공개 후기 목록. 호/불호로 거르고 정렬한다. 후기마다 공감 수와 보는 사람이 공감했는지를 담는다 */
     PageResponse<RatingReviewResponse> getReviews(RatingReviewQuery query);
 
     /**
      * 이 회원이 이 콘텐츠에 쓴 후기(호/불호와 상관없이 하나). 후기 목록의 정렬·페이지에 없어도 "내 후기 수정" 폼을 채우는 데 쓴다.
-     * 관리자가 숨긴 후기도 작성자 본인에게는 돌려준다. 쓴 후기가 없으면 빈 값, 숨겼거나 없는 콘텐츠면 RATING_CONTENT_NOT_FOUND
+     * 관리자가 숨긴 후기도 작성자 본인에게는 돌려준다(hiddenByAdmin = true, 수정은 할 수 없다). 쓴 후기가 없으면 빈 값, 숨겼거나 없는 콘텐츠면 RATING_CONTENT_NOT_FOUND
      */
     Optional<RatingReviewResponse> getMyReview(Long contentId, Long userId);
 

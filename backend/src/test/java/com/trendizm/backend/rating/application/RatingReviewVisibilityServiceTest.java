@@ -167,17 +167,22 @@ class RatingReviewVisibilityServiceTest {
     }
 
     @Test
-    @DisplayName("작성자는 숨겨진 자기 후기를 조회할 수 있지만 수정은 RATING_REVIEW_HIDDEN이고, 보상을 다시 받지도 않는다")
+    @DisplayName("작성자는 숨겨진 자기 후기를 조회할 수 있지만(hiddenByAdmin) 수정은 RATING_REVIEW_HIDDEN이고, 보상을 다시 받지도 않는다")
     void 작성자() {
         ratingService.changeReviewVisibility(hiddenId, false);
 
         assertThat(ratingService.getMyReview(contentId, writer)).hasValueSatisfying(
-                review -> assertThat(review.id()).isEqualTo(hiddenId));
+                review -> {
+                    assertThat(review.id()).isEqualTo(hiddenId);
+                    assertThat(review.hiddenByAdmin()).isTrue();
+                });
         assertError(() -> ratingService.saveReview(command(contentId, writer, 5)), RatingErrorCode.RATING_REVIEW_HIDDEN);
         assertThat(status(hiddenId)).isEqualTo("HIDDEN");
         assertThat(pointService.getBalance(writer).balance()).isEqualTo(10);
 
         ratingService.changeReviewVisibility(hiddenId, true);
+        assertThat(ratingService.getMyReview(contentId, writer)).hasValueSatisfying(
+                review -> assertThat(review.hiddenByAdmin()).isFalse());
         assertThat(ratingService.saveReview(command(contentId, writer, 5)).created()).isFalse();
     }
 

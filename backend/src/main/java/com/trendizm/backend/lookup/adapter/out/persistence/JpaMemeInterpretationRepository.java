@@ -1,8 +1,10 @@
 package com.trendizm.backend.lookup.adapter.out.persistence;
 
+import com.trendizm.backend.lookup.application.port.out.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.VoteCounts;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -54,4 +56,39 @@ public interface JpaMemeInterpretationRepository
             where i.id = :id
             """)
     Optional<VoteCounts> findVoteCountsById(@Param("id") Long id);
+
+    @Override
+    @Query("""
+            select i from MemeInterpretation i
+            where i.id in (
+                select ranked.id from (
+                    select o.id as id,
+                           row_number() over (partition by o.memeId
+                                              order by o.agreeCount desc, o.createdAt desc, o.id desc) as position
+                    from MemeInterpretation o
+                    where o.memeId in :memeIds
+                      and o.status = com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus.PUBLIC
+                ) ranked
+                where ranked.position = 1)
+            """)
+    List<MemeInterpretation> findMostAgreedByMemeIds(@Param("memeIds") Collection<Long> memeIds);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.lookup.application.port.out.CountByKey(i.memeId, count(i))
+            from MemeInterpretation i
+            where i.memeId in :memeIds
+              and i.status = com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus.PUBLIC
+            group by i.memeId
+            """)
+    List<CountByKey> countPublicGroupByMemeId(@Param("memeIds") Collection<Long> memeIds);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.lookup.application.port.out.CountByKey(i.userId, count(i))
+            from MemeInterpretation i
+            where i.userId in :userIds
+            group by i.userId
+            """)
+    List<CountByKey> countGroupByUserId(@Param("userIds") Collection<Long> userIds);
 }

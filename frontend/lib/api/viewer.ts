@@ -1,10 +1,11 @@
 // 서버 컴포넌트에서, 보는 사람에 따라 응답이 달라지는 공개 API(내 글 여부, 연 아이템, 공감 여부)를 부를 때 쓴다.
 // 로그인 쿠키가 있으면 같이 보내고, 401이면 로그인하지 않은 사람으로 다시 부른다.
+// 쓰는 곳: 트렌드 아이템 상세, 호불호 평점 상세. 화면에는 components/RefreshAfterReissue를 함께 넣는다.
 
 import { cookies } from "next/headers";
-import { ACCESS_TOKEN_COOKIE } from "@/lib/api/bff";
-import { serverFetch } from "@/lib/api/server";
-import { ApiError } from "@/lib/api/types";
+import { ACCESS_TOKEN_COOKIE } from "./bff";
+import { serverFetch } from "./server";
+import { ApiError } from "./types";
 
 export async function fetchAsViewer<T>(path: string): Promise<T> {
   try {
@@ -12,6 +13,24 @@ export async function fetchAsViewer<T>(path: string): Promise<T> {
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       return serverFetch<T>(path);
+    }
+    throw error;
+  }
+}
+
+/**
+ * 로그인한 사람에게만 의미 있는 API(예: 내 후기)를 부른다. 액세스 토큰이 없거나 401이면 null,
+ * 204(없음)여도 null이다. 토큰이 만료돼 null로 그려도 RefreshAfterReissue가 재발급 뒤 다시 그린다.
+ */
+export async function fetchMine<T>(path: string): Promise<T | null> {
+  if (await renderedAsGuest()) {
+    return null;
+  }
+  try {
+    return (await serverFetch<T>(path, { withAuth: true })) ?? null;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return null;
     }
     throw error;
   }

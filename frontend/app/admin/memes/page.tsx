@@ -1,35 +1,41 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import AdminPage from "@/app/admin/_components/AdminPage";
-import Pagination from "@/components/Pagination";
 import {
-  AdminDetail,
   AdminFilters,
   AdminHeading,
   AdminNote,
   AdminSearch,
   AdminStack,
   AdminStats,
-  AdminStatus,
-  AdminTable,
   AdminToolbar,
 } from "@/app/admin/_components/AdminParts";
+import MemeTable from "@/app/admin/memes/_components/MemeTable";
+import type { AdminMeme, AdminMemeStats } from "@/app/admin/memes/_lib/types";
+import { serverFetch } from "@/lib/api/server";
+import { ApiError, toApiPage, toUiPage, type PageResponse } from "@/lib/api/types";
 
 // 와이어프레임: 관리자 · 밈 등록 관리 (admin/memes)
 
-const STATS = [
-  { label: "전체 밈", value: "—" },
-  { label: "공개 중", value: "—" },
-  { label: "숨김", value: "—" },
+const PATH = "/admin/memes";
+const PAGE_SIZE = 10;
+/** API가 받는 검색어 길이 */
+const MAX_KEYWORD_LENGTH = 500;
+
+/** 노출 상태 필터. 첫 번째가 기본값이다. 경고 문서는 사용자에게 보이므로 공개 중에 들어간다 */
+const STATUSES = [
+  { slug: "all", label: "전체" },
+  { slug: "visible", label: "공개 중" },
+  { slug: "hidden", label: "숨김" },
 ];
 
-const MEMES = [
-  { id: 1, word: "알잘딱깔센", url: "example.com/post/001", opinionCount: 3, createdAt: "YYYY.MM.DD", status: "공개 중" },
-  { id: 2, word: "폼 미쳤다", url: "example.com/post/002", opinionCount: 5, createdAt: "YYYY.MM.DD", status: "공개 중" },
-  { id: 3, word: "억까", url: "example.com/post/003", opinionCount: 2, createdAt: "YYYY.MM.DD", status: "숨김" },
-];
+/** 같은 이름을 여러 번 쓴 주소(?page=1&page=2)면 배열로 온다. 첫 번째 값을 쓴다 */
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-export default function AdminMemesPage() {
-  const [selected] = MEMES;
+type Props = PageProps<"/admin/memes">;
 
+export default function AdminMemesPage({ searchParams }: Props) {
   return (
     <AdminPage
       title="밈 등록 관리"
@@ -37,50 +43,105 @@ export default function AdminMemesPage() {
       description="검색된 단어와 원문 링크, 등록된 의견을 확인하고 노출 상태를 관리합니다."
     >
       <AdminHeading>밈 등록 현황</AdminHeading>
-      <AdminStack>
-        <AdminStats stats={STATS} />
-        <AdminToolbar>
-          <AdminFilters label="노출 상태" filters={["전체", "공개 중", "숨김"]} />
-          <AdminSearch placeholder="단어 또는 원문 URL 검색" />
-        </AdminToolbar>
-        <AdminTable
-          columns={[
-            { label: "단어", width: 18 },
-            { label: "원문 URL", width: 27 },
-            { label: "의견", width: 10 },
-            { label: "등록일", width: 17 },
-            { label: "상태", width: 14 },
-          ]}
-          rows={MEMES.map((meme) => ({
-            id: meme.id,
-            cells: [
-              meme.word,
-              meme.url,
-              meme.opinionCount,
-              meme.createdAt,
-              <AdminStatus key="status" status={meme.status} />,
-            ],
-          }))}
-          selectedId={selected.id}
-        />
-        {/* TODO: 실제 현재 페이지와 전체 페이지 수 연결 */}
-        <Pagination currentPage={1} totalPages={10} />
-        <AdminDetail
-          title={`선택한 밈 · ${selected.word}`}
-          rows={[
-            { label: "원문 URL", value: selected.url },
-            {
-              label: "등록 의견",
-              value: `${selected.opinionCount}개 · 뜻 요약과 사용 예시 확인`,
-            },
-            { label: "현재 상태", value: <AdminStatus status={selected.status} /> },
-          ]}
-          actions={["상세 보기", "수정", "숨김"]}
-        />
-      </AdminStack>
+      {/* searchParams는 요청이 와야 알 수 있어서 읽는 부분을 Suspense로 감싼다 */}
+      <Suspense fallback={<p className="empty">불러오는 중...</p>}>
+        <MemeSection searchParams={searchParams} />
+      </Suspense>
       <AdminNote>
         의견 1개 이상인 문서는 별도 승인 없이 등록 · 관리자는 노출 상태와 내용을 관리
       </AdminNote>
     </AdminPage>
+  );
+}
+
+// 현황 숫자, 필터·검색, 목록. 조건은 주소(?status=&q=&page=)에 둬서 새로고침·뒤로 가기에도 유지된다.
+async function MemeSection({ searchParams }: Pick<Props, "searchParams">) {
+  const params = await searchParams;
+  const status = STATUSES.find((option) => option.slug === first(params.status)) ?? STATUSES[0];
+  const keyword = first(params.q)?.trim() ?? "";
+  const page = toApiPage(first(params.page));
+  const query = new URLSearchParams({ status: status.slug, q: keyword, page: String(page), size: String(PAGE_SIZE) });
+
+  let stats: AdminMemeStats;
+  let memes: PageResponse<AdminMeme>;
+  try {
+    [stats, memes] = await Promise.all([
+      serverFetch<AdminMemeStats>("/api/admin/memes/stats", { withAuth: true }),
+      serverFetch<PageResponse<AdminMeme>>(`/api/admin/memes?${query}`, { withAuth: true }),
+    ]);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status === 0 || error.status >= 500) {
+      throw error; // app/error.tsx
+    }
+    if (error.status === 401) {
+      const next = new URLSearchParams({ status: status.slug, q: keyword, page: String(toUiPage(page)) });
+      // 쿠키는 있는데 토큰이 무효인 경우다. proxy.ts처럼 재발급을 먼저 시도한다(실패하면 로그인 화면으로 간다)
+      redirect(`/api/auth/session?${new URLSearchParams({ next: `${PATH}?${next}` })}`);
+    }
+    return (
+      <div role="alert" className="empty">
+        <p className="empty-title">
+          {error.status === 403 ? "관리자만 볼 수 있어요" : "목록을 불러오지 못했어요"}
+        </p>
+        <p>{error.status === 403 ? "관리자 계정으로 로그인해 주세요." : "검색어나 주소를 확인해 주세요."}</p>
+        {error.status !== 403 && (
+          <Link href={PATH} className="btn btn-secondary btn-sm">
+            조건 지우기
+          </Link>
+        )}
+      </div>
+    );
+  }
+
+  // 상태를 바꾸면 검색어는 두고 첫 페이지부터 본다
+  const statusHref = (slug: string) =>
+    `${PATH}?${new URLSearchParams({ status: slug, ...(keyword && { q: keyword }) })}`;
+  const count = (value: number) => value.toLocaleString("ko-KR");
+
+  return (
+    <AdminStack>
+      <AdminStats
+        stats={[
+          { label: "전체 밈", value: count(stats.total) },
+          { label: "공개 중", value: count(stats.visible) },
+          { label: "숨김", value: count(stats.hidden) },
+        ]}
+      />
+      <AdminToolbar>
+        <AdminFilters
+          label="노출 상태"
+          filters={STATUSES.map(({ slug, label }) => ({
+            label,
+            href: statusHref(slug),
+            current: slug === status.slug,
+          }))}
+        />
+        <AdminSearch
+          placeholder="단어 또는 원문 URL 검색"
+          name="q"
+          action={PATH}
+          defaultValue={keyword}
+          hidden={{ status: status.slug }}
+          maxLength={MAX_KEYWORD_LENGTH}
+        />
+      </AdminToolbar>
+      <MemeTable
+        // 조건이 바뀌면 고른 문서와 안내를 처음 상태로 되돌린다
+        key={query.toString()}
+        memes={memes}
+        empty={
+          <div className="empty">
+            <p className="empty-title">
+              {page > 0 && memes.totalElements > 0 ? "이 페이지에는 문서가 없어요" : "조건에 맞는 문서가 없어요"}
+            </p>
+            {(page > 0 || keyword) && (
+              <Link href={page > 0 ? statusHref(status.slug) : PATH} className="btn btn-secondary btn-sm">
+                {page > 0 ? "첫 페이지로" : "조건 지우기"}
+              </Link>
+            )}
+          </div>
+        }
+      />
+    </AdminStack>
   );
 }

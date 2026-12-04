@@ -125,13 +125,15 @@ public class RatingServiceImpl implements RatingService {
 
     @Override
     @Transactional
-    public void changeReviewVisibility(Long reviewId, boolean visible) {
-        if (ratingRepository.updateStatus(reviewId, visible ? RatingStatus.PUBLIC : RatingStatus.HIDDEN) == 0) {
-            throw new BusinessException(RatingErrorCode.RATING_REVIEW_NOT_FOUND);
-        }
+    public Optional<Long> changeReviewVisibility(Long reviewId, boolean visible) {
+        boolean changed = ratingRepository.updateStatus(reviewId, visible ? RatingStatus.PUBLIC : RatingStatus.HIDDEN) == 1;
+        // 바뀐 행이 없으면 없는 후기이거나 이미 그 상태다. 작성자는 바뀌지 않는 값이라 잠그지 않고 읽어도 된다
+        Long authorId = ratingRepository.findById(reviewId).map(Rating::getUserId)
+                .orElseThrow(() -> new BusinessException(RatingErrorCode.RATING_REVIEW_NOT_FOUND));
         if (!visible) {
             accuseService.closeOpenAccuses(Rating.TABLE_NAME, reviewId, "hidden");
         }
+        return changed && !visible ? Optional.of(authorId) : Optional.empty();
     }
 
     @Override

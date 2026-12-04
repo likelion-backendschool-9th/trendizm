@@ -5,9 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 import styles from "@/app/admin/_components/AdminMenu.module.css";
 import Icon, { type IconName } from "@/components/Icon";
 
-// 와이어프레임: 관리자 공통 메뉴 (wireframe)
+// 와이어프레임: 관리자 공통 메뉴 (wireframe). 신고 내역은 와이어프레임에 없고 이슈 #100으로 더했다.
 const MENU: { label: string; href: string; icon: IconName }[] = [
   { label: "대시보드", href: "/admin", icon: "dashboard" },
+  { label: "신고 내역", href: "/admin/accuses", icon: "flag" },
   { label: "밈 등록 관리", href: "/admin/memes", icon: "search" },
   { label: "회원 관리", href: "/admin/members", icon: "users" },
   { label: "트렌드 아이템", href: "/admin/items", icon: "item" },

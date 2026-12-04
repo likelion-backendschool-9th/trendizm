@@ -41,11 +41,13 @@
   margin-top: 2px;
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
+  /* 주소·단어는 길어도 칸을 넘지 않게 어디서든 줄을 바꾼다 */
+  overflow-wrap: anywhere;
 }
 
-/* 주소는 길어도 칸을 넘지 않게 어디서든 줄을 바꾼다 */
-.site {
-  overflow-wrap: anywhere;
+.info a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 @media (max-width: 767px) {
