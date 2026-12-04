@@ -45,7 +45,16 @@ public enum AuthErrorCode implements ErrorCode {
     EMAIL_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "인증번호가 맞지 않아요."),
 
     /** 이메일 인증: 번호가 없거나 10분이 지났거나 5번 틀림. 다시 받아야 한다 */
-    EMAIL_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "인증번호가 만료됐어요. 인증번호를 다시 받아 주세요.");
+    EMAIL_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "인증번호가 만료됐어요. 인증번호를 다시 받아 주세요."),
+
+    /** 비밀번호 찾기: 같은 이메일로 1분 안에 다시 요청. 계정이 없는 이메일에도 똑같이 준다 */
+    PASSWORD_RESET_COOLDOWN(HttpStatus.TOO_MANY_REQUESTS, "재설정 메일은 1분에 한 번 요청할 수 있어요. 잠시 후 다시 시도해 주세요."),
+
+    /** 비밀번호 찾기: 이 이메일의 하루 요청 수(5번)를 넘음. 계정이 없는 이메일에도 똑같이 준다 */
+    PASSWORD_RESET_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘은 재설정 메일을 더 요청할 수 없어요. 내일 다시 시도해 주세요."),
+
+    /** 비밀번호 찾기: 링크가 없거나 30분이 지났거나 이미 썼거나 더 새 링크가 있음. 다시 요청해야 한다 */
+    PASSWORD_RESET_TOKEN_INVALID(HttpStatus.BAD_REQUEST, "링크가 만료됐거나 이미 사용됐어요. 비밀번호 찾기를 다시 요청해 주세요.");
 
     private final HttpStatus status;
     private final String message;

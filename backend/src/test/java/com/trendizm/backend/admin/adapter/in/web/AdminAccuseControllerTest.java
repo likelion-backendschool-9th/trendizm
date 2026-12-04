@@ -93,7 +93,7 @@ class AdminAccuseControllerTest {
     @DisplayName("신고 내용: 신고자 닉네임과 함께 준다. status 기본값은 open이다")
     void 신고_내용() throws Exception {
         when(accuseService.getAccuseDetails("meme-comments", 9L, "open"))
-                .thenReturn(List.of(new AdminAccuseDetail(1L, "hate", null, 7L, "신고자", null, null, null)));
+                .thenReturn(List.of(new AdminAccuseDetail(1L, "hate", null, null, 7L, "신고자", null, null, null)));
 
         mockMvc.perform(get("/api/admin/accuses/{type}/{id}", "meme-comments", 9L).with(ADMIN))
                 .andExpect(status().isOk())

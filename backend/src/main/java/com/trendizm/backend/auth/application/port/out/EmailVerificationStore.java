@@ -25,6 +25,9 @@ public interface EmailVerificationStore {
     /** 메일을 보내지 못했을 때 올린 수를 되돌린다(이메일별·전체 모두) */
     void undoSendCounts(String email, String dateKey);
 
+    /** 서버 전체 그날 발송 수만 1 되돌린다. 비밀번호 재설정 메일(PasswordResetServiceImpl)도 같은 전체 수를 쓴다 */
+    void undoGlobalDailySend(String dateKey);
+
     /** 인증번호의 해시를 저장한다. 틀린 횟수는 0으로 돌아간다. 앞의 번호는 덮어쓴다 */
     void saveCode(String email, String codeHash, Duration ttl);
 

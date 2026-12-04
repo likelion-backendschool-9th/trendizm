@@ -2,6 +2,7 @@ package com.trendizm.backend.member.application.port;
 
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberProfile;
 import com.trendizm.backend.member.application.dto.MemberProfileResponse;
 import com.trendizm.backend.member.application.dto.MemberSuspension;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
@@ -29,7 +30,7 @@ public interface MemberService {
 
     /**
      * 탈퇴한 지 30일(Member.RESTORE_PERIOD)이 지난 회원의 개인정보를 익명값으로 바꾼다. 바꾼 회원 수를 돌려준다.
-     * 회원마다 MemberAnonymizedEvent를 발행해 본인만 보던 자료(챗봇 대화)도 함께 지운다. 실패한 회원은 그대로 두고 나머지를 계속한다.
+     * 사용자화 정보(연령대·성별 등)도 지운다. 회원마다 MemberAnonymizedEvent를 발행해 본인만 보던 자료(챗봇 대화)도 함께 지운다. 실패한 회원은 그대로 두고 나머지를 계속한다.
      * 이미 익명화한 회원은 건너뛴다. 스케줄러(WithdrawnMemberAnonymizer)가 매일 새벽에 부른다
      */
     int anonymizeExpiredWithdrawals(Instant now);
@@ -46,6 +47,13 @@ public interface MemberService {
      *     members.get(comment.getUserId())
      */
     Map<Long, MemberInfo> getMembers(Collection<Long> memberIds);
+
+    /**
+     * 회원들의 사용자화 정보(연령대·성별·MBTI, #142). 요청한 id마다 하나씩 돌려준다.
+     * 답하지 않았거나 "선택 안 함"류를 고른 항목, 없는 회원은 null(MemberProfile.EMPTY)이다.
+     * 예: 평점 집단 특성 TOP5, 추천 아이템의 등록자 연령대·성별
+     */
+    Map<Long, MemberProfile> findProfiles(Collection<Long> memberIds);
 
     /**
      * 회원을 등록하고 id를 돌려준다.
@@ -77,6 +85,13 @@ public interface MemberService {
      * 현재 비밀번호 확인 같은 검사는 auth가 먼저 한다. 없으면 MEMBER_NOT_FOUND
      */
     void changePassword(Long memberId, String encodedPassword, Instant changedAt);
+
+    /**
+     * 비밀번호 찾기의 재설정. 회원을 잠그고 확인한 뒤 바꾼다. 바꿨으면 true.
+     * 회원이 없거나 탈퇴(익명화 포함)했거나, 링크를 만든 시각(issuedAt) 뒤에 비밀번호가 바뀌었으면(마이페이지 변경, 다른 링크로 재설정)
+     * 바꾸지 않고 false. 이용 제한 중이어도 바꾼다(PasswordResetService 참고). auth에서만 호출한다
+     */
+    boolean resetPassword(Long memberId, String encodedPassword, Instant issuedAt, Instant changedAt);
 
     /** 마이페이지 내 정보. 회원이 없거나 탈퇴했으면 UNAUTHORIZED(남은 토큰으로 부른 경우) */
     MemberProfileResponse getProfile(Long memberId);

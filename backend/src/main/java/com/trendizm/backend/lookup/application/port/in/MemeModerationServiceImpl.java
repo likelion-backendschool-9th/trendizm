@@ -150,7 +150,7 @@ public class MemeModerationServiceImpl implements MemeModerationService {
         }
         return memeRepository.findByIdIn(memeIds).stream()
                 .map(meme -> new MemeAccuseTarget(meme.getId(), meme.getUserId(), meme.getTitle(),
-                        lower(meme.getStatus().name()), meme.getId(), meme.getWord(), meme.getSourceUrl()))
+                        lower(meme.getStatus().name()), meme.getId(), meme.getWord(), meme.getSourceUrl(), null))
                 .toList();
     }
 
@@ -165,9 +165,9 @@ public class MemeModerationServiceImpl implements MemeModerationService {
                 .map(interpretation -> {
                     Meme meme = memes.get(interpretation.getMemeId());
                     return new MemeAccuseTarget(interpretation.getId(), interpretation.getUserId(),
-                            interpretationText(interpretation), interpretation.isHidden() ? "hidden" : "public",
+                            interpretation.getText(), interpretation.isHidden() ? "hidden" : "public",
                             interpretation.getMemeId(), meme == null ? null : meme.getWord(),
-                            meme == null ? null : meme.getSourceUrl());
+                            meme == null ? null : meme.getSourceUrl(), null);
                 })
                 .toList();
     }
@@ -190,7 +190,8 @@ public class MemeModerationServiceImpl implements MemeModerationService {
                     Meme meme = interpretation == null ? null : memes.get(interpretation.getMemeId());
                     return new MemeAccuseTarget(comment.getId(), comment.getUserId(), comment.getContent(),
                             comment.isDeleted() ? "deleted" : "public", meme == null ? null : meme.getId(),
-                            meme == null ? null : meme.getWord(), meme == null ? null : meme.getSourceUrl());
+                            meme == null ? null : meme.getWord(), meme == null ? null : meme.getSourceUrl(),
+                            comment.isDeleted() ? null : comment.getUpdatedAt());
                 })
                 .toList();
     }
@@ -217,14 +218,6 @@ public class MemeModerationServiceImpl implements MemeModerationService {
         }
         return memeRepository.findByIdIn(memeIds.stream().distinct().toList()).stream()
                 .collect(Collectors.toMap(Meme::getId, Function.identity()));
-    }
-
-    /** 뜻과 설명을 빈 줄로 잇는다. 설명이 없으면 뜻만 */
-    private static String interpretationText(MemeInterpretation interpretation) {
-        String content = interpretation.getContent();
-        return content == null || content.isBlank()
-                ? interpretation.getMeaning()
-                : interpretation.getMeaning() + "\n\n" + content;
     }
 
     private static String lower(String value) {

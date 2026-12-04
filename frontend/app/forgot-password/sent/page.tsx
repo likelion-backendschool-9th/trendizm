@@ -3,7 +3,8 @@ import styles from "@/app/_components/auth.module.css";
 import Icon from "@/components/Icon";
 
 // 와이어프레임: 비밀번호 찾기 · 발송 안내 (forgot-password/sent)
-// TODO: 링크 만료 시간과 재전송 정책은 인증 방식 확정 후 문구에 넣는다.
+// 가입 여부를 알 수 없도록 계정이 있든 없든 이 화면을 보여 준다. 링크는 30분 동안 한 번만 쓸 수 있고(PasswordResetService),
+// 다시 요청하면 앞의 링크는 쓸 수 없다. 재요청은 1분에 한 번, 하루 5번까지다.
 
 export default function ForgotPasswordSentPage() {
   return (
@@ -24,7 +25,9 @@ export default function ForgotPasswordSentPage() {
         <p>
           메일이 보이지 않으면 스팸함도 확인해 주세요.
           <br />
-          메일의 링크를 열어 새 비밀번호를 설정할 수 있습니다.
+          메일의 링크를 열어 새 비밀번호를 설정할 수 있습니다. 링크는 30분 동안 한 번만 쓸 수 있어요.
+          <br />
+          다시 요청하면 앞에 받은 링크는 쓸 수 없어요.
         </p>
       </section>
 
