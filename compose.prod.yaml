@@ -139,6 +139,13 @@ services:
       BACKEND_URL: http://backend:8080
       # https로만 접속하므로 Secure 쿠키를 쓴다. http로 접속하는 환경에서만 .env에서 false로 바꾼다
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # 포인트 충전 결제창(포트원)에 넘기는 상점 ID와 채널 키. 서버 .env의 PG_*. 브라우저에 공개되는 값이라 비밀값은 아니다.
+      # 이미지는 CI에서 키 없이 빌드하므로 NEXT_PUBLIC_이 아니라 이 값을 화면이 요청할 때 읽는다(app/mypage/points/_lib/paymentConfig.ts).
+      # 비어 있으면 그 결제 수단은 화면에 나오지 않고, 상점 ID가 없으면 충전 버튼이 꺼진다
+      PG_PORTONE_STORE_ID: ${PG_PORTONE_STORE_ID:-}
+      PG_TOSSPAYMENT_CHANNEL_KEY: ${PG_TOSSPAYMENT_CHANNEL_KEY:-}
+      PG_KAKAOPAY_CHANNEL_KEY: ${PG_KAKAOPAY_CHANNEL_KEY:-}
+      PG_TOSSPAY_CHANNEL_KEY: ${PG_TOSSPAY_CHANNEL_KEY:-}
       TZ: Asia/Seoul
     # 포트를 열지 않는다. 바깥 요청은 proxy를 거쳐 들어온다
     depends_on:
