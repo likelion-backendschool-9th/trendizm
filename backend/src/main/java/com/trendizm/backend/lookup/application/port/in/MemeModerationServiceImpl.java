@@ -167,7 +167,8 @@ public class MemeModerationServiceImpl implements MemeModerationService {
                     return new MemeAccuseTarget(interpretation.getId(), interpretation.getUserId(),
                             interpretation.getText(), interpretation.isHidden() ? "hidden" : "public",
                             interpretation.getMemeId(), meme == null ? null : meme.getWord(),
-                            meme == null ? null : meme.getSourceUrl(), null);
+                            meme == null ? null : meme.getSourceUrl(),
+                            interpretation.isDeleted() ? null : interpretation.getUpdatedAt());
                 })
                 .toList();
     }
