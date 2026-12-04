@@ -62,7 +62,7 @@ class MemeCommentControllerTest {
     }
 
     @Test
-    @DisplayName("before를 주면 그 댓글보다 오래된 댓글을 이어서 준다. 숫자가 아니면 400")
+    @DisplayName("before를 주면 그 댓글보다 오래된 댓글을 이어서 준다. 1 이상의 숫자가 아니면 400")
     void 댓글_이어_받기() throws Exception {
         given(commentService.getCommentsBefore(1L, null, 9L, 10))
                 .willReturn(new PageResponse<>(List.of(COMMENT_RESPONSE), 0, 10, 11, 2, false));
@@ -71,8 +71,10 @@ class MemeCommentControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(5))
                 .andExpect(jsonPath("$.totalElements").value(11));
-        mockMvc.perform(get(COMMENTS, 1L).param("before", "abc"))
-                .andExpect(status().isBadRequest());
+        for (String before : List.of("abc", "0", "-1")) {
+            mockMvc.perform(get(COMMENTS, 1L).param("before", before))
+                    .andExpect(status().isBadRequest());
+        }
     }
 
     @Test

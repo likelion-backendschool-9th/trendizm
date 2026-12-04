@@ -44,7 +44,8 @@ public class MemeCommentController {
     public PageResponse<MemeCommentResponse> getComments(
             @PathVariable Long interpretationId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,
-            @RequestParam(required = false) Long before,
+            @RequestParam(required = false)
+            @Min(value = 1, message = "before는 1 이상이어야 합니다.") Long before,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
