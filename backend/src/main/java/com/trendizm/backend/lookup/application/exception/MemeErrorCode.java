@@ -18,8 +18,11 @@ public enum MemeErrorCode implements ErrorCode {
     /** 투표 종류가 agree, disagree가 아님 */
     MEME_INVALID_VOTE_TYPE(HttpStatus.BAD_REQUEST, "투표 종류는 agree 또는 disagree여야 합니다."),
 
-    /** 의견 목록 정렬이 trust, latest가 아님 */
-    MEME_INVALID_SORT(HttpStatus.BAD_REQUEST, "정렬은 trust 또는 latest여야 합니다."),
+    /** 정렬이 정해진 값이 아님. 의견 목록은 trust·latest, 문서 목록은 latest·opinions */
+    MEME_INVALID_SORT(HttpStatus.BAD_REQUEST, "지원하지 않는 정렬입니다."),
+
+    /** 문서 목록: site가 all, youtube, instagram, tiktok, threads, x, other가 아님 */
+    MEME_INVALID_SITE(HttpStatus.BAD_REQUEST, "지원하지 않는 사이트입니다."),
 
     /** 댓글이 없거나, 삭제됐거나, 그 댓글의 문서가 숨김 상태 */
     MEME_COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),

@@ -35,6 +35,12 @@ public interface MemeInterpretationRepository {
     /** 여러 개를 한 번에(상태 무관). 관리자 신고 목록에서 대상 정보를 붙일 때 쓴다 */
     List<MemeInterpretation> findByIdIn(Collection<Long> ids);
 
+    /** 문서마다 동의가 가장 많은 공개 의견 하나씩(같으면 최신). 공개 의견이 없는 문서는 결과에 없다 */
+    List<MemeInterpretation> findMostAgreedByMemeIds(Collection<Long> memeIds);
+
     /** 문서 id별 공개 의견 수. 공개 의견이 없는 문서는 결과에 없다 */
     List<CountByKey> countPublicGroupByMemeId(Collection<Long> memeIds);
+
+    /** 작성자 id별 의견 수(숨긴 의견 포함). 하나도 없는 회원은 결과에 없다 */
+    List<CountByKey> countGroupByUserId(Collection<Long> userIds);
 }

@@ -10,9 +10,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeListQuery;
 import com.trendizm.backend.lookup.application.dto.MemeResponse;
+import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeService;
+import com.trendizm.backend.lookup.application.port.MemeSite;
+import com.trendizm.backend.lookup.application.port.MemeSort;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -128,13 +132,43 @@ class MemeControllerTest {
     @Test
     @DisplayName("목록은 keyword와 페이지 값을 서비스에 넘긴다")
     void 목록() throws Exception {
-        given(memeService.getMemes("알", 1, 10))
-                .willReturn(new PageResponse<>(List.of(MEME), 1, 10, 11, 2, false));
+        MemeSummaryResponse summary = new MemeSummaryResponse(1L, "알잘딱깔센", "https://youtube.com/watch?v=al01", null,
+                null, false, LocalDateTime.now(), 3,
+                new MemeSummaryResponse.TopOpinion(9L, "알아서 잘 딱", "밈장인", 5, 2, LocalDateTime.now()));
+        given(memeService.getMemes(new MemeListQuery("알", MemeSite.ALL, MemeSort.LATEST, 1, 10)))
+                .willReturn(new PageResponse<>(List.of(summary), 1, 10, 11, 2, false));
 
         mockMvc.perform(get("/api/lookup/memes").param("keyword", "알").param("page", "1").param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].word").value("알잘딱깔센"))
+                .andExpect(jsonPath("$.content[0].opinionCount").value(3))
+                .andExpect(jsonPath("$.content[0].topOpinion.commentCount").value(2))
                 .andExpect(jsonPath("$.page").value(1));
+    }
+
+    @Test
+    @DisplayName("목록은 site와 sort를 서비스에 넘기고, 없는 값이면 400")
+    void 목록_사이트_정렬() throws Exception {
+        given(memeService.getMemes(new MemeListQuery(null, MemeSite.YOUTUBE, MemeSort.OPINIONS, 0, 20)))
+                .willReturn(new PageResponse<>(List.of(), 0, 20, 0, 0, false));
+
+        mockMvc.perform(get("/api/lookup/memes").param("site", "youtube").param("sort", "opinions"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/lookup/memes").param("site", "naver"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MEME_INVALID_SITE"));
+        mockMvc.perform(get("/api/lookup/memes").param("sort", "trust"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MEME_INVALID_SORT"));
+    }
+
+    @Test
+    @DisplayName("page가 너무 크면 500이 아니라 400 INVALID_INPUT")
+    void 너무_큰_페이지() throws Exception {
+        mockMvc.perform(get("/api/lookup/memes").param("page", "1000001"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        verifyNoInteractions(memeService);
     }
 
     @Test
