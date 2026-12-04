@@ -57,13 +57,14 @@ function validate(email: string, password: string): Errors {
   return errors;
 }
 
-/** 비밀번호 변경 후 로그아웃되어 로그인 화면으로 왔을 때 보여 줄 안내(?changed=…). 탈퇴 후에는 탈퇴 완료 화면(/withdrawn)으로 간다 */
+/** 비밀번호 변경·재설정(비밀번호 찾기) 후 로그인 화면으로 왔을 때 보여 줄 안내(?changed=password|reset). 탈퇴 후에는 탈퇴 완료 화면(/withdrawn)으로 간다 */
 const CHANGED_NOTICES: Record<string, string> = {
   password: "비밀번호가 바뀌었어요. 새 비밀번호로 다시 로그인해 주세요.",
+  reset: "새 비밀번호를 저장했어요. 새 비밀번호로 로그인해 주세요.",
 };
 
 /**
- * 주소의 ?changed=password를 읽어 안내 문구를 돌려준다. 없으면 빈 문자열.
+ * 주소의 ?changed=password|reset을 읽어 안내 문구를 돌려준다. 없으면 빈 문자열.
  * useSearchParams는 운영 빌드에서 Suspense가 필요해서, 서버 렌더링에서는 빈 문자열로 두고 브라우저에서만 주소창을 읽는다.
  */
 function useChangedNotice(): string {
