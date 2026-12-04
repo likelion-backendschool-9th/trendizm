@@ -151,7 +151,8 @@ export default function ResetPasswordPage() {
       {showInvalid ? (
         <>
           <p role="alert" className="notice notice-danger">
-            {token === "" ? "링크가 올바르지 않아요. 메일의 링크를 다시 열어 주세요." : INVALID_LINK}
+            {/* 만료 응답을 받으면 저장한 토큰을 지워 token도 ""가 되므로, 서버가 만료라고 한 경우(linkInvalid)를 먼저 본다 */}
+            {linkInvalid ? INVALID_LINK : "링크가 올바르지 않아요. 메일의 링크를 다시 열어 주세요."}
           </p>
           <div className={styles.actions}>
             <Link href="/forgot-password" className="btn btn-primary btn-lg btn-block">
