@@ -6,14 +6,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.AddMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
+import com.trendizm.backend.lookup.application.dto.CreateMemeCommentCommand;
 import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.MemeCreatedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
-import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
-import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
+import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeResponse;
+import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
+import com.trendizm.backend.lookup.application.port.MemeAccuseService;
+import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
 import com.trendizm.backend.lookup.application.port.MemeService;
@@ -21,6 +24,7 @@ import com.trendizm.backend.lookup.application.port.out.MemeInterpretationReposi
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +41,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @RecordApplicationEvents
 class MemeInterpretationServiceTest {
+
+    @Autowired
+    private MemeCommentService commentService;
+
+    @Autowired
+    private MemeAccuseService accuseService;
 
     @Autowired
     private ApplicationEvents events;
@@ -92,7 +102,7 @@ class MemeInterpretationServiceTest {
     void 첫_의견으로_문서_생성() {
         MemeInterpretationResponse created = interpretationService.createInterpretation(command(" 알잘딱깔센 "));
 
-        MemeResponse meme = memeService.getMeme(created.memeId());
+        MemeResponse meme = memeService.getMeme(created.memeId(), null);
         assertThat(created.memeId()).isEqualTo(meme.id());
         assertThat(created.userId()).isEqualTo(writer);
         assertThat(created.authorNickname()).isEqualTo("밈장인");
@@ -109,8 +119,8 @@ class MemeInterpretationServiceTest {
                 interpretationService.createInterpretation(command("Tmi", "https://m.youtube.com/watch?v=tmi01&t=3s"));
 
         assertThat(created.memeId()).isEqualTo(tmi.getId());
-        assertThat(memeService.getMeme(tmi.getId()).title()).isNull();
-        assertThat(memeService.getMemesByWord("tmi", null, 0, 20).totalElements()).isEqualTo(1);
+        assertThat(memeService.getMeme(tmi.getId(), null).title()).isNull();
+        assertThat(memeService.getMemesByWord("tmi", null, null, 0, 20).totalElements()).isEqualTo(1);
     }
 
     @Test
@@ -148,7 +158,7 @@ class MemeInterpretationServiceTest {
                 interpretationService.createInterpretation(command("TMI", "https://x.com/someone/status/1"));
 
         assertThat(created.memeId()).isNotEqualTo(tmi.getId());
-        assertThat(memeService.getMemesByWord("tmi", null, 0, 20).content()).extracting(MemeResponse::id)
+        assertThat(memeService.getMemesByWord("tmi", null, null, 0, 20).content()).extracting(MemeResponse::id)
                 .containsExactly(created.memeId(), tmi.getId());
     }
 
@@ -267,6 +277,28 @@ class MemeInterpretationServiceTest {
         assertThat(page.content()).hasSize(1);
         assertThat(page.totalElements()).isEqualTo(3);
         assertThat(page.hasNext()).isFalse();
+    }
+
+    @Test
+    @DisplayName("의견과 문서에 댓글 수, 내 글인지(mine), 이미 신고했는지(accusedByMe)를 담는다. 비로그인이면 false")
+    void 보는_사람_기준_값() {
+        MemeInterpretation mine = saveWithVotes(reader, "내 의견", 1, 0);
+        MemeInterpretation others = saveWithVotes(writer, "남의 의견", 0, 0);
+        commentService.createComment(new CreateMemeCommentCommand(mine.getId(), null, writer, "댓글"));
+        accuseService.accuseInterpretation(new CreateMemeAccuseCommand(others.getId(), reader, "hate", null));
+        accuseService.accuseMeme(new CreateMemeAccuseCommand(tmi.getId(), reader, "hate", null));
+
+        var list = interpretationService.getInterpretations(tmi.getId(), reader, MemeInterpretationSort.TRUST, 0, 20).content();
+        assertThat(list).extracting(MemeInterpretationResponse::commentCount).containsExactly(1L, 0L);
+        assertThat(list).extracting(MemeInterpretationResponse::mine).containsExactly(true, false);
+        assertThat(list).extracting(MemeInterpretationResponse::accusedByMe).containsExactly(false, true);
+        assertThat(interpretationService.getInterpretation(others.getId(), reader).accusedByMe()).isTrue();
+        assertThat(interpretationService.getInterpretation(others.getId(), null).accusedByMe()).isFalse();
+
+        assertThat(memeService.getMeme(tmi.getId(), reader).accusedByMe()).isTrue();
+        assertThat(memeService.getMemesByWord("tmi", null, reader, 0, 20).content().get(0).accusedByMe()).isTrue();
+        assertThat(memeService.getMeme(tmi.getId(), tmi.getUserId()).mine()).isTrue();
+        assertThat(memeService.getMeme(tmi.getId(), null).accusedByMe()).isFalse();
     }
 
     @Test

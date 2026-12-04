@@ -50,6 +50,10 @@
   text-underline-offset: 4px;
 }
 
+.report {
+  align-self: flex-end;
+}
+
 @media (max-width: 767px) {
   .source {
     gap: var(--space-4);

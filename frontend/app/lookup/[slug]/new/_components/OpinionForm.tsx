@@ -94,7 +94,7 @@ export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: 
     <div className={resultStyles.layout}>
       <div className={resultStyles.source}>
         {meme ? (
-          <SourceCard meme={meme} />
+          <SourceCard meme={meme} reportable={false} />
         ) : (
           <section aria-label="콘텐츠 정보" className={`card ${styles.newSource}`}>
             {/* 폼 밖에 있지만 form으로 이어서 함께 보낸다 */}

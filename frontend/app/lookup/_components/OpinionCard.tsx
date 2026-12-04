@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import Comments from "@/app/lookup/_components/Comments";
 import styles from "@/app/lookup/_components/OpinionCard.module.css";
 import type { MemeOpinion, MemeVote, MemeVoteResult } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
+import ReportButton from "@/components/ReportButton";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
@@ -25,9 +27,8 @@ const VOTES = [
 ] as const;
 
 // 밈 검색 - 결과의 의견 카드. 결과 화면과 의견 상세 화면에서 함께 쓴다.
-// 뜻(제목) → 설명 → 사용 예시 → 동의/비동의 순서로 놓는다.
-// TODO(lookup): 댓글, 신고는 요청을 연결하는 PR에서 다시 넣는다(모양은 OpinionCard.module.css에 남아 있다).
-//   신고 주소: 의견 /api/lookup/interpretations/{id}/accuses, 댓글·대댓글 /api/lookup/comments/{id}/accuses
+// 뜻(제목) → 설명 → 사용 예시 → 동의/비동의 → 댓글 순서로 놓는다.
+// 댓글은 결과 화면에서는 눌러서 펼치고(의견이 여러 개라 화면이 길어진다), 의견 상세에서는 처음부터 펼쳐 둔다.
 export default function OpinionCard({ opinion, examples = [], detailHref, asGuest = false }: OpinionCardProps) {
   const router = useRouter();
   /**
@@ -37,10 +38,14 @@ export default function OpinionCard({ opinion, examples = [], detailHref, asGues
   const [voted, setVoted] = useState<{ opinion: MemeOpinion; result: MemeVoteResult } | null>(null);
   const vote: MemeVoteResult = voted?.opinion === opinion ? voted.result : opinion;
   const [voting, setVoting] = useState(false);
-  /** 투표한 뒤 화면을 새로 받는 중. 이때 다음 투표를 받으면 앞 투표까지만 읽은 값이 잠깐 보인다 */
+  /** 투표하거나 댓글을 쓴 뒤 화면을 새로 받는 중. 이때 다음 투표를 받으면 그 투표 전에 읽은 값이 잠깐 보인다 */
   const [refreshing, startRefresh] = useTransition();
   const busy = voting || refreshing;
   const [message, setMessage] = useState<string | null>(null);
+  const [commentsOpen, setCommentsOpen] = useState(!detailHref);
+  /** 댓글을 받거나 쓰고 지운 뒤의 수. 댓글을 펼친 동안은 이 수가 최신이고, 접었으면 voted처럼 의견을 새로 받을 때 버린다 */
+  const [counted, setCounted] = useState<{ opinion: MemeOpinion; count: number } | null>(null);
+  const commentCount = counted && (commentsOpen || counted.opinion === opinion) ? counted.count : opinion.commentCount;
 
   /** 누른 쪽에 투표한다. 이미 투표한 쪽이면 취소한다. 로그인하지 않았으면 apiFetch가 로그인 화면으로 보낸다 */
   async function change(type: MemeVote) {
@@ -120,7 +125,54 @@ export default function OpinionCard({ opinion, examples = [], detailHref, asGues
             {message}
           </span>
         )}
+        {/* 내가 쓴 의견은 신고할 수 없다 */}
+        {!opinion.mine && (
+          <ReportButton
+            className={`action ${styles.report}`}
+            reported={opinion.accusedByMe}
+            target={{
+              label: `${opinion.authorNickname} 님의 의견`,
+              path: `/api/lookup/interpretations/${opinion.id}/accuses`,
+            }}
+          >
+            <Icon name="flag" size={16} /> 신고
+          </ReportButton>
+        )}
       </div>
+
+      <section className={styles.comments} aria-label="댓글">
+        {detailHref ? (
+          <button
+            type="button"
+            className="btn btn-soft btn-sm"
+            aria-expanded={commentsOpen}
+            onClick={() => setCommentsOpen((open) => !open)}
+          >
+            <Icon name="comment" size={14} strokeWidth={2} />
+            댓글 {commentCount}개
+            <Icon name="chevron-down" size={14} strokeWidth={2} className={styles.chevron} />
+          </button>
+        ) : (
+          <h4 className={styles.commentsTitle}>
+            댓글
+            {commentCount > 0 && <span className="section-count">{commentCount}</span>}
+          </h4>
+        )}
+        {commentsOpen && (
+          <Comments
+            // 로그인을 확인해 다시 그리면 댓글도 다시 받아 내 댓글과 공감이 보이게 한다
+            key={asGuest ? "guest" : "viewer"}
+            opinionId={opinion.id}
+            onCount={(count, changed) => {
+              setCounted({ opinion, count });
+              // 상세에서 쓰거나 지우면 기억해 둔 목록 화면의 댓글 수도 새로 받게 한다
+              if (changed && !detailHref) {
+                startRefresh(() => router.refresh());
+              }
+            }}
+          />
+        )}
+      </section>
     </article>
   );
 }

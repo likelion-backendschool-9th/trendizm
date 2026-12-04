@@ -38,7 +38,7 @@ class MemeCommentControllerTest {
     private static final String COMMENT = "/api/lookup/comments/{commentId}";
     private static final String LIKES = "/api/lookup/comments/{commentId}/likes";
     private static final MemeCommentResponse COMMENT_RESPONSE = new MemeCommentResponse(
-            5L, null, 7L, "밈장인", "댓글", 0, false, false, LocalDateTime.now(), LocalDateTime.now(), List.of());
+            5L, null, 7L, "밈장인", "댓글", 0, false, false, false, false, LocalDateTime.now(), LocalDateTime.now(), List.of());
 
     @Autowired
     private MockMvc mockMvc;
