@@ -2,11 +2,13 @@ package com.trendizm.backend.point.adapter.out.pg;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.trendizm.backend.global.error.BusinessException;
@@ -25,7 +27,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -49,10 +53,79 @@ class PortOnePaymentGatewayTest {
     }
 
     private PortOnePaymentGateway gateway(String apiSecret, String webhookSecret) {
+        return gateway(apiSecret, webhookSecret, false);
+    }
+
+    private PortOnePaymentGateway gateway(String apiSecret, String webhookSecret, boolean liveChannelOnly) {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        return new PortOnePaymentGateway(builder, apiSecret, STORE_ID, webhookSecret, BASE_URL,
+        return new PortOnePaymentGateway(builder, apiSecret, STORE_ID, webhookSecret, liveChannelOnly, BASE_URL,
                 Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private static String paidPayment(String channelType) {
+        return """
+                {"status":"PAID","storeId":"store-test","amount":{"total":5000},"currency":"KRW",
+                 "channel":{"type":"%s","key":"channel-key","pgProvider":"TOSSPAYMENTS","pgMerchantId":"m"}}
+                """.formatted(channelType);
+    }
+
+    @Test
+    @DisplayName("실연동 채널만 받도록 켜면 테스트 채널의 결제는 비어 있다(테스트 카드 결제로 포인트를 받지 못하게)")
+    void 실연동만_켬_테스트_채널() {
+        PortOnePaymentGateway liveOnly = gateway(API_SECRET, WEBHOOK_SECRET, true);
+        server.expect(requestTo(BASE_URL + "/payments/point-1"))
+                .andRespond(withSuccess(paidPayment("TEST"), MediaType.APPLICATION_JSON));
+
+        assertThat(liveOnly.findPayment("point-1")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("실연동 채널만 받도록 켜면 실연동 채널의 결제는 그대로 나온다")
+    void 실연동만_켬_실연동_채널() {
+        PortOnePaymentGateway liveOnly = gateway(API_SECRET, WEBHOOK_SECRET, true);
+        server.expect(requestTo(BASE_URL + "/payments/point-1"))
+                .andRespond(withSuccess(paidPayment("LIVE"), MediaType.APPLICATION_JSON));
+
+        assertThat(liveOnly.findPayment("point-1")).contains(new PgPayment("point-1", "PAID", 5000, "KRW"));
+    }
+
+    @Test
+    @DisplayName("설정을 끄면(테스트 채널로 운영하는 동안) 테스트 채널의 결제도 나온다")
+    void 실연동만_끔_테스트_채널() {
+        server.expect(requestTo(BASE_URL + "/payments/point-1"))
+                .andRespond(withSuccess(paidPayment("TEST"), MediaType.APPLICATION_JSON));
+
+        assertThat(gateway.findPayment("point-1")).contains(new PgPayment("point-1", "PAID", 5000, "KRW"));
+    }
+
+    @Test
+    @DisplayName("사전 등록: 상점 ID·금액·원화를 PortOne 헤더와 함께 보낸다")
+    void 사전_등록() {
+        server.expect(requestTo(BASE_URL + "/payments/point-1/pre-register"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "PortOne " + API_SECRET))
+                .andExpect(content().json("""
+                        {"storeId":"store-test","totalAmount":5000,"currency":"KRW"}
+                        """, JsonCompareMode.STRICT))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        gateway.preRegister("point-1", 5000);
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("사전 등록: 포트원이 거절하거나 API 시크릿이 없으면 POINT_PG_UNAVAILABLE")
+    void 사전_등록_실패() {
+        server.expect(requestTo(BASE_URL + "/payments/point-1/pre-register")).andRespond(withStatus(HttpStatus.CONFLICT));
+        assertThatThrownBy(() -> gateway.preRegister("point-1", 5000))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(PointErrorCode.POINT_PG_UNAVAILABLE);
+
+        PortOnePaymentGateway unconfigured = gateway("", WEBHOOK_SECRET);
+        assertThatThrownBy(() -> unconfigured.preRegister("point-1", 5000))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(PointErrorCode.POINT_PG_UNAVAILABLE);
     }
 
     @Test
