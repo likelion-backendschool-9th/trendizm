@@ -96,6 +96,13 @@ services:
       TRENDIZM_MAIL_PORT: ${MAIL_PORT:-587}
       TRENDIZM_MAIL_USERNAME: ${MAIL_USERNAME:-}
       TRENDIZM_MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      # 포트원(PG) 충전. 서버 .env의 PG_PORTONE_*. API 시크릿이 비어 있으면 충전 주문을 만들지 않고(503),
+      # 웹훅 시크릿이 비어 있으면 웹훅을 모두 거절한다
+      TRENDIZM_PORTONE_API_SECRET: ${PG_PORTONE_SECRET:-}
+      TRENDIZM_PORTONE_STORE_ID: ${PG_PORTONE_STORE_ID:-}
+      TRENDIZM_PORTONE_WEBHOOK_SECRET: ${PG_PORTONE_WEBHOOK_SECRET:-}
+      # true면 실연동 채널의 결제만 지급한다(테스트 채널 키는 브라우저에 공개되므로). 실연동으로 바꿀 때 서버 .env에서 켠다
+      TRENDIZM_PORTONE_CHANNEL_TYPE_LIVE: ${PG_PORTONE_CHANNEL_TYPE_LIVE:-false}
       TZ: Asia/Seoul
     volumes:
       # 사용자 업로드 폴더. proxy가 /images/, /files/로 내보낸다
