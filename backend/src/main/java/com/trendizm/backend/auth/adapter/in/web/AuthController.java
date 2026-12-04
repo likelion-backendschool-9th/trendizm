@@ -7,6 +7,8 @@ import com.trendizm.backend.auth.adapter.in.web.dto.EmailVerificationResponse;
 import com.trendizm.backend.auth.adapter.in.web.dto.LoginRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.WithdrawRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.LogoutRequest;
+import com.trendizm.backend.auth.adapter.in.web.dto.PasswordResetConfirmRequest;
+import com.trendizm.backend.auth.adapter.in.web.dto.PasswordResetRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.ReissueRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.SignupRequest;
 import com.trendizm.backend.auth.application.dto.AvailabilityResponse;
@@ -14,6 +16,7 @@ import com.trendizm.backend.auth.application.dto.LoginMember;
 import com.trendizm.backend.auth.application.dto.LoginResponse;
 import com.trendizm.backend.auth.application.port.AuthService;
 import com.trendizm.backend.auth.application.port.EmailVerificationService;
+import com.trendizm.backend.auth.application.port.PasswordResetService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -30,7 +33,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 로그인 없이 모든 요청 허용 (auth/adapter/out/security/SecurityConfig의 /api/auth/**).
+ * 로그인 없이 모든 요청 허용 (auth/adapter/out/security/SecurityConfig의 /api/auth/**). 비밀번호 찾기(/password-reset)도 여기 포함.
  * 단 GET /api/auth/me, PATCH /api/auth/password, POST /api/auth/withdraw는 로그인 필요.
  * 이 API는 브라우저가 아니라 Next 서버(BFF, frontend/app/api)가 호출한다.
  * 토큰은 응답 본문(LoginResponse)으로 주고, 쿠키 저장은 Next 서버가 한다.
@@ -42,6 +45,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final EmailVerificationService emailVerificationService;
+    private final PasswordResetService passwordResetService;
 
     /** 가입 전 이메일 인증 1단계: 6자리 인증번호를 메일로 보낸다 */
     @PostMapping("/email-verification")
@@ -122,6 +126,23 @@ public class AuthController {
     public void withdraw(@AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody WithdrawRequest request) {
         authService.withdraw(userId, request.password());
+    }
+
+    /** 비밀번호 찾기 1단계: 가입한 이메일이면 재설정 링크를 메일로 보낸다. 가입 여부와 관계없이 204 */
+    @PostMapping("/password-reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+        passwordResetService.requestReset(request.email());
+    }
+
+    /**
+     * 비밀번호 찾기 2단계: 메일 링크의 토큰으로 새 비밀번호를 저장한다. 성공하면 204이고 모든 기기에서 다시 로그인해야 한다.
+     * 이 기기의 쿠키 삭제는 Next 서버(frontend/app/api/auth/password-reset/confirm)가 한다
+     */
+    @PostMapping("/password-reset/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmRequest request) {
+        passwordResetService.confirmReset(request.token(), request.newPassword());
     }
 
     /** 탈퇴 취소 후 로그인. 요청·응답 형식은 로그인과 같다 */

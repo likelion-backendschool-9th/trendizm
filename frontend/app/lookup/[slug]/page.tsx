@@ -9,7 +9,6 @@ import { first, readListPosition } from "@/app/lookup/_lib/searchParams";
 import { OPINION_SORTS, type Meme, type MemeOpinion } from "@/app/lookup/_lib/types";
 import Pagination from "@/components/Pagination";
 import RefreshAfterReissue from "@/components/RefreshAfterReissue";
-import { serverFetch } from "@/lib/api/server";
 import { ApiError, toUiPage, type PageResponse } from "@/lib/api/types";
 import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 import { lookupHref, newOpinionHref, opinionHref, withHttps, type OpinionSort } from "@/lib/lookupLinks";
@@ -46,7 +45,7 @@ async function LookupResult({ params, searchParams }: PageProps<"/lookup/[slug]"
 
   let memes: Meme[];
   try {
-    memes = (await serverFetch<PageResponse<Meme>>(`/api/lookup/memes?${new URLSearchParams({ q: word, size: String(MEME_SIZE) })}`))
+    memes = (await fetchAsViewer<PageResponse<Meme>>(`/api/lookup/memes?${new URLSearchParams({ q: word, size: String(MEME_SIZE) })}`))
       .content;
   } catch (error) {
     // 너무 길거나 쓸 수 없는 문자가 든 단어
@@ -251,7 +250,7 @@ async function findById(id: string | undefined, memes: Meme[]): Promise<Meme | n
   if (listed) {
     return listed;
   }
-  const meme = await orNull(serverFetch<Meme>(`/api/lookup/memes/${id}`));
+  const meme = await orNull(fetchAsViewer<Meme>(`/api/lookup/memes/${id}`));
   return meme?.word === memes[0].word ? meme : null;
 }
 
@@ -259,7 +258,7 @@ async function findById(id: string | undefined, memes: Meme[]): Promise<Meme | n
 async function findBySource(word: string, sourceUrl: string): Promise<Meme | null> {
   // 메인 화면의 링크 검색은 youtube.com/...처럼 https:// 없이도 넣을 수 있다
   const found = await orNull(
-    serverFetch<PageResponse<Meme>>(`/api/lookup/memes?${new URLSearchParams({ q: word, sourceUrl: withHttps(sourceUrl) })}`),
+    fetchAsViewer<PageResponse<Meme>>(`/api/lookup/memes?${new URLSearchParams({ q: word, sourceUrl: withHttps(sourceUrl) })}`),
   );
   return found?.content[0] ?? null;
 }

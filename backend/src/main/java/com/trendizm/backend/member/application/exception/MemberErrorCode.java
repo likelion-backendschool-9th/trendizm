@@ -26,6 +26,8 @@ public enum MemberErrorCode implements ErrorCode {
     MEMBER_SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND, "이용 제한 기록을 찾을 수 없습니다."),
     /** 다른 관리자가 먼저 풀었거나 기간이 끝남 */
     MEMBER_SANCTION_ENDED(HttpStatus.CONFLICT, "이미 풀렸거나 기간이 끝난 이용 제한입니다."),
+    /** 사용자화 정보: 없는 선택지를 보냈거나, 하나만 고르는 질문에 둘 이상 고름 */
+    MEMBER_INVALID_FURTHER_ANSWER(HttpStatus.BAD_REQUEST, "고를 수 없는 답이 있습니다. 질문을 다시 불러와 주세요."),
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입했거나 탈퇴 후 30일이 지나지 않은 이메일입니다. 탈퇴한 계정이면 로그인해서 복구할 수 있어요."),
     DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
     /** 동시에 같은 값으로 가입해 DB에서 막힌 경우. 이메일인지 닉네임인지 구분할 수 없다 */

@@ -169,3 +169,11 @@
     margin-left: auto;
   }
 }
+
+/* 질문을 불러오는 중이거나 불러오지 못했을 때 */
+.state {
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-secondary);
+}

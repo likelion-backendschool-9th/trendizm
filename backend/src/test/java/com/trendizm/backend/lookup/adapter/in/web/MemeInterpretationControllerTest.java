@@ -44,7 +44,8 @@ class MemeInterpretationControllerTest {
     private static final String VOTE = "/api/lookup/interpretations/{interpretationId}/vote";
     private static final String DETAIL = "/api/lookup/interpretations/{interpretationId}";
     private static final MemeInterpretationResponse INTERPRETATION = new MemeInterpretationResponse(
-            1L, 3L, 7L, "밈장인", "알아서 잘 딱 깔끔하고 센스 있게", "내용", 0, 0, null, LocalDateTime.now(), LocalDateTime.now());
+            1L, 3L, 7L, "밈장인", "알아서 잘 딱 깔끔하고 센스 있게", "내용", 0, 0, null, 0, false, false,
+            LocalDateTime.now(), LocalDateTime.now());
 
     @Autowired
     private MockMvc mockMvc;

@@ -1,5 +1,6 @@
 package com.trendizm.backend.lookup.application.port.in;
 
+import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.AddMemeInterpretationCommand;
@@ -14,6 +15,8 @@ import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
+import com.trendizm.backend.lookup.application.port.out.CountByKey;
+import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationVoteRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
@@ -57,7 +60,9 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
     private final MemeRepository memeRepository;
     private final MemeInterpretationRepository interpretationRepository;
     private final MemeInterpretationVoteRepository voteRepository;
+    private final MemeCommentRepository commentRepository;
     private final MemberService memberService;
+    private final AccuseService accuseService;
     /** 커밋 뒤 처리할 이벤트를 발행한다: 알림(notification)·썸네일 저장(MemeThumbnailServiceImpl). lookup은 알림 도메인을 직접 부르지 않는다 */
     private final ApplicationEventPublisher eventPublisher;
 
@@ -107,7 +112,9 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
         eventPublisher.publishEvent(new MemeInterpretationAddedEvent(
                 meme.getId(), interpretation.getId(), meme.getUserId(), userId, meme.getWord()));
         eventPublisher.publishEvent(new MemeOpinionsChangedEvent(meme.getId()));
-        return MemeInterpretationResponse.from(interpretation).withAuthor(nicknames(Set.of(userId)).get(userId));
+        return MemeInterpretationResponse.from(interpretation)
+                .withAuthor(nicknames(Set.of(userId)).get(userId))
+                .withViewer(true, false);
     }
 
     /**
@@ -142,22 +149,36 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
                     meme.getId(), MemeInterpretationStatus.PUBLIC, PageRequest.of(page, size, LATEST_FIRST));
         };
         List<MemeInterpretation> content = interpretations.getContent();
-        Map<Long, String> nicknames = nicknames(content.stream().map(MemeInterpretation::getUserId).toList());
-        Map<Long, String> myVotes = myVotes(viewerId, content.stream().map(MemeInterpretation::getId).toList());
-        return PageResponse.from(interpretations,
-                interpretation -> MemeInterpretationResponse.from(interpretation)
-                        .withAuthor(nicknames.get(interpretation.getUserId()))
-                        .withMyVote(myVotes.get(interpretation.getId())));
+        return PageResponse.from(interpretations, responses(content, viewerId));
     }
 
     @Override
     public MemeInterpretationResponse getInterpretation(Long interpretationId, Long viewerId) {
         MemeInterpretation interpretation = getVisibleInterpretation(interpretationId);
-        Long id = interpretation.getId();
-        Long userId = interpretation.getUserId();
-        return MemeInterpretationResponse.from(interpretation)
-                .withAuthor(nicknames(Set.of(userId)).get(userId))
-                .withMyVote(myVotes(viewerId, List.of(id)).get(id));
+        return responses(List.of(interpretation), viewerId).apply(interpretation);
+    }
+
+    /** 의견들을 응답으로 바꾸는 함수. 작성자 닉네임·댓글 수·내 투표·내가 신고했는지를 의견마다 묻지 않고 한 번에 조회해 둔다 */
+    private Function<MemeInterpretation, MemeInterpretationResponse> responses(
+            List<MemeInterpretation> interpretations, Long viewerId) {
+        if (interpretations.isEmpty()) {
+            return MemeInterpretationResponse::from;
+        }
+        List<Long> ids = interpretations.stream().map(MemeInterpretation::getId).toList();
+        Map<Long, String> nicknames = nicknames(interpretations.stream().map(MemeInterpretation::getUserId).toList());
+        Map<Long, String> myVotes = myVotes(viewerId, ids);
+        Map<Long, Long> commentCounts = commentRepository.countVisibleGroupByInterpretationId(ids).stream()
+                .collect(Collectors.toMap(CountByKey::key, CountByKey::count));
+        // 내 의견은 신고할 수 없으므로 조회하지 않는다
+        Set<Long> accused = accuseService.getAccusedTargetIds(MemeInterpretation.TABLE_NAME, interpretations.stream()
+                .filter(interpretation -> !interpretation.getUserId().equals(viewerId))
+                .map(MemeInterpretation::getId)
+                .toList(), viewerId);
+        return interpretation -> MemeInterpretationResponse.from(interpretation)
+                .withAuthor(nicknames.get(interpretation.getUserId()))
+                .withMyVote(myVotes.get(interpretation.getId()))
+                .withCommentCount(commentCounts.getOrDefault(interpretation.getId(), 0L))
+                .withViewer(interpretation.getUserId().equals(viewerId), accused.contains(interpretation.getId()));
     }
 
     /**
