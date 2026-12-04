@@ -90,12 +90,21 @@ services:
       # 챗봇: 회원 한 명의 하루 질문 수, 답변 근거로 쓰는 문서의 최소 유사도(0~1)
       TRENDIZM_CHAT_DAILY_LIMIT: ${TRENDIZM_CHAT_DAILY_LIMIT:-30}
       TRENDIZM_CHAT_MIN_SIMILARITY: ${TRENDIZM_CHAT_MIN_SIMILARITY:-0.65}
-      # 회원가입 인증 메일(SMTP). 서버 .env의 MAIL_HOST가 비어 있으면 메일을 보내지 않고 인증번호를 로그에만 남긴다(가입 불가)
+      # 회원가입 인증·비밀번호 재설정 메일(SMTP). 서버 .env의 MAIL_HOST가 비어 있으면 메일을 보내지 않고 인증번호만 로그에 남긴다(가입 불가, 재설정 링크는 보안상 남기지 않음)
       # Gmail: MAIL_HOST=smtp.gmail.com, MAIL_USERNAME=보내는 주소, MAIL_PASSWORD=앱 비밀번호 (docs/deploy.md '인증 메일')
       TRENDIZM_MAIL_HOST: ${MAIL_HOST:-}
       TRENDIZM_MAIL_PORT: ${MAIL_PORT:-587}
       TRENDIZM_MAIL_USERNAME: ${MAIL_USERNAME:-}
       TRENDIZM_MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      # 비밀번호 재설정 메일에 넣는 링크의 사이트 주소. 요청의 Host 헤더로 만들지 않으려고 설정으로 둔다(.env에 없으면 운영 주소)
+      TRENDIZM_MAIL_SITE_URL: ${SITE_URL:-https://trendizm.newlecture.com}
+      # 포트원(PG) 충전. 서버 .env의 PG_PORTONE_*. API 시크릿이 비어 있으면 충전 주문을 만들지 않고(503),
+      # 웹훅 시크릿이 비어 있으면 웹훅을 모두 거절한다
+      TRENDIZM_PORTONE_API_SECRET: ${PG_PORTONE_SECRET:-}
+      TRENDIZM_PORTONE_STORE_ID: ${PG_PORTONE_STORE_ID:-}
+      TRENDIZM_PORTONE_WEBHOOK_SECRET: ${PG_PORTONE_WEBHOOK_SECRET:-}
+      # true면 실연동 채널의 결제만 지급한다(테스트 채널 키는 브라우저에 공개되므로). 실연동으로 바꿀 때 서버 .env에서 켠다
+      TRENDIZM_PORTONE_CHANNEL_TYPE_LIVE: ${PG_PORTONE_CHANNEL_TYPE_LIVE:-false}
       TZ: Asia/Seoul
     volumes:
       # 사용자 업로드 폴더. proxy가 /images/, /files/로 내보낸다

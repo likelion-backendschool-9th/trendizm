@@ -71,6 +71,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/feeds/**", "/api/items/**", "/api/lookup/**",
                                 "/api/rankings/**", "/api/ratings/**").permitAll()
+                        // 쓰기 공개의 유일한 예외: 포트원 서버가 부르는 결제 웹훅. 로그인 대신 서명을 확인한다(PortOnePaymentGateway)
+                        .requestMatchers(HttpMethod.POST, "/api/points/webhook").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated());
         return http.build();

@@ -170,6 +170,8 @@ POST /api/admin/lookup/embeddings/backfill?afterId=0&limit=50   (관리자 로�
 
 발송 제한: 같은 이메일은 1분에 한 번·하루 5번, 서버 전체는 하루 400건(Gmail 하루 한도보다 낮게). 인증 상태는 Redis에만 있고 DB에는 남지 않는다.
 
+비밀번호 찾기 메일도 같은 설정으로 보낸다(서버 전체 하루 400건에 같이 센다). 메일 속 링크의 사이트 주소는 `.env`의 `SITE_URL`이고, 없으면 `https://trendizm.newlecture.com`이다(compose.prod.yaml). 도메인을 바꿀 때만 넣는다.
+
 ### 사용자화 정보 질문 (#142 배포 뒤 한 번)
 
 가입 후 취향 입력 화면의 질문 10개와 선택지는 DB에 직접 넣는다. 넣지 않으면 그 화면에 "질문을 불러오지 못했어요"가 뜬다.

@@ -86,6 +86,13 @@ public interface MemberService {
      */
     void changePassword(Long memberId, String encodedPassword, Instant changedAt);
 
+    /**
+     * 비밀번호 찾기의 재설정. 회원을 잠그고 확인한 뒤 바꾼다. 바꿨으면 true.
+     * 회원이 없거나 탈퇴(익명화 포함)했거나, 링크를 만든 시각(issuedAt) 뒤에 비밀번호가 바뀌었으면(마이페이지 변경, 다른 링크로 재설정)
+     * 바꾸지 않고 false. 이용 제한 중이어도 바꾼다(PasswordResetService 참고). auth에서만 호출한다
+     */
+    boolean resetPassword(Long memberId, String encodedPassword, Instant issuedAt, Instant changedAt);
+
     /** 마이페이지 내 정보. 회원이 없거나 탈퇴했으면 UNAUTHORIZED(남은 토큰으로 부른 경우) */
     MemberProfileResponse getProfile(Long memberId);
 

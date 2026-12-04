@@ -14,6 +14,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     username: ${MAIL_USERNAME}
  *     password: ${MAIL_PASSWORD}   # Gmail은 앱 비밀번호. 커밋하지 않는다
  *     from: ${MAIL_USERNAME}   # 보내는 주소. 비우면 username
+ *     site-url: https://trendizm.newlecture.com  # 비밀번호 재설정 링크의 사이트 주소. 기본값은 로컬 프론트(http://localhost:3000)
  * </pre>
  * Spring Boot의 spring.mail.* 대신 따로 두는 이유: STARTTLS·타임아웃 같은 세부 설정(spring.mail.properties.*)은
  * 키에 점이 들어가 환경 변수로 넘기기 어렵다. 여기 값만 넘기면 나머지는 SmtpVerificationMailSender가 정한다.
@@ -25,8 +26,19 @@ public record MailProperties(
         String username,
         String password,
         String from,
-        @DefaultValue("trendizm") String fromName
+        @DefaultValue("trendizm") String fromName,
+        @DefaultValue("http://localhost:3000") String siteUrl
 ) {
+
+    /**
+     * 비밀번호 재설정 링크. 사이트 주소 끝의 /는 떼고 붙인다.
+     * 토큰은 쿼리(?token=)가 아니라 주소의 # 뒤에 둔다. # 뒷부분은 브라우저가 서버로 보내지 않아서
+     * nginx 접근 로그나 Referer에 토큰이 남지 않는다. 화면(forgot-password/reset)이 브라우저에서 읽는다
+     */
+    public String passwordResetLink(String token) {
+        String base = siteUrl == null || siteUrl.isBlank() ? "http://localhost:3000" : siteUrl.strip().replaceAll("/+$", "");
+        return base + "/forgot-password/reset#token=" + token;
+    }
 
     public boolean enabled() {
         return host != null && !host.isBlank();
@@ -40,6 +52,7 @@ public record MailProperties(
     /** 실수로 로그에 찍혀도 비밀번호가 보이지 않게 한다 */
     @Override
     public String toString() {
-        return "MailProperties[host=" + host + ", port=" + port + ", username=" + username + ", from=" + from + "]";
+        return "MailProperties[host=" + host + ", port=" + port + ", username=" + username + ", from=" + from
+                + ", siteUrl=" + siteUrl + "]";
     }
 }

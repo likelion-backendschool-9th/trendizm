@@ -36,8 +36,9 @@ public interface RatingRepository {
                        Integer progress, String warning);
 
     /**
-     * 노출 상태만 바꾼다. updated_at은 작성자가 수정한 시각이라 건드리지 않는다
-     * @return 바꾼 행 수. 없는 후기면 0
+     * 노출 상태만 바꾼다. updated_at은 작성자가 수정한 시각이라 건드리지 않는다.
+     * 이미 그 상태인 후기는 바꾸지 않는다. 확인과 변경이 쿼리 하나라 관리자 숨김이 겹쳐도 한 번만 1이 된다
+     * @return 바꾼 행 수. 없는 후기이거나 이미 그 상태면 0
      */
     int updateStatus(Long id, RatingStatus status);
 

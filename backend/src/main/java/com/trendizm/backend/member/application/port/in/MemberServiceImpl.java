@@ -202,6 +202,25 @@ public class MemberServiceImpl implements MemberService {
     }
 
     /**
+     * 잠근 뒤에 상태를 읽는다. 같은 트랜잭션에서 미리 읽은 엔티티가 없어야 잠금 조회가 최신 값을 돌려준다
+     * (호출하는 PasswordResetServiceImpl.confirmReset은 트랜잭션 밖이라 이 메서드가 새 트랜잭션에서 처음 읽는다)
+     */
+    @Override
+    @Transactional
+    public boolean resetPassword(Long memberId, String encodedPassword, Instant issuedAt, Instant changedAt) {
+        Member member = memberRepository.findByIdForUpdate(memberId).orElse(null);
+        if (member == null || member.isWithdrawn()) {
+            return false;
+        }
+        Instant lastChanged = member.getCredentialsChangedAt();
+        if (lastChanged != null && lastChanged.isAfter(issuedAt)) {
+            return false;
+        }
+        member.changePassword(encodedPassword, changedAt);
+        return true;
+    }
+
+    /**
      * 회원을 잠그고 이용 제한을 한 번 더 확인한다. 탈퇴와 제한이 함께 저장되면 회원은 제한 때문에 복구할 수 없고,
      * 관리자는 탈퇴한 회원이라 제한을 풀 수 없다. 제한(MemberAdminServiceImpl.sanction)도 같은 회원을 잠가서 차례로 처리된다
      */

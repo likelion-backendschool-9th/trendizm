@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { formatDateTime } from "@/app/lookup/_lib/format";
 import OpinionComments from "@/app/lookup/recents/_components/OpinionComments";
-import { formatDateTime, type MemeSummary } from "@/app/lookup/recents/_lib/types";
+import type { MemeSummary } from "@/app/lookup/recents/_lib/types";
 import styles from "@/app/lookup/recents/page.module.css";
 import Icon from "@/components/Icon";
 import { lookupHref } from "@/lib/lookupLinks";

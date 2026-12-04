@@ -103,6 +103,11 @@ public class RedisEmailVerificationStore implements EmailVerificationStore {
     }
 
     @Override
+    public void undoGlobalDailySend(String dateKey) {
+        decrementIfPositive(PREFIX + "total:" + dateKey);
+    }
+
+    @Override
     public void saveCode(String email, String codeHash, Duration ttl) {
         redisTemplate.opsForValue().set(key("code", email), codeHash, ttl);
         redisTemplate.delete(key("attempts", email));

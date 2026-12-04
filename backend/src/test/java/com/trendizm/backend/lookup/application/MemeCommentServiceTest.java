@@ -6,10 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
 import com.trendizm.backend.lookup.application.dto.CreateMemeCommentCommand;
 import com.trendizm.backend.lookup.application.dto.MemeCommentResponse;
 import com.trendizm.backend.lookup.application.dto.UpdateMemeCommentCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
+import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentLikeRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
@@ -34,6 +36,9 @@ class MemeCommentServiceTest {
 
     @Autowired
     private MemeCommentService commentService;
+
+    @Autowired
+    private MemeAccuseService accuseService;
 
     @Autowired
     private MemeRepository memeRepository;
@@ -91,6 +96,23 @@ class MemeCommentServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(errorCode);
+    }
+
+    @Test
+    @DisplayName("보는 사람 기준으로 내 댓글(mine)과 이미 신고한 댓글(accusedByMe)을 알려 준다. 대댓글도 같고, 비로그인이면 모두 false")
+    void 내_댓글과_신고한_댓글() {
+        MemeCommentResponse mine = comment(reader, "내 댓글");
+        MemeCommentResponse others = comment(writer, "남의 댓글");
+        MemeCommentResponse reply = reply(mine.id(), writer, "남의 대댓글");
+        accuseService.accuseComment(new CreateMemeAccuseCommand(others.id(), reader, "hate", null));
+        accuseService.accuseComment(new CreateMemeAccuseCommand(reply.id(), reader, "hate", null));
+
+        assertThat(mine.mine()).isTrue();
+        assertThat(comments(reader)).extracting(MemeCommentResponse::mine).containsExactly(false, true);
+        assertThat(comments(reader)).extracting(MemeCommentResponse::accusedByMe).containsExactly(true, false);
+        assertThat(comments(reader).get(1).replies().get(0).accusedByMe()).isTrue();
+        assertThat(comments(writer)).noneMatch(MemeCommentResponse::accusedByMe);
+        assertThat(comments(null)).noneMatch(comment -> comment.mine() || comment.accusedByMe());
     }
 
     @Test

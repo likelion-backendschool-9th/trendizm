@@ -12,6 +12,7 @@ import com.trendizm.backend.admin.application.port.AdminMemeService;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
 import com.trendizm.backend.auth.application.port.AuthService;
 import com.trendizm.backend.auth.application.port.EmailVerificationService;
+import com.trendizm.backend.auth.application.port.PasswordResetService;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import com.trendizm.backend.chat.application.port.ChatService;
 import com.trendizm.backend.feed.application.port.FeedService;
@@ -27,6 +28,7 @@ import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
 import com.trendizm.backend.member.application.port.MemberFurtherService;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.notification.application.port.NotificationService;
+import com.trendizm.backend.point.application.port.PointChargeService;
 import com.trendizm.backend.point.application.port.PointService;
 import com.trendizm.backend.ranking.application.port.RankingService;
 import com.trendizm.backend.rating.application.port.RatingAccuseService;
@@ -96,6 +98,7 @@ class SecurityConfigTest {
     @MockitoBean private AdminModerationService adminModerationService;
     @MockitoBean private AuthService authService;
     @MockitoBean private EmailVerificationService emailVerificationService;
+    @MockitoBean private PasswordResetService passwordResetService;
     @MockitoBean private FeedService feedService;
     @MockitoBean private ItemService itemService;
     @MockitoBean private ItemAccuseService itemAccuseService;
@@ -108,6 +111,7 @@ class SecurityConfigTest {
     @MockitoBean private MemeThumbnailService memeThumbnailService;
     @MockitoBean private NotificationService notificationService;
     @MockitoBean private PointService pointService;
+    @MockitoBean private PointChargeService pointChargeService;
     @MockitoBean private RankingService rankingService;
     @MockitoBean private RatingService ratingService;
     @MockitoBean private ChatService chatService;
@@ -189,6 +193,22 @@ class SecurityConfigTest {
     }
 
     @Test
+    @DisplayName("비밀번호 찾기(POST /api/auth/password-reset, /confirm)는 로그인 없이 부를 수 있다")
+    void 비밀번호_찾기는_공개() throws Exception {
+        int request = mockMvc.perform(post(AUTH + "/password-reset")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@test.com\"}"))
+                .andReturn().getResponse().getStatus();
+        assertThat(request).as("POST /api/auth/password-reset 응답").isEqualTo(204);
+
+        int confirm = mockMvc.perform(post(AUTH + "/password-reset/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"abc\",\"newPassword\":\"newpassword456\"}"))
+                .andReturn().getResponse().getStatus();
+        assertThat(confirm).as("POST /api/auth/password-reset/confirm 응답").isEqualTo(204);
+    }
+
+    @Test
     @DisplayName("POST /api/auth/withdraw는 로그인을 요구하고, POST /api/auth/restore는 누구나 부를 수 있다")
     void 탈퇴는_로그인_복구는_공개() throws Exception {
         int withdraw = mockMvc.perform(post(AUTH + "/withdraw")
@@ -203,5 +223,27 @@ class SecurityConfigTest {
                 .andReturn().getResponse().getStatus();
         assertThat(restore).as("POST /api/auth/restore는 공개라 401·403이면 안 되는데 %d 응답", restore)
                 .isNotIn(401, 403);
+    }
+
+    @Test
+    @DisplayName("POST /api/points/webhook만 로그인 없이 부를 수 있고, 같은 주소의 다른 메서드와 충전 API는 로그인을 요구한다")
+    void 결제_웹훅만_로그인_없이_부를_수_있다() throws Exception {
+        int webhook = mockMvc.perform(post("/api/points/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andReturn().getResponse().getStatus();
+        assertThat(webhook).as("POST /api/points/webhook은 공개라 401·403이면 안 되는데 %d 응답", webhook)
+                .isNotIn(401, 403);
+
+        for (HttpMethod method : List.of(HttpMethod.GET, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE)) {
+            int status = mockMvc.perform(request(method, "/api/points/webhook")).andReturn().getResponse().getStatus();
+            assertThat(status).as("%s /api/points/webhook은 로그인 없이 막혀야 하는데 %d 응답", method, status)
+                    .isEqualTo(401);
+        }
+        for (String path : List.of("/api/points/charges", "/api/points/charges/confirm")) {
+            int status = mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andReturn().getResponse().getStatus();
+            assertThat(status).as("POST %s는 로그인 없이 막혀야 하는데 %d 응답", path, status).isEqualTo(401);
+        }
     }
 }

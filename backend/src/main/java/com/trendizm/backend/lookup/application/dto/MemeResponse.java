@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
  * 문서를 만든 직후에는 아직 null일 수 있다(썸네일은 커밋 뒤 따로 저장한다).
  * warned는 관리자가 비윤리적인 단어로 경고를 걸었는지다. 화면은 본문 위에 안내를 띄우고 썸네일을 흐리게 한다.
  * 경고 문서도 내용은 그대로 준다(서버는 확인 여부를 검사하지 않는다). 상태 문자열은 내보내지 않는다.
+ * mine은 보는 사람이 문서를 처음 만든 회원인지, accusedByMe는 이미 신고했는지다(처리된 신고 포함). 로그인하지 않았으면 false.
  */
 public record MemeResponse(
         Long id,
@@ -17,6 +18,8 @@ public record MemeResponse(
         String title,
         String thumbnail,
         boolean warned,
+        boolean mine,
+        boolean accusedByMe,
         LocalDateTime createdAt
 ) {
 
@@ -28,6 +31,12 @@ public record MemeResponse(
                 meme.getTitle(),
                 meme.getThumbnail(),
                 meme.isWarned(),
+                false,
+                false,
                 meme.getCreatedAt());
+    }
+
+    public MemeResponse withViewer(boolean mine, boolean accusedByMe) {
+        return new MemeResponse(id, word, sourceUrl, title, thumbnail, warned, mine, accusedByMe, createdAt);
     }
 }

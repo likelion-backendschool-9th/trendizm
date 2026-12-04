@@ -12,6 +12,10 @@ export type Meme = {
   thumbnail: string | null;
   /** 관리자가 비윤리적인 단어로 경고했는지. true면 내용을 보이기 전에 확인을 받는다(WarningGate) */
   warned: boolean;
+  /** 보는 사람이 문서를 처음 만든 회원인지. 내 문서는 신고할 수 없다 */
+  mine: boolean;
+  /** 보는 사람이 이미 신고했는지 */
+  accusedByMe: boolean;
   createdAt: string;
 };
 
@@ -23,6 +27,39 @@ export type MemeOpinion = {
   meaning: string;
   content: string;
   agreeCount: number;
+  /** 보는 사람의 투표. 투표하지 않았거나 로그인하지 않았으면 null */
+  myVote: MemeVote | null;
+  /** 대댓글은 세지 않는다 */
+  commentCount: number;
+  /** 보는 사람이 작성자인지 */
+  mine: boolean;
+  /** 보는 사람이 이미 신고했는지 */
+  accusedByMe: boolean;
+};
+
+/** 댓글 하나. 대댓글이면 replies가 비어 있다 */
+export type MemeComment = {
+  id: number;
+  /** 삭제된 댓글이면 null */
+  authorNickname: string | null;
+  content: string | null;
+  likeCount: number;
+  likedByMe: boolean;
+  mine: boolean;
+  accusedByMe: boolean;
+  /** 지웠지만 대댓글이 남아 있는 댓글 */
+  deleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+  replies: MemeComment[];
+};
+
+export type MemeVote = "agree" | "disagree";
+
+/** 투표·취소 결과. 처리한 뒤의 값이다 */
+export type MemeVoteResult = {
+  agreeCount: number;
+  myVote: MemeVote | null;
 };
 
 export const OPINION_SORTS: { slug: OpinionSort; label: string }[] = [

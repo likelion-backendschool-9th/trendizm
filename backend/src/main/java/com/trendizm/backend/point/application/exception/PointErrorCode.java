@@ -8,7 +8,19 @@ public enum PointErrorCode implements ErrorCode {
 
     INSUFFICIENT_POINT_BALANCE(HttpStatus.CONFLICT, "포인트가 부족합니다."),
     /** 같은 열람 id로 이미 결제한 경우 */
-    POINT_ALREADY_PAID(HttpStatus.CONFLICT, "이미 결제한 열람입니다.");
+    POINT_ALREADY_PAID(HttpStatus.CONFLICT, "이미 결제한 열람입니다."),
+    /** 충전 금액이 범위 밖이거나 단위에 맞지 않는 경우 */
+    POINT_CHARGE_INVALID_AMOUNT(HttpStatus.BAD_REQUEST, "충전 금액은 1,000원부터 100,000원까지 1,000원 단위로 입력해 주세요."),
+    /** 없는 주문이거나 다른 회원의 주문인 경우 */
+    POINT_CHARGE_NOT_FOUND(HttpStatus.NOT_FOUND, "충전 주문을 찾을 수 없습니다."),
+    /** PG에서 아직 결제가 끝나지 않은 경우. 잠시 뒤 다시 확인하거나 웹훅으로 지급된다 */
+    POINT_CHARGE_NOT_PAID(HttpStatus.CONFLICT, "결제가 아직 완료되지 않았습니다."),
+    /** 결제 실패·취소이거나 결제 금액이 주문과 달라 지급하지 않은 경우 */
+    POINT_CHARGE_FAILED(HttpStatus.CONFLICT, "결제가 완료되지 않아 포인트를 지급하지 않았습니다."),
+    /** PG 설정이 없거나 PG에 연결하지 못한 경우 */
+    POINT_PG_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "결제 서버에 연결할 수 없습니다. 잠시 뒤 다시 시도해 주세요."),
+    /** 웹훅 서명이 틀리거나 너무 오래된 경우 */
+    POINT_WEBHOOK_INVALID(HttpStatus.BAD_REQUEST, "웹훅 서명이 올바르지 않습니다.");
 
     private final HttpStatus status;
     private final String message;
