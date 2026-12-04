@@ -6,13 +6,10 @@ import com.trendizm.backend.admin.application.port.AdminModerationService;
 import com.trendizm.backend.admin.domain.enums.AccuseTargetType;
 import com.trendizm.backend.admin.domain.enums.AdminModerationReason;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.item.application.dto.ItemAccuseTarget;
 import com.trendizm.backend.item.application.port.ItemModerationService;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.lookup.application.dto.MemeAccuseTarget;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
-import com.trendizm.backend.rating.application.dto.RatingAccuseTarget;
-import com.trendizm.backend.rating.application.port.RatingModerationService;
 import com.trendizm.backend.rating.application.port.RatingService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -22,8 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 관리자 숨김·삭제를 대상 종류에 맞는 도메인으로 나눠 준다.
- * 밈은 lookup이 사유를 받아 작성자 알림 이벤트까지 발행한다. 아이템·평점은 사유를 받지 않으므로, 여기서 처리 전 상태와 작성자를 읽어 두고
- * 실제로 숨김·삭제 상태가 바뀐 경우에만 AdminContentModeratedEvent를 발행한다(이미 숨긴 글을 다시 숨기면 알림이 없다).
+ * 밈은 lookup이 사유를 받아 작성자 알림 이벤트까지 발행한다. 아이템·평점은 사유를 받지 않으므로, item·rating이 대상을 잠그고
+ * 처리하며 "이번 호출로 숨김·삭제됐으면 작성자 id"를 돌려주고, 그때만 여기서 AdminContentModeratedEvent를 발행한다.
+ * 처리 전 상태를 여기서 미리 읽지 않는다. 미리 읽으면 같은 트랜잭션에 옛 엔티티가 남아 item의 잠금 뒤 판단을 가린다(#139 리뷰).
  */
 @Service
 @RequiredArgsConstructor
@@ -37,7 +35,6 @@ public class AdminModerationServiceImpl implements AdminModerationService {
     private final ItemService itemService;
     private final ItemModerationService itemModerationService;
     private final RatingService ratingService;
-    private final RatingModerationService ratingModerationService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
@@ -50,24 +47,12 @@ public class AdminModerationServiceImpl implements AdminModerationService {
         switch (targetType) {
             case MEME -> memeModerationService.changeMemeVisibility(targetId, hidden, reason);
             case MEME_INTERPRETATION -> memeModerationService.changeInterpretationVisibility(targetId, hidden, reason);
-            case ITEM_QUESTION -> {
-                Long author = hidden ? itemAuthorUnless(itemModerationService.getQuestionTargets(List.of(targetId)), HIDDEN)
-                        : null;
-                itemService.changeQuestionVisibility(targetId, !hidden);
-                publishModerated(targetType, targetId, author, HIDDEN, reason);
-            }
-            case ITEM_RECOMMENDATION -> {
-                Long author = hidden
-                        ? itemAuthorUnless(itemModerationService.getRecommendationTargets(List.of(targetId)), HIDDEN)
-                        : null;
-                itemService.changeRecommendationVisibility(targetId, !hidden);
-                publishModerated(targetType, targetId, author, HIDDEN, reason);
-            }
-            case RATING_REVIEW -> {
-                Long author = hidden ? reviewAuthorUnlessHidden(targetId) : null;
-                ratingService.changeReviewVisibility(targetId, !hidden);
-                publishModerated(targetType, targetId, author, HIDDEN, reason);
-            }
+            case ITEM_QUESTION -> itemService.changeQuestionVisibility(targetId, !hidden)
+                    .ifPresent(author -> publishModerated(targetType, targetId, author, HIDDEN, reason));
+            case ITEM_RECOMMENDATION -> itemService.changeRecommendationVisibility(targetId, !hidden)
+                    .ifPresent(author -> publishModerated(targetType, targetId, author, HIDDEN, reason));
+            case RATING_REVIEW -> ratingService.changeReviewVisibility(targetId, !hidden)
+                    .ifPresent(author -> publishModerated(targetType, targetId, author, HIDDEN, reason));
             default -> throw new BusinessException(AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
         }
     }
@@ -90,11 +75,8 @@ public class AdminModerationServiceImpl implements AdminModerationService {
         requireReason(reason);
         switch (targetType) {
             case MEME_COMMENT -> memeModerationService.deleteComment(commentId, reason);
-            case ITEM_COMMENT -> {
-                Long author = itemAuthorUnless(itemModerationService.getCommentTargets(List.of(commentId)), DELETED);
-                itemModerationService.deleteComment(commentId);
-                publishModerated(targetType, commentId, author, DELETED, reason);
-            }
+            case ITEM_COMMENT -> itemModerationService.deleteComment(commentId)
+                    .ifPresent(author -> publishModerated(targetType, commentId, author, DELETED, reason));
             default -> throw new BusinessException(AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
         }
     }
@@ -105,24 +87,8 @@ public class AdminModerationServiceImpl implements AdminModerationService {
         itemModerationService.changeAdminAd(itemId, marked);
     }
 
-    /** 처리 전 대상이 이미 그 상태(숨김·삭제)가 아니면 작성자 id, 이미 그 상태이거나 없으면 null(알림 없음) */
-    private static Long itemAuthorUnless(List<ItemAccuseTarget> targets, String status) {
-        return targets.stream().filter(target -> !status.equals(target.status()))
-                .map(ItemAccuseTarget::authorId).findFirst().orElse(null);
-    }
-
-    /** 평점 후기의 status는 후기 자신이 숨김일 때만 hidden이다(콘텐츠만 숨김이면 content_hidden이라 후기 숨김은 바뀐 것이다) */
-    private Long reviewAuthorUnlessHidden(Long reviewId) {
-        return ratingModerationService.getReviewTargets(List.of(reviewId)).stream()
-                .filter(target -> !HIDDEN.equals(target.status()))
-                .map(RatingAccuseTarget::authorId).findFirst().orElse(null);
-    }
-
-    /** 작성자를 알 때만(상태가 실제로 바뀌었을 때만) 알림 이벤트를 발행한다. 커밋된 뒤 notification이 받는다 */
+    /** 상태가 실제로 바뀌었을 때(item·rating이 작성자 id를 돌려줬을 때)만 부른다. 커밋된 뒤 notification이 받는다 */
     private void publishModerated(AccuseTargetType type, Long targetId, Long authorId, String action, String reason) {
-        if (authorId == null) {
-            return;
-        }
         AdminModerationReason parsed = AdminModerationReason.fromSlug(reason).orElseThrow();
         eventPublisher.publishEvent(new AdminContentModeratedEvent(type.tableName(), targetId, authorId, action,
                 parsed.slug(), parsed.label()));

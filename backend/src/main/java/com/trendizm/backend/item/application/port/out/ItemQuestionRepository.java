@@ -17,6 +17,9 @@ public interface ItemQuestionRepository {
 
     Optional<ItemQuestion> findById(Long id);
 
+    /** 질문 글을 잠가서 읽는다. 관리자 숨김이 겹쳐도 차례로 처리돼 상태 변화를 한 번만 판단한다 */
+    Optional<ItemQuestion> findByIdForUpdate(Long id);
+
     /**
      * 조회수만 1 올린다. 엔티티로 올리면 동시에 본 사람이 덜 세지고, 그사이 관리자가 숨긴 글이 다시 공개로 저장될 수 있다.
      * 이미 읽은 엔티티에는 반영되지 않으므로 오른 값이 필요하면 다시 읽는다

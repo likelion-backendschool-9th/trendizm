@@ -1,11 +1,14 @@
 package com.trendizm.backend.notification.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.admin.application.port.AdminModerationService;
+import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.item.application.dto.CreateItemCommand;
 import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
@@ -19,7 +22,14 @@ import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.port.RatingService;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -142,13 +152,57 @@ class ItemRatingModerationNotificationFlowTest {
         assertThat(notification.targetId()).isEqualTo(commentId);
         assertThat(notification.message()).isEqualTo("작성한 댓글이 ‘기타’ 사유로 삭제됐어요.");
 
-        try {
-            moderationService.deleteComment("item-comments", commentId, "etc");
-        } catch (RuntimeException ignored) {
-            // 이미 지운 댓글을 다시 지우는 동작(무시 또는 오류)은 item이 정한다. 여기서는 알림이 늘지 않는지만 본다
-        }
+        // 이미 지웠고 남은 신고도 없으면 없는 댓글로 본다(ItemModerationService.deleteComment). 알림도 늘지 않는다
+        assertThatThrownBy(() -> moderationService.deleteComment("item-comments", commentId, "etc"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
         awaitNotifications();
         assertThat(notificationsOf(commenter)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("작성자가 먼저 지운 댓글을 관리자가 지우면 알림이 없고, 작성자가 지운 시각도 그대로 남는다 (#139 리뷰)")
+    void 작성자가_먼저_지운_댓글() {
+        itemService.deleteComment(commentId, commenter);
+        LocalDateTime deletedByAuthor = deletedAt(commentId);
+
+        assertThatThrownBy(() -> moderationService.deleteComment("item-comments", commentId, "etc"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
+        awaitNotifications();
+
+        assertThat(notificationsOf(commenter)).isEmpty();
+        assertThat(deletedAt(commentId)).isEqualTo(deletedByAuthor);
+    }
+
+    @Test
+    @DisplayName("관리자 둘이 같은 질문 글을 숨겨도 작성자 알림은 한 번만 간다(글을 잠그고 바뀌었는지 판단한다)")
+    void 동시에_숨김() throws Exception {
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<?>> results = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    moderationService.changeVisibility("item-questions", questionId, true, "hate");
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> result : results) {
+                result.get(10, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        awaitNotifications();
+
+        assertThat(notificationsOf(writer)).hasSize(1);
+    }
+
+    private LocalDateTime deletedAt(Long id) {
+        return jdbcTemplate.queryForObject("SELECT deleted_at FROM item_comments WHERE id = ?", LocalDateTime.class, id);
     }
 
     @Test

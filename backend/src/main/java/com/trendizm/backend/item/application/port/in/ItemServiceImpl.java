@@ -49,6 +49,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -144,24 +145,28 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     @Transactional
-    public void changeQuestionVisibility(Long questionId, boolean visible) {
-        ItemQuestion question = questionRepository.findById(questionId)
+    public Optional<Long> changeQuestionVisibility(Long questionId, boolean visible) {
+        ItemQuestion question = questionRepository.findByIdForUpdate(questionId)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_QUESTION_NOT_FOUND));
+        boolean newlyHidden = !visible && question.isPublic();
         question.changeStatus(visible ? ItemQuestionStatus.PUBLIC : ItemQuestionStatus.HIDDEN);
         if (!visible) {
             accuseService.closeOpenAccuses(ItemQuestion.TABLE_NAME, question.getId(), "hidden");
         }
+        return newlyHidden ? Optional.of(question.getUserId()) : Optional.empty();
     }
 
     @Override
     @Transactional
-    public void changeRecommendationVisibility(Long recommendationId, boolean visible) {
-        Item item = itemRepository.findById(recommendationId)
+    public Optional<Long> changeRecommendationVisibility(Long recommendationId, boolean visible) {
+        Item item = itemRepository.findByIdForUpdate(recommendationId)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
+        boolean newlyHidden = !visible && item.isPublic();
         item.changeStatus(visible ? ItemStatus.PUBLIC : ItemStatus.HIDDEN);
         if (!visible) {
             accuseService.closeOpenAccuses(Item.TABLE_NAME, item.getId(), "hidden");
         }
+        return newlyHidden ? Optional.of(item.getUserId()) : Optional.empty();
     }
 
     @Override

@@ -50,6 +50,9 @@ const LIST_SIZE = 10;
 const RETRY_MIN_MS = 2_000;
 const RETRY_MAX_MS = 60_000;
 
+/** 누르면 질문 글로 가는 아이템 알림 */
+const ITEM_ACTIVITY_TYPES = new Set(["item-recommendation", "item-comment", "item-reply", "item-unlocked"]);
+
 /**
  * 알림을 누르면 갈 화면. 갈 곳이 없으면 null. 밈 화면 주소(/lookup/[slug]/[id])의 slug는 밈 단어다.
  * 주소 규칙을 백엔드에 두지 않고 여기서 만든다. 밈 화면 주소가 바뀌면 여기만 고친다.
@@ -58,9 +61,6 @@ const RETRY_MAX_MS = 60_000;
  * - 신고 알림은 신고 내역 화면(/admin/accuses)의 그 대상이 있는 탭·필터로 간다(ACCUSE_TABS).
  *   알림 id(notification)도 주소에 넣는다. 이미 같은 탭·필터를 보고 있어도 주소가 달라져 목록을 다시 불러온다.
  */
-/** 누르면 질문 글로 가는 아이템 알림 */
-const ITEM_ACTIVITY_TYPES = new Set(["item-recommendation", "item-comment", "item-reply", "item-unlocked"]);
-
 function notificationHref(item: NotificationItem): string | null {
   if (item.type === "meme-vote" || item.type === "meme-interpretation") {
     return `/lookup/${encodeURIComponent(item.subject)}/${item.interpretationId}`;
