@@ -45,16 +45,17 @@ export default function Comments({ opinionId, onCount }: CommentsProps) {
     onCountRef.current(next, changed);
   }
 
-  function fetchPage(page: number) {
+  /** 최신 댓글부터. before를 주면 그 댓글보다 오래된 댓글부터 */
+  function fetchComments(before?: number) {
     return apiFetch<PageResponse<MemeComment>>(
-      `/api/lookup/interpretations/${opinionId}/comments?page=${page}&size=${PAGE_SIZE}`,
+      `/api/lookup/interpretations/${opinionId}/comments?size=${PAGE_SIZE}${before === undefined ? "" : `&before=${before}`}`,
       { redirectOnUnauthorized: false },
     );
   }
 
   useEffect(() => {
     let active = true;
-    fetchPage(0)
+    fetchComments()
       .then((page) => {
         if (!active) return;
         setComments(page.content);
@@ -72,26 +73,22 @@ export default function Comments({ opinionId, onCount }: CommentsProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opinionId]);
 
-  /** 이어서 받는다. 쓰거나 지워서 수가 바뀌었어도 빠지는 댓글이 없도록 지금 가진 수로 페이지를 정하고, 겹치는 댓글은 버린다 */
+  /** 이어서 받는다. 페이지 번호가 아니라 마지막 댓글 id로 받아, 그사이 누가 앞쪽 댓글을 지워도 빠지는 댓글이 없다 */
   async function loadMore() {
     if (status === "loading") return;
     setStatus("loading");
     const totalBefore = total.current;
     try {
-      let page = Math.floor(comments.length / PAGE_SIZE);
-      for (;;) {
-        const next = await fetchPage(page);
-        const fresh = next.content.filter((comment) => !comments.some((old) => old.id === comment.id));
-        if (fresh.length > 0 || !next.hasNext) {
-          setComments((current) => [...current, ...fresh]);
-          setHasNext(next.hasNext);
-          // 받는 동안 쓰거나 지웠으면 그 전에 센 수일 수 있어 쓰지 않는다
-          if (total.current === totalBefore) {
-            changeTotal(next.totalElements, false);
-          }
-          break;
-        }
-        page += 1;
+      const next = await fetchComments(comments.at(-1)?.id);
+      // 가진 댓글이 없어 처음부터 받을 때는, 받는 동안 쓴 댓글이 함께 올 수 있다
+      setComments((current) => [
+        ...current,
+        ...next.content.filter((comment) => !current.some((old) => old.id === comment.id)),
+      ]);
+      setHasNext(next.hasNext);
+      // 받는 동안 쓰거나 지웠으면 그 전에 센 수일 수 있어 쓰지 않는다
+      if (total.current === totalBefore) {
+        changeTotal(next.totalElements, false);
       }
       setStatus("idle");
     } catch (error) {

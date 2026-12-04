@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 
 /**
  * 구현체는 adapter/out/persistence/JpaMemeCommentRepository (Spring Data가 자동 구현).
@@ -30,6 +31,9 @@ public interface MemeCommentRepository {
      * 의견의 댓글(대댓글 제외) 목록. 삭제된 댓글은 살아 있는 대댓글이 있을 때만 넣는다("삭제된 댓글입니다"로 표시).
      */
     Page<MemeComment> findVisibleComments(Long interpretationId, Pageable pageable);
+
+    /** findVisibleComments 중 id가 beforeId보다 작은(더 오래된) 댓글. 그 댓글이 지워졌어도 된다 */
+    Slice<MemeComment> findVisibleCommentsBefore(Long interpretationId, Long beforeId, Pageable pageable);
 
     /** 의견 id별 댓글 수. findVisibleComments에 나오는 댓글과 같은 조건으로 센다. 댓글이 없는 의견은 결과에 없다 */
     List<CountByKey> countVisibleGroupByInterpretationId(Collection<Long> interpretationIds);
