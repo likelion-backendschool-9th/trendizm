@@ -21,6 +21,8 @@ public enum ChatErrorCode implements ErrorCode {
     /** 서버 전체에서 동시에 만드는 답변이 너무 많거나 서버가 꺼지는 중 */
     CHAT_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "질문이 몰리고 있습니다. 잠시 후 다시 시도해 주세요."),
 
+    /** 회원이 답변을 정지해서 저장하지 않음 */
+    CHAT_ANSWER_CANCELED(HttpStatus.CONFLICT, "답변을 멈췄습니다."),
     /** Gemini 사용 한도를 넘음(429) */
     CHAT_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "AI 사용량이 많습니다. 잠시 후 다시 시도해 주세요."),
 

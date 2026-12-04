@@ -6,14 +6,16 @@ import styles from "@/app/chat/_components/ChatScreen.module.css";
 import Composer from "@/app/chat/_components/Composer";
 import {
   askQuestion,
-  clearConversations,
-  getLatestConversation,
-  getMessages,
-  getQuota,
+  cancelAnswer,
   type ChatAnswerResult,
   type ChatMessage,
   type ChatQuota,
   type ChatSource,
+  clearConversations,
+  getLatestConversation,
+  getMessages,
+  getQuota,
+  newRequestId,
 } from "@/app/chat/_lib/chatApi";
 import { msUntilKoreanMidnight } from "@/app/chat/_lib/format";
 import { savePendingQuestion, takePendingQuestion } from "@/app/chat/_lib/pendingQuestion";
@@ -67,6 +69,8 @@ export default function ChatScreen() {
   const heightBeforeOlderRef = useRef<number | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const stoppedRef = useRef(false);
+  /** 지금 질문의 requestId와, 서버에 정지를 이미 요청했는지 */
+  const requestRef = useRef({ id: "", cancelAsked: false });
   /** 서버가 질문을 받아 답변을 만드는 중인지 */
   const startedRef = useRef(false);
 
@@ -188,6 +192,8 @@ export default function ChatScreen() {
     if (controllerRef.current) return;
     const controller = new AbortController();
     controllerRef.current = controller;
+    const requestId = newRequestId();
+    requestRef.current = { id: requestId, cancelAsked: false };
     stickRef.current = true;
     let answer = "";
     let sources: ChatSource[] = [];
@@ -205,7 +211,7 @@ export default function ChatScreen() {
         }
       }
       const result = await askWhenReady(
-        { conversationId: id ?? undefined, question },
+        { conversationId: id ?? undefined, question, requestId },
         {
           onStart: () => {
             startedRef.current = true;
@@ -232,8 +238,10 @@ export default function ChatScreen() {
       setTurn(null);
       stoppedRef.current = false;
     } catch (error) {
-      // 저장 여부는 말하지 않는다. 서버는 다음 조각을 보내다 실패해야 멈춘 것을 알아서, 거의 끝난 답변은 저장될 수 있다
-      const failure = controller.signal.aborted
+      // 정지했으면 저장되지 않는다. 정지를 서버에 알리지 못했을 때만 거의 끝난 답변이 저장될 수 있다
+      const stopped =
+        controller.signal.aborted || (error instanceof ApiError && error.code === "CHAT_ANSWER_CANCELED");
+      const failure = stopped
         ? { status: "stopped" as const, notice: "답변을 멈췄어요.", retryable: true }
         : { status: "failed" as const, ...describe(error) };
       if (error instanceof ApiError && error.status === 401) {
@@ -255,9 +263,21 @@ export default function ChatScreen() {
       .catch(() => {});
   }
 
-  function stop() {
+  /**
+   * 서버에 정지를 알리고 받던 답변을 끊는다. 이미 저장하기 시작한 답변이면 끊지 않는다. 곧 끝까지 와서 저장된 답변으로 보인다
+   * (끊으면 "다시 질문하기"로 같은 질문과 답변이 두 번 남을 수 있다). 다시 누르거나 서버에 알리지 못하면 바로 끊는다
+   */
+  async function stop() {
+    const controller = controllerRef.current;
+    if (!controller) return;
     stoppedRef.current = true;
-    controllerRef.current?.abort();
+    const request = requestRef.current;
+    if (!request.cancelAsked) {
+      request.cancelAsked = true;
+      const canceled = await cancelAnswer(request.id).catch(() => true);
+      if (!canceled) return;
+    }
+    controller.abort();
   }
 
   function reset() {

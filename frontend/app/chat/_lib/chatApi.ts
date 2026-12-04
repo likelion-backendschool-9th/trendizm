@@ -71,6 +71,24 @@ export function getQuota(options?: { redirectOnUnauthorized: boolean }) {
   return apiFetch<ChatQuota>("/api/chat/quota", options);
 }
 
+/** 질문마다 새로 만드는 값(16진수 32자). 정지할 때 어느 질문인지 가리킨다. randomUUID는 https가 아니면 없어서 쓰지 않는다 */
+export function newRequestId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** 정지를 기다리는 가장 긴 시간. 넘으면 실패로 본다 */
+const CANCEL_TIMEOUT_MS = 3000;
+
+/** 만들고 있는 답변을 저장하지 않게 정지한다. 이미 저장하기 시작해서 멈출 수 없으면 false */
+export async function cancelAnswer(requestId: string): Promise<boolean> {
+  const { canceled } = await apiFetch<{ canceled: boolean }>(`/api/chat/messages/${requestId}/cancel`, {
+    method: "POST",
+    redirectOnUnauthorized: false,
+    signal: AbortSignal.timeout(CANCEL_TIMEOUT_MS),
+  });
+  return canceled;
+}
+
 type AskHandlers = {
   /** 서버가 질문을 받아 답변을 만들기 시작했다. 이때부터 질문 횟수가 쓰인다 */
   onStart: () => void;
@@ -82,10 +100,10 @@ type AskHandlers = {
 /**
  * 질문하고 답변을 오는 대로 넘긴다. 저장까지 끝나면 결과를 돌려준다.
  * 시작하지 못했거나 도중에 실패하면 ApiError, signal로 멈추면 AbortError를 던진다. 그때는 질문과 답변이
- * 저장되지 않는다. 단, 거의 끝날 때 멈추거나 끊기면 서버가 끝까지 만든 것으로 보고 저장할 수 있다
+ * 저장되지 않는다. 단, cancelAnswer 없이 거의 끝날 때 끊기면 서버가 끝까지 만든 것으로 보고 저장할 수 있다
  */
 export async function askQuestion(
-  body: { conversationId?: number; question: string },
+  body: { conversationId?: number; question: string; requestId: string },
   { onStart, onSources, onDelta }: AskHandlers,
   signal: AbortSignal,
 ): Promise<ChatAnswerResult> {
