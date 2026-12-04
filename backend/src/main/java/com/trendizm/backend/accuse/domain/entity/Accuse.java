@@ -73,6 +73,13 @@ public class Accuse extends BaseCreatedEntity {
     @Column(length = MAX_DESCRIPTION_LENGTH)
     private String description;
 
+    /**
+     * 신고 당시 대상의 글. 작성자가 나중에 고치거나 지워도 관리자가 신고된 글을 볼 수 있게 남긴다.
+     * 고칠 수 없는 대상이거나 이 칼럼이 생기기 전의 신고면 null
+     */
+    @Column(name = "target_content", columnDefinition = "text")
+    private String targetContent;
+
     /** 관리자가 처리한 시각. null이면 처리 대기 중 */
     @Column(name = "closed_at")
     private LocalDateTime closedAt;
@@ -83,25 +90,27 @@ public class Accuse extends BaseCreatedEntity {
     private AccuseCloseAction closeAction;
 
     private Accuse(String target, Long targetId, Long targetUserId, Long userId, AccuseReason reason,
-                   String description) {
+                   String description, String targetContent) {
         this.target = target;
         this.targetId = targetId;
         this.targetUserId = targetUserId;
         this.userId = userId;
         this.reason = reason;
         this.description = description;
+        this.targetContent = targetContent;
     }
 
     /** 내용 검사(기타면 필수 등)는 서비스에서 한다. 여기서는 빈 내용을 null로만 바꾼다 */
     public static Accuse create(String target, Long targetId, Long targetUserId, Long userId, AccuseReason reason,
-                                String description) {
+                                String description, String targetContent) {
         if (target == null || target.isBlank() || target.length() > MAX_TARGET_LENGTH) {
             throw new IllegalArgumentException("신고 대상 테이블 이름은 1~30자여야 합니다: " + target);
         }
         Objects.requireNonNull(targetId, "신고 대상 id는 필수입니다");
         Objects.requireNonNull(userId, "신고한 회원 id는 필수입니다");
         Objects.requireNonNull(reason, "신고 사유는 필수입니다");
-        return new Accuse(target, targetId, targetUserId, userId, reason, normalizeDescription(description));
+        return new Accuse(target, targetId, targetUserId, userId, reason, normalizeDescription(description),
+                targetContent);
     }
 
     /**

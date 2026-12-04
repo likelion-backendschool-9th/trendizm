@@ -23,6 +23,10 @@ import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
+import com.trendizm.backend.lookup.application.port.MemeCommentService;
+import com.trendizm.backend.lookup.application.port.MemeAccuseService;
+import com.trendizm.backend.lookup.application.dto.UpdateMemeCommentCommand;
+import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
@@ -63,6 +67,8 @@ class AdminAccuseServiceTest {
     @Autowired private MemeRepository memeRepository;
     @Autowired private MemeInterpretationRepository interpretationRepository;
     @Autowired private MemeCommentRepository memeCommentRepository;
+    @Autowired private MemeAccuseService memeAccuseService;
+    @Autowired private MemeCommentService memeCommentService;
     @Autowired private ItemService itemService;
     @Autowired private RatingService ratingService;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -73,6 +79,7 @@ class AdminAccuseServiceTest {
     private Long reporter2;
     private Long reporter3;
     private Meme meme;
+    private MemeInterpretation opinion;
     private MemeComment memeComment;
     private Long questionId;
     private Long itemCommentId;
@@ -87,7 +94,7 @@ class AdminAccuseServiceTest {
         reporter2 = memberService.register(new RegisterMemberCommand("r2@test.com", "encoded", "신고자2", false));
         reporter3 = memberService.register(new RegisterMemberCommand("r3@test.com", "encoded", "신고자3", false));
         meme = memeRepository.save(Meme.create("TMI", writer, "https://youtu.be/tmi01", "TMI 뜻"));
-        MemeInterpretation opinion = interpretationRepository.save(
+        opinion = interpretationRepository.save(
                 MemeInterpretation.create(meme.getId(), writer, "너무 많은 정보", "설명"));
         memeComment = memeCommentRepository.save(MemeComment.create(opinion.getId(), null, writer, "밈 댓글"));
         questionId = itemService.createQuestion(
@@ -141,6 +148,47 @@ class AdminAccuseServiceTest {
         AdminAccuseSummary review = page.content().get(2);
         assertThat(review.title()).isEqualTo("전개가 너무 느려요");
         assertThat(review.contextTitle()).isEqualTo("여름의 끝에서");
+    }
+
+    @Test
+    @DisplayName("신고 당시 글: 작성자가 밈 댓글을 고쳐도 신고마다 그때의 글이 남고, 목록은 지금 글과 '신고 후 수정됨'을 준다")
+    void 신고_당시_글_댓글() {
+        Long commentId = memeComment.getId();
+        memeAccuseService.accuseComment(new CreateMemeAccuseCommand(commentId, reporter1, "hate", null));
+        assertThat(commentCard().editedAfterAccuse()).isFalse();
+
+        memeCommentService.updateComment(new UpdateMemeCommentCommand(commentId, writer, "고친 댓글"));
+        memeAccuseService.accuseComment(new CreateMemeAccuseCommand(commentId, reporter2, "hate", null));
+
+        assertThat(adminAccuseService.getAccuseDetails("meme-comments", commentId, "open"))
+                .extracting(AdminAccuseDetail::reporterId, AdminAccuseDetail::targetContent)
+                .containsExactlyInAnyOrder(tuple(reporter1, "밈 댓글"), tuple(reporter2, "고친 댓글"));
+        assertThat(commentCard().text()).isEqualTo("고친 댓글");
+        assertThat(commentCard().editedAfterAccuse()).isTrue();
+
+        memeCommentService.deleteComment(commentId, writer);
+        assertThat(commentCard().status()).isEqualTo("deleted");
+        assertThat(commentCard().editedAfterAccuse()).isFalse();
+        assertThat(adminAccuseService.getAccuseDetails("meme-comments", commentId, "open"))
+                .extracting(AdminAccuseDetail::targetContent).contains("밈 댓글");
+    }
+
+    private AdminAccuseSummary commentCard() {
+        return adminAccuseService.getAccuses(List.of("meme-comments"), "open", 90, 0, 20).content().get(0);
+    }
+
+    @Test
+    @DisplayName("신고 당시 글: 밈 의견은 목록의 지금 글과 같은 모양(뜻, 빈 줄, 설명)으로 남기고, 고칠 수 없는 문서는 남기지 않는다")
+    void 신고_당시_글_의견_문서() {
+        memeAccuseService.accuseInterpretation(new CreateMemeAccuseCommand(opinion.getId(), reporter1, "hate", null));
+        memeAccuseService.accuseMeme(new CreateMemeAccuseCommand(meme.getId(), reporter1, "hate", null));
+
+        String text = adminAccuseService.getAccuses(List.of("meme-interpretations"), "open", 90, 0, 20).content().get(0).text();
+        assertThat(text).isEqualTo("너무 많은 정보\n\n설명");
+        assertThat(adminAccuseService.getAccuseDetails("meme-interpretations", opinion.getId(), "open"))
+                .extracting(AdminAccuseDetail::targetContent).containsExactly(text);
+        assertThat(adminAccuseService.getAccuseDetails("memes", meme.getId(), "open"))
+                .extracting(AdminAccuseDetail::targetContent).containsOnlyNulls();
     }
 
     @Test

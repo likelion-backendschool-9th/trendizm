@@ -144,23 +144,46 @@ export default function AccuseCard({ accuse, view, done, onAction }: AccuseCardP
         ) : details.length === 0 ? (
           <p className={styles.meta}>남은 신고가 없어요. 다른 관리자가 먼저 처리했을 수 있어요.</p>
         ) : (
-          <ul className={styles.details}>
-            {details.map((detail) => (
-              <li key={detail.id}>
-                <span className="badge">{reasonLabel(detail.reason)}</span>
-                <p className={detail.description ? styles.description : styles.meta}>
-                  {detail.description ?? "내용 없음"}
-                </p>
-                <span className={styles.reporter}>
-                  {detail.reporterNickname} · <span className="num">{formatDateTime(detail.createdAt)}</span>
-                </span>
-              </li>
+          <>
+            {changedContents(details, accuse.text).map((detail) => (
+              <section key={detail.id} className={styles.before}>
+                <h3 className={styles.beforeTitle}>
+                  신고 당시 글 <span className="num">{formatDateTime(detail.createdAt)}</span>
+                </h3>
+                <p className={styles.text}>{detail.targetContent}</p>
+              </section>
             ))}
-          </ul>
+            <ul className={styles.details}>
+              {details.map((detail) => (
+                <li key={detail.id}>
+                  <span className="badge">{reasonLabel(detail.reason)}</span>
+                  <p className={detail.description ? styles.description : styles.meta}>
+                    {detail.description ?? "내용 없음"}
+                  </p>
+                  <span className={styles.reporter}>
+                    {detail.reporterNickname} · <span className="num">{formatDateTime(detail.createdAt)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
     </li>
   );
+}
+
+/** 카드에 보이는 지금 글과 다른 신고 당시 글. 먼저 신고된 순서이고, 같은 글을 여러 명이 신고했으면 첫 신고만 남긴다 */
+function changedContents(details: AccuseDetail[], text: string | null) {
+  const seen = new Set(text === null ? [] : [text]);
+  return [...details]
+    .sort((a, b) => a.id - b.id)
+    .filter((detail) => {
+      // 배포 중에 새 화면이 옛 백엔드의 응답을 받으면 값이 아예 없다(undefined)
+      if (detail.targetContent == null || seen.has(detail.targetContent)) return false;
+      seen.add(detail.targetContent);
+      return true;
+    });
 }
 
 /** 마지막 처리로 닫힌 신고만. 한 번의 처리로 닫힌 신고는 처리 시각이 모두 같다. 예전에 처리한 신고가 섞이면 카드의 신고 수와 달라진다 */

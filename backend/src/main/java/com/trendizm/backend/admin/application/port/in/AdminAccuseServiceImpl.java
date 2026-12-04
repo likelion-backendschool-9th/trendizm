@@ -74,9 +74,9 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
                 : accuseService.getClosedAccuses(targetType.tableName(), targetId);
         Map<Long, MemberInfo> reporters = members(accuses.stream().map(AccuseDetailResponse::userId).toList());
         return accuses.stream()
-                .map(accuse -> new AdminAccuseDetail(accuse.id(), accuse.reason(), accuse.description(), accuse.userId(),
-                        nickname(reporters, accuse.userId()), accuse.createdAt(), accuse.closedAt(),
-                        accuse.closeAction()))
+                .map(accuse -> new AdminAccuseDetail(accuse.id(), accuse.reason(), accuse.description(),
+                        accuse.targetContent(), accuse.userId(), nickname(reporters, accuse.userId()), accuse.createdAt(),
+                        accuse.closedAt(), accuse.closeAction()))
                 .toList();
     }
 
@@ -150,7 +150,8 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
     /** 문서는 제목을 title로, 의견·댓글은 내용을 text로 둔다 */
     private static TargetInfo memeInfo(MemeAccuseTarget target, boolean document) {
         return new TargetInfo(target.authorId(), document ? target.text() : null, document ? null : target.text(),
-                target.status(), target.memeId(), target.word(), target.sourceUrl(), false, null, null, null);
+                target.status(), target.memeId(), target.word(), target.sourceUrl(), false, target.updatedAt(), null,
+                null);
     }
 
     private static TargetInfo itemInfo(ItemAccuseTarget target) {

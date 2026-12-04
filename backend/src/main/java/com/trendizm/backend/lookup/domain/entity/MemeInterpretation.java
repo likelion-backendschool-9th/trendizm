@@ -96,4 +96,9 @@ public class MemeInterpretation extends BaseTimeEntity {
     public boolean isHidden() {
         return status == MemeInterpretationStatus.HIDDEN;
     }
+
+    /** 뜻과 설명을 빈 줄로 이은 글. 관리자 신고 내역의 지금 글과 신고 당시 글이 같은 모양이 되게 여기서 만든다 */
+    public String getText() {
+        return content.isBlank() ? meaning : meaning + "\n\n" + content;
+    }
 }
