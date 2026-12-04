@@ -115,7 +115,7 @@ public class MemeServiceImpl implements MemeService {
                 .stream().toList();
         // 결과는 0개 또는 1개라서 첫 페이지에만 담고, 목록(?q=만 보낼 때)과 같은 PageResponse 모양으로 준다
         Page<Meme> memes = new PageImpl<>(page == 0 ? found : List.of(), pageable, found.size());
-        return PageResponse.from(memes, responses(found, viewerId));
+        return PageResponse.from(memes, responses(memes.getContent(), viewerId));
     }
 
     @Override

@@ -1,7 +1,7 @@
 import type { Meme } from "@/app/lookup/_lib/types";
 
 /** 문서 목록(GET /api/lookup/memes)의 한 건 */
-export type MemeSummary = Meme & {
+export type MemeSummary = Omit<Meme, "mine" | "accusedByMe"> & {
   /** 공개 의견 수. 1개 이상인 문서만 온다 */
   opinionCount: number;
   /** 동의가 가장 많은 의견. 조회하는 사이 의견이 모두 숨겨지면 null */

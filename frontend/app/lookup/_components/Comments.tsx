@@ -29,12 +29,15 @@ export default function Comments({ opinionId, onCount }: CommentsProps) {
   const [status, setStatus] = useState<"loading" | "idle" | "error" | "gone">("loading");
   const [toast, showToast] = useBToast();
   const total = useRef(0);
+  /** 지금 화면의 댓글. 요청을 기다린 뒤에 최신 목록을 읽을 때 쓴다 */
+  const commentsRef = useRef(comments);
   const onCountRef = useRef(onCount);
   /** 공감 요청이 끝나지 않은 댓글. 빠르게 여러 번 눌러 공감·취소가 뒤섞이지 않게 한다 */
   const liking = useRef(new Set<number>());
 
   useEffect(() => {
     onCountRef.current = onCount;
+    commentsRef.current = comments;
   });
 
   function changeTotal(next: number, changed: boolean) {
@@ -73,6 +76,7 @@ export default function Comments({ opinionId, onCount }: CommentsProps) {
   async function loadMore() {
     if (status === "loading") return;
     setStatus("loading");
+    const totalBefore = total.current;
     try {
       let page = Math.floor(comments.length / PAGE_SIZE);
       for (;;) {
@@ -81,6 +85,10 @@ export default function Comments({ opinionId, onCount }: CommentsProps) {
         if (fresh.length > 0 || !next.hasNext) {
           setComments((current) => [...current, ...fresh]);
           setHasNext(next.hasNext);
+          // 받는 동안 쓰거나 지웠으면 그 전에 센 수일 수 있어 쓰지 않는다
+          if (total.current === totalBefore) {
+            changeTotal(next.totalElements, false);
+          }
           break;
         }
         page += 1;
@@ -119,9 +127,10 @@ export default function Comments({ opinionId, onCount }: CommentsProps) {
     if (!window.confirm("댓글을 삭제할까요?")) return;
     try {
       await apiFetch(`/api/lookup/comments/${target.id}`, { method: "DELETE" });
-      const left = withoutComment(comments, target.id);
-      setComments(left);
-      if (left.length < comments.length) {
+      // 응답을 기다리는 동안 쓰거나 고친 댓글이 사라지지 않게 최신 목록에서 지운다
+      const latest = commentsRef.current;
+      setComments((current) => withoutComment(current, target.id));
+      if (withoutComment(latest, target.id).length < latest.length) {
         changeTotal(total.current - 1, true);
       }
       showToast("댓글을 삭제했어요");
