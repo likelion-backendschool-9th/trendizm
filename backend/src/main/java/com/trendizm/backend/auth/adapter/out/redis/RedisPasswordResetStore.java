@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
  * <pre>
  * password_reset:cooldown:{h}     재요청 대기 (1분)
  * password_reset:daily:{h}        이 이메일의 오늘 요청 수 (첫 요청부터 하루)
- * password_reset:token:{토큰 해시} "회원 id:만든 시각(ISO-8601, 나노초까지)" (30분)
+ * password_reset:token:{토큰 해시} "회원 id:만든 시각(ISO-8601, 나노초까지)" (30분. 메일을 보내면 그때부터 다시 30분)
  * password_reset:member:{회원 id}  이 회원의 최신 토큰 해시 (메일을 보낸 뒤부터 30분). 새 링크를 보내면 덮어써서 앞의 링크를 막는다
  * 만든 시각은 밀리초로 줄이지 않는다. 회원의 비밀번호 변경 시각(마이크로초)과 비교하는데, 줄이면 같은 밀리초 안의 순서가 뒤집힌다
  * </pre>
@@ -52,6 +52,19 @@ public class RedisPasswordResetStore implements PasswordResetStore {
             return value
             """, String.class);
 
+    /**
+     * 토큰(KEYS[1])의 만료를 지금부터 ARGV[1]밀리초로 다시 걸고, 걸렸을 때만 회원의 최신 토큰(KEYS[2])으로 정한다.
+     * 토큰이 이미 만료됐으면(메일이 30분 넘게 밀림) 최신으로 정하지 않는다. 정하면 아직 쓸 수 있는 앞의 링크까지 막힌다.
+     * 스크립트 하나라 만료 다시 걸기와 최신 표시가 한쪽만 되는 일이 없다
+     */
+    static final RedisScript<Boolean> MARK_LATEST = new DefaultRedisScript<>("""
+            if redis.call('PEXPIRE', KEYS[1], ARGV[1]) == 1 then
+              redis.call('SET', KEYS[2], ARGV[2], 'PX', ARGV[1])
+              return 1
+            end
+            return 0
+            """, Boolean.class);
+
     private final StringRedisTemplate redisTemplate;
 
     @Override
@@ -72,8 +85,10 @@ public class RedisPasswordResetStore implements PasswordResetStore {
     }
 
     @Override
-    public void markLatest(Long memberId, String tokenHash, Duration ttl) {
-        redisTemplate.opsForValue().set(PREFIX + "member:" + memberId, tokenHash, ttl);
+    public boolean markLatest(Long memberId, String tokenHash, Duration ttl) {
+        return Boolean.TRUE.equals(redisTemplate.execute(MARK_LATEST,
+                List.of(PREFIX + "token:" + tokenHash, PREFIX + "member:" + memberId),
+                String.valueOf(ttl.toMillis()), tokenHash));
     }
 
     @Override

@@ -10,7 +10,7 @@ public interface VerificationMailSender {
     void sendSignupCode(String email, String code);
 
     /**
-     * 비밀번호 재설정 링크를 보낸다. 링크 주소(사이트 주소 + /forgot-password/reset?token=)는 구현체가 설정값으로 만든다.
+     * 비밀번호 재설정 링크를 보낸다. 링크 주소(사이트 주소 + /forgot-password/reset#token=)는 구현체가 설정값으로 만든다.
      * 요청의 Host 헤더로 만들지 않는다(헤더를 바꿔 보낸 요청이면 남의 주소로 토큰이 담긴 링크가 나간다).
      * 보내지 못하면 RuntimeException을 던진다
      */

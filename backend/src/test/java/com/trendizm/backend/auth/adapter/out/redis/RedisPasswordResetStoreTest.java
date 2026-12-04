@@ -45,8 +45,13 @@ class RedisPasswordResetStoreTest {
         verify(valueOperations).set("password_reset:token:hash", "7:2026-12-04T03:00:00.123456Z", Duration.ofMinutes(30));
         verify(valueOperations, never()).set(eq("password_reset:member:7"), anyString(), any(Duration.class));
 
-        store.markLatest(7L, "hash", Duration.ofMinutes(30));
-        verify(valueOperations).set("password_reset:member:7", "hash", Duration.ofMinutes(30));
+        // 메일을 보낸 때부터 다시 30분: 토큰 만료 다시 걸기와 최신 표시를 스크립트 하나로
+        given(redisTemplate.execute(eq(RedisPasswordResetStore.MARK_LATEST), anyList(), anyString(), anyString()))
+                .willReturn(true);
+        assertThat(store.markLatest(7L, "hash", Duration.ofMinutes(30))).isTrue();
+        verify(redisTemplate).execute(RedisPasswordResetStore.MARK_LATEST,
+                List.of("password_reset:token:hash", "password_reset:member:7"),
+                String.valueOf(Duration.ofMinutes(30).toMillis()), "hash");
         assertThat(RedisPasswordResetStore.parse("7:2026-12-04T03:00:00.123456Z"))
                 .isEqualTo(new PasswordResetEntry(7L, issuedAt));
     }

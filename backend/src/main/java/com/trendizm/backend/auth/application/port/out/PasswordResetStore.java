@@ -22,10 +22,12 @@ public interface PasswordResetStore {
     void saveToken(String tokenHash, Long memberId, Instant issuedAt, Duration ttl);
 
     /**
-     * 이 토큰을 회원의 최신 토큰으로 정한다. 앞의 토큰은 이제 consume에서 거절된다.
+     * 이 토큰을 회원의 최신 토큰으로 정하고, 토큰의 만료를 지금부터 ttl로 다시 건다(메일이 늦게 나가도 받은 때부터 ttl).
+     * 앞의 토큰은 이제 consume에서 거절된다. 둘은 한 번에 일어난다.
+     * 토큰이 이미 만료됐으면 아무것도 하지 않고 false(앞의 링크는 그대로 쓸 수 있다).
      * 메일을 보낸 뒤에 부른다. 먼저 부르면, 보내지 못한 링크 때문에 이미 받은 앞의 링크까지 쓸 수 없게 된다
      */
-    void markLatest(Long memberId, String tokenHash, Duration ttl);
+    boolean markLatest(Long memberId, String tokenHash, Duration ttl);
 
     /**
      * 토큰을 꺼내면서 지운다(한 번만 쓸 수 있다). 없거나 만료됐거나 이 회원의 최신 토큰이 아니면 빈 값.

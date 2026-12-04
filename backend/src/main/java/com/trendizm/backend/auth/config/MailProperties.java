@@ -30,10 +30,14 @@ public record MailProperties(
         @DefaultValue("http://localhost:3000") String siteUrl
 ) {
 
-    /** 비밀번호 재설정 링크. 사이트 주소 끝의 /는 떼고 붙인다 */
+    /**
+     * 비밀번호 재설정 링크. 사이트 주소 끝의 /는 떼고 붙인다.
+     * 토큰은 쿼리(?token=)가 아니라 주소의 # 뒤에 둔다. # 뒷부분은 브라우저가 서버로 보내지 않아서
+     * nginx 접근 로그나 Referer에 토큰이 남지 않는다. 화면(forgot-password/reset)이 브라우저에서 읽는다
+     */
     public String passwordResetLink(String token) {
         String base = siteUrl == null || siteUrl.isBlank() ? "http://localhost:3000" : siteUrl.strip().replaceAll("/+$", "");
-        return base + "/forgot-password/reset?token=" + token;
+        return base + "/forgot-password/reset#token=" + token;
     }
 
     public boolean enabled() {

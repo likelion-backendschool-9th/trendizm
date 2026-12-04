@@ -150,11 +150,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         try {
             executor.execute(() -> {
                 try {
-                    mailSender.sendPasswordResetLink(email, token);
-                    store.markLatest(memberId, tokenHash, TOKEN_TTL);
-                } catch (RuntimeException e) {
-                    log.error("비밀번호 재설정 메일 발송 실패", e);
-                    undo(today);
+                    sendAndMarkLatest(email, token, memberId, tokenHash, today);
                 } finally {
                     pending.decrementAndGet();
                 }
@@ -164,6 +160,34 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             pending.decrementAndGet();
             log.warn("비밀번호 재설정 메일을 대기열에 넣지 못함", e);
             undo(today);
+        }
+    }
+
+    /**
+     * 메일을 보내고, 보냈으면 그 링크를 최신 링크로 정한다. 두 단계를 나눠 처리한다.
+     * 발송이 실패했을 때만 발송 수를 되돌린다. 메일은 나갔는데 최신 표시(Redis)가 오류면 발송 수는 그대로 두고
+     * 한 번 더 시도한다. 최신 표시는 한 번에 일어나므로(RedisPasswordResetStore.MARK_LATEST) 실패하면 방금 보낸 링크는 쓸 수 없다
+     */
+    private void sendAndMarkLatest(String email, String token, Long memberId, String tokenHash, String today) {
+        try {
+            mailSender.sendPasswordResetLink(email, token);
+        } catch (RuntimeException e) {
+            log.error("비밀번호 재설정 메일 발송 실패", e);
+            undo(today);
+            return;
+        }
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try {
+                if (!store.markLatest(memberId, tokenHash, TOKEN_TTL)) {
+                    log.warn("재설정 메일이 링크 만료(30분) 뒤에 나가서 그 링크는 쓸 수 없음 memberId={}", memberId);
+                }
+                return;
+            } catch (RuntimeException e) {
+                if (attempt == 2) {
+                    log.error("재설정 메일은 보냈지만 링크를 최신으로 표시하지 못해 그 링크는 쓸 수 없음 memberId={}",
+                            memberId, e);
+                }
+            }
         }
     }
 

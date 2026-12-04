@@ -47,9 +47,9 @@ class SmtpVerificationMailSenderTest {
     void 재설정_링크() {
         MailProperties prod = new MailProperties("", 587, "", "", "", "trendizm", "https://trendizm.newlecture.com/");
         assertThat(prod.passwordResetLink("abc"))
-                .isEqualTo("https://trendizm.newlecture.com/forgot-password/reset?token=abc");
+                .isEqualTo("https://trendizm.newlecture.com/forgot-password/reset#token=abc");
         MailProperties blank = new MailProperties("", 587, "", "", "", "trendizm", " ");
-        assertThat(blank.passwordResetLink("abc")).isEqualTo("http://localhost:3000/forgot-password/reset?token=abc");
+        assertThat(blank.passwordResetLink("abc")).isEqualTo("http://localhost:3000/forgot-password/reset#token=abc");
         assertThatCode(() -> new SmtpVerificationMailSender(prod).sendPasswordResetLink("a@test.com", "abc"))
                 .doesNotThrowAnyException();
     }
@@ -57,16 +57,16 @@ class SmtpVerificationMailSenderTest {
     @Test
     @DisplayName("재설정 메일 본문에 링크와 유효 시간, 요청하지 않았을 때의 안내가 들어간다")
     void 재설정_본문() {
-        String body = SmtpVerificationMailSender.resetBody("https://trendizm.newlecture.com/forgot-password/reset?token=abc");
-        assertThat(body).contains("/forgot-password/reset?token=abc").contains("30분").contains("무시");
+        String body = SmtpVerificationMailSender.resetBody("https://trendizm.newlecture.com/forgot-password/reset#token=abc");
+        assertThat(body).contains("/forgot-password/reset#token=abc").contains("30분").contains("무시");
     }
 
     @Test
     @DisplayName("메일 설정이 없을 때 재설정 링크는 로컬 주소일 때만 로그에 남긴다(운영 로그로 남의 비밀번호를 바꾸지 못하게)")
     void 로컬만_링크_로그() {
-        assertThat(SmtpVerificationMailSender.isLocal("http://localhost:3000/forgot-password/reset?token=a")).isTrue();
-        assertThat(SmtpVerificationMailSender.isLocal("http://127.0.0.1:3000/forgot-password/reset?token=a")).isTrue();
-        assertThat(SmtpVerificationMailSender.isLocal("https://trendizm.newlecture.com/forgot-password/reset?token=a")).isFalse();
-        assertThat(SmtpVerificationMailSender.isLocal("http://localhost.evil.com/forgot-password/reset?token=a")).isFalse();
+        assertThat(SmtpVerificationMailSender.isLocal("http://localhost:3000/forgot-password/reset#token=a")).isTrue();
+        assertThat(SmtpVerificationMailSender.isLocal("http://127.0.0.1:3000/forgot-password/reset#token=a")).isTrue();
+        assertThat(SmtpVerificationMailSender.isLocal("https://trendizm.newlecture.com/forgot-password/reset#token=a")).isFalse();
+        assertThat(SmtpVerificationMailSender.isLocal("http://localhost.evil.com/forgot-password/reset#token=a")).isFalse();
     }
 }

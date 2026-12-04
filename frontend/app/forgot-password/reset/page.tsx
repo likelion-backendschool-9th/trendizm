@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import styles from "@/app/_components/auth.module.css";
 import Icon from "@/components/Icon";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
-// 비밀번호 찾기 · 새 비밀번호 설정 (forgot-password/reset?token=…). 메일의 링크로 들어온다.
+// 비밀번호 찾기 · 새 비밀번호 설정 (forgot-password/reset#token=…). 메일의 링크로 들어온다.
+// 토큰은 주소의 # 뒤에 있다. # 뒷부분은 브라우저가 서버로 보내지 않아서 서버 접근 로그에 남지 않는다.
 // 링크는 30분 동안 한 번만 쓸 수 있다. 성공하면 모든 기기에서 로그아웃되므로 로그인 화면으로 전체 이동한다.
 // 링크가 만료됐거나 이미 썼으면(PASSWORD_RESET_TOKEN_INVALID) 폼 대신 다시 요청하라는 안내를 보여 준다.
 
@@ -21,16 +22,53 @@ const FIELDS: { name: FieldName; label: string; placeholder: string }[] = [
 
 const INVALID_LINK = "링크가 만료됐거나 이미 사용됐어요. 비밀번호 찾기를 다시 요청해 주세요.";
 
+/** 주소에서 지운 토큰을 새로고침해도 쓸 수 있게 이 탭에만 잠깐 둔다(sessionStorage, 탭을 닫으면 사라진다) */
+const TOKEN_KEY = "passwordResetToken";
+
+function readHashToken(): string {
+  return new URLSearchParams(window.location.hash.slice(1)).get("token")?.trim() ?? "";
+}
+
+function readSavedToken(): string {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
 /**
- * 주소의 ?token=을 읽는다. useSearchParams는 운영 빌드에서 Suspense가 필요해서(로그인 화면과 같은 방식)
- * 서버 렌더링에서는 null로 두고 브라우저에서만 주소창을 읽는다. 브라우저에서 토큰이 없으면 빈 문자열
+ * 주소의 #token=을 읽는다(없으면 이 탭에 둔 토큰). useSearchParams 대신 브라우저에서만 읽는다(로그인 화면과 같은 방식).
+ * 서버 렌더링에서는 null, 브라우저에서 토큰이 없으면 빈 문자열
  */
 function useToken(): string | null {
-  return useSyncExternalStore(
+  const token = useSyncExternalStore(
     () => () => {},
-    () => new URLSearchParams(window.location.search).get("token")?.trim() ?? "",
+    () => readHashToken() || readSavedToken(),
     () => null,
   );
+  // 공용 PC에서 다음 사람이 방문 기록·주소창으로 살아 있는 링크를 다시 열지 못하게 주소에서 토큰을 지운다
+  useEffect(() => {
+    const fromHash = readHashToken();
+    if (!fromHash) {
+      return;
+    }
+    try {
+      sessionStorage.setItem(TOKEN_KEY, fromHash);
+    } catch {
+      // 저장할 수 없는 브라우저면 새로고침할 때 링크를 다시 열어야 한다
+    }
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+  return token;
+}
+
+function forgetToken() {
+  try {
+    sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // 무시
+  }
 }
 
 /** 가입과 같은 규칙(백엔드 PasswordResetConfirmRequest). 서버도 다시 확인한다 */
@@ -81,6 +119,7 @@ export default function ResetPasswordPage() {
         body: { token, newPassword: values.newPassword },
       });
       // 로그아웃된 상태라 헤더 등 화면 전체를 새로 그리도록 전체 이동한다(router.push는 헤더의 로그인 상태가 남는다)
+      forgetToken();
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/login?changed=reset");
     } catch (error) {
@@ -88,6 +127,7 @@ export default function ResetPasswordPage() {
       if (!(error instanceof ApiError)) {
         setErrors({ form: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요." });
       } else if (error.code === "PASSWORD_RESET_TOKEN_INVALID" || error.fieldMessage("token")) {
+        forgetToken();
         setLinkInvalid(true);
       } else {
         const newPassword = error.fieldMessage("newPassword");

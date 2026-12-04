@@ -348,6 +348,27 @@ class PasswordResetTest {
     }
 
     @Test
+    @DisplayName("메일은 나갔는데 최신 표시(Redis)가 한 번 실패하면 다시 시도해서 링크를 쓸 수 있고, 발송 수는 되돌리지 않는다")
+    void 최신_표시_한_번_실패() throws Exception {
+        store.failMarkLatest(1);
+        String token = requestToken(EMAIL);
+
+        assertThat(sendCounter.globalSends("2026-12-04")).isEqualTo(1);
+        confirm(token, NEW_PASSWORD).andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("최신 표시가 계속 실패해도 실제로 보낸 메일이라 발송 수는 되돌리지 않는다")
+    void 최신_표시_계속_실패() throws Exception {
+        store.failMarkLatest(2);
+        String token = requestToken(EMAIL);
+
+        assertThat(sendCounter.globalSends("2026-12-04")).isEqualTo(1);
+        confirm(token, NEW_PASSWORD).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PASSWORD_RESET_TOKEN_INVALID"));
+    }
+
+    @Test
     @DisplayName("관리자 계정도 재설정할 수 있다")
     void 관리자() throws Exception {
         jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", memberId);

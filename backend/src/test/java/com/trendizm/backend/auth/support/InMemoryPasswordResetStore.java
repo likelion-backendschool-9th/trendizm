@@ -24,12 +24,20 @@ public class InMemoryPasswordResetStore implements PasswordResetStore {
     private final Map<String, Long> dailyRequests = new ConcurrentHashMap<>();
     private final Map<String, PasswordResetEntry> tokens = new ConcurrentHashMap<>();
     private final Map<Long, String> latest = new ConcurrentHashMap<>();
+    /** 남은 markLatest 실패 횟수(Redis 오류 흉내) */
+    private int markLatestFailures;
 
     public synchronized void clear() {
         cooldowns.clear();
         dailyRequests.clear();
         tokens.clear();
         latest.clear();
+        markLatestFailures = 0;
+    }
+
+    /** 다음 markLatest를 times번 실패시킨다(Redis 오류 흉내) */
+    public synchronized void failMarkLatest(int times) {
+        markLatestFailures = times;
     }
 
     /** 1분 대기를 푼다(테스트가 1분 지난 것처럼 할 때) */
@@ -61,8 +69,17 @@ public class InMemoryPasswordResetStore implements PasswordResetStore {
     }
 
     @Override
-    public synchronized void markLatest(Long memberId, String tokenHash, Duration ttl) {
+    public synchronized boolean markLatest(Long memberId, String tokenHash, Duration ttl) {
+        if (markLatestFailures > 0) {
+            markLatestFailures--;
+            throw new IllegalStateException("Redis 오류 흉내");
+        }
+        // 만료는 지키지 않으므로 지운(쓴) 토큰만 만료된 것으로 본다
+        if (!tokens.containsKey(tokenHash)) {
+            return false;
+        }
         latest.put(memberId, tokenHash);
+        return true;
     }
 
     @Override
