@@ -239,7 +239,7 @@ sudo -u trendizm setfacl -m u:100:rwx,d:u:100:rwx /home/trendizm/images /home/tr
 - 서버에서 `nginx/proxy.conf`를 직접 고치지 않는다. 다음 배포 때 덮어쓴다.
 - `/images/`, `/files/`는 proxy가 직접 응답해서 `next.config.ts`의 보안 헤더가 붙지 않는다. 필요한 헤더(SVG 스크립트 막기, `/files/`는 항상 내려받기)는 `proxy.conf`의 `location`에 직접 넣는다.
   - 사용자가 올린 HTML이 우리 도메인에서 열리면, 그 안의 스크립트가 로그인한 사용자의 쿠키로 BFF(`/api/**`)를 부를 수 있다. 그래서 `/files/`는 항상 내려받기로 보낸다.
-- 요청 크기는 바깥 서버 nginx의 `client_max_body_size`가 먼저 막는다. 따로 정하지 않았으면 1MB이고 우리가 바꿀 수 없다. 1MB보다 큰 업로드가 필요하면 서버 관리자에게 요청한다. proxy는 20MB로 두어 그보다 먼저 막지 않는다.
+- 요청 크기는 개발중 기준 운영 서버 nginx의 `client_max_body_size 11m`이 먼저 막고 있어서, 임의로 바꿀 수 없다. 11MB보다 큰 업로드가 필요하면 서버 관리자에게 요청한다. proxy는 20MB로 두어 그보다 먼저 막지 않는다.
 - proxy 로그의 `the "user" directive makes sense only if the master process runs with super-user privileges` 경고는 root가 아닌 사용자(uid 101)로 돌려서 나오는 것이라 무시한다.
 
 확인 (배포 뒤 서버에서):
