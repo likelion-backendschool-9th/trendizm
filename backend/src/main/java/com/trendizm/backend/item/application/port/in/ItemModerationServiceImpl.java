@@ -18,6 +18,7 @@ import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
@@ -84,7 +85,7 @@ public class ItemModerationServiceImpl implements ItemModerationService {
     /** 작성자의 수정·삭제, 답글·공감과 겹치지 않게 댓글을 잠그고 지운다(ItemServiceImpl의 댓글 처리와 같다) */
     @Override
     @Transactional
-    public void deleteComment(Long commentId) {
+    public Optional<Long> deleteComment(Long commentId) {
         ItemComment comment = commentRepository.findByIdForUpdate(commentId)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
         if (comment.isDeleted()) {
@@ -92,11 +93,12 @@ public class ItemModerationServiceImpl implements ItemModerationService {
             if (accuseService.closeOpenAccuses(ItemComment.TABLE_NAME, comment.getId(), "deleted") == 0) {
                 throw new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
             }
-            return;
+            return Optional.empty();
         }
         commentLikeRepository.deleteByCommentId(comment.getId());
         comment.markDeleted(LocalDateTime.now());
         accuseService.closeOpenAccuses(ItemComment.TABLE_NAME, comment.getId(), "deleted");
+        return Optional.of(comment.getUserId());
     }
 
     @Override
