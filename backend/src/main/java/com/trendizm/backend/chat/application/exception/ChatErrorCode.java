@@ -23,6 +23,7 @@ public enum ChatErrorCode implements ErrorCode {
 
     /** 회원이 답변을 정지해서 저장하지 않음 */
     CHAT_ANSWER_CANCELED(HttpStatus.CONFLICT, "답변을 멈췄습니다."),
+
     /** Gemini 사용 한도를 넘음(429) */
     CHAT_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "AI 사용량이 많습니다. 잠시 후 다시 시도해 주세요."),
 

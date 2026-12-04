@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { AnswerMessage, QuestionMessage } from "@/app/chat/_components/ChatMessages";
 import styles from "@/app/chat/_components/ChatScreen.module.css";
-import Composer from "@/app/chat/_components/Composer";
+import Composer, { type Stopping } from "@/app/chat/_components/Composer";
 import {
   askQuestion,
   cancelAnswer,
@@ -69,8 +69,11 @@ export default function ChatScreen() {
   const heightBeforeOlderRef = useRef<number | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const stoppedRef = useRef(false);
-  /** 지금 질문의 requestId와, 서버에 정지를 이미 요청했는지 */
-  const requestRef = useRef({ id: "", cancelAsked: false });
+  /** 지금 질문의 requestId */
+  const requestIdRef = useRef("");
+  /** 정지를 누른 질문. 화면에 반영되기 전에 빠르게 다시 누르는 것도 막으려고 상태와 따로 둔다 */
+  const stoppingRef = useRef<AbortController | null>(null);
+  const [stopping, setStopping] = useState<Stopping>(null);
   /** 서버가 질문을 받아 답변을 만드는 중인지 */
   const startedRef = useRef(false);
 
@@ -193,7 +196,7 @@ export default function ChatScreen() {
     const controller = new AbortController();
     controllerRef.current = controller;
     const requestId = newRequestId();
-    requestRef.current = { id: requestId, cancelAsked: false };
+    requestIdRef.current = requestId;
     stickRef.current = true;
     let answer = "";
     let sources: ChatSource[] = [];
@@ -256,6 +259,7 @@ export default function ChatScreen() {
     } finally {
       controllerRef.current = null;
       startedRef.current = false;
+      setStopping(null);
     }
     // 남은 횟수를 못 받아도 질문은 할 수 있다. 실제 제한은 서버가 한다
     getQuota()
@@ -265,19 +269,21 @@ export default function ChatScreen() {
 
   /**
    * 서버에 정지를 알리고 받던 답변을 끊는다. 이미 저장하기 시작한 답변이면 끊지 않는다. 곧 끝까지 와서 저장된 답변으로 보인다
-   * (끊으면 "다시 질문하기"로 같은 질문과 답변이 두 번 남을 수 있다). 다시 누르거나 서버에 알리지 못하면 바로 끊는다
+   * (끊으면 "다시 질문하기"로 같은 질문과 답변이 두 번 남을 수 있다). 그래서 결과를 기다리는 동안과 멈출 수 없을 때는 다시 눌러도 무시한다.
+   * 서버에 알리지 못하면 바로 끊는다
    */
   async function stop() {
     const controller = controllerRef.current;
-    if (!controller) return;
+    if (!controller || stoppingRef.current === controller) return;
+    stoppingRef.current = controller;
     stoppedRef.current = true;
-    const request = requestRef.current;
-    if (!request.cancelAsked) {
-      request.cancelAsked = true;
-      const canceled = await cancelAnswer(request.id).catch(() => true);
-      if (!canceled) return;
+    setStopping("canceling");
+    const canceled = await cancelAnswer(requestIdRef.current).catch(() => true);
+    if (canceled) {
+      controller.abort();
+    } else if (controllerRef.current === controller) {
+      setStopping("finishing");
     }
-    controller.abort();
   }
 
   function reset() {
@@ -421,6 +427,7 @@ export default function ChatScreen() {
 
       <Composer
         answering={answering}
+        stopping={stopping}
         blockedReason={
           disabled
             ? "지금은 AI를 쓸 수 없어요. 지난 대화는 볼 수 있어요."
