@@ -3,7 +3,10 @@ package com.trendizm.backend.point.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -32,6 +35,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
@@ -61,6 +65,9 @@ class PointChargeServiceTest {
     @MockitoBean
     private PaymentGateway paymentGateway;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @BeforeEach
     void setUp() {
         given(paymentGateway.isConfigured()).willReturn(true);
@@ -76,6 +83,18 @@ class PointChargeServiceTest {
         assertThat(charge.orderId()).startsWith("point-").hasSizeLessThanOrEqualTo(64);
         assertThat(charge.orderName()).isEqualTo("트렌디즘 포인트 5,000P");
         assertThat(chargeService.createCharge(USER, 5_000).orderId()).isNotEqualTo(charge.orderId());
+        // 결제창 금액을 바꾼 결제를 포트원이 막도록 금액을 미리 등록한다
+        verify(paymentGateway).preRegister(charge.orderId(), 5_000);
+    }
+
+    @Test
+    @DisplayName("PG 사전 등록에 실패하면 주문을 저장하지 않는다 (POINT_PG_UNAVAILABLE)")
+    void 사전_등록_실패() {
+        willThrow(new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE))
+                .given(paymentGateway).preRegister(anyString(), anyLong());
+
+        assertError(() -> chargeService.createCharge(USER, 5_000), PointErrorCode.POINT_PG_UNAVAILABLE);
+        assertThat(jdbcTemplate.queryForObject("select count(*) from point_charges", Integer.class)).isZero();
     }
 
     @Test

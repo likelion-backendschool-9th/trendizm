@@ -12,6 +12,8 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -20,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -32,6 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * 포트원 V2 연동.
  * - 결제 조회: GET https://api.portone.io/payments/{paymentId}, 헤더 Authorization: PortOne {API 시크릿}
+ * - 결제 정보 사전 등록: POST /payments/{paymentId}/pre-register. 금액·통화를 미리 알려 두면 다른 금액의 결제를 포트원 결제창이 막는다
  * - 웹훅: Standard Webhooks 규격. 서명 = base64(HMAC-SHA256(키, "{webhook-id}.{webhook-timestamp}.{원문 본문}")),
  *   webhook-signature 헤더는 "v1,서명"을 공백으로 이어 붙인 목록이다(시크릿 교체 중에는 여러 개).
  * 고정 주소의 외부 API라 SafeHttpClient가 아니라 RestClient로 부른다(AGENTS.md).
@@ -47,6 +51,7 @@ public class PortOnePaymentGateway implements PaymentGateway {
     static final Duration WEBHOOK_TOLERANCE = Duration.ofMinutes(5);
     private static final String SECRET_PREFIX = "whsec_";
     private static final String SIGNATURE_VERSION = "v1,";
+    private static final String LIVE_CHANNEL = "LIVE";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final RestClient restClient;
@@ -54,6 +59,8 @@ public class PortOnePaymentGateway implements PaymentGateway {
     private final String storeId;
     /** 웹훅 서명 키. 시크릿이 없으면 null이고 모든 웹훅을 거절한다 */
     private final byte[] webhookKey;
+    /** 켜면 실연동(LIVE) 채널의 결제만 인정한다. 테스트 채널 키는 브라우저에 공개되므로, 실연동으로 바꾼 뒤 테스트 결제로 포인트를 받지 못하게 한다 */
+    private final boolean liveChannelOnly;
     private final Clock clock;
 
     @Autowired
@@ -61,18 +68,20 @@ public class PortOnePaymentGateway implements PaymentGateway {
             @Value("${trendizm.portone.api-secret:${PG_PORTONE_SECRET:}}") String apiSecret,
             @Value("${trendizm.portone.store-id:${PG_PORTONE_STORE_ID:}}") String storeId,
             @Value("${trendizm.portone.webhook-secret:${PG_PORTONE_WEBHOOK_SECRET:}}") String webhookSecret,
+            @Value("${trendizm.portone.channel-type-live:${PG_PORTONE_CHANNEL_TYPE_LIVE:false}}") boolean liveChannelOnly,
             @Value("${trendizm.portone.base-url:https://api.portone.io}") String baseUrl) {
-        this(RestClient.builder().requestFactory(requestFactory()), apiSecret, storeId, webhookSecret, baseUrl,
-                Clock.systemUTC());
+        this(RestClient.builder().requestFactory(requestFactory()), apiSecret, storeId, webhookSecret, liveChannelOnly,
+                baseUrl, Clock.systemUTC());
     }
 
     /** 테스트에서 MockRestServiceServer를 붙인 builder와 고정 시계를 넘긴다 */
     PortOnePaymentGateway(RestClient.Builder builder, String apiSecret, String storeId, String webhookSecret,
-                          String baseUrl, Clock clock) {
+                          boolean liveChannelOnly, String baseUrl, Clock clock) {
         this.restClient = builder.baseUrl(baseUrl).build();
         this.apiSecret = apiSecret == null ? "" : apiSecret.strip();
         this.storeId = storeId == null ? "" : storeId.strip();
         this.webhookKey = webhookKey(webhookSecret);
+        this.liveChannelOnly = liveChannelOnly;
         this.clock = clock;
     }
 
@@ -86,6 +95,7 @@ public class PortOnePaymentGateway implements PaymentGateway {
     /**
      * Standard Webhooks 시크릿은 "whsec_" 뒤가 base64다. 서버 설정값이라 JDK 디코더를 써도 된다
      * (AGENTS.md의 Java4Shell 규칙은 요청 값 디코딩을 막는다). base64가 아니면 글자 그대로 키로 쓴다.
+     * 복사할 때 공백이 섞이는 등으로 이렇게 되면 모든 웹훅이 서명 불일치가 되므로 시작할 때 경고를 남긴다.
      */
     private static byte[] webhookKey(String secret) {
         String value = secret == null ? "" : secret.strip();
@@ -96,6 +106,7 @@ public class PortOnePaymentGateway implements PaymentGateway {
         try {
             return Base64.getDecoder().decode(encoded);
         } catch (IllegalArgumentException e) {
+            log.warn("웹훅 시크릿을 base64로 읽지 못해 글자 그대로 키로 씀. 값에 공백·줄바꿈이 섞였는지 확인하세요");
             return value.getBytes(StandardCharsets.UTF_8);
         }
     }
@@ -103,6 +114,34 @@ public class PortOnePaymentGateway implements PaymentGateway {
     @Override
     public boolean isConfigured() {
         return !apiSecret.isEmpty();
+    }
+
+    @Override
+    public void preRegister(String paymentId, long totalAmount) {
+        if (!isConfigured()) {
+            throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        if (!storeId.isEmpty()) {
+            body.put("storeId", storeId);
+        }
+        body.put("totalAmount", totalAmount);
+        body.put("currency", "KRW");
+        try {
+            restClient.post()
+                    .uri("/payments/{paymentId}/pre-register", paymentId)
+                    .header(HttpHeaders.AUTHORIZATION, "PortOne " + apiSecret)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(JSON.writeValueAsString(body))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientResponseException e) {
+            log.warn("포트원 결제 사전 등록 실패 paymentId={} status={}", paymentId, e.getStatusCode().value());
+            throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
+        } catch (RestClientException | JacksonException e) {
+            log.warn("포트원 결제 사전 등록 연결 실패 paymentId={}: {}", paymentId, e.getMessage());
+            throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
+        }
     }
 
     @Override
@@ -130,6 +169,11 @@ public class PortOnePaymentGateway implements PaymentGateway {
         }
         if (!ourStore(payment.path("storeId").asString(""))) {
             log.warn("다른 상점의 결제 paymentId={}", paymentId);
+            return Optional.empty();
+        }
+        String channelType = payment.path("channel").path("type").asString("");
+        if (liveChannelOnly && !LIVE_CHANNEL.equals(channelType)) {
+            log.warn("실연동이 아닌 채널의 결제 paymentId={} channelType={}", paymentId, channelType);
             return Optional.empty();
         }
         return Optional.of(new PgPayment(paymentId, payment.path("status").asString(""),
@@ -171,6 +215,8 @@ public class PortOnePaymentGateway implements PaymentGateway {
         String paymentId = data.path("paymentId").asString("");
         // 결제 알림만 다룬다. 빌링키 같은 다른 알림과 모르는 종류는 오류 없이 무시한다(포트원 권장)
         if (!type.startsWith("Transaction.") || paymentId.isBlank() || !ourStore(data.path("storeId").asString(""))) {
+            // 콘솔의 웹훅 버전이 다르면 모든 알림이 여기로 오므로, 조용히 묻히지 않게 남긴다
+            log.info("처리하지 않는 웹훅 무시 webhook-id={} type={}", webhook.id(), type);
             return Optional.empty();
         }
         return Optional.of(paymentId);

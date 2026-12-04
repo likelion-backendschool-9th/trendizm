@@ -46,8 +46,9 @@ public class PointChargeServiceImpl implements PointChargeService {
     private final PaymentGateway paymentGateway;
     private final PlatformTransactionManager transactionManager;
 
+    /** 사전 등록(외부 HTTP)을 트랜잭션 밖에서 먼저 하고 주문은 짧게 저장한다. 저장에 실패해도 사전 등록만 남아 해가 없다 */
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public PointChargeResponse createCharge(Long userId, int amount) {
         if (amount < MIN_AMOUNT || amount > MAX_AMOUNT || amount % AMOUNT_UNIT != 0) {
             throw new BusinessException(PointErrorCode.POINT_CHARGE_INVALID_AMOUNT);
@@ -57,7 +58,11 @@ public class PointChargeServiceImpl implements PointChargeService {
         }
         // 추측할 수 없게 무작위로 만든다(다른 회원의 주문 번호를 맞혀 확인을 부를 수 없게). 확인은 주문한 회원만 할 수 있다
         String orderId = ORDER_ID_PREFIX + UUID.randomUUID();
-        return PointChargeResponse.from(chargeRepository.save(PointCharge.create(userId, orderId, amount)));
+        // 금액을 미리 알려 두면 결제창 금액을 바꾼 결제는 포트원이 막는다. 결제 뒤 금액 대조(apply)는 2차 방어로 둔다
+        paymentGateway.preRegister(orderId, amount);
+        PointCharge saved = new TransactionTemplate(transactionManager)
+                .execute(status -> chargeRepository.save(PointCharge.create(userId, orderId, amount)));
+        return PointChargeResponse.from(saved);
     }
 
     @Override

@@ -101,6 +101,8 @@ services:
       TRENDIZM_PORTONE_API_SECRET: ${PG_PORTONE_SECRET:-}
       TRENDIZM_PORTONE_STORE_ID: ${PG_PORTONE_STORE_ID:-}
       TRENDIZM_PORTONE_WEBHOOK_SECRET: ${PG_PORTONE_WEBHOOK_SECRET:-}
+      # true면 실연동 채널의 결제만 지급한다(테스트 채널 키는 브라우저에 공개되므로). 실연동으로 바꿀 때 서버 .env에서 켠다
+      TRENDIZM_PORTONE_CHANNEL_TYPE_LIVE: ${PG_PORTONE_CHANNEL_TYPE_LIVE:-false}
       TZ: Asia/Seoul
     volumes:
       # 사용자 업로드 폴더. proxy가 /images/, /files/로 내보낸다

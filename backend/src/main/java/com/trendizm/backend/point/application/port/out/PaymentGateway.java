@@ -9,7 +9,14 @@ public interface PaymentGateway {
     boolean isConfigured();
 
     /**
-     * 결제를 조회한다. PG에 없거나 우리 상점의 결제가 아니면 비어 있다.
+     * 결제 정보(금액, 원화)를 PG에 미리 등록한다. 등록한 금액과 다른 결제는 PG 결제창이 막는다.
+     * PG에 연결하지 못했거나 거절됐거나 설정이 없으면 BusinessException(POINT_PG_UNAVAILABLE).
+     */
+    void preRegister(String paymentId, long totalAmount);
+
+    /**
+     * 결제를 조회한다. PG에 없거나, 우리 상점의 결제가 아니거나,
+     * 실연동 채널만 받도록 설정했는데 실연동이 아닌 채널(테스트 채널)의 결제면 비어 있다.
      * PG에 연결하지 못했거나 설정이 없으면 BusinessException(POINT_PG_UNAVAILABLE).
      */
     Optional<PgPayment> findPayment(String paymentId);
