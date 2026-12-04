@@ -44,7 +44,8 @@ import tools.jackson.databind.json.JsonMapper;
  *   시작할 때 그 이름의 백엔드 설정을 읽어 두고, 실행할 때 같은 이름의 환경 변수로 넘긴다.
  *   로컬은 루트 .env(application-local.yml이 설정으로 읽는다), 운영은 compose.prod.yaml의 환경 변수다.
  *   키가 비어 있으면 Python을 실행하지 않고 IllegalStateException이다(이유가 상태 message에 그대로 보인다).
- *   나머지 환경 변수는 백엔드의 것을 그대로 물려준다.
+ *   Python에는 그 키 하나만 넘기고, 백엔드의 다른 환경 변수(DB 비밀번호, JWT 키, 다른 플랫폼의 키 등)는 물려주지 않는다.
+ *   python/은 저장소 밖에서 고치는 파일이라 리뷰를 거치지 않기 때문이다. python 명령은 백엔드의 PATH로 찾으므로 PATH는 넘기지 않아도 된다.
  * - 시간 제한(trendizm.ranking.pipeline.timeout, 기본 30분)을 넘기거나 작업 스레드가 인터럽트되면(서버 종료) 먼저 SIGTERM(destroy)을
  *   보내 Python이 수집 서비스의 실행을 중단할 시간을 주고, TERMINATE_GRACE 안에 끝나지 않으면 강제 종료(destroyForcibly)한다.
  *   강제 종료(SIGKILL)는 Python이 받지 못해 수집 서비스의 실행이 계속 돈다.
@@ -147,6 +148,7 @@ public class PythonLinkThumbnailPipeline implements LinkThumbnailPipeline {
 
     private Process start(Path file, String keyName, String key) {
         ProcessBuilder builder = new ProcessBuilder(python, "-I", "-X", "utf8", file.toString());
+        builder.environment().clear();
         builder.environment().put(keyName, key);
         try {
             return builder.start();
