@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.ranking.application.dto.RankingImportResult;
-import com.trendizm.backend.ranking.application.dto.RankingImportRow;
+import com.trendizm.backend.ranking.application.dto.internal.RankingImportRow;
 import com.trendizm.backend.ranking.application.port.RankingService;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;

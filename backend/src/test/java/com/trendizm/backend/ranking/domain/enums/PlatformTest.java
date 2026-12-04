@@ -32,6 +32,19 @@ class PlatformTest {
     }
 
     @Test
+    @DisplayName("썸네일 파이프라인 파일과 키 이름은 YouTube·Instagram에만 있고, 나머지는 null(썸네일을 찾지 않는다)")
+    void 썸네일_파이프라인() {
+        assertThat(Platform.youtube.getSnapshotPipeline()).isEqualTo("youtube_ranking_links_snapshots.py");
+        assertThat(Platform.youtube.getSnapshotKey()).isEqualTo("PLATFORM_YOUTUBE_DATA_API_KEY");
+        assertThat(Platform.instagram.getSnapshotPipeline()).isEqualTo("instagram_ranking_links_snapshots.py");
+        assertThat(Platform.instagram.getSnapshotKey()).isEqualTo("RANKING_PLATFORM_KEY");
+        for (Platform platform : new Platform[] {Platform.threads, Platform.x, Platform.tiktok}) {
+            assertThat(platform.getSnapshotPipeline()).isNull();
+            assertThat(platform.getSnapshotKey()).isNull();
+        }
+    }
+
+    @Test
     @DisplayName("게시물 ID나 작성자에 허용하지 않는 문자가 있으면 주소를 만들지 않는다")
     void 잘못된_게시물_ID() {
         assertThatThrownBy(() -> Platform.instagram.postUrl("abc/../x", null)).isInstanceOf(IllegalArgumentException.class);

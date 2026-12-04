@@ -1,9 +1,9 @@
-package com.trendizm.backend.ranking.application.port.in;
+package com.trendizm.backend.ranking.application.port.in.lib;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorResponse;
 import com.trendizm.backend.ranking.application.dto.RankingImportResult.MergedKeyword;
-import com.trendizm.backend.ranking.application.dto.RankingImportRow;
+import com.trendizm.backend.ranking.application.dto.internal.RankingImportRow;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.domain.entity.TrendRankingLink;
 import com.trendizm.backend.ranking.domain.enums.Platform;
@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * 순위 CSV 업로드(POST /api/admin/rankings)에서 DB를 쓰지 않는 부분: 줄마다 값 검사와 카테고리 안의 키워드 정리.
  * 검사는 틀린 줄을 모두 모아 RANKING_CSV_INVALID 하나로 알린다(errors에 "N번째 줄"과 이유).
  */
-final class RankingImportRules {
+public final class RankingImportRules {
 
     /** 순위 키워드 최대 길이 (trend_rankings.keyword varchar(255)) */
     static final int KEYWORD_MAX_LENGTH = 255;
@@ -45,26 +45,26 @@ final class RankingImportRules {
     }
 
     /** 검사를 통과한 줄. rank가 null이면 순위 칸이 빈 줄이다(저장하지 않고 skipped로 알린다) */
-    record ParsedRow(int line, Platform platform, String category, Integer rank, String keyword,
+    public record ParsedRow(int line, Platform platform, String category, Integer rank, String keyword,
                      List<ParsedLink> links, LocalDateTime collectedAt, LocalDateTime startedAt) {
     }
 
-    /** sortOrder는 links 안의 순서(0부터)다 */
-    record ParsedLink(String url, String title) {
+    /** sortOrder는 links 안의 순서(0부터)다. title·description은 CSV 값 그대로이고 엔티티가 다듬는다. 모르는 값은 null */
+    public record ParsedLink(String url, String title, String description, LocalDateTime publishedAt) {
     }
 
     /** 카테고리 안에서 정리한 키워드. rank는 1부터 다시 매긴 순위, keyword는 저장할 형태다 */
-    record RankedKeyword(ParsedRow row, int rank, String keyword) {
+    public record RankedKeyword(ParsedRow row, int rank, String keyword) {
     }
 
-    record RankedSnapshot(List<RankedKeyword> rankings, List<MergedKeyword> merged) {
+    public record RankedSnapshot(List<RankedKeyword> rankings, List<MergedKeyword> merged) {
     }
 
     /**
      * 줄마다 값을 검사한다. 틀린 줄이 하나라도 있으면 모두 모아 RANKING_CSV_INVALID를 던진다.
      * collected_at·started_at은 한 번 수집한 결과라서 파일 안의 모든 줄이 같아야 한다.
      */
-    static List<ParsedRow> parse(List<RankingImportRow> rows) {
+    public static List<ParsedRow> parse(List<RankingImportRow> rows) {
         if (rows.isEmpty()) {
             throw invalid(List.of(new ErrorResponse.FieldError("CSV", "헤더 아래에 순위 줄이 없습니다.")));
         }
@@ -99,7 +99,7 @@ final class RankingImportRules {
      *    완전히 같으면 그대로 둔다. 중복이 없는 키워드는 바꾸지 않는다.
      * 3. 남은 줄에 1부터 순위를 다시 매긴다. 지운 줄의 뒤 순위는 당겨지고, 서로 다른 키워드가 같은 순위면 위쪽 줄이 앞선다.
      */
-    static RankedSnapshot rank(List<ParsedRow> rows) {
+    public static RankedSnapshot rank(List<ParsedRow> rows) {
         Map<String, List<ParsedRow>> groups = new LinkedHashMap<>();
         rows.stream()
                 .sorted(Comparator.comparing(ParsedRow::rank).thenComparing(ParsedRow::line))
@@ -179,8 +179,9 @@ final class RankingImportRules {
     }
 
     /**
-     * related_posts의 게시물 ID로 주소를 만든다. 작성자·제목 배열은 비어 있거나 related_posts와 개수가 같아야 한다.
+     * related_posts의 게시물 ID로 주소를 만든다. 작성자·제목·설명·게시일 배열은 비어 있거나 related_posts와 개수가 같아야 한다.
      * 주소에 작성자가 들어가는 플랫폼(threads, tiktok)은 게시물마다 작성자가 있어야 한다.
+     * 게시일은 collected_at과 같은 형식(한국 시각)이고, null이면 모르는 것이다.
      */
     private static List<ParsedLink> parseLinks(RankingImportRow row, Platform platform,
                                                List<ErrorResponse.FieldError> errors) {
@@ -188,17 +189,13 @@ final class RankingImportRules {
         List<String> ids = row.postIds();
         List<String> authors = row.postAuthors();
         List<String> titles = row.postTitles();
-        boolean sizesMatch = true;
-        if (!authors.isEmpty() && authors.size() != ids.size()) {
-            errors.add(error(line, "related_posts_author: related_posts와 개수가 다릅니다 (related_posts " + ids.size()
-                    + "개, related_posts_author " + authors.size() + "개)."));
-            sizesMatch = false;
-        }
-        if (!titles.isEmpty() && titles.size() != ids.size()) {
-            errors.add(error(line, "related_posts_title: related_posts와 개수가 다릅니다 (related_posts " + ids.size()
-                    + "개, related_posts_title " + titles.size() + "개)."));
-            sizesMatch = false;
-        }
+        List<String> descriptions = row.postDescriptions();
+        List<String> publishedAts = row.postPublishedAts();
+        // 틀린 배열을 한 번에 모두 알리려고 &로 이어서 모두 검사한다
+        boolean sizesMatch = sameSize(authors, ids, "related_posts_author", line, errors)
+                & sameSize(titles, ids, "related_posts_title", line, errors)
+                & sameSize(descriptions, ids, "related_posts_description", line, errors)
+                & sameSize(publishedAts, ids, "related_posts_published_at", line, errors);
         if (!sizesMatch) {
             return List.of();
         }
@@ -207,6 +204,7 @@ final class RankingImportRules {
         for (int i = 0; i < ids.size(); i++) {
             String id = ids.get(i) == null ? null : ids.get(i).strip();
             String author = authors.isEmpty() || authors.get(i) == null ? null : authors.get(i).strip();
+            String publishedAt = publishedAts.isEmpty() ? null : publishedAts.get(i);
             if (!Platform.isValidPostId(id)) {
                 errors.add(error(line, "related_posts " + (i + 1) + "번째: 게시물 ID는 영문·숫자·_·-만 쓸 수 있습니다 (값: "
                         + id + ")."));
@@ -223,9 +221,27 @@ final class RankingImportRules {
                         + "자를 넘습니다."));
                 continue;
             }
-            links.add(new ParsedLink(url, titles.isEmpty() ? null : titles.get(i)));
+            int before = errors.size();
+            LocalDateTime published = parseTime(publishedAt, "related_posts_published_at " + (i + 1) + "번째", false,
+                    line, errors);
+            if (errors.size() > before) {
+                continue;
+            }
+            links.add(new ParsedLink(url, titles.isEmpty() ? null : titles.get(i),
+                    descriptions.isEmpty() ? null : descriptions.get(i), published));
         }
         return links;
+    }
+
+    /** values가 비어 있거나 related_posts(ids)와 개수가 같으면 true. 다르면 오류를 모으고 false */
+    private static boolean sameSize(List<String> values, List<String> ids, String column, int line,
+                                    List<ErrorResponse.FieldError> errors) {
+        if (values.isEmpty() || values.size() == ids.size()) {
+            return true;
+        }
+        errors.add(error(line, column + ": related_posts와 개수가 다릅니다 (related_posts " + ids.size() + "개, "
+                + column + " " + values.size() + "개)."));
+        return false;
     }
 
     /**

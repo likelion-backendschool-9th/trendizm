@@ -93,14 +93,14 @@ class RankingControllerTest {
     }
 
     @Test
-    @DisplayName("로그인 없이 플랫폼·카테고리 탭을 조회한다")
+    @DisplayName("로그인 없이 플랫폼을 주고 그 플랫폼의 카테고리 탭을 조회한다")
     void 탭_목록() throws Exception {
-        given(rankingService.getTabs()).willReturn(new RankingTabs(
+        given(rankingService.getTabs("youtube")).willReturn(new RankingTabs(
                 List.of(new PlatformTab("youtube", "YouTube"), new PlatformTab("instagram", "Instagram")),
                 List.of(new RankingCategoryResponse(1L, "sports", "운동/스포츠"),
                         new RankingCategoryResponse(2L, "food", "맛집/음식"))));
 
-        mockMvc.perform(get("/api/rankings/tabs"))
+        mockMvc.perform(get("/api/rankings/tabs").param("platform", "youtube"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.platforms[0].slug").value("youtube"))
                 .andExpect(jsonPath("$.platforms[0].label").value("YouTube"))
@@ -108,5 +108,22 @@ class RankingControllerTest {
                 .andExpect(jsonPath("$.categories[0].id").value(1))
                 .andExpect(jsonPath("$.categories[0].slug").value("sports"))
                 .andExpect(jsonPath("$.categories[1].title").value("맛집/음식"));
+    }
+
+    @Test
+    @DisplayName("platform 없이 탭을 조회하면 플랫폼만 주고 카테고리는 빈 목록이다. 없는 platform이면 404")
+    void 플랫폼_없는_탭() throws Exception {
+        given(rankingService.getTabs(null)).willReturn(new RankingTabs(
+                List.of(new PlatformTab("youtube", "YouTube")), List.of()));
+        given(rankingService.getTabs("naver"))
+                .willThrow(new BusinessException(RankingErrorCode.RANKING_PLATFORM_NOT_FOUND));
+
+        mockMvc.perform(get("/api/rankings/tabs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.platforms[0].slug").value("youtube"))
+                .andExpect(jsonPath("$.categories").isEmpty());
+        mockMvc.perform(get("/api/rankings/tabs").param("platform", "naver"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RANKING_PLATFORM_NOT_FOUND"));
     }
 }
