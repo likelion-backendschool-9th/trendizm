@@ -1,0 +1,208 @@
+package com.trendizm.backend.point.adapter.out.pg;
+
+import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.point.application.exception.PointErrorCode;
+import com.trendizm.backend.point.application.port.out.PaymentGateway;
+import com.trendizm.backend.point.application.port.out.PgPayment;
+import com.trendizm.backend.point.application.port.out.PgWebhook;
+import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.Optional;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 포트원 V2 연동.
+ * - 결제 조회: GET https://api.portone.io/payments/{paymentId}, 헤더 Authorization: PortOne {API 시크릿}
+ * - 웹훅: Standard Webhooks 규격. 서명 = base64(HMAC-SHA256(키, "{webhook-id}.{webhook-timestamp}.{원문 본문}")),
+ *   webhook-signature 헤더는 "v1,서명"을 공백으로 이어 붙인 목록이다(시크릿 교체 중에는 여러 개).
+ * 고정 주소의 외부 API라 SafeHttpClient가 아니라 RestClient로 부른다(AGENTS.md).
+ * 설정: trendizm.portone.*(운영: 환경 변수 TRENDIZM_PORTONE_*)나 루트 .env의 PG_PORTONE_*.
+ */
+@Slf4j
+@Component
+public class PortOnePaymentGateway implements PaymentGateway {
+
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
+    /** 웹훅 시각이 지금과 이만큼 넘게 차이 나면 거절한다(가로챈 요청을 나중에 다시 보내는 공격 방지) */
+    static final Duration WEBHOOK_TOLERANCE = Duration.ofMinutes(5);
+    private static final String SECRET_PREFIX = "whsec_";
+    private static final String SIGNATURE_VERSION = "v1,";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private final RestClient restClient;
+    private final String apiSecret;
+    private final String storeId;
+    /** 웹훅 서명 키. 시크릿이 없으면 null이고 모든 웹훅을 거절한다 */
+    private final byte[] webhookKey;
+    private final Clock clock;
+
+    @Autowired
+    public PortOnePaymentGateway(
+            @Value("${trendizm.portone.api-secret:${PG_PORTONE_SECRET:}}") String apiSecret,
+            @Value("${trendizm.portone.store-id:${PG_PORTONE_STORE_ID:}}") String storeId,
+            @Value("${trendizm.portone.webhook-secret:${PG_PORTONE_WEBHOOK_SECRET:}}") String webhookSecret,
+            @Value("${trendizm.portone.base-url:https://api.portone.io}") String baseUrl) {
+        this(RestClient.builder().requestFactory(requestFactory()), apiSecret, storeId, webhookSecret, baseUrl,
+                Clock.systemUTC());
+    }
+
+    /** 테스트에서 MockRestServiceServer를 붙인 builder와 고정 시계를 넘긴다 */
+    PortOnePaymentGateway(RestClient.Builder builder, String apiSecret, String storeId, String webhookSecret,
+                          String baseUrl, Clock clock) {
+        this.restClient = builder.baseUrl(baseUrl).build();
+        this.apiSecret = apiSecret == null ? "" : apiSecret.strip();
+        this.storeId = storeId == null ? "" : storeId.strip();
+        this.webhookKey = webhookKey(webhookSecret);
+        this.clock = clock;
+    }
+
+    private static JdkClientHttpRequestFactory requestFactory() {
+        HttpClient client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(client);
+        factory.setReadTimeout(READ_TIMEOUT);
+        return factory;
+    }
+
+    /**
+     * Standard Webhooks 시크릿은 "whsec_" 뒤가 base64다. 서버 설정값이라 JDK 디코더를 써도 된다
+     * (AGENTS.md의 Java4Shell 규칙은 요청 값 디코딩을 막는다). base64가 아니면 글자 그대로 키로 쓴다.
+     */
+    private static byte[] webhookKey(String secret) {
+        String value = secret == null ? "" : secret.strip();
+        if (value.isEmpty()) {
+            return null;
+        }
+        String encoded = value.startsWith(SECRET_PREFIX) ? value.substring(SECRET_PREFIX.length()) : value;
+        try {
+            return Base64.getDecoder().decode(encoded);
+        } catch (IllegalArgumentException e) {
+            return value.getBytes(StandardCharsets.UTF_8);
+        }
+    }
+
+    @Override
+    public boolean isConfigured() {
+        return !apiSecret.isEmpty();
+    }
+
+    @Override
+    public Optional<PgPayment> findPayment(String paymentId) {
+        if (!isConfigured()) {
+            throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
+        }
+        JsonNode payment;
+        try {
+            String body = restClient.get()
+                    .uri("/payments/{paymentId}", paymentId)
+                    .header(HttpHeaders.AUTHORIZATION, "PortOne " + apiSecret)
+                    .retrieve()
+                    .body(String.class);
+            payment = JSON.readTree(body == null ? "" : body);
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND)) {
+                return Optional.empty();
+            }
+            log.warn("포트원 결제 조회 실패 paymentId={} status={}", paymentId, e.getStatusCode().value());
+            throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
+        } catch (RestClientException | JacksonException e) {
+            log.warn("포트원 결제 조회 연결 실패 paymentId={}: {}", paymentId, e.getMessage());
+            throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
+        }
+        if (!ourStore(payment.path("storeId").asString(""))) {
+            log.warn("다른 상점의 결제 paymentId={}", paymentId);
+            return Optional.empty();
+        }
+        return Optional.of(new PgPayment(paymentId, payment.path("status").asString(""),
+                payment.path("amount").path("total").asLong(-1), payment.path("currency").asString("")));
+    }
+
+    @Override
+    public Optional<String> readWebhook(PgWebhook webhook) {
+        if (webhookKey == null) {
+            log.warn("웹훅 시크릿이 설정되지 않아 웹훅을 거절함");
+            throw invalid();
+        }
+        if (webhook.body() == null || webhook.id() == null || webhook.timestamp() == null || webhook.signature() == null) {
+            throw invalid();
+        }
+        long timestamp;
+        try {
+            timestamp = Long.parseLong(webhook.timestamp().strip());
+        } catch (NumberFormatException e) {
+            throw invalid();
+        }
+        if (Math.abs(clock.instant().getEpochSecond() - timestamp) > WEBHOOK_TOLERANCE.toSeconds()) {
+            log.warn("오래된 웹훅 webhook-id={}", webhook.id());
+            throw invalid();
+        }
+        if (!signatureMatches(webhook, timestamp)) {
+            log.warn("웹훅 서명 불일치 webhook-id={}", webhook.id());
+            throw invalid();
+        }
+
+        JsonNode event;
+        try {
+            event = JSON.readTree(webhook.body());
+        } catch (JacksonException e) {
+            throw invalid();
+        }
+        String type = event.path("type").asString("");
+        JsonNode data = event.path("data");
+        String paymentId = data.path("paymentId").asString("");
+        // 결제 알림만 다룬다. 빌링키 같은 다른 알림과 모르는 종류는 오류 없이 무시한다(포트원 권장)
+        if (!type.startsWith("Transaction.") || paymentId.isBlank() || !ourStore(data.path("storeId").asString(""))) {
+            return Optional.empty();
+        }
+        return Optional.of(paymentId);
+    }
+
+    /** 서명한 원문 "{id}.{timestamp}.{본문}"으로 다시 계산해 헤더의 v1 서명 중 하나와 같은지 본다 */
+    private boolean signatureMatches(PgWebhook webhook, long timestamp) {
+        byte[] expected;
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(webhookKey, "HmacSHA256"));
+            mac.update((webhook.id() + "." + timestamp + ".").getBytes(StandardCharsets.UTF_8));
+            // 헤더의 서명을 디코딩하지 않고, 계산한 값을 인코딩해서 글자끼리 비교한다(요청 값에 JDK 디코더를 쓰지 않는다)
+            expected = Base64.getEncoder().encode(mac.doFinal(webhook.body()));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("HMAC-SHA256을 쓸 수 없습니다.", e);
+        }
+        for (String candidate : webhook.signature().strip().split(" +")) {
+            if (candidate.startsWith(SIGNATURE_VERSION) && MessageDigest.isEqual(
+                    candidate.substring(SIGNATURE_VERSION.length()).getBytes(StandardCharsets.US_ASCII), expected)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 상점 ID를 설정했고 응답에도 있으면 같아야 한다 */
+    private boolean ourStore(String responseStoreId) {
+        return storeId.isEmpty() || responseStoreId.isBlank() || storeId.equals(responseStoreId);
+    }
+
+    private static BusinessException invalid() {
+        return new BusinessException(PointErrorCode.POINT_WEBHOOK_INVALID);
+    }
+}
