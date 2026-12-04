@@ -50,4 +50,8 @@ public interface JpaMemeCommentRepository extends JpaRepository<MemeComment, Lon
             group by c.userId
             """)
     List<CountByKey> countGroupByUserId(@Param("userIds") Collection<Long> userIds);
+
+    @Override
+    @Query("select c.id from MemeComment c where c.interpretationId = :interpretationId and c.deletedAt is null")
+    List<Long> findActiveIdsByInterpretationId(@Param("interpretationId") Long interpretationId);
 }

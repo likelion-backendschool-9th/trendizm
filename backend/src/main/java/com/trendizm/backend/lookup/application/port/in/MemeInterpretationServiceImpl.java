@@ -166,12 +166,19 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
         return responses(List.of(interpretation), command.userId()).apply(interpretation);
     }
 
-    /** 문서를 잠가서, 지우는 사이 다른 사람이 쓴 의견이 지운 문서에 달리지 않게 한다 */
+    /**
+     * 문서를 잠가서, 지우는 사이 다른 사람이 쓴 의견이 지운 문서에 달리지 않게 한다.
+     * 문서는 잠그면서 처음 읽는다. 먼저 읽어 두면 잠근 뒤에도 그때의 썸네일·숨김 상태를 그대로 쓴다
+     */
     @Override
     @Transactional
     public void deleteInterpretation(Long interpretationId, Long userId) {
-        MemeInterpretation interpretation = getOwnInterpretation(interpretationId, userId);
+        MemeInterpretation interpretation = interpretationRepository.findById(interpretationId)
+                .filter(found -> !found.isHidden())
+                .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
+        requireAuthor(interpretation, userId);
         Meme meme = memeRepository.findByIdForUpdate(interpretation.getMemeId())
+                .filter(found -> !found.isHidden())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
         List<MemeInterpretation> remaining = interpretationRepository.findByMemeIdAndDeletedAtIsNull(meme.getId());
         if (!remaining.contains(interpretation)) {
@@ -223,11 +230,10 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
     private boolean hasReaction(MemeInterpretation interpretation) {
         Long id = interpretation.getId();
         Long author = interpretation.getUserId();
-        List<MemeComment> comments = commentRepository.findByInterpretationIdAndDeletedAtIsNull(id);
         return voteRepository.existsByInterpretationIdAndUserIdNot(id, author)
-                || comments.stream().anyMatch(comment -> !comment.isWrittenBy(author))
+                || commentRepository.existsByInterpretationIdAndUserIdNotAndDeletedAtIsNull(id, author)
                 || accuseService.hasAccuses(MemeInterpretation.TABLE_NAME, List.of(id))
-                || accuseService.hasAccuses(MemeComment.TABLE_NAME, comments.stream().map(MemeComment::getId).toList());
+                || accuseService.hasAccuses(MemeComment.TABLE_NAME, commentRepository.findActiveIdsByInterpretationId(id));
     }
 
     private boolean isAccused(Meme meme) {
@@ -236,10 +242,14 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
 
     private MemeInterpretation getOwnInterpretation(Long interpretationId, Long userId) {
         MemeInterpretation interpretation = getVisibleInterpretation(interpretationId);
+        requireAuthor(interpretation, userId);
+        return interpretation;
+    }
+
+    private static void requireAuthor(MemeInterpretation interpretation, Long userId) {
         if (!interpretation.isWrittenBy(userId)) {
             throw new BusinessException(MemeErrorCode.MEME_INTERPRETATION_FORBIDDEN);
         }
-        return interpretation;
     }
 
     @Override

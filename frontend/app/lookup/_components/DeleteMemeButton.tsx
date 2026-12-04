@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useBToast } from "@/components/BToast";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
@@ -17,15 +17,20 @@ type DeleteMemeButtonProps = {
 export default function DeleteMemeButton({ memeId, word, className }: DeleteMemeButtonProps) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
+  /** 지운 뒤 화면이 넘어가는 중. 이때 다시 누르면 이미 지운 문서라 404 알림이 뜬다 */
+  const [leaving, startLeaving] = useTransition();
+  const busy = deleting || leaving;
   const [toast, showToast] = useBToast();
 
   async function remove() {
-    if (deleting || !window.confirm("문서를 삭제할까요? 내가 쓴 의견도 함께 삭제되고 되돌릴 수 없어요.")) return;
+    if (busy || !window.confirm("문서를 삭제할까요? 내가 쓴 의견도 함께 삭제되고 되돌릴 수 없어요.")) return;
     setDeleting(true);
     try {
       await apiFetch(`/api/lookup/memes/${memeId}`, { method: "DELETE" });
-      router.replace(lookupHref(word));
-      router.refresh();
+      startLeaving(() => {
+        router.replace(lookupHref(word));
+        router.refresh();
+      });
     } catch (error) {
       if (error instanceof ApiError && error.status !== 401) {
         showToast(error.message);
@@ -37,7 +42,7 @@ export default function DeleteMemeButton({ memeId, word, className }: DeleteMeme
 
   return (
     <>
-      <button type="button" className={className} aria-disabled={deleting || undefined} onClick={remove}>
+      <button type="button" className={className} aria-disabled={busy || undefined} onClick={remove}>
         문서 삭제
       </button>
       {toast}
