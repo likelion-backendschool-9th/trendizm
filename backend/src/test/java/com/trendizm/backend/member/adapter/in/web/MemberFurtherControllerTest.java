@@ -35,12 +35,17 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 가입 직후 추가정보 입력(사용자화 정보, 3.5, #142). 질문은 서버를 켤 때 FurtherQuestionInitializer가 넣어 둔다 */
+/**
+ * 가입 직후 추가정보 입력(사용자화 정보, 3.5, #142). 질문·선택지·항목은 운영과 같은 db/further-questions.sql로 넣는다
+ * (테스트 트랜잭션 안에서 실행되어 테스트가 끝나면 롤백된다)
+ */
 @SpringBootTest
+@Sql(scripts = "classpath:db/further-questions.sql")
 @AutoConfigureMockMvc
 @Transactional
 class MemberFurtherControllerTest {
@@ -194,7 +199,7 @@ class MemberFurtherControllerTest {
     }
 
     @Test
-    @DisplayName("서버를 켤 때 질문 code마다 같은 이름의 회원 정보 항목이 만들어진다")
+    @DisplayName("db/further-questions.sql은 질문 code마다 같은 이름의 회원 정보 항목을 만든다")
     void 질문마다_항목() {
         List<String> codes = questionRepository.findAllByOrderBySortOrderAsc().stream()
                 .map(FurtherQuestion::getCode).toList();

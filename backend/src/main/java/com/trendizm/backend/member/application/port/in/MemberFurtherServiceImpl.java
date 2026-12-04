@@ -12,7 +12,6 @@ import com.trendizm.backend.member.application.port.out.FurtherQuestionRepositor
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.application.port.out.UserProfileAttributeRepository;
 import com.trendizm.backend.member.application.port.out.UserProfileValueRepository;
-import com.trendizm.backend.member.domain.FurtherQuestionCatalog;
 import com.trendizm.backend.member.domain.entity.FurtherQuestion;
 import com.trendizm.backend.member.domain.entity.FurtherQuestionOption;
 import com.trendizm.backend.member.domain.entity.Member;
@@ -22,7 +21,6 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -38,8 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   다른 도메인이 "선택 안 함"을 실제 값으로 받는다.
  * - 다시 저장할 때 지우는 값은 "지금 질문의 선택지 이름과 같은 값" 중 이번에 고르지 않은 것뿐이다.
  *   선택지 이름이 바뀌어 화면에 보이지 않는 옛 값은 화면이 고칠 수 없으므로 그대로 둔다(다른 질문만 고쳐 저장해도 지워지지 않게).
- * - 회원 정보 항목은 서버를 켤 때(initQuestionsIfEmpty) 만든다. 저장 중에는 만들지 않는다. 두 회원의 첫 저장이 겹치면
- *   같은 항목을 동시에 만들다 unique에 막히기 때문이다. 항목이 없는 질문(서버를 켠 뒤 DB에 직접 넣은 질문)의 답은 저장하지 않고 로그를 남긴다.
+ * - 질문·선택지·회원 정보 항목은 db/further-questions.sql로 DB에 직접 넣는다(운영은 배포 뒤 한 번). 저장 중에는 항목을 만들지 않는다.
+ *   두 회원의 첫 저장이 겹치면 같은 항목을 동시에 만들다 unique에 막히기 때문이다. 항목이 없는 질문의 답은 저장하지 않고 로그를 남긴다.
  */
 @Slf4j
 @Service
@@ -90,7 +88,7 @@ public class MemberFurtherServiceImpl implements MemberFurtherService {
             String code = questions.get(option.getQuestionId()).getCode();
             Long attributeId = attributeIds.get(code);
             if (attributeId == null) {
-                log.warn("회원 정보 항목이 없는 질문의 답은 저장하지 않음 code={} (서버를 다시 켜면 항목이 생긴다)", code);
+                log.warn("회원 정보 항목이 없는 질문의 답은 저장하지 않음 code={} (user_profile_attributes에 같은 이름을 넣어야 한다)", code);
             } else if (!option.isNoAnswer()) {
                 wanted.add(new ProfileKey(attributeId, option.getLabel()));
             }
@@ -117,38 +115,6 @@ public class MemberFurtherServiceImpl implements MemberFurtherService {
                 .map(key -> UserProfileValue.create(memberId, key.attributeId(), key.value()))
                 .toList());
         return toInfo(memberId);
-    }
-
-    @Override
-    @Transactional
-    public void initQuestionsIfEmpty() {
-        if (questionRepository.count() == 0) {
-            List<FurtherQuestionCatalog.Question> catalog = FurtherQuestionCatalog.QUESTIONS;
-            for (int i = 0; i < catalog.size(); i++) {
-                FurtherQuestionCatalog.Question source = catalog.get(i);
-                FurtherQuestion question = questionRepository.save(FurtherQuestion.create(source.code(),
-                        source.title(), source.hint(), source.multiple(), source.minSelect(), i));
-                List<String> labels = source.options();
-                for (int j = 0; j < labels.size(); j++) {
-                    String label = labels.get(j);
-                    optionRepository.save(FurtherQuestionOption.create(question.getId(), label,
-                            Objects.equals(label, source.noAnswer()), j));
-                }
-            }
-        }
-        ensureAttributes(questionRepository.findAllByOrderBySortOrderAsc());
-    }
-
-    /** 질문 code마다 같은 이름의 회원 정보 항목이 있게 한다(없으면 만든다). 서버를 켤 때만 부른다 */
-    private void ensureAttributes(List<FurtherQuestion> questions) {
-        Set<String> existing = attributeRepository.findAll().stream()
-                .map(UserProfileAttribute::getAttribute)
-                .collect(Collectors.toSet());
-        for (FurtherQuestion question : questions) {
-            if (!existing.contains(question.getCode())) {
-                attributeRepository.save(UserProfileAttribute.create(question.getCode()));
-            }
-        }
     }
 
     private MemberFurtherInfo toInfo(Long memberId) {

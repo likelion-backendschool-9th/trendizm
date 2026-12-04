@@ -21,6 +21,7 @@ import org.springframework.test.context.jdbc.Sql;
  * 익명화는 회원마다 트랜잭션이 따로라서 @Transactional을 붙이지 않고, 테스트가 끝나면 테이블을 비운다.
  */
 @SpringBootTest
+@Sql(scripts = "classpath:db/further-questions.sql")
 @Sql(statements = {"DELETE FROM user_profile_values", "DELETE FROM users"},
         executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class MemberFurtherAnonymizeTest {

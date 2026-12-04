@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * further_questions 테이블. 가입 직후 추가정보 입력(/signup/further)에서 묻는 사용자화 정보 질문 (3.5, #142).
- * 질문과 선택지는 서버를 켤 때 비어 있으면 FurtherQuestionCatalog로 채운다(관리자 수정 화면은 아직 없다).
+ * 질문과 선택지는 db/further-questions.sql로 DB에 직접 넣는다(운영은 배포 뒤 한 번, 관리자 수정 화면은 아직 없다).
  */
 @Entity
 @Table(name = "further_questions")

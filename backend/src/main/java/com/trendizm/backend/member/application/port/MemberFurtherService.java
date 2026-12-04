@@ -27,9 +27,4 @@ public interface MemberFurtherService {
      */
     MemberFurtherInfo saveFurther(Long memberId, Collection<Long> optionIds);
 
-    /**
-     * 질문이 하나도 없으면 FurtherQuestionCatalog로 채우고, 질문 code마다 회원 정보 항목(user_profile_attributes)이 없으면 만든다.
-     * 서버를 켤 때 FurtherQuestionInitializer가 부른다
-     */
-    void initQuestionsIfEmpty();
 }

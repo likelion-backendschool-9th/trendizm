@@ -170,6 +170,23 @@ POST /api/admin/lookup/embeddings/backfill?afterId=0&limit=50   (관리자 로�
 
 발송 제한: 같은 이메일은 1분에 한 번·하루 5번, 서버 전체는 하루 400건(Gmail 하루 한도보다 낮게). 인증 상태는 Redis에만 있고 DB에는 남지 않는다.
 
+### 사용자화 정보 질문 (#142 배포 뒤 한 번)
+
+가입 후 취향 입력 화면의 질문 10개와 선택지는 DB에 직접 넣는다. 넣지 않으면 그 화면에 "질문을 불러오지 못했어요"가 뜬다.
+내용은 `backend/src/main/resources/db/further-questions.sql`이다(로컬은 `data.example.sql`에 같은 내용이 있다).
+배포하면 백엔드가 켜지면서 테이블이 생기므로, 배포가 끝난 뒤에 실행한다. 다시 실행해도 중복되지 않는다.
+SQL 파일은 백엔드 jar 안에 들어 있어서 서버에 따로 복사하지 않고 꺼내 쓴다.
+
+```bash
+sudo -u trendizm sh -c "docker exec trendizm-backend-1 unzip -p /app/app.jar BOOT-INF/classes/db/further-questions.sql \
+  | docker exec -i trendizm-postgres-1 sh -c 'psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\"'"
+
+# 확인: 10 / 116 / 10 이 나오면 된다
+sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tc "SELECT (SELECT count(*) FROM further_questions), (SELECT count(*) FROM further_question_options), (SELECT count(*) FROM user_profile_attributes)"'
+```
+
+질문 문구를 고칠 때는 같은 방법으로 `UPDATE`를 실행한다(이 파일은 이미 있는 행을 바꾸지 않는다). 운영에서 고친 내용은 SQL 파일과 `data.example.sql`에도 반영해 둔다.
+
 ## 업로드 폴더
 
 사용자가 올린 이미지·파일은 컨테이너 밖의 서버 폴더에 두고, compose의 proxy(nginx)가 직접 내보낸다. 다시 배포해도 파일이 남는다. 저장 규칙은 루트 `AGENTS.md`의 "업로드 파일"을 따른다.
