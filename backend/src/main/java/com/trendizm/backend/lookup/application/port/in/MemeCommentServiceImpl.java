@@ -38,13 +38,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class MemeCommentServiceImpl implements MemeCommentService {
 
+    private static final Sort LATEST = Sort.by(Sort.Direction.DESC, "id");
+
     /** 탈퇴했거나 없는 회원의 표시 이름 (item·rating과 같은 문구) */
     static final String UNKNOWN_AUTHOR = "탈퇴한 회원";
 
     private final MemeRepository memeRepository;
     private final MemeInterpretationRepository interpretationRepository;
-    private static final Sort LATEST = Sort.by(Sort.Direction.DESC, "id");
-
     private final MemeCommentRepository commentRepository;
     private final MemeCommentLikeRepository commentLikeRepository;
     private final MemberService memberService;
