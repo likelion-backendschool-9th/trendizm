@@ -64,6 +64,16 @@ public class InMemoryEmailVerificationStore implements EmailVerificationStore {
         globalSends.computeIfPresent(dateKey, (key, count) -> count > 0 ? count - 1 : 0L);
     }
 
+    @Override
+    public void undoGlobalDailySend(String dateKey) {
+        globalSends.computeIfPresent(dateKey, (key, count) -> count > 0 ? count - 1 : 0L);
+    }
+
+    /** 서버 전체 그날 보낸 수(테스트 확인용) */
+    public long globalSends(String dateKey) {
+        return globalSends.getOrDefault(dateKey, 0L);
+    }
+
     /** 이 이메일로 오늘 보낸 수(테스트 확인용) */
     public long dailySends(String email) {
         return dailySends.getOrDefault(email, 0L);

@@ -44,3 +44,5 @@ trendizm:
     port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
+    # 비밀번호 재설정 링크의 사이트 주소. 비우면 로컬 프론트(http://localhost:3000). 운영은 compose.prod.yaml이 넘긴다
+    # site-url: http://localhost:3000
