@@ -11,6 +11,10 @@
 # - 같은 컨테이너 안에서 두 번 실행하므로 1단계에서 받은 파일(~/.gradle)을 2단계가 그대로 쓴다.
 set -eu
 
+# 썸네일 파이프라인 테스트(PythonLinkThumbnailPipelineTest)가 python3로 가짜 파이프라인을 실행한다.
+# 운영 이미지(backend/Dockerfile)와 같은 버전이다. 버전을 바꿀 때는 두 곳을 함께 바꾼다
+apk add --no-cache python3=3.14.10-r2
+
 GRADLE="./gradlew --no-daemon -Dorg.gradle.java.installations.auto-detect=false"
 LOG=/tmp/compile.log
 DOWNLOAD_ERROR='Could not resolve|was not found in any of the following sources|Could not GET|Could not HEAD|Read timed out|Connection reset|Connect timed out'
