@@ -26,6 +26,7 @@ import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.notification.application.port.NotificationService;
+import com.trendizm.backend.point.application.port.PointChargeService;
 import com.trendizm.backend.point.application.port.PointService;
 import com.trendizm.backend.ranking.application.port.RankingEditService;
 import com.trendizm.backend.ranking.application.port.RankingService;
@@ -109,6 +110,7 @@ class SecurityConfigTest {
     @MockitoBean private MemeThumbnailService memeThumbnailService;
     @MockitoBean private NotificationService notificationService;
     @MockitoBean private PointService pointService;
+    @MockitoBean private PointChargeService pointChargeService;
     @MockitoBean private RankingEditService rankingEditService;
     @MockitoBean private RankingService rankingService;
     @MockitoBean private RankingThumbnailService rankingThumbnailService;
@@ -205,5 +207,27 @@ class SecurityConfigTest {
                 .andReturn().getResponse().getStatus();
         assertThat(restore).as("POST /api/auth/restore는 공개라 401·403이면 안 되는데 %d 응답", restore)
                 .isNotIn(401, 403);
+    }
+
+    @Test
+    @DisplayName("POST /api/points/webhook만 로그인 없이 부를 수 있고, 같은 주소의 다른 메서드와 충전 API는 로그인을 요구한다")
+    void 결제_웹훅만_로그인_없이_부를_수_있다() throws Exception {
+        int webhook = mockMvc.perform(post("/api/points/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andReturn().getResponse().getStatus();
+        assertThat(webhook).as("POST /api/points/webhook은 공개라 401·403이면 안 되는데 %d 응답", webhook)
+                .isNotIn(401, 403);
+
+        for (HttpMethod method : List.of(HttpMethod.GET, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE)) {
+            int status = mockMvc.perform(request(method, "/api/points/webhook")).andReturn().getResponse().getStatus();
+            assertThat(status).as("%s /api/points/webhook은 로그인 없이 막혀야 하는데 %d 응답", method, status)
+                    .isEqualTo(401);
+        }
+        for (String path : List.of("/api/points/charges", "/api/points/charges/confirm")) {
+            int status = mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andReturn().getResponse().getStatus();
+            assertThat(status).as("POST %s는 로그인 없이 막혀야 하는데 %d 응답", path, status).isEqualTo(401);
+        }
     }
 }
