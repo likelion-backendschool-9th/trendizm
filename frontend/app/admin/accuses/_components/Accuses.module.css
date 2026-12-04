@@ -152,6 +152,23 @@
 
 /* ── 펼친 신고 내용 ── 사유 | 내용 | 신고한 사람·시각 */
 
+/* 지금 글과 다른 신고 당시 글. 신고 목록 위에 둔다 */
+.before {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.beforeTitle {
+  font-size: var(--text-sm);
+}
+
+.beforeTitle span {
+  color: var(--color-text-tertiary);
+  font-weight: normal;
+}
+
 .details {
   display: flex;
   flex-direction: column;

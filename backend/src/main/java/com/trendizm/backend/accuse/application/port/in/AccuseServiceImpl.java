@@ -82,7 +82,7 @@ public class AccuseServiceImpl implements AccuseService {
         try {
             saved = accuseRepository.saveAndFlush(
                     Accuse.create(command.target(), command.targetId(), command.targetUserId(), command.userId(),
-                            reason, description));
+                            reason, description, command.targetContent()));
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(AccuseErrorCode.ACCUSE_ALREADY_EXISTS);
         }
