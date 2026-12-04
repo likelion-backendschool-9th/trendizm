@@ -24,6 +24,7 @@ import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import jakarta.persistence.EntityManager;
+import java.time.LocalDateTime;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -240,5 +241,18 @@ class MemeInterpretationDeleteServiceTest {
         assertThat(edited.mine()).isTrue();
         assertThat(opinion().getContent()).isEqualTo("고친 내용");
         assertThat(opinion().getAgreeCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("관리자가 숨겼다가 풀기만 하면 수정 시각은 그대로다. 고치지 않은 의견에 (수정됨)이 붙지 않는다")
+    void 숨김_해제_수정_시각() {
+        LocalDateTime before = opinion().getUpdatedAt();
+
+        moderationService.changeInterpretationVisibility(mine, true, "hate");
+        assertThat(opinion().isHidden()).isTrue();
+        moderationService.changeInterpretationVisibility(mine, false, null);
+
+        assertThat(opinion().isHidden()).isFalse();
+        assertThat(opinion().getUpdatedAt()).isEqualTo(before);
     }
 }
