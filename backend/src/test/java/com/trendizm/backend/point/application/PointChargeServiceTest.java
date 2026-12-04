@@ -139,8 +139,8 @@ class PointChargeServiceTest {
     }
 
     @Test
-    @DisplayName("결제 확인: 아직 결제 전이거나 PG에 없으면 POINT_CHARGE_NOT_PAID이고 READY로 남는다. 실패·취소면 FAILED")
-    void 결제_전과_실패() {
+    @DisplayName("결제 확인: 아직 결제 전이거나 PG에 없으면 POINT_CHARGE_NOT_PAID이고 READY로 남는다. 취소면 FAILED")
+    void 결제_전과_취소() {
         String pending = chargeService.createCharge(USER, 5_000).orderId();
         given(paymentGateway.findPayment(pending)).willReturn(Optional.of(new PgPayment(pending, "READY", 5_000, "KRW")));
         assertError(() -> chargeService.confirmCharge(USER, pending), PointErrorCode.POINT_CHARGE_NOT_PAID);
@@ -150,11 +150,49 @@ class PointChargeServiceTest {
         given(paymentGateway.findPayment(missing)).willReturn(Optional.empty());
         assertError(() -> chargeService.confirmCharge(USER, missing), PointErrorCode.POINT_CHARGE_NOT_PAID);
 
-        String failed = chargeService.createCharge(USER, 5_000).orderId();
-        given(paymentGateway.findPayment(failed)).willReturn(Optional.of(new PgPayment(failed, "FAILED", 5_000, "KRW")));
-        assertError(() -> chargeService.confirmCharge(USER, failed), PointErrorCode.POINT_CHARGE_FAILED);
-        assertThat(chargeRepository.findByOrderId(failed).orElseThrow().getStatus()).isEqualTo(ChargeStatus.FAILED);
+        String cancelled = chargeService.createCharge(USER, 5_000).orderId();
+        given(paymentGateway.findPayment(cancelled))
+                .willReturn(Optional.of(new PgPayment(cancelled, "CANCELLED", 5_000, "KRW")));
+        assertError(() -> chargeService.confirmCharge(USER, cancelled), PointErrorCode.POINT_CHARGE_FAILED);
+        assertThat(chargeRepository.findByOrderId(cancelled).orElseThrow().getStatus()).isEqualTo(ChargeStatus.FAILED);
         assertThat(pointService.getBalance(USER).balance()).isZero();
+    }
+
+    @Test
+    @DisplayName("결제 확인: 결제 시도가 실패하면 POINT_CHARGE_FAILED지만 주문은 READY로 남고, 같은 주문으로 다시 결제에 성공하면 한 번 지급한다")
+    void 실패_뒤_다시_결제() {
+        String orderId = chargeService.createCharge(USER, 5_000).orderId();
+        given(paymentGateway.findPayment(orderId)).willReturn(
+                Optional.of(new PgPayment(orderId, "FAILED", 5_000, "KRW")),
+                Optional.of(new PgPayment(orderId, "PAID", 5_000, "KRW")));
+
+        assertError(() -> chargeService.confirmCharge(USER, orderId), PointErrorCode.POINT_CHARGE_FAILED);
+        assertThat(chargeRepository.findByOrderId(orderId).orElseThrow().getStatus()).isEqualTo(ChargeStatus.READY);
+
+        assertThat(chargeService.confirmCharge(USER, orderId).status()).isEqualTo("PAID");
+        assertThat(chargeService.confirmCharge(USER, orderId).status()).isEqualTo("PAID");
+        assertThat(pointService.getBalance(USER).balance()).isEqualTo(5_000);
+        assertThat(pointService.getHistories(USER, PointHistoryFilter.CHARGE, 0, 10).content()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("웹훅: 결제 시도 실패 알림 뒤 같은 주문의 결제 성공 알림이 오면 한 번 지급한다")
+    void 웹훅_실패_뒤_다시_결제() {
+        String orderId = chargeService.createCharge(USER, 5_000).orderId();
+        given(paymentGateway.readWebhook(any())).willReturn(Optional.of(orderId));
+        given(paymentGateway.findPayment(orderId)).willReturn(
+                Optional.of(new PgPayment(orderId, "FAILED", 5_000, "KRW")),
+                Optional.of(new PgPayment(orderId, "PAID", 5_000, "KRW")));
+
+        chargeService.handleWebhook("{}".getBytes(), "msg-failed", "1", "v1,sig");
+        assertThat(chargeRepository.findByOrderId(orderId).orElseThrow().getStatus()).isEqualTo(ChargeStatus.READY);
+        assertThat(pointService.getBalance(USER).balance()).isZero();
+
+        chargeService.handleWebhook("{}".getBytes(), "msg-paid", "1", "v1,sig");
+        chargeService.handleWebhook("{}".getBytes(), "msg-paid", "1", "v1,sig");
+        assertThat(chargeRepository.findByOrderId(orderId).orElseThrow().getStatus()).isEqualTo(ChargeStatus.PAID);
+        assertThat(pointService.getBalance(USER).balance()).isEqualTo(5_000);
+        assertThat(pointService.getHistories(USER, PointHistoryFilter.CHARGE, 0, 10).content()).hasSize(1);
     }
 
     @Test

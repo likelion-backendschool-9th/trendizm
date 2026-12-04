@@ -20,7 +20,8 @@ public interface PointChargeService {
      * 결제창이 끝난 뒤 화면이 부른다. PG에 결제를 조회해 확인되면 포인트를 지급하고 PAID 주문을 돌려준다.
      * 이미 지급한 주문이면 다시 지급하지 않고 그대로 돌려준다(웹훅이 먼저 처리한 경우 포함).
      * 내 주문이 아니거나 없으면 POINT_CHARGE_NOT_FOUND, 아직 결제 전이면 POINT_CHARGE_NOT_PAID,
-     * 실패·취소·금액 불일치면 POINT_CHARGE_FAILED, PG에 연결하지 못하면 POINT_PG_UNAVAILABLE
+     * 결제 시도 실패·취소·금액 불일치면 POINT_CHARGE_FAILED, PG에 연결하지 못하면 POINT_PG_UNAVAILABLE.
+     * 결제 시도 실패는 주문을 READY로 두므로, 같은 주문으로 다시 결제에 성공하면 그때 지급한다
      */
     PointChargeResponse confirmCharge(Long userId, String orderId);
 

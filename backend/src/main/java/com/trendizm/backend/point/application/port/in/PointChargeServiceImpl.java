@@ -70,6 +70,10 @@ public class PointChargeServiceImpl implements PointChargeService {
             PgPayment payment = paymentGateway.findPayment(orderId)
                     .orElseThrow(() -> new BusinessException(PointErrorCode.POINT_CHARGE_NOT_PAID));
             charge = apply(orderId, payment);
+            // 결제 시도 실패는 주문을 READY로 두지만(같은 주문으로 다시 결제 가능) 화면에는 실패로 알린다
+            if (charge.isReady() && payment.isAttemptFailed()) {
+                throw new BusinessException(PointErrorCode.POINT_CHARGE_FAILED);
+            }
         }
         return switch (charge.getStatus()) {
             case PAID -> PointChargeResponse.from(charge);
@@ -91,7 +95,8 @@ public class PointChargeServiceImpl implements PointChargeService {
 
     /**
      * PG에 조회한 결제로 주문을 처리한다. 주문을 잠근 뒤 아직 READY일 때만 바꾸므로, 결제 확인과 웹훅이 동시에 와도 한 번만 지급한다.
-     * PAID이고 금액·통화가 같으면 지급, 실패·취소면 FAILED, 아직 결제 중이면 그대로 둔다.
+     * PAID이고 금액·통화가 같으면 지급, 취소면 FAILED, 결제 시도 실패나 결제 중이면 READY로 둔다.
+     * 포트원은 같은 paymentId로 다시 결제할 수 있어서, 시도 실패로 주문을 끝내면 다시 결제에 성공해도 지급하지 못한다.
      */
     private PointCharge apply(String orderId, PgPayment payment) {
         return new TransactionTemplate(transactionManager).execute(status -> {
@@ -112,7 +117,7 @@ public class PointChargeServiceImpl implements PointChargeService {
                 PointWallet wallet = lockOrCreateWallet(charge.getUserId());
                 wallet.earn(charge.getAmount());
                 historyRepository.save(PointHistory.create(wallet, PointType.CHARGE, charge.getAmount(), charge.getId()));
-            } else if (payment.isFailed()) {
+            } else if (payment.isCancelled()) {
                 charge.markFailed();
             }
             return charge;

@@ -8,15 +8,23 @@ import java.util.Set;
  */
 public record PgPayment(String paymentId, String status, long totalAmount, String currency) {
 
-    /** 지급하지 않고 실패로 끝낼 상태 */
-    private static final Set<String> FAILED_STATUSES = Set.of("FAILED", "CANCELLED", "PARTIAL_CANCELLED");
+    /** 결제가 취소된 상태. 같은 paymentId로 다시 결제할 수 없어 주문을 실패로 끝낸다 */
+    private static final Set<String> CANCELLED_STATUSES = Set.of("CANCELLED", "PARTIAL_CANCELLED");
 
     public boolean isPaid() {
         return "PAID".equals(status);
     }
 
-    public boolean isFailed() {
-        return FAILED_STATUSES.contains(status);
+    /**
+     * 결제 시도가 실패한 상태(카드 거절 등). 포트원은 같은 paymentId로 다시 시도할 수 있어서
+     * 주문을 끝내지 않는다(READY로 두고, 다시 결제에 성공하면 지급한다)
+     */
+    public boolean isAttemptFailed() {
+        return "FAILED".equals(status);
+    }
+
+    public boolean isCancelled() {
+        return CANCELLED_STATUSES.contains(status);
     }
 
     /** 원화 결제인지. 응답에 통화가 없으면 원화로 본다(우리 채널은 원화만 쓴다) */
