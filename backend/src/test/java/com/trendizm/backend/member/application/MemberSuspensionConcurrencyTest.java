@@ -53,7 +53,7 @@ class MemberSuspensionConcurrencyTest {
         transactionTemplate.executeWithoutResult(status -> {
             Member member = memberRepository.findById(memberId).orElseThrow();
             // 다른 기기에서 바꾼 비밀번호가 먼저 커밋된다
-            CompletableFuture.runAsync(() -> memberService.changePassword(memberId, "new-encoded", Instant.now())).join();
+            CompletableFuture.runAsync(() -> memberService.changePassword(memberId, "encoded", "new-encoded", Instant.now())).join();
             member.changeNickname("바뀐이름");
         });
 
@@ -89,7 +89,7 @@ class MemberSuspensionConcurrencyTest {
             assertThat(memberService.findSuspension(memberId)).isEmpty();
             CompletableFuture.runAsync(() -> memberAdminService.sanction(
                     new SanctionMemberCommand(memberId, 1L, "permanent", "abuse", null))).join();
-            assertThatThrownBy(() -> memberService.withdraw(memberId, Instant.now()))
+            assertThatThrownBy(() -> memberService.withdraw(memberId, "encoded", Instant.now()))
                     .isInstanceOf(BusinessException.class)
                     .extracting(e -> ((BusinessException) e).getErrorCode())
                     .isEqualTo(MemberErrorCode.MEMBER_SANCTIONED);
@@ -103,7 +103,7 @@ class MemberSuspensionConcurrencyTest {
     @Test
     @DisplayName("복구 기간이 끝나는 순간 익명화와 복구가 겹쳐도 반씩 섞인 계정이 되지 않는다(활동 중인데 이메일이 익명값인 계정)")
     void 익명화와_복구가_겹침() {
-        memberService.withdraw(memberId, Instant.now().minus(Member.RESTORE_PERIOD).minusSeconds(1));
+        memberService.withdraw(memberId, "encoded", Instant.now().minus(Member.RESTORE_PERIOD).minusSeconds(1));
         transactionTemplate.executeWithoutResult(status -> {
             // 복구 요청이 회원을 읽은 뒤(복구 기간 확인 통과) 익명화 스케줄러가 먼저 끝난다
             memberRepository.findById(memberId).orElseThrow();

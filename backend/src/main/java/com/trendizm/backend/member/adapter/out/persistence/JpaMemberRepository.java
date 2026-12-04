@@ -3,6 +3,7 @@ package com.trendizm.backend.member.adapter.out.persistence;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -26,6 +27,25 @@ public interface JpaMemberRepository extends JpaRepository<Member, Long>, Member
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Member m set m.deletedAt = null where m.id = :id and m.anonymizedAt is null")
     int restoreIfNotAnonymized(@Param("id") Long id);
+
+    /** 같은 트랜잭션에서 먼저 읽은 회원이 옛 비밀번호로 남지 않게 영속성 컨텍스트를 비운다 */
+    @Override
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update Member m set m.password = :newPassword, m.credentialsChangedAt = :changedAt
+            where m.id = :id and m.password = :verifiedPassword and m.deletedAt is null
+            """)
+    int changePasswordIfUnchanged(@Param("id") Long id, @Param("verifiedPassword") String verifiedPassword,
+                                  @Param("newPassword") String newPassword, @Param("changedAt") Instant changedAt);
+
+    @Override
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update Member m set m.deletedAt = :deletedAt, m.credentialsChangedAt = :changedAt
+            where m.id = :id and m.password = :verifiedPassword and m.deletedAt is null
+            """)
+    int withdrawIfUnchanged(@Param("id") Long id, @Param("verifiedPassword") String verifiedPassword,
+                            @Param("deletedAt") LocalDateTime deletedAt, @Param("changedAt") Instant changedAt);
 
     /**
      * 양쪽을 모두 DB에서 소문자로 바꾼다. 검색어만 자바에서 바꾸면 두 결과가 다른 글자(예: İ)를 찾지 못한다.

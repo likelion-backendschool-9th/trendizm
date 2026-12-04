@@ -81,10 +81,11 @@ public interface MemberService {
     MemberCredentials getCredentials(Long memberId);
 
     /**
-     * 비밀번호를 바꾸고 바꾼 시각을 기록한다. encodedPassword는 암호화한 값이어야 한다.
-     * 현재 비밀번호 확인 같은 검사는 auth가 먼저 한다. 없으면 MEMBER_NOT_FOUND
+     * 비밀번호를 바꾸고 바꾼 시각을 기록한다. encodedPassword는 암호화한 값이어야 한다. 바꿨으면 true.
+     * 현재 비밀번호 확인 같은 검사는 auth가 먼저 하고, 그때 확인한 암호화 값을 verifiedEncodedPassword로 넘긴다.
+     * 그 뒤 다른 요청(비밀번호 찾기 등)이 비밀번호를 바꿨거나, 회원이 없거나 탈퇴했으면 바꾸지 않고 false
      */
-    void changePassword(Long memberId, String encodedPassword, Instant changedAt);
+    boolean changePassword(Long memberId, String verifiedEncodedPassword, String encodedPassword, Instant changedAt);
 
     /**
      * 비밀번호 찾기의 재설정. 회원을 잠그고 확인한 뒤 바꾼다. 바꿨으면 true.
@@ -103,10 +104,11 @@ public interface MemberService {
     MemberProfileResponse updateProfile(Long memberId, UpdateProfileCommand command);
 
     /**
-     * 탈퇴(소프트 삭제). 비밀번호·이용 제한·관리자 확인은 auth가 먼저 한다. 없으면 MEMBER_NOT_FOUND.
-     * auth가 확인한 뒤 이용이 제한됐으면 탈퇴하지 않고 MEMBER_SANCTIONED(403)
+     * 탈퇴(소프트 삭제). 탈퇴했으면 true. 비밀번호·이용 제한·관리자 확인은 auth가 먼저 하고, 확인한 암호화 비밀번호를 넘긴다.
+     * 없으면 MEMBER_NOT_FOUND. auth가 확인한 뒤 이용이 제한됐으면 탈퇴하지 않고 MEMBER_SANCTIONED(403).
+     * 그 뒤 비밀번호가 바뀌었거나(비밀번호 찾기 등) 이미 탈퇴했으면 탈퇴하지 않고 false
      */
-    void withdraw(Long memberId, Instant withdrawnAt);
+    boolean withdraw(Long memberId, String verifiedEncodedPassword, Instant withdrawnAt);
 
     /** 탈퇴 취소. 복구 기간 확인은 auth가 먼저 한다. 없거나 그사이 익명화됐으면 MEMBER_NOT_FOUND */
     void restore(Long memberId);

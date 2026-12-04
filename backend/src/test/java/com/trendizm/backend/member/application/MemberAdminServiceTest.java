@@ -51,7 +51,7 @@ class MemberAdminServiceTest {
         lee = register("lee@example.org", "Lee_100%");
         admin = register("boss@test.com", "운영자");
         withdrawn = register("gone@test.com", "떠난김밈");
-        memberService.withdraw(withdrawn, Instant.now());
+        memberService.withdraw(withdrawn, "encoded", Instant.now());
         entityManager.flush();
         jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", admin);
         entityManager.clear();

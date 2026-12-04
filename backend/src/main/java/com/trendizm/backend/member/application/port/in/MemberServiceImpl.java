@@ -193,12 +193,13 @@ public class MemberServiceImpl implements MemberService {
                 .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
     }
 
+    /** 조건과 변경을 쿼리 하나로 한다(MemberRepository.changePasswordIfUnchanged). 확인과 저장 사이에 바뀐 비밀번호를 덮어쓰지 않는다 */
     @Override
     @Transactional
-    public void changePassword(Long memberId, String encodedPassword, Instant changedAt) {
-        Member member = memberRepository.findById(memberId)
-                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
-        member.changePassword(encodedPassword, changedAt);
+    public boolean changePassword(Long memberId, String verifiedEncodedPassword, String encodedPassword,
+            Instant changedAt) {
+        return memberRepository.changePasswordIfUnchanged(memberId, verifiedEncodedPassword, encodedPassword,
+                changedAt) == 1;
     }
 
     /**
@@ -226,13 +227,15 @@ public class MemberServiceImpl implements MemberService {
      */
     @Override
     @Transactional
-    public void withdraw(Long memberId, Instant withdrawnAt) {
-        Member member = memberRepository.findByIdForUpdate(memberId)
+    public boolean withdraw(Long memberId, String verifiedEncodedPassword, Instant withdrawnAt) {
+        memberRepository.findByIdForUpdate(memberId)
                 .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
         if (findSuspension(memberId).isPresent()) {
             throw new BusinessException(MemberErrorCode.MEMBER_SANCTIONED);
         }
-        member.withdraw(withdrawnAt);
+        // 비밀번호가 확인한 그대로인지는 DB 값으로 본다. 같은 트랜잭션에서 미리 읽은 엔티티는 옛 값일 수 있다(잠금 조회도 그 엔티티를 돌려준다)
+        return memberRepository.withdrawIfUnchanged(memberId, verifiedEncodedPassword,
+                LocalDateTime.ofInstant(withdrawnAt, ZoneId.systemDefault()), withdrawnAt) == 1;
     }
 
     @Override
