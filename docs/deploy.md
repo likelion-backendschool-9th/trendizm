@@ -286,6 +286,19 @@ sudo -u trendizm docker exec trendizm-backend-1 sh -c 'touch /data/images/thumbs
 | 403 | proxy(uid 101)가 파일을 읽지 못함 | `ls -l /home/trendizm/images` 파일 권한 끝자리에 `r`이 있는지 |
 | 502 | frontend가 아직 안 떴거나 멈춤 | `docker compose ... logs --tail 50 frontend proxy` |
 
+### 인증 API 요청 횟수 제한
+
+proxy(nginx)가 IP별로 인증 API 요청 수를 제한한다(`nginx/proxy.conf`의 `limit_req`). 넘으면 429와 `{"code":"TOO_MANY_REQUESTS"}`를 돌려준다.
+
+| 주소 | IP별 제한 | 막으려는 것 |
+|---|---|---|
+| `/api/auth/login`, `/api/auth/restore` | 1분 20번 (한 번에 10번까지 몰려도 받음) | 비밀번호 대입 |
+| `/api/auth/email-verification`, `/api/auth/password-reset` | 1분 6번 (한 번에 4번) | 메일 하루 상한 소진, 남의 재설정 링크 무효로 만들기 |
+| `/api/auth/check-email`, `/api/auth/check-nickname` | 1분 60번 (한 번에 30번) | 가입 여부 대량 조회 |
+
+사용자 IP는 서버 nginx가 덮어써서 넘기는 `X-Real-IP`로 안다(서버 nginx 설정의 `proxy_set_header X-Real-IP $remote_addr`). 서버 nginx 설정이 바뀌어 이 헤더가 빠지면 모든 요청이 같은 IP로 보여 한꺼번에 막히므로, 그때는 이 제한을 먼저 확인한다.
+발표장처럼 여러 명이 한 IP로 접속하면 제한에 걸릴 수 있다. 막히면 proxy 로그에 `limiting requests`가 남는다: `sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml logs --tail 50 proxy`
+
 ### 썸네일 옮기기 (#106 배포 뒤 한 번)
 
 #106 전에는 썸네일을 도커 볼륨(`trendizm_thumbnail-data`)에 저장했다. DB에는 파일명만 있어서, 볼륨의 파일을 `/home/trendizm/images/thumbs`로 옮기지 않으면 기존 밈 문서의 썸네일이 모두 깨진다(`/api/lookup/memes/thumbnails/{파일명}`이 404).
