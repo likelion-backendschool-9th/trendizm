@@ -14,11 +14,17 @@ import org.springframework.data.repository.query.Param;
 public interface JpaMemberFurtherAnswerRepository
         extends JpaRepository<MemberFurtherAnswer, Long>, MemberFurtherAnswerRepository {
 
-    /** 지운 뒤 같은 트랜잭션에서 다시 넣으므로, 쿼리 하나로 지우고(엔티티를 하나씩 읽지 않는다) 남은 엔티티를 비운다 */
+    /** 쿼리 하나로 지우고(엔티티를 하나씩 읽지 않는다) 남은 엔티티를 비운다 */
     @Override
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from MemberFurtherAnswer a where a.userId = :userId")
     int deleteByUserId(@Param("userId") Long userId);
+
+    /** deleteByUserId와 같은 방식으로, 고른 선택지만 한 번에 지운다 */
+    @Override
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from MemberFurtherAnswer a where a.userId = :userId and a.optionId in :optionIds")
+    int deleteByUserIdAndOptionIdIn(@Param("userId") Long userId, @Param("optionIds") Collection<Long> optionIds);
 
     @Override
     @Query("""

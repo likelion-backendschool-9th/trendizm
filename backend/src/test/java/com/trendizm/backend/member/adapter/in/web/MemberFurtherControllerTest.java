@@ -27,6 +27,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
+import com.trendizm.backend.member.application.port.out.MemberFurtherAnswerRepository;
+import com.trendizm.backend.member.domain.entity.MemberFurtherAnswer;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -43,6 +45,7 @@ class MemberFurtherControllerTest {
     @Autowired private MemberService memberService;
     @Autowired private FurtherQuestionRepository questionRepository;
     @Autowired private FurtherQuestionOptionRepository optionRepository;
+    @Autowired private MemberFurtherAnswerRepository answerRepository;
     @Autowired private TokenProvider tokenProvider;
 
     private Long memberId;
@@ -105,6 +108,28 @@ class MemberFurtherControllerTest {
         mockMvc.perform(get("/api/members/me/further").header(HttpHeaders.AUTHORIZATION, bearer(memberId)))
                 .andExpect(jsonPath("$.selectedOptionIds", contains(
                         (int) Math.min(reading, thirties), (int) Math.max(reading, thirties))));
+    }
+
+    @Test
+    @DisplayName("다시 저장할 때 그대로인 답은 지우지 않고(행 id 유지), 빠진 답만 지우고 새 답만 넣는다")
+    void 바뀐_답만_저장() throws Exception {
+        Long reading = option("hobbies", "독서");
+        Long cooking = option("hobbies", "요리");
+        save(reading, cooking).andExpect(status().isOk());
+        Long readingRowId = rowId(reading);
+
+        Long travel = option("hobbies", "여행");
+        save(reading, travel).andExpect(status().isOk());
+
+        assertThat(rowId(reading)).isEqualTo(readingRowId);
+        assertThat(answerRepository.findByUserId(memberId)).extracting(MemberFurtherAnswer::getOptionId)
+                .containsExactlyInAnyOrder(reading, travel);
+    }
+
+    private Long rowId(Long optionId) {
+        return answerRepository.findByUserId(memberId).stream()
+                .filter(answer -> answer.getOptionId().equals(optionId))
+                .findFirst().orElseThrow().getId();
     }
 
     @Test

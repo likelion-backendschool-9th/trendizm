@@ -70,7 +70,8 @@ export default function FurtherFlow() {
     };
   }, []);
 
-  if (loadFailed) {
+  // 질문이 비어 와도(첫 배포 직후 서버가 질문을 채우기 전 등) 빈 화면 오류 대신 같은 안내를 보여 준다
+  if (loadFailed || further?.questions.length === 0) {
     return (
       <main className={`container-medium ${styles.page} ${styles.state}`}>
         <p className="text-danger">질문을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>
@@ -211,7 +212,8 @@ function FurtherSteps({ questions, initialAnswers }: { questions: FurtherQuestio
             <Icon name="chevron-left" size={16} strokeWidth={2} /> 이전
           </button>
           <p className={styles.status} aria-live="polite" data-done={selected.length > 0 && remaining === 0 ? "" : undefined}>
-            {saveError ? (
+            {/* 저장 오류는 완료 버튼이 있는 마지막 질문에서만 보인다. 이전으로 돌아가면 고른 개수가 다시 보인다 */}
+            {saveError && isLast ? (
               <span className="text-danger">{saveError}</span>
             ) : selected.length === 0 ? (
               "아직 고르지 않았어요"

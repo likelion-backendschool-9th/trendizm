@@ -427,7 +427,7 @@ b 묶음 화면의 뼈대:
 
 - 로그인·회원가입: 가운데 좁은 폼(`.b-authw` 440px) 안에 테두리 상자(`.b-authbox`). 경로 → 제목 → 폼 상자 → 다른 화면 안내.
 - 질문 작성: 한 줄 폼(`.b-formcol`, 최대 640px).
-- 가입 후 추가정보: 한 화면에 질문 하나씩 묻는다(`.container-medium`). 진행 막대 → 질문 → 조건 안내 → 알약(`.chip-lg`) → 아래에 이전 / 건너뛰기 / 다음. 질문 목록은 `app/signup/further/questions.ts`에 있다.
+- 가입 후 추가정보: 한 화면에 질문 하나씩 묻는다(`.container-medium`). 진행 막대 → 질문 → 조건 안내 → 알약(`.chip-lg`) → 아래에 이전 / 건너뛰기 / 다음. 질문과 선택지는 백엔드 테이블에 있고(`GET /api/members/me/further`), 처음 넣는 목록은 `backend/.../member/domain/FurtherQuestionCatalog.java`에 있다.
 - 마이페이지 설정: 카드 위쪽에 입력칸, 아래 띠에 안내와 저장 버튼.
 - 되돌리기 어려운 일(회원 탈퇴)은 설정 화면 안에서 펼치지 않고 따로 둔 화면에서 한다. 설정 화면에는 그 화면으로 가는 링크만 두고, 끝나면 완료 화면을 보인다. 메뉴에 없는 하위 화면은 `app/mypage/layout.tsx`의 `subpages`에 적어 경로와 고른 메뉴가 맞게 보이게 한다.
 - 완료·안내 화면(메일 발송, 탈퇴 완료)은 가운데 좁은 폭에 아이콘 → 제목 → 한 줄 설명 → 안내 상자 → 다음 행동 순서로 놓는다(`app/_components/auth.module.css`).

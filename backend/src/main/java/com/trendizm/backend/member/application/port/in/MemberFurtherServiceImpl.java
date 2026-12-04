@@ -65,8 +65,18 @@ public class MemberFurtherServiceImpl implements MemberFurtherService {
         if (tooMany) {
             throw new BusinessException(MemberErrorCode.MEMBER_INVALID_FURTHER_ANSWER);
         }
-        answerRepository.deleteByUserId(memberId);
-        answerRepository.saveAll(ids.stream().map(optionId -> MemberFurtherAnswer.create(memberId, optionId)).toList());
+        // 전에 저장한 답과 비교해서 빠진 답만 지우고 새로 고른 답만 넣는다(그대로인 답은 건드리지 않는다)
+        Set<Long> current = answerRepository.findByUserId(memberId).stream()
+                .map(MemberFurtherAnswer::getOptionId)
+                .collect(Collectors.toSet());
+        List<Long> removed = current.stream().filter(id -> !ids.contains(id)).toList();
+        if (!removed.isEmpty()) {
+            answerRepository.deleteByUserIdAndOptionIdIn(memberId, removed);
+        }
+        answerRepository.saveAll(ids.stream()
+                .filter(id -> !current.contains(id))
+                .map(optionId -> MemberFurtherAnswer.create(memberId, optionId))
+                .toList());
         return toInfo(memberId);
     }
 

@@ -3,7 +3,7 @@ package com.trendizm.backend.member.domain;
 import java.util.List;
 
 /**
- * 처음 넣는 사용자화 정보 질문 10개 (#142). 주상님이 만든 /signup/further 화면의 질문을 그대로 옮겼다.
+ * 처음 넣는 사용자화 정보 질문 10개 (#142). /signup/further 화면에 있던 질문을 그대로 옮겼다.
  * 서버를 켤 때 further_questions가 비어 있으면 이 목록으로 채운다. 이미 있으면 건드리지 않으므로,
  * 질문을 고치려면 DB를 직접 고치거나(관리자 화면은 아직 없다) 테이블을 비운 뒤 다시 켠다.
  */
