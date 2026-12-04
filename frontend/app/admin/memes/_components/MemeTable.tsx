@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { AdminDetail, AdminStatus, AdminTable } from "@/app/admin/_components/AdminParts";
-import styles from "@/app/admin/memes/_components/Memes.module.css";
+import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/_components/AdminParts";
+import { formatDate } from "@/app/admin/_lib/format";
 import VisibilityModal from "@/app/admin/memes/_components/VisibilityModal";
 import type { AdminMeme } from "@/app/admin/memes/_lib/types";
 import Icon from "@/components/Icon";
@@ -16,7 +16,6 @@ const STATUS_LABELS: Record<AdminMeme["status"], string> = {
   warned: "공개 중 · 경고",
   hidden: "숨김",
 };
-const formatDate = (value: string) => value.slice(0, 10).replaceAll("-", ".");
 
 // 문서 목록과 아래 "선택한 밈". "보기"로 고르고, 숨기거나 숨김을 풀면 현황 숫자까지 다시 받는다(router.refresh).
 // 목록이 비어도 이 컴포넌트가 그린다. 목록의 마지막 문서를 처리해 비었을 때 처리했다는 안내가 남아야 하기 때문이다.
@@ -49,15 +48,10 @@ export default function MemeTable({
     startRefresh(() => router.refresh());
   }
 
-  const noticeLine = (
-    <p role="status" className={styles.notice}>
-      {notice}
-    </p>
-  );
   if (!selected) {
     return (
       <div>
-        {noticeLine}
+        <AdminNotice>{notice}</AdminNotice>
         {empty}
       </div>
     );
@@ -88,7 +82,7 @@ export default function MemeTable({
       />
       <Pagination currentPage={toUiPage(memes.page)} totalPages={memes.totalPages} />
       <div ref={detailRef}>
-        {noticeLine}
+        <AdminNotice>{notice}</AdminNotice>
         <AdminDetail
           title={`선택한 밈 · ${selected.word}`}
           rows={[

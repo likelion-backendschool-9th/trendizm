@@ -295,6 +295,15 @@ export function AdminDetail({
   );
 }
 
+// 방금 한 처리를 알리는 문구. 읽어 주는 영역이라 비어 있어도 그려 둔다.
+export function AdminNotice({ children }: { children: string }) {
+  return (
+    <p role="status" className={styles.notice}>
+      {children}
+    </p>
+  );
+}
+
 export function AdminNote({ children }: { children: ReactNode }) {
   return (
     <p className={styles.note}>
