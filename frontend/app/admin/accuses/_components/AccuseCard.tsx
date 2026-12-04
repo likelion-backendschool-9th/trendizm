@@ -175,11 +175,12 @@ export default function AccuseCard({ accuse, view, done, onAction }: AccuseCardP
 
 /** 카드에 보이는 지금 글과 다른 신고 당시 글. 먼저 신고된 순서이고, 같은 글을 여러 명이 신고했으면 첫 신고만 남긴다 */
 function changedContents(details: AccuseDetail[], text: string | null) {
-  const seen = new Set<string | null>([null, text]);
+  const seen = new Set(text === null ? [] : [text]);
   return [...details]
     .sort((a, b) => a.id - b.id)
     .filter((detail) => {
-      if (seen.has(detail.targetContent)) return false;
+      // 배포 중에 새 화면이 옛 백엔드의 응답을 받으면 값이 아예 없다(undefined)
+      if (detail.targetContent == null || seen.has(detail.targetContent)) return false;
       seen.add(detail.targetContent);
       return true;
     });
