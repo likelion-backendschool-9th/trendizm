@@ -15,8 +15,14 @@ import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.FurtherQuestionOptionRepository;
 import com.trendizm.backend.member.application.port.out.FurtherQuestionRepository;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
+import com.trendizm.backend.member.application.port.out.UserProfileAttributeRepository;
+import com.trendizm.backend.member.application.port.out.UserProfileValueRepository;
 import com.trendizm.backend.member.domain.entity.FurtherQuestion;
 import com.trendizm.backend.member.domain.entity.Member;
+import com.trendizm.backend.member.domain.entity.UserProfileAttribute;
+import com.trendizm.backend.member.domain.entity.UserProfileValue;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -27,9 +33,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
-import com.trendizm.backend.member.application.port.out.MemberFurtherAnswerRepository;
-import com.trendizm.backend.member.domain.entity.MemberFurtherAnswer;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,7 +50,10 @@ class MemberFurtherControllerTest {
     @Autowired private MemberService memberService;
     @Autowired private FurtherQuestionRepository questionRepository;
     @Autowired private FurtherQuestionOptionRepository optionRepository;
-    @Autowired private MemberFurtherAnswerRepository answerRepository;
+    @Autowired private UserProfileAttributeRepository attributeRepository;
+    @Autowired private UserProfileValueRepository valueRepository;
+    @Autowired private JdbcTemplate jdbcTemplate;
+    @PersistenceContext private EntityManager entityManager;
     @Autowired private TokenProvider tokenProvider;
 
     private Long memberId;
@@ -111,25 +119,102 @@ class MemberFurtherControllerTest {
     }
 
     @Test
-    @DisplayName("다시 저장할 때 그대로인 답은 지우지 않고(행 id 유지), 빠진 답만 지우고 새 답만 넣는다")
+    @DisplayName("회원 정보에는 선택지 id가 아니라 '항목(질문 code) = 값(선택지 이름)'으로 저장한다. 여러 개 고르는 항목은 여러 줄이다")
+    void 항목_값으로_저장() throws Exception {
+        save(option("ageGroup", "20대 초반"), option("hobbies", "독서"), option("hobbies", "요리"))
+                .andExpect(status().isOk());
+
+        assertThat(savedValues()).containsExactlyInAnyOrder("ageGroup=20대 초반", "hobbies=독서", "hobbies=요리");
+    }
+
+    @Test
+    @DisplayName("다시 저장할 때 그대로인 값은 지우지 않고(행 id 유지), 빠진 값만 지우고 새 값만 넣는다")
     void 바뀐_답만_저장() throws Exception {
         Long reading = option("hobbies", "독서");
         Long cooking = option("hobbies", "요리");
         save(reading, cooking).andExpect(status().isOk());
-        Long readingRowId = rowId(reading);
+        Long readingRowId = rowId("독서");
 
         Long travel = option("hobbies", "여행");
         save(reading, travel).andExpect(status().isOk());
 
-        assertThat(rowId(reading)).isEqualTo(readingRowId);
-        assertThat(answerRepository.findByUserId(memberId)).extracting(MemberFurtherAnswer::getOptionId)
-                .containsExactlyInAnyOrder(reading, travel);
+        assertThat(rowId("독서")).isEqualTo(readingRowId);
+        assertThat(savedValues()).containsExactlyInAnyOrder("hobbies=독서", "hobbies=여행");
     }
 
-    private Long rowId(Long optionId) {
-        return answerRepository.findByUserId(memberId).stream()
-                .filter(answer -> answer.getOptionId().equals(optionId))
-                .findFirst().orElseThrow().getId();
+    @Test
+    @DisplayName("질문의 선택지 이름을 고쳐도 저장된 회원 정보는 그대로다(질문 테이블과 회원 정보 테이블은 연결하지 않는다)")
+    void 질문을_고쳐도_회원_정보는_그대로() throws Exception {
+        Long early20s = option("ageGroup", "20대 초반");
+        save(early20s).andExpect(status().isOk());
+
+        // 테스트 트랜잭션의 영속성 컨텍스트에 남은 선택지를 비워야 고친 이름이 보인다
+        entityManager.flush();
+        entityManager.clear();
+        jdbcTemplate.update("UPDATE further_question_options SET label = '20대 초' WHERE id = ?", early20s);
+
+        assertThat(memberService.findProfiles(List.of(memberId)).get(memberId).ageGroup()).isEqualTo("20대 초반");
+        // 화면에는 이름이 같은 선택지가 없으니 고르지 않은 것으로 보인다
+        mockMvc.perform(get("/api/members/me/further").header(HttpHeaders.AUTHORIZATION, bearer(memberId)))
+                .andExpect(jsonPath("$.selectedOptionIds", empty()));
+
+        // 다른 질문만 고쳐 저장해도(화면은 옛 값을 모르니 보내지 않는다) 옛 값은 지워지지 않는다
+        save(option("hobbies", "독서")).andExpect(status().isOk());
+        assertThat(memberService.findProfiles(List.of(memberId)).get(memberId).ageGroup()).isEqualTo("20대 초반");
+    }
+
+    @Test
+    @DisplayName("두 질문에 같은 이름의 선택지가 있어도 항목이 달라 따로 저장된다")
+    void 같은_이름_다른_질문() throws Exception {
+        save(option("hobbies", "게임"), option("interests", "게임")).andExpect(status().isOk());
+
+        assertThat(savedValues()).containsExactlyInAnyOrder("hobbies=게임", "interests=게임");
+    }
+
+    @Test
+    @DisplayName("'응답하지 않음'류는 값으로 저장하지 않는다(고른 답으로도 돌아오지 않는다)")
+    void 응답하지_않음은_저장하지_않음() throws Exception {
+        save(option("gender", "응답하지 않음"), option("ageGroup", "20대 초반"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.selectedOptionIds", contains((int) (long) option("ageGroup", "20대 초반"))));
+
+        assertThat(savedValues()).containsExactly("ageGroup=20대 초반");
+    }
+
+    @Test
+    @DisplayName("질문이 없는 항목의 값은 저장할 때 건드리지 않는다")
+    void 질문_없는_항목은_그대로() throws Exception {
+        UserProfileAttribute other = attributeRepository.save(UserProfileAttribute.create("otherFeature"));
+        valueRepository.saveAll(List.of(UserProfileValue.create(memberId, other.getId(), "값")));
+
+        save(option("hobbies", "독서")).andExpect(status().isOk());
+        save().andExpect(status().isOk());
+
+        assertThat(savedValues()).containsExactly("otherFeature=값");
+    }
+
+    @Test
+    @DisplayName("서버를 켤 때 질문 code마다 같은 이름의 회원 정보 항목이 만들어진다")
+    void 질문마다_항목() {
+        List<String> codes = questionRepository.findAllByOrderBySortOrderAsc().stream()
+                .map(FurtherQuestion::getCode).toList();
+        assertThat(attributeRepository.findAll()).extracting(UserProfileAttribute::getAttribute)
+                .containsAll(codes);
+    }
+
+    /** 이 회원의 저장된 값을 "항목=값"으로 */
+    private List<String> savedValues() {
+        Map<Long, String> names = attributeRepository.findAll().stream()
+                .collect(Collectors.toMap(UserProfileAttribute::getId, UserProfileAttribute::getAttribute));
+        return valueRepository.findByUserId(memberId).stream()
+                .map(value -> names.get(value.getAttributeId()) + "=" + value.getValue())
+                .toList();
+    }
+
+    private Long rowId(String value) {
+        return valueRepository.findByUserId(memberId).stream()
+                .filter(row -> row.getValue().equals(value))
+                .findFirst().map(UserProfileValue::getId).orElseThrow();
     }
 
     @Test

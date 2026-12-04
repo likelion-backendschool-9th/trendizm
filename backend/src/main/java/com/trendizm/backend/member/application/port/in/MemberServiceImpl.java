@@ -12,10 +12,10 @@ import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.dto.UpdateProfileCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.member.application.port.out.FurtherAnswerRow;
-import com.trendizm.backend.member.application.port.out.MemberFurtherAnswerRepository;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
+import com.trendizm.backend.member.application.port.out.ProfileValueRow;
+import com.trendizm.backend.member.application.port.out.UserProfileValueRepository;
 import com.trendizm.backend.member.domain.FurtherQuestionCatalog;
 import com.trendizm.backend.member.domain.entity.Member;
 import com.trendizm.backend.member.domain.enums.Role;
@@ -51,7 +51,7 @@ public class MemberServiceImpl implements MemberService {
 
     private final MemberRepository memberRepository;
     private final MemberSanctionRepository sanctionRepository;
-    private final MemberFurtherAnswerRepository furtherAnswerRepository;
+    private final UserProfileValueRepository profileValueRepository;
     private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate transactionTemplate;
@@ -110,7 +110,7 @@ public class MemberServiceImpl implements MemberService {
         }
         member.anonymize(now);
         // 연령대·성별 같은 사용자화 정보도 개인정보라 남기지 않는다
-        furtherAnswerRepository.deleteByUserId(memberId);
+        profileValueRepository.deleteByUserId(memberId);
         eventPublisher.publishEvent(new MemberAnonymizedEvent(memberId));
         return true;
     }
@@ -139,8 +139,9 @@ public class MemberServiceImpl implements MemberService {
             return Map.of();
         }
         Map<Long, Map<String, String>> labels = new HashMap<>();
-        for (FurtherAnswerRow row : furtherAnswerRepository.findAnswerLabels(memberIds, PROFILE_CODES)) {
-            labels.computeIfAbsent(row.userId(), id -> new HashMap<>()).put(row.questionCode(), row.label());
+        for (ProfileValueRow row : profileValueRepository.findProfileValues(memberIds, PROFILE_CODES)) {
+            // 하나만 고르는 항목에 값이 여럿이면(질문을 여러 개 고르기에서 바꾼 경우 등) 먼저 저장한 값을 쓴다
+            labels.computeIfAbsent(row.userId(), id -> new HashMap<>()).putIfAbsent(row.attribute(), row.value());
         }
         Map<Long, MemberProfile> profiles = new HashMap<>();
         for (Long memberId : memberIds) {
