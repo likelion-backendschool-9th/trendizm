@@ -490,7 +490,7 @@ b 묶음 화면의 뼈대:
 | `/` | 메인페이지 | b |
 | `/lookup` | 밈 검색(AI에게 묻기 / 직접 검색) | 기본 |
 | `/chat` | AI 챗봇(로그인 필요) | b |
-| `/lookup/[slug]`, `/lookup/[slug]/[id]` | 밈 검색 결과, 의견 상세 | 기본 |
+| `/lookup/[slug]`, `/lookup/[slug]/[id]`, `/lookup/[slug]/new` | 밈 검색 결과, 의견 상세, 의견 쓰기 | 기본 |
 | `/lookup/recents` | 최근 등록된 문서 | 기본 |
 | `/ranking/[platform]/[category]` | 플랫폼별 트렌드 순위 | 기본 |
 | `/feed`, `/feed/short`, `/feed/long` | 트렌드 피드(전체, 숏폼, 롱폼) | 기본 |

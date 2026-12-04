@@ -27,6 +27,23 @@ export function opinionHref(word: string, opinionId: number, position: ListPosit
   return withParams(`/lookup/${encodeURIComponent(word)}/${opinionId}`, positionParams(position));
 }
 
+/** 의견 쓰기 화면 주소. meme은 있는 문서에 쓸 때, url은 새 출처로 쓸 때 미리 채울 주소 */
+export function newOpinionHref(word: string, query: { meme?: number; url?: string } = {}): string {
+  const params = new URLSearchParams();
+  if (query.meme) {
+    params.set("meme", String(query.meme));
+  }
+  if (query.url) {
+    params.set("url", query.url);
+  }
+  return withParams(`/lookup/${encodeURIComponent(word)}/new`, params);
+}
+
+/** youtube.com/...처럼 https:// 없이 넣은 주소에 https://를 붙인다 */
+export function withHttps(url: string): string {
+  return /^https?:\/\//i.test(url) ? url : `https://${url}`;
+}
+
 /** 저장한 썸네일 파일명 → 이미지 주소 */
 export function thumbnailSrc(filename: string): string {
   return `/api/lookup/memes/thumbnails/${encodeURIComponent(filename)}`;

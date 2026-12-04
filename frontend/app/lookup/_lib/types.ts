@@ -23,6 +23,16 @@ export type MemeOpinion = {
   meaning: string;
   content: string;
   agreeCount: number;
+  /** 보는 사람의 투표. 투표하지 않았거나 로그인하지 않았으면 null */
+  myVote: MemeVote | null;
+};
+
+export type MemeVote = "agree" | "disagree";
+
+/** 투표·취소 결과. 처리한 뒤의 값이다 */
+export type MemeVoteResult = {
+  agreeCount: number;
+  myVote: MemeVote | null;
 };
 
 export const OPINION_SORTS: { slug: OpinionSort; label: string }[] = [
