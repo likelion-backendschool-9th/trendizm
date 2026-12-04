@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -30,6 +31,16 @@ public interface JpaMemeCommentRepository extends JpaRepository<MemeComment, Lon
                    or exists (select 1 from MemeComment r where r.parentId = c.id and r.deletedAt is null))
             """)
     Page<MemeComment> findVisibleComments(@Param("interpretationId") Long interpretationId, Pageable pageable);
+
+    @Override
+    @Query("""
+            select c from MemeComment c
+            where c.interpretationId = :interpretationId and c.parentId is null and c.id < :beforeId
+              and (c.deletedAt is null
+                   or exists (select 1 from MemeComment r where r.parentId = c.id and r.deletedAt is null))
+            """)
+    Slice<MemeComment> findVisibleCommentsBefore(@Param("interpretationId") Long interpretationId,
+                                                 @Param("beforeId") Long beforeId, Pageable pageable);
 
     @Override
     @Query("""

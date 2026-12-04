@@ -14,22 +14,23 @@ const PAGE_SIZE = 10;
 
 export default function OpinionComments({ opinionId, count }: { opinionId: number; count: number }) {
   const [comments, setComments] = useState<MemeComment[]>([]);
-  /** 다음에 불러올 페이지(0부터). 다 불러왔으면 null */
-  const [nextPage, setNextPage] = useState<number | null>(0);
+  /** 더 불러올 댓글이 있는지. 아직 불러오지 않았으면 true */
+  const [hasNext, setHasNext] = useState(true);
   /** gone: 목록을 연 뒤 의견이나 문서가 숨겨졌다. 다시 시도해도 받을 수 없다 */
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "gone">("idle");
 
   async function load() {
-    if (nextPage === null || status === "loading" || status === "gone") return;
+    if (!hasNext || status === "loading" || status === "gone") return;
     setStatus("loading");
+    // 마지막 댓글보다 오래된 댓글을 받는다. 그사이 앞쪽 댓글이 지워지거나 새로 달려도 빠지거나 겹치지 않는다
+    const last = comments.at(-1);
     try {
       const page = await apiFetch<PageResponse<MemeComment>>(
-        `/api/lookup/interpretations/${opinionId}/comments?page=${nextPage}&size=${PAGE_SIZE}`,
+        `/api/lookup/interpretations/${opinionId}/comments?size=${PAGE_SIZE}${last ? `&before=${last.id}` : ""}`,
         { redirectOnUnauthorized: false },
       );
-      // 그사이 새 댓글이 달리면 이미 받은 댓글이 다음 페이지에 다시 올 수 있다
-      setComments((prev) => [...prev, ...page.content.filter((comment) => !prev.some((old) => old.id === comment.id))]);
-      setNextPage(page.hasNext ? nextPage + 1 : null);
+      setComments((prev) => [...prev, ...page.content]);
+      setHasNext(page.hasNext);
       setStatus("idle");
     } catch (error) {
       setStatus(error instanceof ApiError && error.status === 404 ? "gone" : "error");
@@ -82,10 +83,10 @@ export default function OpinionComments({ opinionId, count }: { opinionId: numbe
             지금은 볼 수 없는 의견이에요.
           </p>
         )}
-        {status === "idle" && nextPage === null && comments.length === 0 && (
+        {status === "idle" && !hasNext && comments.length === 0 && (
           <p className={styles.commentState}>아직 댓글이 없어요.</p>
         )}
-        {(status === "idle" || status === "error") && nextPage !== null && (comments.length > 0 || status === "error") && (
+        {(status === "idle" || status === "error") && hasNext && (comments.length > 0 || status === "error") && (
           <button type="button" className={`btn btn-secondary btn-sm ${styles.more}`} onClick={load}>
             {status === "error" ? "다시 시도" : "댓글 더 보기"}
           </button>

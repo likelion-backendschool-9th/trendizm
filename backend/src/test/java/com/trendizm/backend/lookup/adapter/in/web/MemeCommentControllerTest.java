@@ -62,6 +62,22 @@ class MemeCommentControllerTest {
     }
 
     @Test
+    @DisplayName("before를 주면 그 댓글보다 오래된 댓글을 이어서 준다. 1 이상의 숫자가 아니면 400")
+    void 댓글_이어_받기() throws Exception {
+        given(commentService.getCommentsBefore(1L, null, 9L, 10))
+                .willReturn(new PageResponse<>(List.of(COMMENT_RESPONSE), 0, 10, 11, 2, false));
+
+        mockMvc.perform(get(COMMENTS, 1L).param("before", "9").param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(5))
+                .andExpect(jsonPath("$.totalElements").value(11));
+        for (String before : List.of("abc", "0", "-1")) {
+            mockMvc.perform(get(COMMENTS, 1L).param("before", before))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     @DisplayName("로그인하면 댓글·대댓글을 쓸 수 있고, 내용 앞뒤 공백은 지운다")
     void 댓글_작성() throws Exception {
         given(commentService.createComment(new CreateMemeCommentCommand(1L, 3L, 7L, "답글"))).willReturn(COMMENT_RESPONSE);

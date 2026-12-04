@@ -36,16 +36,23 @@ public class MemeCommentController {
 
     private final MemeCommentService commentService;
 
-    /** 댓글 목록 (최신순, 대댓글은 댓글마다 오래된 순). 로그인했으면 likedByMe가 들어간다 */
+    /**
+     * 댓글 목록 (최신순, 대댓글은 댓글마다 오래된 순). 로그인했으면 likedByMe가 들어간다.
+     * before(마지막으로 받은 댓글 id)를 주면 그보다 오래된 댓글을 이어서 준다("더 보기"). 이때 page는 쓰지 않는다
+     */
     @GetMapping("/interpretations/{interpretationId}/comments")
     public PageResponse<MemeCommentResponse> getComments(
             @PathVariable Long interpretationId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,
+            @RequestParam(required = false)
+            @Min(value = 1, message = "before는 1 이상이어야 합니다.") Long before,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
-        return commentService.getComments(interpretationId, viewerId, page, size);
+        return before == null
+                ? commentService.getComments(interpretationId, viewerId, page, size)
+                : commentService.getCommentsBefore(interpretationId, viewerId, before, size);
     }
 
     /** 댓글 작성. parentId가 있으면 대댓글 */

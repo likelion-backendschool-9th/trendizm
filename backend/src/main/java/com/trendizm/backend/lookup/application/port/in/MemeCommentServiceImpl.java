@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class MemeCommentServiceImpl implements MemeCommentService {
+
+    private static final Sort LATEST = Sort.by(Sort.Direction.DESC, "id");
 
     /** 탈퇴했거나 없는 회원의 표시 이름 (item·rating과 같은 문구) */
     static final String UNKNOWN_AUTHOR = "탈퇴한 회원";
@@ -51,13 +54,29 @@ public class MemeCommentServiceImpl implements MemeCommentService {
     public PageResponse<MemeCommentResponse> getComments(Long interpretationId, Long viewerId, int page, int size) {
         requireVisibleInterpretation(interpretationId);
         Page<MemeComment> comments = commentRepository.findVisibleComments(
-                interpretationId, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+                interpretationId, PageRequest.of(page, size, LATEST));
+        return PageResponse.from(comments, withReplies(comments.getContent(), viewerId));
+    }
 
+    @Override
+    public PageResponse<MemeCommentResponse> getCommentsBefore(Long interpretationId, Long viewerId, Long beforeId, int size) {
+        requireVisibleInterpretation(interpretationId);
+        Slice<MemeComment> comments = commentRepository.findVisibleCommentsBefore(
+                interpretationId, beforeId, PageRequest.of(0, size, LATEST));
+        long total = commentRepository.countVisibleGroupByInterpretationId(List.of(interpretationId)).stream()
+                .mapToLong(CountByKey::count).sum();
+        return new PageResponse<>(comments.getContent().stream().map(withReplies(comments.getContent(), viewerId)).toList(),
+                0, size, total, (int) Math.ceilDiv(total, size), comments.hasNext());
+    }
+
+    /** 댓글(대댓글 제외)들을 대댓글까지 담은 응답으로 바꾸는 함수. 대댓글은 한 번에 조회해 둔다 */
+    private Function<MemeComment, MemeCommentResponse> withReplies(List<MemeComment> comments, Long viewerId) {
         List<MemeComment> replies = comments.isEmpty()
                 ? List.of()
-                : commentRepository.findByParentIdInAndDeletedAtIsNullOrderByIdAsc(comments.map(MemeComment::getId).getContent());
+                : commentRepository.findByParentIdInAndDeletedAtIsNullOrderByIdAsc(
+                        comments.stream().map(MemeComment::getId).toList());
 
-        List<MemeComment> all = new ArrayList<>(comments.getContent());
+        List<MemeComment> all = new ArrayList<>(comments);
         all.addAll(replies);
         Function<MemeComment, MemeCommentResponse> toResponse = commentResponses(all, viewerId);
 
@@ -65,8 +84,8 @@ public class MemeCommentServiceImpl implements MemeCommentService {
                 .collect(Collectors.groupingBy(MemeComment::getParentId, LinkedHashMap::new,
                         Collectors.mapping(toResponse, Collectors.toList())));
 
-        return PageResponse.from(comments, comment -> toResponse.apply(comment)
-                .withReplies(repliesByParent.getOrDefault(comment.getId(), List.of())));
+        return comment -> toResponse.apply(comment)
+                .withReplies(repliesByParent.getOrDefault(comment.getId(), List.of()));
     }
 
     @Override
