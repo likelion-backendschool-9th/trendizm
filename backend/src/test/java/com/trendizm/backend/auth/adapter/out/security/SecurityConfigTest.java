@@ -25,6 +25,7 @@ import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
+import com.trendizm.backend.member.application.port.MemberFurtherService;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.notification.application.port.NotificationService;
 import com.trendizm.backend.point.application.port.PointChargeService;
@@ -116,6 +117,7 @@ class SecurityConfigTest {
     @MockitoBean private ChatService chatService;
     @MockitoBean private ChatAnswerService chatAnswerService;
     @MockitoBean private RatingAccuseService ratingAccuseService;
+    @MockitoBean private MemberFurtherService memberFurtherService;
     @MockitoBean private MemberService memberService;
 
     @Test

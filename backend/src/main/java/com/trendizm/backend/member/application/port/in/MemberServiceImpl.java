@@ -5,6 +5,7 @@ import com.trendizm.backend.global.error.CommonErrorCode;
 import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberProfile;
 import com.trendizm.backend.member.application.dto.MemberProfileResponse;
 import com.trendizm.backend.member.application.dto.MemberSuspension;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
@@ -13,6 +14,9 @@ import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
+import com.trendizm.backend.member.application.port.out.ProfileValueRow;
+import com.trendizm.backend.member.application.port.out.UserProfileValueRepository;
+import com.trendizm.backend.member.domain.FurtherQuestionCatalog;
 import com.trendizm.backend.member.domain.entity.Member;
 import com.trendizm.backend.member.domain.enums.Role;
 import java.time.Clock;
@@ -20,6 +24,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -40,8 +45,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Transactional(readOnly = true)
 public class MemberServiceImpl implements MemberService {
 
+    /** 다른 도메인에 넘기는 사용자화 정보 질문 (findProfiles) */
+    private static final List<String> PROFILE_CODES = List.of(
+            FurtherQuestionCatalog.AGE_GROUP, FurtherQuestionCatalog.GENDER, FurtherQuestionCatalog.MBTI);
+
     private final MemberRepository memberRepository;
     private final MemberSanctionRepository sanctionRepository;
+    private final UserProfileValueRepository profileValueRepository;
     private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate transactionTemplate;
@@ -99,6 +109,8 @@ public class MemberServiceImpl implements MemberService {
             return false;
         }
         member.anonymize(now);
+        // 연령대·성별 같은 사용자화 정보도 개인정보라 남기지 않는다
+        profileValueRepository.deleteByUserId(memberId);
         eventPublisher.publishEvent(new MemberAnonymizedEvent(memberId));
         return true;
     }
@@ -119,6 +131,25 @@ public class MemberServiceImpl implements MemberService {
         return memberRepository.findAllById(memberIds).stream()
                 .map(MemberInfo::from)
                 .collect(Collectors.toMap(MemberInfo::id, Function.identity()));
+    }
+
+    @Override
+    public Map<Long, MemberProfile> findProfiles(Collection<Long> memberIds) {
+        if (memberIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Map<String, String>> labels = new HashMap<>();
+        for (ProfileValueRow row : profileValueRepository.findProfileValues(memberIds, PROFILE_CODES)) {
+            // 하나만 고르는 항목에 값이 여럿이면(질문을 여러 개 고르기에서 바꾼 경우 등) 먼저 저장한 값을 쓴다
+            labels.computeIfAbsent(row.userId(), id -> new HashMap<>()).putIfAbsent(row.attribute(), row.value());
+        }
+        Map<Long, MemberProfile> profiles = new HashMap<>();
+        for (Long memberId : memberIds) {
+            Map<String, String> answers = labels.getOrDefault(memberId, Map.of());
+            profiles.put(memberId, new MemberProfile(answers.get(FurtherQuestionCatalog.AGE_GROUP),
+                    answers.get(FurtherQuestionCatalog.GENDER), answers.get(FurtherQuestionCatalog.MBTI)));
+        }
+        return profiles;
     }
 
     @Override
