@@ -147,6 +147,39 @@ POST /api/admin/lookup/embeddings/backfill?afterId=0&limit=50   (관리자 로�
 
 끄려면 `TRENDIZM_AI_ENABLED=false`로 바꾸고 같은 방법으로 백엔드를 다시 띄운다. 저장된 임베딩은 남는다.
 
+### 순위 썸네일 파이프라인 키 (#6)
+
+관리자 API `POST /api/admin/rankings/snapshots-ranked?platform={플랫폼}`은 그 플랫폼 링크의 썸네일 주소를 플랫폼마다 정해진 파이프라인 파일로 찾는다. 백엔드가 플랫폼의 키 설정(서버 `.env` → `compose.prod.yaml`의 환경 변수)을 읽고, 파이프라인 파일을 실행할 때 같은 이름의 환경 변수로 넘긴다. 이미 파일이 있는 링크는 다시 찾지 않는다.
+
+| 플랫폼 | 파이프라인 파일 | 키 설정 |
+| --- | --- | --- |
+| YouTube | `youtube_ranking_links_snapshots.py` (YouTube Data API `videos.list`) | `PLATFORM_YOUTUBE_DATA_API_KEY` |
+| Instagram | `instagram_ranking_links_snapshots.py` | `RANKING_PLATFORM_KEY` |
+
+Python 폴더는 저장소 루트의 `python/`과 같은 구조이고, 저장소와 이미지에는 넣지 않는다(`.gitignore`의 `python/`). 팀에서 따로 받아 서버 `/home/trendizm/python`에 두면 백엔드 컨테이너의 `/data/python`으로 읽기 전용 연결된다(`compose.prod.yaml`의 `TRENDIZM_PYTHON_PIPELINE_DIR`).
+
+| 서버 경로 | 쓰는 곳 |
+| --- | --- |
+| `/home/trendizm/python/ranking/youtube/youtube_ranking_links_snapshots.py` | YouTube 썸네일 받아오기(`POST /api/admin/rankings/snapshots-ranked?platform=youtube`) |
+| `/home/trendizm/python/ranking/instagram/instagram_ranking_links_snapshots.py` | Instagram 썸네일 받아오기(`POST /api/admin/rankings/snapshots-ranked?platform=instagram`) |
+| `/home/trendizm/python/cache/ranking_{플랫폼}_{YYYYMMDD}_{HHmmss}/ranking_{플랫폼}.csv` | 관리자 화면의 '서버에서 최신 스냅샷 가져오기'(`GET /api/admin/rankings/server`). 이름의 날짜·시각이 가장 늦은 폴더를 쓴다 |
+
+파일이나 키가 없어도 백엔드는 시작한다(경고 로그). 파이프라인 파일이나 키가 없으면 썸네일 받아오기는 실패로 남고, 수집 결과 폴더가 없으면 가져오기는 "서버에 가져올 순위 CSV가 없습니다"(404)로 끝난다.
+
+```bash
+# 1. Python 폴더를 서버에 둔다 (컨테이너 사용자 uid 100이 읽을 수 있으면 된다. 기본 권한 파일 644, 폴더 755로 충분하다)
+#    폴더 없이 배포하면 Docker가 root 소유 빈 폴더로 만든다. 그때는 sudo chown -R trendizm: /home/trendizm/python 뒤에 복사한다
+sudo -u trendizm mkdir -p /home/trendizm/python/ranking/youtube /home/trendizm/python/ranking/instagram /home/trendizm/python/cache
+sudo -u trendizm cp youtube_ranking_links_snapshots.py /home/trendizm/python/ranking/youtube/
+sudo -u trendizm cp instagram_ranking_links_snapshots.py /home/trendizm/python/ranking/instagram/
+#    수집 결과는 폴더째 복사한다. 예: sudo -u trendizm cp -r ranking_instagram_20261201_111323 /home/trendizm/python/cache/
+# 2. 서버 .env에 추가한다
+PLATFORM_YOUTUBE_DATA_API_KEY=<YouTube Data API 키>
+RANKING_PLATFORM_KEY=<기타 플랫폼 서비스 키>
+# 3. 백엔드만 다시 띄운다 (.env는 컨테이너를 새로 만들 때 읽는다)
+sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml up -d backend
+```
+
 ## 업로드 폴더
 
 사용자가 올린 이미지·파일은 컨테이너 밖의 서버 폴더에 두고, compose의 proxy(nginx)가 직접 내보낸다. 다시 배포해도 파일이 남는다. 저장 규칙은 루트 `AGENTS.md`의 "업로드 파일"을 따른다.

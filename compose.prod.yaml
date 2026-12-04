@@ -88,11 +88,23 @@ services:
       # 챗봇: 회원 한 명의 하루 질문 수, 답변 근거로 쓰는 문서의 최소 유사도(0~1)
       TRENDIZM_CHAT_DAILY_LIMIT: ${TRENDIZM_CHAT_DAILY_LIMIT:-30}
       TRENDIZM_CHAT_MIN_SIMILARITY: ${TRENDIZM_CHAT_MIN_SIMILARITY:-0.65}
+      # Python 폴더(저장소 루트의 python/과 같은 구조). 저장소에 없어서 서버 폴더를 아래 볼륨으로 연결한다(docs/deploy.md)
+      # - ranking/{플랫폼}/: 순위 썸네일 파이프라인(.py)
+      # - cache/ranking_{플랫폼}_{YYYYMMDD}_{HHmmss}/: 수집 결과 CSV(관리자 화면의 '서버에서 최신 스냅샷 가져오기')
+      TRENDIZM_PYTHON_PIPELINE_DIR: /data/python
+      # 순위 썸네일 파이프라인(Python)에 넘기는 키. 서버 .env의 같은 이름. 백엔드가 설정으로 읽어 그 플랫폼의 파이프라인에만 넘긴다.
+      # 없으면 그 플랫폼의 썸네일 받아오기는 시작해도 실패로 남는다
+      # - RANKING_PLATFORM_KEY: 기타 플랫폼 서비스 키
+      # - PLATFORM_YOUTUBE_DATA_API_KEY: YouTube Data API 키
+      RANKING_PLATFORM_KEY: ${RANKING_PLATFORM_KEY:-}
+      PLATFORM_YOUTUBE_DATA_API_KEY: ${PLATFORM_YOUTUBE_DATA_API_KEY:-}
       TZ: Asia/Seoul
     volumes:
       # 사용자 업로드 폴더. proxy가 /images/, /files/로 내보낸다
       - /home/trendizm/images:/data/images
       - /home/trendizm/files:/data/files
+      # Python 폴더(파이프라인 .py, 수집 결과 CSV). 읽기만 한다
+      - /home/trendizm/python:/data/python:ro
     depends_on:
       postgres:
         condition: service_healthy
