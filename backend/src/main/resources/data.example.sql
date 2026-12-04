@@ -17,27 +17,27 @@ ON CONFLICT DO NOTHING;
 -- 플랫폼마다 그 플랫폼의 카테고리가 하나도 없을 때만 넣는다. ON CONFLICT DO NOTHING을 쓰지 않는 이유:
 --   관리자 화면('카테고리 편집')에서 지우거나 이름을 바꾼 카테고리가 서버를 다시 켤 때마다 되살아나지 않게 하고,
 --   켤 때마다 id 번호를 쓰고 버리지 않게 하기 위해서다(ON CONFLICT도 시퀀스는 넘긴다).
-INSERT INTO trend_ranking_categories (platform, slug, title, sort_order)
-SELECT v.platform, v.slug, v.title, v.sort_order
-FROM (VALUES ('youtube', 'film-animation', '영화/애니메이션', 1),
-             ('youtube', 'vehicles', '자동차', 2),
-             ('youtube', 'music', '음악', 3),
-             ('youtube', 'pets-animals', '반려동물/동물', 4),
-             ('youtube', 'sports', '스포츠', 5),
-             ('youtube', 'gaming', '게임', 6),
-             ('youtube', 'comedy', '코미디', 7),
-             ('youtube', 'entertainment', '엔터테인먼트', 8),
-             ('youtube', 'news-politics', '뉴스/정치', 9),
-             ('youtube', 'howto-style', '노하우/스타일', 10),
-             ('youtube', 'science-technology', '과학기술', 11),
-             ('instagram', 'challenge', '챌린지', 1),
-             ('instagram', 'meme', '밈', 2),
-             ('instagram', 'trend', '유행', 3),
-             ('instagram', 'slang', '유행어', 4),
-             ('instagram', 'food', '음식', 5),
-             ('instagram', 'pet', '반려동물', 6),
-             ('instagram', 'sports', '운동', 7),
-             ('instagram', 'travel', '여행', 8),
-             ('instagram', 'uncategorized', '미분류', NULL))
-         AS v(platform, slug, title, sort_order)
+INSERT INTO trend_ranking_categories (platform, sort_order, slug, title)
+SELECT v.platform, v.sort_order, v.slug, v.title
+FROM (VALUES ('youtube', 1, 'film-animation', '영화/애니메이션'),
+             ('youtube', 2, 'vehicles', '자동차'),
+             ('youtube', 3, 'music', '음악'),
+             ('youtube', 4, 'pets-animals', '반려동물/동물'),
+             ('youtube', 5, 'sports', '스포츠'),
+             ('youtube', 6, 'gaming', '게임'),
+             ('youtube', 7, 'comedy', '코미디'),
+             ('youtube', 8, 'entertainment', '엔터테인먼트'),
+             ('youtube', 9, 'news-politics', '뉴스/정치'),
+             ('youtube', 10, 'howto-style', '노하우/스타일'),
+             ('youtube', 11, 'science-technology', '과학기술'),
+             ('instagram', 1, 'challenge', '챌린지'),
+             ('instagram', 2, 'meme', '밈'),
+             ('instagram', 3, 'trend', '유행'),
+             ('instagram', 4, 'slang', '유행어'),
+             ('instagram', 5, 'food', '음식'),
+             ('instagram', 6, 'pet', '반려동물'),
+             ('instagram', 7, 'sports', '운동'),
+             ('instagram', 8, 'travel', '여행'),
+             ('instagram', NULL, 'uncategorized', '미분류'))
+         AS v(platform, sort_order, slug, title)
 WHERE NOT EXISTS (SELECT 1 FROM trend_ranking_categories c WHERE c.platform = v.platform);
