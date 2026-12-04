@@ -115,11 +115,6 @@ public class MemeInterpretation extends BaseTimeEntity {
         this.status = MemeInterpretationStatus.HIDDEN;
     }
 
-    /** 숨김 해제 */
-    public void show() {
-        this.status = MemeInterpretationStatus.PUBLIC;
-    }
-
     public boolean isHidden() {
         return status == MemeInterpretationStatus.HIDDEN;
     }

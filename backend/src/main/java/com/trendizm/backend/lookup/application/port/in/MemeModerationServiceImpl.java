@@ -15,6 +15,7 @@ import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.enums.ModerationReason;
 import java.util.Collection;
@@ -75,15 +76,16 @@ public class MemeModerationServiceImpl implements MemeModerationService {
                 .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
         boolean changed = interpretation.isHidden() != hidden;
+        if (changed) {
+            interpretationRepository.changeStatus(interpretationId,
+                    hidden ? MemeInterpretationStatus.HIDDEN : MemeInterpretationStatus.PUBLIC);
+        }
         if (hidden) {
-            interpretation.hide();
             accuseService.closeOpenAccuses(MemeInterpretation.TABLE_NAME, interpretation.getId(), "hidden");
             if (changed) {
                 publishModerated(MemeInterpretation.TABLE_NAME, interpretation.getId(), interpretation.getUserId(),
                         interpretation.getMemeId(), "hidden", moderationReason);
             }
-        } else {
-            interpretation.show();
         }
         if (changed) {
             eventPublisher.publishEvent(new MemeOpinionsChangedEvent(interpretation.getMemeId()));

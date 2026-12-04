@@ -44,6 +44,12 @@ public interface MemeInterpretationRepository {
     /** 문서마다 동의가 가장 많은 공개 의견 하나씩(같으면 최신). 공개 의견이 없는 문서는 결과에 없다 */
     List<MemeInterpretation> findMostAgreedByMemeIds(Collection<Long> memeIds);
 
+    /**
+     * 관리자가 숨기거나 푼다. 엔티티로 바꾸면 updated_at도 바뀌어 고치지 않은 의견에 "(수정됨)"이 붙으므로 쿼리로 바꾼다.
+     * 작성자가 지운 의견은 바꾸지 않는다
+     */
+    void changeStatus(Long id, MemeInterpretationStatus status);
+
     /** 문서 id별 공개 의견 수. 공개 의견이 없는 문서는 결과에 없다 */
     List<CountByKey> countPublicGroupByMemeId(Collection<Long> memeIds);
 

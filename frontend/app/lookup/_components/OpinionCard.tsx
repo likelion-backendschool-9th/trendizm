@@ -84,15 +84,18 @@ export default function OpinionCard({ opinion, examples = [], detailHref, listHr
 
   /** 내 의견 삭제. 다른 사람의 반응이 있으면 서버가 막고, 그 이유를 보인다 */
   async function remove() {
-    if (voting || !window.confirm("의견을 삭제할까요? 되돌릴 수 없고, 남은 의견이 없으면 문서도 함께 사라져요.")) return;
+    if (busy || !window.confirm("의견을 삭제할까요? 되돌릴 수 없고, 남은 의견이 없으면 문서도 함께 사라져요.")) return;
     setVoting(true);
     setMessage(null);
     try {
       await apiFetch(`/api/lookup/interpretations/${opinion.id}`, { method: "DELETE" });
-      if (listHref) {
-        router.replace(listHref);
-      }
-      router.refresh();
+      // 지운 의견이 화면에서 사라질 때까지 다시 누르지 못하게 한다
+      startRefresh(() => {
+        if (listHref) {
+          router.replace(listHref);
+        }
+        router.refresh();
+      });
     } catch (error) {
       if (error instanceof ApiError && error.status !== 401) {
         setMessage(error.message);
@@ -164,7 +167,7 @@ export default function OpinionCard({ opinion, examples = [], detailHref, listHr
             <button type="button" className="action" onClick={() => setEditing(true)}>
               수정
             </button>
-            <button type="button" className="action" aria-disabled={voting || undefined} onClick={remove}>
+            <button type="button" className="action" aria-disabled={busy || undefined} onClick={remove}>
               삭제
             </button>
           </span>

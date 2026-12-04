@@ -51,7 +51,7 @@ export default function SourceCard({ meme, showActions = true }: SourceCardProps
           <dd className="text-violet">{meme.word}</dd>
         </div>
       </dl>
-{/* 내가 만든 문서는 신고 대신 삭제할 수 있다 */}
+      {/* 내가 만든 문서는 신고 대신 삭제할 수 있다 */}
       {showActions &&
         (meme.mine ? (
           <DeleteMemeButton memeId={meme.id} word={meme.word} className={`action ${styles.report}`} />
