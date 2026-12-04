@@ -8,9 +8,11 @@ import WarningGate from "@/app/lookup/_components/WarningGate";
 import { first, readListPosition } from "@/app/lookup/_lib/searchParams";
 import { OPINION_SORTS, type Meme, type MemeOpinion } from "@/app/lookup/_lib/types";
 import Pagination from "@/components/Pagination";
+import RefreshAfterReissue from "@/components/RefreshAfterReissue";
 import { serverFetch } from "@/lib/api/server";
 import { ApiError, toUiPage, type PageResponse } from "@/lib/api/types";
-import { lookupHref, opinionHref, type OpinionSort } from "@/lib/lookupLinks";
+import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
+import { lookupHref, newOpinionHref, opinionHref, withHttps, type OpinionSort } from "@/lib/lookupLinks";
 
 // 와이어프레임: 밈 검색 - 결과
 // 넓은 화면: 왼쪽에 단어가 나온 콘텐츠 정보(썸네일 위, 설명 아래), 오른쪽에 사람들이 남긴 의견(뜻) 카드.
@@ -54,7 +56,7 @@ async function LookupResult({ params, searchParams }: PageProps<"/lookup/[slug]"
     throw error;
   }
   if (memes.length === 0) {
-    return <NoResult word={word} title="아직 등록된 문서가 없어요" />;
+    return <NoResult word={word} title="아직 등록된 문서가 없어요" writeHref={newOpinionHref(word, { url: sourceUrl })} />;
   }
 
   const memeId = first(query.meme);
@@ -78,6 +80,8 @@ async function LookupResult({ params, searchParams }: PageProps<"/lookup/[slug]"
       // 찾던 문서 대신 다른 문서를 보일 때는 주소의 페이지가 그 문서의 것이 아니라서 처음부터 보인다
       page={memeId && !picked ? 0 : page}
       notice={notice}
+      // 그 출처의 문서가 없을 때만, 찾던 주소를 의견 쓰기에 채워 준다
+      newSourceUrl={!picked && !bySource ? sourceUrl : undefined}
     />
   );
   return (
@@ -100,6 +104,7 @@ async function ResultBody({
   sort,
   page,
   notice,
+  newSourceUrl,
 }: {
   meme: Meme;
   others: Meme[];
@@ -108,7 +113,10 @@ async function ResultBody({
   page: number;
   /** 찾던 문서가 아닌 다른 문서를 보일 때의 안내 */
   notice: string | null;
+  /** "다른 출처로 의견 쓰기"에 미리 채울 주소 */
+  newSourceUrl?: string;
 }) {
+  const asGuest = await renderedAsGuest();
   let opinions = await fetchOpinions(meme.id, sort, page);
   // 주소창에서 마지막보다 뒤 페이지를 열었거나 그사이 의견이 줄었으면 마지막 페이지를 보인다
   if (opinions.content.length === 0 && opinions.totalPages > 0) {
@@ -117,10 +125,21 @@ async function ResultBody({
 
   return (
     <>
+      {/* 액세스 토큰 없이 그렸으면, 브라우저에서 로그인을 확인한 뒤 로그인 상태면 내 투표까지 보이게 다시 그린다 */}
+      {asGuest && <RefreshAfterReissue />}
       {notice && <p className={`notice ${styles.notice}`}>{notice}</p>}
       <div className={styles.layout}>
         <div className={styles.source}>
           <SourceCard meme={meme} />
+          {/* 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게) */}
+          <div className={styles.write}>
+            <Link href={newOpinionHref(meme.word, { meme: meme.id })} prefetch={false} className="btn btn-primary btn-sm">
+              의견 쓰기
+            </Link>
+            <Link href={newOpinionHref(meme.word, { url: newSourceUrl })} prefetch={false} className="btn btn-secondary btn-sm">
+              다른 출처로 의견 쓰기
+            </Link>
+          </div>
           <OtherSources memes={others} />
         </div>
 
@@ -155,6 +174,7 @@ async function ResultBody({
                 <OpinionCard
                   key={opinion.id}
                   opinion={opinion}
+                  asGuest={asGuest}
                   detailHref={opinionHref(meme.word, opinion.id, { sort, page: toUiPage(opinions.page) })}
                 />
               ))}
@@ -186,17 +206,32 @@ function WordHeading({ word }: { word: string }) {
   );
 }
 
-// TODO(lookup): 의견 쓰기를 연결하면 "첫 의견 남기기" 버튼을 넣는다(첫 의견을 쓰면 문서도 함께 만들어진다).
-function NoResult({ word, title }: { word: string; title: string }) {
+function NoResult({
+  word,
+  title,
+  writeHref,
+}: {
+  word: string;
+  title: string;
+  /** 주면 "첫 의견 남기기"를 보인다. 첫 의견을 쓰면 문서도 함께 만들어진다 */
+  writeHref?: string;
+}) {
   return (
     <main className="page container">
       <WordHeading word={word} />
       <div className="empty">
         <p className="empty-title">{title}</p>
         <p>띄어쓰기나 철자를 바꿔 다시 찾아보세요.</p>
-        <Link href="/lookup?mode=manual" className="btn btn-primary">
-          다른 단어 검색하기
-        </Link>
+        <div className={styles.emptyActions}>
+          <Link href="/lookup?mode=manual" className={`btn ${writeHref ? "btn-secondary" : "btn-primary"}`}>
+            다른 단어 검색하기
+          </Link>
+          {writeHref && (
+            <Link href={writeHref} prefetch={false} className="btn btn-primary">
+              첫 의견 남기기
+            </Link>
+          )}
+        </div>
       </div>
     </main>
   );
@@ -204,7 +239,7 @@ function NoResult({ word, title }: { word: string; title: string }) {
 
 function fetchOpinions(memeId: number, sort: OpinionSort, page: number) {
   const query = new URLSearchParams({ sort, page: String(page), size: String(OPINION_PAGE_SIZE) });
-  return serverFetch<PageResponse<MemeOpinion>>(`/api/lookup/memes/${memeId}/interpretations?${query}`);
+  return fetchAsViewer<PageResponse<MemeOpinion>>(`/api/lookup/memes/${memeId}/interpretations?${query}`);
 }
 
 /** ?meme=의 문서. 없거나 숨겼거나 다른 단어의 문서면 null */
@@ -223,9 +258,8 @@ async function findById(id: string | undefined, memes: Meme[]): Promise<Meme | n
 /** 그 단어·출처의 문서. 없거나 주소로 읽을 수 없으면 null */
 async function findBySource(word: string, sourceUrl: string): Promise<Meme | null> {
   // 메인 화면의 링크 검색은 youtube.com/...처럼 https:// 없이도 넣을 수 있다
-  const url = /^https?:\/\//i.test(sourceUrl) ? sourceUrl : `https://${sourceUrl}`;
   const found = await orNull(
-    serverFetch<PageResponse<Meme>>(`/api/lookup/memes?${new URLSearchParams({ q: word, sourceUrl: url })}`),
+    serverFetch<PageResponse<Meme>>(`/api/lookup/memes?${new URLSearchParams({ q: word, sourceUrl: withHttps(sourceUrl) })}`),
   );
   return found?.content[0] ?? null;
 }

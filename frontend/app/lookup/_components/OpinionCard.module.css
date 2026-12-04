@@ -67,6 +67,14 @@
   margin-top: var(--space-5);
 }
 
+/* 내가 투표한 쪽. 올렸을 때도 .btn-secondary의 밝은 배경으로 바뀌지 않게 한다 */
+.votes button[aria-pressed="true"],
+.votes button[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--gray-900);
+  background: var(--gray-900);
+  color: var(--color-text-inverse);
+}
+
 /* 신고는 동의/비동의와 떨어뜨려 줄 끝에 둔다 */
 .votes .report {
   margin-left: auto;

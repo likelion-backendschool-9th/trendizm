@@ -8,8 +8,10 @@ import WarningGate from "@/app/lookup/_components/WarningGate";
 import { readListPosition } from "@/app/lookup/_lib/searchParams";
 import type { Meme, MemeOpinion } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
+import RefreshAfterReissue from "@/components/RefreshAfterReissue";
 import { serverFetch } from "@/lib/api/server";
 import { ApiError, toUiPage } from "@/lib/api/types";
+import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 import { lookupHref } from "@/lib/lookupLinks";
 
 // 의견 상세. 와이어프레임에 프레임이 없어 밈 검색 - 결과의 의견 카드 한 장을 옮겼다.
@@ -30,7 +32,7 @@ async function OpinionDetail({ params, searchParams }: PageProps<"/lookup/[slug]
   if (!/^\d+$/.test(id)) {
     notFound();
   }
-  const { opinion, meme } = await fetchOpinion(id);
+  const [{ opinion, meme }, asGuest] = await Promise.all([fetchOpinion(id), renderedAsGuest()]);
   const { sort, page } = readListPosition(query);
   const listHref = lookupHref(meme.word, { meme: meme.id, sort, page: toUiPage(page) });
 
@@ -41,7 +43,7 @@ async function OpinionDetail({ params, searchParams }: PageProps<"/lookup/[slug]
         <SourceCard meme={meme} />
       </div>
       <div className={styles.opinions}>
-        <OpinionCard opinion={opinion} />
+        <OpinionCard opinion={opinion} asGuest={asGuest} />
         <div className={styles.back}>
           <Link href={listHref} className="btn btn-secondary">
             <Icon name="list" size={16} /> 목록으로
@@ -53,6 +55,8 @@ async function OpinionDetail({ params, searchParams }: PageProps<"/lookup/[slug]
 
   return (
     <main className="page container">
+      {/* 액세스 토큰 없이 그렸으면, 브라우저에서 로그인을 확인한 뒤 로그인 상태면 내 투표까지 보이게 다시 그린다 */}
+      {asGuest && <RefreshAfterReissue />}
       <nav className="breadcrumb" aria-label="경로">
         <Link href="/lookup">밈 검색</Link>
         <Link href={listHref}>{meme.word}</Link>
@@ -73,7 +77,7 @@ async function OpinionDetail({ params, searchParams }: PageProps<"/lookup/[slug]
 /** 의견과 그 문서. 없거나 숨겼으면 404 화면 */
 async function fetchOpinion(id: string): Promise<{ opinion: MemeOpinion; meme: Meme }> {
   try {
-    const opinion = await serverFetch<MemeOpinion>(`/api/lookup/interpretations/${id}`);
+    const opinion = await fetchAsViewer<MemeOpinion>(`/api/lookup/interpretations/${id}`);
     const meme = await serverFetch<Meme>(`/api/lookup/memes/${opinion.memeId}`);
     return { opinion, meme };
   } catch (error) {
