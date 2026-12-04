@@ -15,7 +15,11 @@
 import { ApiError, fetchOrNetworkError, readErrorResponse } from "./types";
 
 export type ApiFetchOptions = Omit<RequestInit, "body"> & {
-  /** 객체를 넘기면 JSON으로 보낸다. FormData는 그대로 보낸다 */
+  /**
+   * 객체를 넘기면 JSON으로 보낸다. FormData와 파일(Blob·File)은 그대로 보낸다.
+   * 파일을 보낼 때는 headers에 Content-Type을 직접 적는다. 예: CSV 업로드는 "text/csv"
+   * (브라우저가 붙이는 파일 종류는 운영체제마다 다르다. 윈도우의 .csv는 application/vnd.ms-excel이다)
+   */
   body?: unknown;
   /** 재발급 후에도 401이면 로그인 화면으로 이동할지. 기본 true */
   redirectOnUnauthorized?: boolean;
@@ -62,7 +66,10 @@ function goToLogin() {
 /** 요청을 보내고 성공한 응답을 그대로 돌려준다. 401이면 재발급 후 한 번 더 보내고, 실패하면 ApiError를 던진다 */
 async function request(path: string, options: ApiFetchOptions, accept: string): Promise<Response> {
   const { body, redirectOnUnauthorized = true, headers, ...init } = options;
-  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  // JSON으로 바꾸지 않고 그대로 보내는 본문
+  const isRawBody =
+    (typeof FormData !== "undefined" && body instanceof FormData) ||
+    (typeof Blob !== "undefined" && body instanceof Blob);
 
   const send = () =>
     fetchOrNetworkError(path, {
@@ -70,10 +77,10 @@ async function request(path: string, options: ApiFetchOptions, accept: string): 
       credentials: "same-origin",
       headers: {
         Accept: accept,
-        ...(body !== undefined && !isFormData ? { "Content-Type": "application/json" } : {}),
+        ...(body !== undefined && !isRawBody ? { "Content-Type": "application/json" } : {}),
         ...headers,
       },
-      body: body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
+      body: body === undefined ? undefined : isRawBody ? (body as FormData | Blob) : JSON.stringify(body),
     });
 
   let response = await send();

@@ -1,0 +1,240 @@
+/* 카테고리 편집 모달(RankingCategoryEditor.tsx)의 배치. */
+/* 모양은 공용 클래스(.modal, .btn, .input, .field, .notice)가 정하고, 여기서는 목록 줄과 추가 폼의 배치만 잡는다. */
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.desc {
+  font-size: var(--text-sm);
+}
+
+/* 아이콘은 첫 줄 글자 높이에 맞춘다 */
+.noticeIcon {
+  flex: none;
+  margin-top: 3px;
+}
+
+/* ── 카테고리 목록 ── 손잡이 · 순서 · 이름(위)·slug(아래) · 위·아래·고치기·지우기 */
+
+.list {
+  border-block: 1px solid var(--color-border);
+}
+
+.list > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding-block: var(--space-2);
+}
+
+/* 끌고 있는 줄은 흐리게(편집판 RankingBoardEditor.module.css와 같다) */
+.row[data-dragging] {
+  opacity: 0.4;
+}
+
+/* 놓으면 끼워질 자리를 잉크색 선으로 보인다. 위로 옮기면 줄의 위쪽, 아래로 옮기면 줄의 아래쪽 */
+.row[data-drop]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 3px;
+  background: var(--gray-900);
+  pointer-events: none;
+}
+
+.row[data-drop="before"]::after {
+  top: -2px;
+}
+
+.row[data-drop="after"]::after {
+  bottom: -2px;
+}
+
+/* 미분류 줄에도 같은 폭의 빈 칸을 두어 순서 칸이 위 줄들과 맞는다 */
+.grip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 32px;
+  color: var(--gray-400);
+  cursor: grab;
+}
+
+.grip:hover {
+  color: var(--color-text);
+}
+
+.grip:active {
+  cursor: grabbing;
+}
+
+.locked .grip {
+  cursor: default;
+}
+
+.order {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 20px;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.names {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.title {
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slug {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  overflow: hidden;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.locked .title {
+  color: var(--color-text-secondary);
+}
+
+/* '새로 추가'·'바뀜': 적용하지 않은 줄 표시 */
+.tag {
+  flex: none;
+  padding: 0 var(--space-1);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+/* 고치는 줄: 입력칸 두 개 + 취소·확인 */
+.editing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.label {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* 주소 이름 입력칸 아래의 404 경고문. 오류가 아니라 늘 보이는 안내라 글자색만 위험 색으로 둔다 */
+.warn {
+  display: flex;
+  gap: var(--space-1);
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+.editActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.empty {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* ── 적용하면 지워지는 카테고리 ── */
+
+.removed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-bg-subtle);
+}
+
+.removedHeading {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.removedRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.removedRow .title {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+}
+
+.removedHint {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+/* ── 추가 폼 ── */
+
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.addHeading {
+  color: var(--color-text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+
+/* 확인 창: 바뀌는 주소 목록 */
+.paths {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+/* 확인 창의 주소 */
+.path {
+  word-break: break-all;
+  color: var(--color-text);
+}

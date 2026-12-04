@@ -299,6 +299,14 @@ const ICONS = {
       <path d="m4 17 5.5-4.5 3.5 3 3-2.5 4 3.5" />
     </>
   ),
+  // 그림 지우기(썸네일 지우기 등). image에 빗금을 긋는다
+  "image-off": (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <path d="m4 17 5.5-4.5 3.5 3 3-2.5 4 3.5" />
+      <path d="M4 3.5 20 20.5" />
+    </>
+  ),
   play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />,
   globe: (
     <>

@@ -13,6 +13,7 @@ const MENU: { label: string; href: string; icon: IconName }[] = [
   { label: "트렌드 아이템", href: "/admin/items", icon: "item" },
   { label: "호불호 평점 콘텐츠", href: "/admin/ratings", icon: "rating" },
   { label: "피드 리스트", href: "/admin/feeds", icon: "feed" },
+  { label: "플랫폼 트렌드", href: "/admin/ranking", icon: "trend" },
 ];
 
 // 하위 경로(예: /admin/memes/1)에서도 해당 메뉴를 선택된 것으로 본다.
