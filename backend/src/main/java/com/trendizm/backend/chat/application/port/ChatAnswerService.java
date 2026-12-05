@@ -12,7 +12,7 @@ public interface ChatAnswerService {
      * 시작할 수 없으면 listener를 부르지 않고 예외를 던진다:
      * AI 기능이 꺼져 있으면 CHAT_DISABLED, 없거나 남의 대화면 CHAT_CONVERSATION_NOT_FOUND,
      * 이 회원의 다른 답변을 만드는 중이면 CHAT_ANSWER_IN_PROGRESS, 하루 질문 수를 다 썼으면 CHAT_DAILY_LIMIT_EXCEEDED,
-     * 서버 전체에서 동시에 만드는 답변이 너무 많으면 CHAT_BUSY
+     * 서버 전체 하루 AI 호출 수를 다 썼으면 CHAT_SERVICE_LIMIT_EXCEEDED, 서버 전체에서 동시에 만드는 답변이 너무 많으면 CHAT_BUSY
      */
     void ask(AskQuestionCommand command, ChatAnswerListener listener);
 

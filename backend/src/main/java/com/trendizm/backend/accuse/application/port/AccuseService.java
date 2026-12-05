@@ -70,8 +70,8 @@ public interface AccuseService {
     Map<Long, Long> countOpenAccuses(String target, Collection<Long> targetIds);
 
     /**
-     * 관리자용. target에서 처리 대기 신고가 있는 대상 전부의 대상별 신고 수.
-     * 대상 id를 미리 모를 때 쓴다(예: 평점 콘텐츠별 신고 수를 그 콘텐츠의 후기 신고로 셀 때). 대기 신고가 없으면 빈 Map
+     * 관리자용. target에서 처리 대기 신고가 있는 대상 전부의 대상별 신고 수. 대상 id를 미리 모를 때 쓴다
+     * (예: 신고 접수된 글만 보기, 평점 콘텐츠별 신고 수를 그 콘텐츠의 후기 신고로 셀 때). 대기 신고가 없으면 빈 Map
      */
     Map<Long, Long> countAllOpenAccuses(String target);
 

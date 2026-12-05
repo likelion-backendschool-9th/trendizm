@@ -58,6 +58,16 @@ public interface ItemQuestionRepository {
                                                                              ItemCategory category, String title,
                                                                              Pageable pageable);
 
+    /** 관리자 목록 중 고른 글만(신고 접수된 글). 숨긴 글도 준다 */
+    Page<ItemQuestion> findByIdIn(Collection<Long> ids, Pageable pageable);
+
+    Page<ItemQuestion> findByIdInAndCategory(Collection<Long> ids, ItemCategory category, Pageable pageable);
+
+    Page<ItemQuestion> findByIdInAndTitleContainingIgnoreCase(Collection<Long> ids, String title, Pageable pageable);
+
+    Page<ItemQuestion> findByIdInAndCategoryAndTitleContainingIgnoreCase(Collection<Long> ids, ItemCategory category,
+                                                                         String title, Pageable pageable);
+
     /** 상태별 질문 글 수. 글이 없는 상태는 결과에 없다 */
     List<ItemQuestionStatusCount> countGroupByStatus();
 }

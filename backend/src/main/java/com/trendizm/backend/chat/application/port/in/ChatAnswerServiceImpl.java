@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -55,6 +56,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  * - 질문과 답변은 끝까지 만들었을 때만 함께 저장한다. 실패하거나 중간에 끊기면 아무것도 남지 않는다(새 대화면 대화도 안 생긴다).
  * - 하루 질문 수는 시작할 때 쓰고, 우리 쪽이나 AI 오류로 답하지 못했을 때만 돌려준다.
  *   회원이 중간에 끊거나 정지했거나, 답변이 안전 정책으로 막혔거나, 만드는 중에 대화를 지운 경우는 이미 AI를 불렀으므로 돌려주지 않는다.
+ * - 회원별 수와 함께 서버 전체 하루 답변 모델(Flash Lite) 호출 수(globalDailyLimit)도 쓴다. 계정을 여러 개 만들어도 Gemini 하루 한도를
+ *   넘지 않게 하기 위해서다. 질문 단위로 세면 이어지는 질문(다시 쓰기 + 답변, 2번)만 하는 계정이 많을 때 실제 호출이 상한의 2배까지 갈 수 있다.
+ *   시작할 때 새 질문은 1번, 이어지는 질문은 2번을 미리 쓰고, 끝날 때 실제로 부르지 않은 만큼 돌려준다. 그래서 임베딩·DB 오류나
+ *   답변 전 정지처럼 Flash Lite를 부르기 전에 끝나면 전체 수가 줄지 않는다. 부르다 실패한 호출은 Gemini 한도를 썼을 수 있어 돌려주지 않는다.
+ *   Gemini 한도는 태평양 시간 자정에 초기화되므로 이 수도 태평양 날짜로 센다.
  * - 실행기를 Spring 빈으로 등록하지 않는다. 등록하면 Boot가 기본 실행기를 만들지 않아 다른 비동기 기능까지 이 실행기를 쓰게 된다.
  */
 @Slf4j
@@ -66,13 +72,20 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
     static final int HISTORY_SIZE = 6;
 
     /** 서버 전체에서 동시에 만드는 답변 수. 넘으면 기다리게 하지 않고 CHAT_BUSY로 바로 알린다 */
-    static final int MAX_CONCURRENT_ANSWERS = 20;
+    public static final int MAX_CONCURRENT_ANSWERS = 20;
 
     /** 답변 하나에 걸릴 수 있는 가장 긴 시간(다시 쓰기 15초 + 임베딩 20초 + 답변 60초)보다 길게 잡는다 */
     static final Duration LOCK_TTL = Duration.ofMinutes(3);
 
-    /** 하루 질문 수를 세는 기준 시간대 */
+    /** 서버 전체 호출 수에서 새 질문(답변)과 이어지는 질문(다시 쓰기 + 답변)이 미리 쓰는 Flash Lite 호출 수 */
+    static final int NEW_QUESTION_CALLS = 1;
+    static final int FOLLOW_UP_CALLS = 2;
+
+    /** 회원별 하루 질문 수를 세는 기준 시간대. 화면에 "자정에 다시 채워진다"고 안내한다 */
     private static final ZoneId QUOTA_ZONE = ZoneId.of("Asia/Seoul");
+
+    /** 서버 전체 하루 호출 수를 세는 기준 시간대. Gemini 하루 한도(RPD)가 태평양 시간 자정에 초기화된다 */
+    private static final ZoneId GLOBAL_QUOTA_ZONE = ZoneId.of("America/Los_Angeles");
 
     private final ChatConversationRepository conversationRepository;
     private final ChatMessageRepository messageRepository;
@@ -86,6 +99,12 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
     private final int dailyLimit;
+    /**
+     * 서버 전체 하루 답변 모델(Flash Lite) 호출 수. 질문 수가 아니라 호출 수다(새 질문 1번, 이어지는 질문 2번).
+     * 2026-12-05 무료 등급 Gemini 3.5 Flash Lite 하루 500번에 여유 0.8을 곱해 400으로 정했다. 질문 임베딩은 다른 모델이라
+     * 한도(무료 하루 1,000번)를 따로 쓰고 여기서 세지 않는다. 유료 등급으로 바꾸면 비용에 맞춰 설정값만 바꾼다
+     */
+    private final int globalDailyLimit;
     private final int topK;
     /**
      * 근거로 쓰는 최소 유사도. 2026-12-02에 예시 밈 10개와 질문 10개로 재어 보니 맞는 문서는 0.695 이상,
@@ -105,6 +124,7 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
                                  TransactionTemplate transactionTemplate,
                                  Clock clock,
                                  @Value("${trendizm.chat.daily-limit:30}") int dailyLimit,
+                                 @Value("${trendizm.chat.global-daily-limit:400}") int globalDailyLimit,
                                  @Value("${trendizm.chat.top-k:5}") int topK,
                                  @Value("${trendizm.chat.min-similarity:0.65}") double minSimilarity) {
         this.conversationRepository = conversationRepository;
@@ -118,6 +138,7 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
         this.transactionTemplate = transactionTemplate;
         this.clock = clock;
         this.dailyLimit = dailyLimit;
+        this.globalDailyLimit = globalDailyLimit;
         this.topK = topK;
         this.minSimilarity = minSimilarity;
         executor.setCorePoolSize(MAX_CONCURRENT_ANSWERS);
@@ -158,20 +179,29 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
         }
         // 자정을 넘겨 끝나도 쓴 날짜에 돌려주도록 시작한 날짜를 들고 간다
         LocalDate day = today();
+        LocalDate globalDay = LocalDate.ofInstant(clock.instant(), GLOBAL_QUOTA_ZONE);
+        // 이어지는 질문은 다시 쓰기와 답변으로 Flash Lite를 두 번 부를 수 있다. 부르지 않은 만큼은 끝날 때 돌려준다
+        int globalCalls = command.conversationId() == null ? NEW_QUESTION_CALLS : FOLLOW_UP_CALLS;
         boolean used = false;
+        boolean globalUsed = false;
         boolean started = false;
         try {
             used = quotaStore.use(userId, day, dailyLimit);
             if (!used) {
                 throw new BusinessException(ChatErrorCode.CHAT_DAILY_LIMIT_EXCEEDED);
             }
-            executor.execute(() -> answer(command, listener, lock, day));
+            globalUsed = quotaStore.useGlobal(globalDay, globalDailyLimit, globalCalls);
+            if (!globalUsed) {
+                throw new BusinessException(ChatErrorCode.CHAT_SERVICE_LIMIT_EXCEEDED);
+            }
+            executor.execute(() -> answer(command, listener, lock, day, globalDay, globalCalls));
             started = true;
         } catch (TaskRejectedException e) {
             throw new BusinessException(ChatErrorCode.CHAT_BUSY);
         } finally {
+            // 시작하지 못했으면 AI를 부르지 않았으므로 회원별·전체 수를 모두 돌려준다
             if (!started) {
-                cleanUp(userId, lock, used ? day : null);
+                cleanUp(userId, lock, used ? day : null, globalDay, globalUsed ? globalCalls : 0);
             }
         }
     }
@@ -196,12 +226,14 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
     }
 
     /** 전용 스레드에서 돈다. 잠금을 먼저 푼 뒤 결과를 알려서, 화면이 답변을 다 받고 바로 다음 질문을 해도 막히지 않게 한다 */
-    private void answer(AskQuestionCommand command, ChatAnswerListener listener, String lock, LocalDate day) {
+    private void answer(AskQuestionCommand command, ChatAnswerListener listener, String lock, LocalDate day,
+                        LocalDate globalDay, int globalCalls) {
         ChatAnswerResult result = null;
         ErrorCode error = null;
         boolean refund = false;
+        AtomicInteger aiCalls = new AtomicInteger();
         try {
-            result = generate(command, listener);
+            result = generate(command, listener, aiCalls);
         } catch (BusinessException e) {
             error = chatError(e.getErrorCode());
             refund = error != ChatErrorCode.CHAT_ANSWER_BLOCKED && error != ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND
@@ -213,7 +245,8 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
         }
         // 서버를 끄며 끊은 스레드면 중단 표시가 남아 있어 Redis 정리가 실패한다. 표시를 지우고 정리한다
         Thread.interrupted();
-        cleanUp(command.userId(), lock, refund ? day : null);
+        // 서버 전체 수는 성공·실패와 상관없이 실제로 부르지 않은 Flash Lite 호출만큼 돌려준다
+        cleanUp(command.userId(), lock, refund ? day : null, globalDay, Math.max(0, globalCalls - aiCalls.get()));
         if (error != null) {
             listener.onError(error);
         } else if (result != null) {
@@ -233,12 +266,14 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
                 ? ChatErrorCode.CHAT_RATE_LIMITED : ChatErrorCode.CHAT_ANSWER_FAILED;
     }
 
-    /** 저장까지 끝나면 결과를, 받는 쪽이 끊어서 멈췄으면 null */
-    private ChatAnswerResult generate(AskQuestionCommand command, ChatAnswerListener listener) {
+    /** 저장까지 끝나면 결과를, 받는 쪽이 끊어서 멈췄으면 null. aiCalls에는 Flash Lite를 부르기 직전마다 1을 더한다 */
+    private ChatAnswerResult generate(AskQuestionCommand command, ChatAnswerListener listener, AtomicInteger aiCalls) {
         List<ChatTurn> history = history(command.conversationId());
-        String searchQuestion = history.isEmpty()
-                ? command.question()
-                : answerGenerator.rewriteQuestion(history, command.question());
+        String searchQuestion = command.question();
+        if (!history.isEmpty()) {
+            aiCalls.incrementAndGet();
+            searchQuestion = answerGenerator.rewriteQuestion(history, command.question());
+        }
 
         List<EmbeddingMatch> matches = embeddingService.search(MemeSource.TARGET, searchQuestion, topK).stream()
                 .filter(match -> match.similarity() >= minSimilarity)
@@ -253,6 +288,7 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
         // 유사도 기준을 넘었어도 질문과 상관없는 문서일 수 있다. 답변에 실제로 쓴 문서만 근거로 보내고 저장한다
         List<ChatAnswerSource> sources = new ArrayList<>();
         StringBuilder answer = new StringBuilder();
+        aiCalls.incrementAndGet();
         boolean finished = answerGenerator.streamAnswer(history, command.question(), memes, used -> {
             used.forEach(meme -> sources.add(ChatAnswerSource.of(meme, similarities.get(meme.id()))));
             listener.onSources(List.copyOf(sources));
@@ -327,10 +363,13 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
     }
 
     /** 정리가 실패해도 원래 결과를 가리지 않는다. 잠금은 LOCK_TTL 뒤에 저절로 풀린다 */
-    private void cleanUp(Long userId, String lock, LocalDate refundDay) {
+    private void cleanUp(Long userId, String lock, LocalDate refundDay, LocalDate globalDay, int globalRefund) {
         try {
             if (refundDay != null) {
                 quotaStore.refund(userId, refundDay);
+            }
+            if (globalRefund > 0) {
+                quotaStore.refundGlobal(globalDay, globalRefund);
             }
             quotaStore.release(userId, lock);
         } catch (RuntimeException e) {

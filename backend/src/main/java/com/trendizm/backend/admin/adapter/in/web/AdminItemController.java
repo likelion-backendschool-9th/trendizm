@@ -24,7 +24,8 @@ public class AdminItemController {
     private final AdminItemService itemService;
 
     /**
-     * 질문 글 목록(최신순, 숨긴 글 포함)과 작성자·처리 대기 신고 수. status는 all(기본), public(게시 중), hidden(숨김).
+     * 질문 글 목록(최신순, 숨긴 글 포함)과 작성자·처리 대기 신고 수. status는 all(기본), public(게시 중), hidden(숨김),
+     * accused(처리 대기 신고가 있는 글. 현황의 accused와 같은 글들이다).
      * category는 대분류 slug(fashion 등, 비우면 전체), q는 제목에서 찾을 글자.
      * 예: GET /api/admin/items/questions?status=hidden&amp;category=fashion&amp;q=양말&amp;page=0&amp;size=20
      */
