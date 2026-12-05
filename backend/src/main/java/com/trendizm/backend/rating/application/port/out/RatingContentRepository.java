@@ -45,6 +45,20 @@ public interface RatingContentRepository {
                                                                 RatingContentSubcategory subcategory,
                                                                 RatingContentStatus status, Pageable pageable);
 
+    // 관리자 목록(숨긴 콘텐츠 포함). 필터 조합마다 메서드를 둔다
+
+    Page<RatingContent> findByVisibilityIn(Collection<RatingContentVisibility> visibilities, Pageable pageable);
+
+    Page<RatingContent> findByVisibilityInAndTitleContainingIgnoreCase(
+            Collection<RatingContentVisibility> visibilities, String title, Pageable pageable);
+
+    Page<RatingContent> findByVisibilityInAndCategory(Collection<RatingContentVisibility> visibilities,
+                                                      RatingContentCategory category, Pageable pageable);
+
+    Page<RatingContent> findByVisibilityInAndCategoryAndTitleContainingIgnoreCase(
+            Collection<RatingContentVisibility> visibilities, RatingContentCategory category, String title,
+            Pageable pageable);
+
     // 아래 집계 정렬 조회는 category·subcategory·status가 null이면 그 조건을 뺀다. 같으면 최신 등록순이고 pageable의 정렬은 쓰지 않는다
 
     /** 후기 많은 순 */

@@ -6,6 +6,7 @@ import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.MemberProfile;
+import com.trendizm.backend.member.application.dto.MemberProfileValueCount;
 import com.trendizm.backend.member.application.dto.MemberProfileResponse;
 import com.trendizm.backend.member.application.dto.MemberSuspension;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
@@ -14,6 +15,7 @@ import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
+import com.trendizm.backend.member.application.port.out.ProfileValueCount;
 import com.trendizm.backend.member.application.port.out.ProfileValueRow;
 import com.trendizm.backend.member.application.port.out.UserProfileValueRepository;
 import com.trendizm.backend.member.domain.FurtherQuestionCatalog;
@@ -23,6 +25,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -44,6 +47,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class MemberServiceImpl implements MemberService {
+
+    /** countProfileValues가 쿼리 하나에 넘기는 회원 id 수 */
+    static final int PROFILE_COUNT_CHUNK = 1_000;
 
     /** 다른 도메인에 넘기는 사용자화 정보 질문 (findProfiles) */
     private static final List<String> PROFILE_CODES = List.of(
@@ -150,6 +156,28 @@ public class MemberServiceImpl implements MemberService {
                     answers.get(FurtherQuestionCatalog.GENDER), answers.get(FurtherQuestionCatalog.MBTI)));
         }
         return profiles;
+    }
+
+    /**
+     * 회원 id를 PROFILE_COUNT_CHUNK개씩 나눠 센 뒤 더한다. 나눈 묶음끼리 회원이 겹치지 않으므로 더해도 회원 수가 맞다.
+     * (PostgreSQL은 쿼리 하나의 파라미터가 32767개까지라 후기가 많은 콘텐츠의 회원 id를 한 번에 넘길 수 없다)
+     */
+    @Override
+    public List<MemberProfileValueCount> countProfileValues(Collection<Long> memberIds, Collection<String> attributes) {
+        if (memberIds.isEmpty() || attributes.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = memberIds.stream().distinct().toList();
+        Map<List<String>, Long> counts = new HashMap<>();
+        for (int from = 0; from < ids.size(); from += PROFILE_COUNT_CHUNK) {
+            List<Long> chunk = ids.subList(from, Math.min(from + PROFILE_COUNT_CHUNK, ids.size()));
+            for (ProfileValueCount row : profileValueRepository.countProfileValues(chunk, attributes)) {
+                counts.merge(List.of(row.attribute(), row.value()), row.count(), Long::sum);
+            }
+        }
+        List<MemberProfileValueCount> result = new ArrayList<>();
+        counts.forEach((key, count) -> result.add(new MemberProfileValueCount(key.get(0), key.get(1), count)));
+        return result;
     }
 
     @Override
