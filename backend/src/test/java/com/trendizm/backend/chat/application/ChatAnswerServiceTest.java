@@ -67,7 +67,7 @@ import org.springframework.test.context.jdbc.Sql;
  * 답변은 다른 스레드에서 만들고 따로 커밋하므로 @Transactional을 붙이지 않고, 테스트가 끝나면 테이블을 비운다.
  */
 @SpringBootTest
-@TestPropertySource(properties = {"trendizm.chat.daily-limit=2", "trendizm.chat.global-daily-limit=5"})
+@TestPropertySource(properties = {"trendizm.chat.daily-limit=2", "trendizm.chat.global-daily-limit=25"})
 @Sql(statements = {"DELETE FROM chat_message_sources", "DELETE FROM chat_messages", "DELETE FROM chat_conversations"},
         executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class ChatAnswerServiceTest {
@@ -370,6 +370,38 @@ class ChatAnswerServiceTest {
     }
 
     @Test
+    @DisplayName("동시에 만드는 답변이 가득 차 시작하지 못하면 CHAT_BUSY이고, AI를 부르지 않았으므로 회원·서버 전체 수를 모두 돌려준다")
+    void 답변_자리_없음() throws Exception {
+        // ChatAnswerServiceImpl.MAX_CONCURRENT_ANSWERS(다른 패키지라 값만 맞춘다)
+        int full = 20;
+        CountDownLatch started = new CountDownLatch(full);
+        CountDownLatch release = new CountDownLatch(1);
+        generates(invocation -> {
+            started.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return invocation.<Predicate<String>>getArgument(4).test("답");
+        });
+        List<Screen> running = new ArrayList<>();
+        for (long userId = 100; userId < 100 + full; userId++) {
+            running.add(ask(userId, null, "질문"));
+        }
+        assertThat(started.await(5, TimeUnit.SECONDS)).as("답변 %d개가 모두 시작됨", full).isTrue();
+
+        try {
+            assertRejected(ME, null, ChatErrorCode.CHAT_BUSY);
+
+            assertThat(usedGlobalToday()).isEqualTo(full);
+            assertThat(usedToday(ME)).isZero();
+            assertThat(quota().isLocked(ME)).isFalse();
+        } finally {
+            release.countDown();
+            for (Screen screen : running) {
+                await(screen);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("하루 질문 수를 다 쓰면 CHAT_DAILY_LIMIT_EXCEEDED이고, 잠금은 남지 않는다")
     void 하루_제한() throws Exception {
         await(ask(ME, null, "1"));
@@ -409,15 +441,15 @@ class ChatAnswerServiceTest {
     @Test
     @DisplayName("서버 전체 하루 질문 수를 다 쓰면 CHAT_SERVICE_LIMIT_EXCEEDED로 시작하지 않고, 회원 질문 수는 돌려주며 잠금도 남지 않는다")
     void 서버_전체_제한() throws Exception {
-        for (int i = 0; i < 4; i++) {
-            quota().useGlobal(LocalDate.now(ZoneId.of("America/Los_Angeles")), 5);
+        for (int i = 0; i < 24; i++) {
+            quota().useGlobal(LocalDate.now(ZoneId.of("America/Los_Angeles")), 25);
         }
-        assertThat(await(ask(OTHER, null, "다섯 번째 질문")).error).isNull();
-        assertThat(usedGlobalToday()).isEqualTo(5);
+        assertThat(await(ask(OTHER, null, "마지막 질문")).error).isNull();
+        assertThat(usedGlobalToday()).isEqualTo(25);
 
         assertRejected(ME, null, ChatErrorCode.CHAT_SERVICE_LIMIT_EXCEEDED);
 
-        assertThat(usedGlobalToday()).isEqualTo(5);
+        assertThat(usedGlobalToday()).isEqualTo(25);
         assertThat(usedToday(ME)).isZero();
         assertThat(quota().isLocked(ME)).isFalse();
         verify(answerGenerator, times(1)).streamAnswer(anyList(), anyString(), anyList(), any(), any());
