@@ -104,4 +104,14 @@ public interface JpaRatingRepository extends JpaRepository<Rating, Long>, Rating
             group by r.userId
             """)
     List<ReviewCount> countGroupByUserId(@Param("userIds") Collection<Long> userIds);
+
+    /** INDEX(content_id, status, sentiment, score)로 후기를 찾는다 */
+    @Override
+    @Query("""
+            select r.userId from Rating r
+            where r.contentId = :contentId and r.sentiment = :sentiment
+              and r.status = com.trendizm.backend.rating.domain.enums.RatingStatus.PUBLIC
+            """)
+    List<Long> findPublicUserIdsByContentIdAndSentiment(@Param("contentId") Long contentId,
+                                                        @Param("sentiment") Sentiment sentiment);
 }

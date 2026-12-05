@@ -1,5 +1,6 @@
 package com.trendizm.backend.member.adapter.out.persistence;
 
+import com.trendizm.backend.member.application.port.out.ProfileValueCount;
 import com.trendizm.backend.member.application.port.out.ProfileValueRow;
 import com.trendizm.backend.member.application.port.out.UserProfileValueRepository;
 import com.trendizm.backend.member.domain.entity.UserProfileValue;
@@ -35,4 +36,14 @@ public interface JpaUserProfileValueRepository
             """)
     List<ProfileValueRow> findProfileValues(@Param("userIds") Collection<Long> userIds,
                                             @Param("attributes") Collection<String> attributes);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.member.application.port.out.ProfileValueCount(a.attribute, v.value, count(v))
+            from UserProfileValue v, UserProfileAttribute a
+            where v.attributeId = a.id and v.userId in :userIds and a.attribute in :attributes
+            group by a.attribute, v.value
+            """)
+    List<ProfileValueCount> countProfileValues(@Param("userIds") Collection<Long> userIds,
+                                               @Param("attributes") Collection<String> attributes);
 }
