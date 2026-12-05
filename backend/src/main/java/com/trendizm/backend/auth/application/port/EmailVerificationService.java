@@ -12,9 +12,11 @@ public interface EmailVerificationService {
      * 6자리 인증번호를 메일로 보낸다. 번호는 10분 동안 쓸 수 있고, 다시 받으면 앞의 번호는 쓸 수 없다.
      * 이미 가입한(탈퇴 후 익명화 전 포함) 이메일이면 EMAIL_ALREADY_REGISTERED(409),
      * 1분 안에 다시 요청하면 EMAIL_CODE_COOLDOWN(429), 하루 요청 수를 넘으면 EMAIL_SEND_LIMIT(429),
-     * 메일 서버 오류면 EMAIL_SEND_FAILED(503)
+     * 같은 IP에서 하루에 요청할 수 있는 메일 수(비밀번호 찾기와 합쳐 센다)를 넘으면 MAIL_IP_LIMIT(429),
+     * 메일 서버 오류면 EMAIL_SEND_FAILED(503).
+     * clientIp는 요청한 사람의 IP(proxy가 넘긴 X-Real-IP)다. 없으면 IP별 제한을 건너뛴다(로컬 실행·테스트)
      */
-    void sendSignupCode(String email);
+    void sendSignupCode(String email, String clientIp);
 
     /**
      * 인증번호를 확인한다. 맞으면 가입 토큰을 돌려준다. 이 토큰과 함께 30분 안에 이 이메일로 가입할 수 있다.

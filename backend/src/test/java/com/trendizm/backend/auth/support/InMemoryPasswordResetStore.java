@@ -40,7 +40,8 @@ public class InMemoryPasswordResetStore implements PasswordResetStore {
         markLatestFailures = times;
     }
 
-    /** 1분 대기를 푼다(테스트가 1분 지난 것처럼 할 때) */
+    /** 1분 대기를 푼다(서비스가 IP 한도에 막혔을 때, 테스트가 1분 지난 것처럼 할 때) */
+    @Override
     public void clearCooldown(String email) {
         cooldowns.remove(email);
     }

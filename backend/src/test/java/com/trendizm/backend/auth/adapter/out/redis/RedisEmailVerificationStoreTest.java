@@ -85,4 +85,23 @@ class RedisEmailVerificationStoreTest {
                 List.of("email_verify:total:2026-12-03"));
         verify(valueOperations, never()).decrement(anyString());
     }
+
+    @Test
+    @DisplayName("IP별 하루 수는 날짜와 IP 해시로 된 키를 이틀 만료로 올리고, 되돌릴 때도 같은 키를 쓴다")
+    @SuppressWarnings("unchecked")
+    void IP별_하루_수() {
+        given(redisTemplate.execute(eq(RedisEmailVerificationStore.INCREMENT), anyList(), anyString()))
+                .willReturn(1L);
+
+        assertThat(store.incrementIpDailySends("203.0.113.7", "2026-12-03")).isEqualTo(1);
+        store.undoIpDailySend("203.0.113.7", "2026-12-03");
+
+        ArgumentCaptor<List<String>> keys = ArgumentCaptor.forClass(List.class);
+        verify(redisTemplate).execute(eq(RedisEmailVerificationStore.INCREMENT), keys.capture(),
+                eq(String.valueOf(Duration.ofDays(2).toMillis())));
+        String key = keys.getValue().get(0);
+        assertThat(key).startsWith("email_verify:ip:2026-12-03:").doesNotContain("203.0.113.7");
+        assertThat(key.substring("email_verify:ip:2026-12-03:".length())).hasSize(64);
+        verify(redisTemplate).execute(RedisEmailVerificationStore.DECREMENT_IF_POSITIVE, List.of(key));
+    }
 }

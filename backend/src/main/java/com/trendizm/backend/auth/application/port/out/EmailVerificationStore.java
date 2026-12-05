@@ -28,6 +28,15 @@ public interface EmailVerificationStore {
     /** 서버 전체 그날 발송 수만 1 되돌린다. 비밀번호 재설정 메일(PasswordResetServiceImpl)도 같은 전체 수를 쓴다 */
     void undoGlobalDailySend(String dateKey);
 
+    /**
+     * 이 IP에서 오늘(dateKey) 요청한 메일 수를 1 올리고 올린 값을 돌려준다. 가입 인증번호와 비밀번호 찾기 메일을 합쳐 센다.
+     * ip는 그대로 넘기고 저장할 때 해시로 바꾼다(이메일과 같은 이유)
+     */
+    long incrementIpDailySends(String ip, String dateKey);
+
+    /** 이 IP의 오늘 요청 수를 1 되돌린다. 0 밑으로는 내려가지 않는다 */
+    void undoIpDailySend(String ip, String dateKey);
+
     /** 인증번호의 해시를 저장한다. 틀린 횟수는 0으로 돌아간다. 앞의 번호는 덮어쓴다 */
     void saveCode(String email, String codeHash, Duration ttl);
 
