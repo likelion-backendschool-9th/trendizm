@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import AdminMenu from "@/app/admin/_components/AdminMenu";
-import styles from "@/app/admin/_components/AdminPage.module.css";
+import AdminMenu from "@/app/admin/components/AdminMenu";
+import styles from "@/app/admin/components/AdminPage.module.css";
 import Logo from "@/components/Logo";
 
 type AdminPageProps = {

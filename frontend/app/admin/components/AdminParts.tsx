@@ -1,7 +1,7 @@
 import Form from "next/form";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import styles from "@/app/admin/_components/AdminParts.module.css";
+import styles from "@/app/admin/components/AdminParts.module.css";
 import Icon from "@/components/Icon";
 
 // 관리자 화면에서 반복되는 작은 부품들.

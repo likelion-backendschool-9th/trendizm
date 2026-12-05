@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { adminLoadError } from "@/app/admin/_components/AdminLoadError";
-import AdminPage from "@/app/admin/_components/AdminPage";
+import { adminLoadError } from "@/app/admin/components/AdminLoadError";
+import AdminPage from "@/app/admin/components/AdminPage";
 import {
   AdminFilters,
   AdminHeading,
@@ -10,7 +10,7 @@ import {
   AdminStack,
   AdminStats,
   AdminToolbar,
-} from "@/app/admin/_components/AdminParts";
+} from "@/app/admin/components/AdminParts";
 import { formatCount } from "@/app/admin/_lib/format";
 import { firstParam } from "@/app/admin/_lib/params";
 import MemberTable from "@/app/admin/members/_components/MemberTable";

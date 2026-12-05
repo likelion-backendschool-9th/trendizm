@@ -1,4 +1,4 @@
-import AdminPage from "@/app/admin/_components/AdminPage";
+import AdminPage from "@/app/admin/components/AdminPage";
 import Pagination from "@/components/Pagination";
 import {
   AdminDetail,
@@ -10,7 +10,7 @@ import {
   AdminStatus,
   AdminTable,
   AdminToolbar,
-} from "@/app/admin/_components/AdminParts";
+} from "@/app/admin/components/AdminParts";
 import styles from "@/app/admin/feeds/page.module.css";
 import Icon from "@/components/Icon";
 
