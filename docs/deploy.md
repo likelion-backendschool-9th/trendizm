@@ -141,6 +141,7 @@ sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml up 
 
 서버 전체로도 하루 300번까지만 받는다(`TRENDIZM_CHAT_GLOBAL_DAILY_LIMIT`). 계정을 여러 개 만들어도 Gemini 하루 한도를 넘지 않게 하기 위해서다.
 - 300은 무료 등급 Gemini 3.5 Flash Lite 하루 500번에 맞춘 값이다(500 × 여유 0.8 ÷ 질문당 약 1.3번). 유료 등급으로 바꾸면 비용에 맞춰 이 값만 바꾼다.
+  - 1.3번은 Flash Lite 호출(답변 1번 + 이어지는 질문의 다시 쓰기)만 센 값이다. 위의 "2~3번"에 들어가는 질문 임베딩은 다른 모델(Gemini Embedding)이라 한도(무료 하루 1,000번)를 따로 쓴다.
 - Gemini 하루 한도에 맞춰 태평양 시간 날짜로 센다(한국 오후 4~5시에 다시 채워진다). 회원별 30번은 한국 자정 기준 그대로다.
 - 다 쓰면 챗봇이 "오늘 받을 수 있는 AI 질문이 모두 찼어요"라고 안내한다(`CHAT_SERVICE_LIMIT_EXCEEDED`, 429). 회원 질문 수는 줄지 않는다.
 

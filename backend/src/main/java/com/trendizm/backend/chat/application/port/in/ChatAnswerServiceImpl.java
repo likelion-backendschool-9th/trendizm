@@ -93,7 +93,8 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
     private final int dailyLimit;
     /**
      * 서버 전체 하루 질문 수. 2026-12-05 무료 등급 Gemini 3.5 Flash Lite 하루 500번에 맞춰 정했다
-     * (500 × 여유 0.8 ÷ 질문당 호출 약 1.3번 ≈ 300). 유료 등급으로 바꾸면 비용에 맞춰 설정값만 바꾼다
+     * (500 × 여유 0.8 ÷ 질문당 호출 약 1.3번 ≈ 300). 1.3번은 Flash Lite(답변, 이어지는 질문의 다시 쓰기)만 센 값이고,
+     * 질문 임베딩은 다른 모델이라 한도(무료 하루 1,000번)를 따로 쓴다. 유료 등급으로 바꾸면 비용에 맞춰 설정값만 바꾼다
      */
     private final int globalDailyLimit;
     private final int topK;
