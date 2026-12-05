@@ -2,6 +2,7 @@ package com.trendizm.backend.item.adapter.out.persistence;
 
 import com.trendizm.backend.item.application.port.out.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
+import com.trendizm.backend.item.application.port.out.ItemQuestionStatusCount;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
@@ -35,4 +36,12 @@ public interface JpaItemQuestionRepository extends JpaRepository<ItemQuestion, L
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update ItemQuestion q set q.viewCount = q.viewCount + 1 where q.id = :id")
     void increaseViewCount(@Param("id") Long id);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.item.application.port.out.ItemQuestionStatusCount(q.status, count(q))
+            from ItemQuestion q
+            group by q.status
+            """)
+    List<ItemQuestionStatusCount> countGroupByStatus();
 }

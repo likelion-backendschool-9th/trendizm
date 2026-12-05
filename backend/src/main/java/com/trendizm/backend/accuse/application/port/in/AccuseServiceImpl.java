@@ -13,6 +13,7 @@ import com.trendizm.backend.accuse.application.port.out.AccuseRepository;
 import com.trendizm.backend.accuse.application.port.out.ClosedAccuseAction;
 import com.trendizm.backend.accuse.application.port.out.ClosedAccuseTarget;
 import com.trendizm.backend.accuse.application.port.out.OpenAccuseCount;
+import com.trendizm.backend.accuse.application.port.out.TargetAccuseCount;
 import com.trendizm.backend.accuse.domain.entity.Accuse;
 import com.trendizm.backend.accuse.domain.enums.AccuseCloseAction;
 import com.trendizm.backend.accuse.domain.enums.AccuseReason;
@@ -113,6 +114,26 @@ public class AccuseServiceImpl implements AccuseService {
         LocalDateTime now = LocalDateTime.now();
         open.forEach(accuse -> accuse.close(now, closeAction));
         return open.size();
+    }
+
+    @Override
+    public Map<Long, Long> countOpenAccuses(String target, Collection<Long> targetIds) {
+        if (targetIds.isEmpty()) {
+            return Map.of();
+        }
+        return accuseRepository.countOpenGroupByTargetId(target, targetIds).stream()
+                .collect(Collectors.toMap(TargetAccuseCount::targetId, TargetAccuseCount::count));
+    }
+
+    @Override
+    public Map<Long, Long> countAllOpenAccuses(String target) {
+        return accuseRepository.countOpenGroupByTargetIdOf(target).stream()
+                .collect(Collectors.toMap(TargetAccuseCount::targetId, TargetAccuseCount::count));
+    }
+
+    @Override
+    public long countOpenTargets(String target) {
+        return sum(accuseRepository.countOpenTargetsGroupByTarget(List.of(target)));
     }
 
     @Override

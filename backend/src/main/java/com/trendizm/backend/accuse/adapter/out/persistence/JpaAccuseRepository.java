@@ -5,6 +5,7 @@ import com.trendizm.backend.accuse.application.port.out.AccuseRepository;
 import com.trendizm.backend.accuse.application.port.out.ClosedAccuseAction;
 import com.trendizm.backend.accuse.application.port.out.ClosedAccuseTarget;
 import com.trendizm.backend.accuse.application.port.out.OpenAccuseCount;
+import com.trendizm.backend.accuse.application.port.out.TargetAccuseCount;
 import com.trendizm.backend.accuse.domain.entity.Accuse;
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -25,6 +26,27 @@ public interface JpaAccuseRepository extends JpaRepository<Accuse, Long>, Accuse
     List<Long> findAccusedTargetIds(@Param("target") String target,
                                     @Param("targetIds") Collection<Long> targetIds,
                                     @Param("userId") Long userId);
+
+    /** INDEX(target, closed_at, target_id)를 탄다 */
+    @Override
+    @Query("""
+            select new com.trendizm.backend.accuse.application.port.out.TargetAccuseCount(a.targetId, count(a))
+            from Accuse a
+            where a.target = :target and a.closedAt is null and a.targetId in :targetIds
+            group by a.targetId
+            """)
+    List<TargetAccuseCount> countOpenGroupByTargetId(@Param("target") String target,
+                                                     @Param("targetIds") Collection<Long> targetIds);
+
+    /** INDEX(target, closed_at, target_id)를 탄다 */
+    @Override
+    @Query("""
+            select new com.trendizm.backend.accuse.application.port.out.TargetAccuseCount(a.targetId, count(a))
+            from Accuse a
+            where a.target = :target and a.closedAt is null
+            group by a.targetId
+            """)
+    List<TargetAccuseCount> countOpenGroupByTargetIdOf(@Param("target") String target);
 
     /** INDEX(target, closed_at, target_id)를 탄다 */
     @Override
