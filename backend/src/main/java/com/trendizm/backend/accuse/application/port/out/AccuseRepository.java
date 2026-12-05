@@ -1,9 +1,11 @@
 package com.trendizm.backend.accuse.application.port.out;
 
 import com.trendizm.backend.accuse.domain.entity.Accuse;
+import com.trendizm.backend.accuse.domain.enums.AccuseCloseAction;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 /** 구현체는 adapter/out/persistence/JpaAccuseRepository (Spring Data가 자동 구현) */
@@ -59,4 +61,13 @@ public interface AccuseRepository {
 
     /** 대상들에 한 처리를 시각·처리별로 하나씩. 다른 테이블의 같은 id도 섞여 오므로 호출하는 쪽에서 거른다 */
     List<ClosedAccuseAction> findClosedActions(Collection<String> targets, Collection<Long> targetIds);
+
+    /** 한 회원이 받은 신고(그 회원의 글이 신고된 것). INDEX(target_user_id, closed_at)로 찾는다 */
+    Page<Accuse> findByTargetUserId(Long targetUserId, Pageable pageable);
+
+    long countByTargetUserId(Long targetUserId);
+
+    long countByTargetUserIdAndClosedAtIsNull(Long targetUserId);
+
+    long countByTargetUserIdAndCloseActionIn(Long targetUserId, Collection<AccuseCloseAction> closeActions);
 }

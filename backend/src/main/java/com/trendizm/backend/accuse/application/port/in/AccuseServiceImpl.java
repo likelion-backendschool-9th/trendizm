@@ -6,6 +6,8 @@ import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
 import com.trendizm.backend.accuse.application.dto.AccuseThresholdReachedEvent;
 import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.ReceivedAccuseResponse;
+import com.trendizm.backend.accuse.application.dto.ReceivedAccuseStats;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.accuse.application.port.out.AccuseReasonCount;
@@ -36,6 +38,7 @@ import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +47,10 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class AccuseServiceImpl implements AccuseService {
+
+    /** 받은 신고 중 관리자가 글에 조치하며 닫은 처리. 기각은 조치가 아니다 */
+    private static final List<AccuseCloseAction> ACTIONED = List.of(
+            AccuseCloseAction.HIDDEN, AccuseCloseAction.WARNED, AccuseCloseAction.DELETED, AccuseCloseAction.AD_MARKED);
 
     private final AccuseRepository accuseRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -123,6 +130,20 @@ public class AccuseServiceImpl implements AccuseService {
         }
         return accuseRepository.countOpenGroupByTargetId(target, targetIds).stream()
                 .collect(Collectors.toMap(TargetAccuseCount::targetId, TargetAccuseCount::count));
+    }
+
+    @Override
+    public PageResponse<ReceivedAccuseResponse> getReceivedAccuses(Long memberId, int page, int size) {
+        return PageResponse.from(accuseRepository.findByTargetUserId(memberId,
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"))), ReceivedAccuseResponse::from);
+    }
+
+    @Override
+    public ReceivedAccuseStats getReceivedAccuseStats(Long memberId) {
+        return new ReceivedAccuseStats(
+                accuseRepository.countByTargetUserId(memberId),
+                accuseRepository.countByTargetUserIdAndClosedAtIsNull(memberId),
+                accuseRepository.countByTargetUserIdAndCloseActionIn(memberId, ACTIONED));
     }
 
     @Override
