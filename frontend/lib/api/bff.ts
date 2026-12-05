@@ -1,4 +1,4 @@
-// BFF(Next 서버) 전용 코드. app/api의 Route Handler와 server.ts에서만 import한다. 브라우저 코드에서 쓰지 않는다.
+// BFF(Next 서버) 전용 코드. app/api의 Route Handler, server.ts, proxy.ts(관리자 확인)에서만 import한다. 브라우저 코드에서 쓰지 않는다.
 //
 // 브라우저 ──/api/...(쿠키)──▶ Next 서버(app/api) ──Authorization: Bearer──▶ 백엔드(Spring)
 // - 토큰은 HttpOnly 쿠키에만 둔다. 자바스크립트로 읽을 수 없고, 브라우저는 백엔드 주소를 모른다.
