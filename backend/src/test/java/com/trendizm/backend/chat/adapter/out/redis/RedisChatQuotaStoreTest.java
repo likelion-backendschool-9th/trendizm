@@ -62,15 +62,15 @@ class RedisChatQuotaStoreTest {
     }
 
     @Test
-    @DisplayName("서버 전체 질문 수는 회원 id 없이 날짜별 키로 세고, 회원별 수와 같은 스크립트로 쓰고 돌려준다")
-    void 서버_전체_질문_수() {
-        given(redisTemplate.execute(RedisChatQuotaStore.USE, List.of("chat:global:2026-12-02"), "300", "172800"))
+    @DisplayName("서버 전체 호출 수는 회원 id 없이 날짜별 키로 세고, 호출 수만큼 한 번에 쓰고 돌려준다")
+    void 서버_전체_호출_수() {
+        given(redisTemplate.execute(RedisChatQuotaStore.USE_MANY, List.of("chat:global:2026-12-02"), "400", "172800", "2"))
                 .willReturn(1L, 0L);
 
-        assertThat(store.useGlobal(DAY, 300)).isTrue();
-        assertThat(store.useGlobal(DAY, 300)).isFalse();
-        store.refundGlobal(DAY);
+        assertThat(store.useGlobal(DAY, 400, 2)).isTrue();
+        assertThat(store.useGlobal(DAY, 400, 2)).isFalse();
+        store.refundGlobal(DAY, 1);
 
-        verify(redisTemplate).execute(RedisChatQuotaStore.REFUND, List.of("chat:global:2026-12-02"));
+        verify(redisTemplate).execute(RedisChatQuotaStore.REFUND_MANY, List.of("chat:global:2026-12-02"), "1");
     }
 }

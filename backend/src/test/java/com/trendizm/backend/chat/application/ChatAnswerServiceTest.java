@@ -25,6 +25,7 @@ import com.trendizm.backend.chat.application.exception.ChatErrorCode;
 import com.trendizm.backend.chat.application.port.ChatAnswerListener;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import com.trendizm.backend.chat.application.port.ChatService;
+import com.trendizm.backend.chat.application.port.in.ChatAnswerServiceImpl;
 import com.trendizm.backend.chat.application.port.out.AnswerGenerator;
 import com.trendizm.backend.chat.application.port.out.ChatCancelStore;
 import com.trendizm.backend.chat.application.port.out.ChatQuotaStore;
@@ -372,8 +373,7 @@ class ChatAnswerServiceTest {
     @Test
     @DisplayName("동시에 만드는 답변이 가득 차 시작하지 못하면 CHAT_BUSY이고, AI를 부르지 않았으므로 회원·서버 전체 수를 모두 돌려준다")
     void 답변_자리_없음() throws Exception {
-        // ChatAnswerServiceImpl.MAX_CONCURRENT_ANSWERS(다른 패키지라 값만 맞춘다)
-        int full = 20;
+        int full = ChatAnswerServiceImpl.MAX_CONCURRENT_ANSWERS;
         CountDownLatch started = new CountDownLatch(full);
         CountDownLatch release = new CountDownLatch(1);
         generates(invocation -> {
@@ -415,7 +415,7 @@ class ChatAnswerServiceTest {
     }
 
     @Test
-    @DisplayName("AI 오류로 답하지 못하면 회원 질문 수를 돌려주고 아무것도 저장하지 않는다. 서버 전체 수는 이미 AI를 불러서 돌려주지 않는다")
+    @DisplayName("AI 오류로 답하지 못하면 회원 질문 수를 돌려주고 아무것도 저장하지 않는다. 서버 전체 호출 수는 Flash Lite를 이미 불러서 돌려주지 않는다")
     void AI_오류() throws Exception {
         generates(invocation -> {
             invocation.<Predicate<String>>getArgument(4).test("중간까지");
@@ -439,11 +439,9 @@ class ChatAnswerServiceTest {
     }
 
     @Test
-    @DisplayName("서버 전체 하루 질문 수를 다 쓰면 CHAT_SERVICE_LIMIT_EXCEEDED로 시작하지 않고, 회원 질문 수는 돌려주며 잠금도 남지 않는다")
+    @DisplayName("서버 전체 하루 호출 수를 다 쓰면 CHAT_SERVICE_LIMIT_EXCEEDED로 시작하지 않고, 회원 질문 수는 돌려주며 잠금도 남지 않는다")
     void 서버_전체_제한() throws Exception {
-        for (int i = 0; i < 24; i++) {
-            quota().useGlobal(LocalDate.now(ZoneId.of("America/Los_Angeles")), 25);
-        }
+        quota().useGlobal(LocalDate.now(ZoneId.of("America/Los_Angeles")), 25, 24);
         assertThat(await(ask(OTHER, null, "마지막 질문")).error).isNull();
         assertThat(usedGlobalToday()).isEqualTo(25);
 
@@ -467,6 +465,48 @@ class ChatAnswerServiceTest {
         assertThat(await(ask(ME, null, "질문")).error).isEqualTo(ChatErrorCode.CHAT_ANSWER_FAILED);
 
         assertThat(usedToday(ME)).isZero();
+        // Flash Lite를 부르기 전에 끝났으므로 서버 전체 호출 수도 돌려준다(#164 리뷰)
+        assertThat(usedGlobalToday()).isZero();
+    }
+
+    @Test
+    @DisplayName("서버 전체 호출 수는 새 질문 1, 이어지는 질문 2(다시 쓰기 + 답변)로 센다")
+    void 서버_전체_호출_수() throws Exception {
+        Long conversationId = await(ask(ME, null, "럭키비키 뜻이 뭐야?")).result.conversationId();
+        assertThat(usedGlobalToday()).isEqualTo(1);
+
+        when(answerGenerator.rewriteQuestion(anyList(), anyString())).thenReturn("럭키비키 유래");
+        assertThat(await(ask(ME, conversationId, "그거 어디서 나왔어?")).error).isNull();
+
+        assertThat(usedGlobalToday()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("이어지는 질문에서 다시 쓰기만 부르고 임베딩이 실패하면 서버 전체 호출 수는 부른 1번만 남긴다")
+    void 다시_쓰기_뒤_실패() throws Exception {
+        Long conversationId = await(ask(ME, null, "첫 질문")).result.conversationId();
+        when(answerGenerator.rewriteQuestion(anyList(), anyString())).thenReturn("다시 쓴 질문");
+        doThrow(new BusinessException(EmbeddingErrorCode.EMBEDDING_FAILED))
+                .when(embeddingService).search(anyString(), eq("다시 쓴 질문"), anyInt());
+
+        assertThat(await(ask(ME, conversationId, "이어지는 질문")).error).isEqualTo(ChatErrorCode.CHAT_ANSWER_FAILED);
+
+        assertThat(usedGlobalToday()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("남은 호출이 1번이면 이어지는 질문(2번)은 CHAT_SERVICE_LIMIT_EXCEEDED이고 하나도 쓰지 않는다. 새 질문은 받는다")
+    void 남은_호출_부족() throws Exception {
+        Long conversationId = await(ask(ME, null, "첫 질문")).result.conversationId();
+        quota().useGlobal(LocalDate.now(ZoneId.of("America/Los_Angeles")), 25, 23);
+        assertThat(usedGlobalToday()).isEqualTo(24);
+
+        assertRejected(ME, conversationId, ChatErrorCode.CHAT_SERVICE_LIMIT_EXCEEDED);
+        assertThat(usedGlobalToday()).isEqualTo(24);
+        assertThat(usedToday(ME)).isEqualTo(1);
+
+        assertThat(await(ask(OTHER, null, "새 질문")).error).isNull();
+        assertThat(usedGlobalToday()).isEqualTo(25);
     }
 
     @Test
@@ -529,6 +569,7 @@ class ChatAnswerServiceTest {
 
         verify(answerGenerator, never()).streamAnswer(anyList(), anyString(), anyList(), any(), any());
         assertThat(quota().isLocked(ME)).isFalse();
+        assertThat(usedGlobalToday()).isZero();
     }
 
     @Test

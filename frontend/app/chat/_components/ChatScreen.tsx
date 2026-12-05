@@ -505,7 +505,7 @@ function describe(error: unknown): { notice: string; retryable: boolean } {
     case "CHAT_DAILY_LIMIT_EXCEEDED":
       return { notice: "오늘 질문할 수 있는 횟수를 모두 썼어요.", retryable: false };
     case "CHAT_SERVICE_LIMIT_EXCEEDED":
-      // 서버 전체 하루 질문 수(Gemini 한도)를 다 씀. 태평양 시간 자정에 다시 채워져 시각은 적지 않는다
+      // 서버 전체 하루 AI 호출 수(Gemini 한도)를 다 씀. 태평양 시간 자정에 다시 채워져 시각은 적지 않는다
       return { notice: "오늘 받을 수 있는 AI 질문이 모두 찼어요. 나중에 다시 질문해 주세요.", retryable: false };
     case "CHAT_DISABLED":
       return { notice: "지금은 AI를 쓸 수 없어요.", retryable: false };

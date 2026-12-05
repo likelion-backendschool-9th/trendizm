@@ -33,7 +33,7 @@ public class ChatAnswerController {
     /**
      * 질문하고 답변을 SSE로 받는다. conversationId가 없으면 새 대화다.
      * 이벤트는 sources({ sources }) → delta({ text }) 여러 번 → done(저장된 대화·메시지 id) 순서이고, 실패하면 error({ code, message })로 끝난다.
-     * 시작하기 전의 실패(입력 오류, 남의 대화, 하루 제한, 답변 중, AI 꺼짐)는 SSE가 아니라 다른 API처럼 상태 코드와 JSON으로 온다.
+     * 시작하기 전의 실패(입력 오류, 남의 대화, 하루 제한(회원별·서버 전체), 답변 중, AI 꺼짐)는 SSE가 아니라 다른 API처럼 상태 코드와 JSON으로 온다.
      * - produces를 적지 않는다. 적으면 Accept가 application/json인 요청이 406이 된다
      * - X-Accel-Buffering: no → nginx가 응답을 모아 두지 않는다. no-transform → Next(BFF)가 압축하느라 모아 두지 않는다
      */
