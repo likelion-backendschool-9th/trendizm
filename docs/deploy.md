@@ -292,9 +292,12 @@ proxy(nginx)가 IP별로 인증 API 요청 수를 제한한다(`nginx/proxy.conf
 
 | 주소 | IP별 제한 | 막으려는 것 |
 |---|---|---|
-| `/api/auth/login`, `/api/auth/restore` | 1분 20번 (한 번에 10번까지 몰려도 받음) | 비밀번호 대입 |
-| `/api/auth/email-verification`, `/api/auth/password-reset` | 1분 6번 (한 번에 4번) | 메일 하루 상한 소진, 남의 재설정 링크 무효로 만들기 |
-| `/api/auth/check-email`, `/api/auth/check-nickname` | 1분 60번 (한 번에 30번) | 가입 여부 대량 조회 |
+| `/api/auth/login`, `/api/auth/restore` | 1분 20번 (한 번에 11번까지 몰려도 받음) | 비밀번호 대입 |
+| `/api/auth/email-verification`, `/api/auth/password-reset` | 1분 6번 (한 번에 5번) | 남의 재설정 링크 무효로 만들기, 메일 하루 상한 소진(늦추기만 함) |
+| `/api/auth/check-email`, `/api/auth/check-nickname` | 1분 60번 (한 번에 31번) | 가입 여부 대량 조회 |
+
+- "한 번에 N번"은 `burst` + 1이다. `burst`는 첫 요청에 더해 받는 수다.
+- 메일 제한은 하루 상한 소진을 막지 못하고 늦추기만 한다. 한 IP가 다른 이메일로 10초에 1통씩 보내면 서버 전체 하루 상한(400통, `EmailVerificationServiceImpl`)을 약 66분에 다 쓴다. `limit_req`는 1분에 1번(하루 1,440번)보다 느리게 둘 수 없어서, 막으려면 앱이 IP별 하루 횟수를 세야 한다. 지금은 BFF가 사용자 IP를 백엔드에 넘기지 않아 후속 이슈로 남긴다.
 
 사용자 IP는 서버 nginx가 덮어써서 넘기는 `X-Real-IP`로 안다(서버 nginx 설정의 `proxy_set_header X-Real-IP $remote_addr`). 서버 nginx 설정이 바뀌어 이 헤더가 빠지면 모든 요청이 같은 IP로 보여 한꺼번에 막히므로, 그때는 이 제한을 먼저 확인한다.
 발표장처럼 여러 명이 한 IP로 접속하면 제한에 걸릴 수 있다. 막히면 proxy 로그에 `limiting requests`가 남는다: `sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml logs --tail 50 proxy`
