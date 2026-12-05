@@ -139,6 +139,11 @@ sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml up 
 
 챗봇은 질문 하나에 Gemini를 2~3번 부른다(이어지는 질문이면 다시 쓰기, 질문 임베딩, 답변). 회원 한 명이 하루에 30번까지 질문할 수 있고, 서버 `.env`의 `TRENDIZM_CHAT_DAILY_LIMIT`로 바꾼다.
 
+서버 전체로도 하루 300번까지만 받는다(`TRENDIZM_CHAT_GLOBAL_DAILY_LIMIT`). 계정을 여러 개 만들어도 Gemini 하루 한도를 넘지 않게 하기 위해서다.
+- 300은 무료 등급 Gemini 3.5 Flash Lite 하루 500번에 맞춘 값이다(500 × 여유 0.8 ÷ 질문당 약 1.3번). 유료 등급으로 바꾸면 비용에 맞춰 이 값만 바꾼다.
+- Gemini 하루 한도에 맞춰 태평양 시간 날짜로 센다(한국 오후 4~5시에 다시 채워진다). 회원별 30번은 한국 자정 기준 그대로다.
+- 다 쓰면 챗봇이 "오늘 받을 수 있는 AI 질문이 모두 찼어요"라고 안내한다(`CHAT_SERVICE_LIMIT_EXCEEDED`, 429). 회원 질문 수는 줄지 않는다.
+
 켜기 전에 있던 밈은 관리자 백필 API로 한 번 채운다. 한 번에 최대 100개를 처리하고(밈 하나당 Gemini 1회), 응답의 `nextAfterId`가 `null`이 될 때까지 그 값을 `afterId`로 넘겨 다시 부른다.
 
 ```

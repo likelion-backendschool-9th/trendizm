@@ -3,7 +3,7 @@ package com.trendizm.backend.chat.application.port.out;
 import java.time.Duration;
 import java.time.LocalDate;
 
-/** 회원별 하루 질문 수와 "답변 만드는 중" 잠금. 구현체는 adapter/out/redis/RedisChatQuotaStore */
+/** 회원별·서버 전체 하루 질문 수와 "답변 만드는 중" 잠금. 구현체는 adapter/out/redis/RedisChatQuotaStore */
 public interface ChatQuotaStore {
 
     /**
@@ -23,4 +23,10 @@ public interface ChatQuotaStore {
 
     /** 쓴 질문 수를 하나 돌려준다(우리 쪽이나 AI 오류로 답하지 못했을 때). 0 아래로는 내려가지 않는다 */
     void refund(Long userId, LocalDate day);
+
+    /** 서버 전체에서 그날 질문 수를 하나 쓴다. 이미 limit만큼 썼으면 쓰지 않고 false */
+    boolean useGlobal(LocalDate day, int limit);
+
+    /** 서버 전체 질문 수를 하나 돌려준다(AI를 부르기 전에 끝났을 때만). 0 아래로는 내려가지 않는다 */
+    void refundGlobal(LocalDate day);
 }

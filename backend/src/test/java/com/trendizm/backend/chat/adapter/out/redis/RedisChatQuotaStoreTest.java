@@ -60,4 +60,17 @@ class RedisChatQuotaStoreTest {
 
         verify(redisTemplate).execute(RedisChatQuotaStore.REFUND, List.of(COUNT_KEY));
     }
+
+    @Test
+    @DisplayName("서버 전체 질문 수는 회원 id 없이 날짜별 키로 세고, 회원별 수와 같은 스크립트로 쓰고 돌려준다")
+    void 서버_전체_질문_수() {
+        given(redisTemplate.execute(RedisChatQuotaStore.USE, List.of("chat:global:2026-12-02"), "300", "172800"))
+                .willReturn(1L, 0L);
+
+        assertThat(store.useGlobal(DAY, 300)).isTrue();
+        assertThat(store.useGlobal(DAY, 300)).isFalse();
+        store.refundGlobal(DAY);
+
+        verify(redisTemplate).execute(RedisChatQuotaStore.REFUND, List.of("chat:global:2026-12-02"));
+    }
 }

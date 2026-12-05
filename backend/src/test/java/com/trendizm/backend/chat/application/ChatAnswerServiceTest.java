@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -66,7 +67,7 @@ import org.springframework.test.context.jdbc.Sql;
  * 답변은 다른 스레드에서 만들고 따로 커밋하므로 @Transactional을 붙이지 않고, 테스트가 끝나면 테이블을 비운다.
  */
 @SpringBootTest
-@TestPropertySource(properties = "trendizm.chat.daily-limit=2")
+@TestPropertySource(properties = {"trendizm.chat.daily-limit=2", "trendizm.chat.global-daily-limit=5"})
 @Sql(statements = {"DELETE FROM chat_message_sources", "DELETE FROM chat_messages", "DELETE FROM chat_conversations"},
         executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class ChatAnswerServiceTest {
@@ -174,6 +175,11 @@ class ChatAnswerServiceTest {
 
     private int usedToday(Long userId) {
         return quota().used(userId, LocalDate.now(ZoneId.of("Asia/Seoul")));
+    }
+
+    /** 서버 전체 수는 태평양 날짜로 센다(Gemini 하루 한도 초기화 기준) */
+    private int usedGlobalToday() {
+        return quota().usedGlobal(LocalDate.now(ZoneId.of("America/Los_Angeles")));
     }
 
     private void generates(Answer<Boolean> answer) {
@@ -377,7 +383,7 @@ class ChatAnswerServiceTest {
     }
 
     @Test
-    @DisplayName("AI 오류로 답하지 못하면 질문 수를 돌려주고 아무것도 저장하지 않는다")
+    @DisplayName("AI 오류로 답하지 못하면 회원 질문 수를 돌려주고 아무것도 저장하지 않는다. 서버 전체 수는 이미 AI를 불러서 돌려주지 않는다")
     void AI_오류() throws Exception {
         generates(invocation -> {
             invocation.<Predicate<String>>getArgument(4).test("중간까지");
@@ -394,9 +400,27 @@ class ChatAnswerServiceTest {
         assertThat(await(ask(ME, null, "질문")).error).isEqualTo(ChatErrorCode.CHAT_ANSWER_FAILED);
 
         assertThat(usedToday(ME)).isZero();
+        assertThat(usedGlobalToday()).isEqualTo(3);
         assertThat(quota().isLocked(ME)).isFalse();
         assertThat(count("chat_conversations")).isZero();
         assertThat(count("chat_messages")).isZero();
+    }
+
+    @Test
+    @DisplayName("서버 전체 하루 질문 수를 다 쓰면 CHAT_SERVICE_LIMIT_EXCEEDED로 시작하지 않고, 회원 질문 수는 돌려주며 잠금도 남지 않는다")
+    void 서버_전체_제한() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            quota().useGlobal(LocalDate.now(ZoneId.of("America/Los_Angeles")), 5);
+        }
+        assertThat(await(ask(OTHER, null, "다섯 번째 질문")).error).isNull();
+        assertThat(usedGlobalToday()).isEqualTo(5);
+
+        assertRejected(ME, null, ChatErrorCode.CHAT_SERVICE_LIMIT_EXCEEDED);
+
+        assertThat(usedGlobalToday()).isEqualTo(5);
+        assertThat(usedToday(ME)).isZero();
+        assertThat(quota().isLocked(ME)).isFalse();
+        verify(answerGenerator, times(1)).streamAnswer(anyList(), anyString(), anyList(), any(), any());
     }
 
     @Test

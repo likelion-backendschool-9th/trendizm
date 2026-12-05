@@ -87,8 +87,9 @@ services:
       TRENDIZM_AI_ENABLED: ${TRENDIZM_AI_ENABLED:-false}
       # Gemini API 키. 서버 .env의 GEMINI_API_KEY. 밈 임베딩과 챗봇 답변(#65)에 쓴다
       TRENDIZM_GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      # 챗봇: 회원 한 명의 하루 질문 수, 답변 근거로 쓰는 문서의 최소 유사도(0~1)
+      # 챗봇: 회원 한 명의 하루 질문 수, 서버 전체 하루 질문 수(Gemini 하루 한도에 맞춤), 답변 근거로 쓰는 문서의 최소 유사도(0~1)
       TRENDIZM_CHAT_DAILY_LIMIT: ${TRENDIZM_CHAT_DAILY_LIMIT:-30}
+      TRENDIZM_CHAT_GLOBAL_DAILY_LIMIT: ${TRENDIZM_CHAT_GLOBAL_DAILY_LIMIT:-300}
       TRENDIZM_CHAT_MIN_SIMILARITY: ${TRENDIZM_CHAT_MIN_SIMILARITY:-0.65}
       # 회원가입 인증·비밀번호 재설정 메일(SMTP). 서버 .env의 MAIL_HOST가 비어 있으면 메일을 보내지 않고 인증번호만 로그에 남긴다(가입 불가, 재설정 링크는 보안상 남기지 않음)
       # Gmail: MAIL_HOST=smtp.gmail.com, MAIL_USERNAME=보내는 주소, MAIL_PASSWORD=앱 비밀번호 (docs/deploy.md '인증 메일')

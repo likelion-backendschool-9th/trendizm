@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
  * Redis에 저장한다.
  * - chat:lock:{회원 id} → 잡은 쪽의 token. 답변을 만드는 동안만 있다.
  * - chat:count:{날짜}:{회원 id} → 그날 쓴 질문 수. 날짜가 키에 있어서 자정이 지나면 저절로 새로 세고, 이틀 뒤 지워진다.
+ * - chat:global:{날짜} → 서버 전체에서 그날 쓴 질문 수. 회원별 수와 같은 스크립트로 세고 이틀 뒤 지워진다.
  * 확인과 변경을 한 번에 해야 하는 것은 Lua 스크립트로 한다(Redis가 스크립트 하나를 끊지 않고 실행한다).
  */
 @Component
@@ -79,11 +80,27 @@ public class RedisChatQuotaStore implements ChatQuotaStore {
         redisTemplate.execute(REFUND, List.of(countKey(userId, day)));
     }
 
+    @Override
+    public boolean useGlobal(LocalDate day, int limit) {
+        Long used = redisTemplate.execute(USE, List.of(globalKey(day)),
+                String.valueOf(limit), String.valueOf(COUNT_TTL.toSeconds()));
+        return Long.valueOf(1).equals(used);
+    }
+
+    @Override
+    public void refundGlobal(LocalDate day) {
+        redisTemplate.execute(REFUND, List.of(globalKey(day)));
+    }
+
     private static String lockKey(Long userId) {
         return "chat:lock:" + userId;
     }
 
     private static String countKey(Long userId, LocalDate day) {
         return "chat:count:" + day + ":" + userId;
+    }
+
+    private static String globalKey(LocalDate day) {
+        return "chat:global:" + day;
     }
 }

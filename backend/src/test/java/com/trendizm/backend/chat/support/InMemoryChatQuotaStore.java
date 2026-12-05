@@ -41,6 +41,24 @@ public class InMemoryChatQuotaStore implements ChatQuotaStore {
         return counts.getOrDefault(day + ":" + userId, 0);
     }
 
+    @Override
+    public synchronized boolean useGlobal(LocalDate day, int limit) {
+        if (usedGlobal(day) >= limit) {
+            return false;
+        }
+        counts.merge("global:" + day, 1, Integer::sum);
+        return true;
+    }
+
+    @Override
+    public synchronized void refundGlobal(LocalDate day) {
+        counts.computeIfPresent("global:" + day, (key, count) -> Math.max(0, count - 1));
+    }
+
+    public int usedGlobal(LocalDate day) {
+        return counts.getOrDefault("global:" + day, 0);
+    }
+
     public boolean isLocked(Long userId) {
         return locks.containsKey(userId);
     }
