@@ -44,9 +44,12 @@ function isAdminPath(pathname: string) {
  * 백엔드(GET /api/auth/me)에 물어 관리자면 통과, 아니면 404 화면을 그린다(주소는 그대로).
  * - 401(쿠키는 있는데 토큰이 무효)이면 쿠키가 없을 때와 같이 재발급으로 보낸다. 통과시키면 아무 값이나 넣은 쿠키로
  *   관리자 화면 틀을 볼 수 있다. 쿠키는 토큰 수명과 함께 사라지므로 보통의 만료는 이미 쿠키 없음으로 이 흐름을 탄다.
+ * - 403(이용 제한된 회원, MEMBER_SUSPENDED)은 관리자가 아닌 것으로 보고 404를 보인다. 관리자는 이용 제한을 걸 수 없다.
  * - 백엔드에 닿지 못하거나 그 밖의 응답이면 관리자인지 알 수 없으므로 막는다(503).
- * - 링크 미리 불러오기(prefetch)는 이 proxy를 거치지 않는다(config의 missing). 관리자 화면 안의 링크에서만 생기므로
- *   관리자가 아닌 사람은 일부러 요청을 만들지 않는 한 닿지 않는다. 어느 경우든 데이터는 백엔드가 막는다.
+ * - /admin은 다른 화면과 달리 링크 미리 불러오기(prefetch)도 이 확인을 거친다(config). prefetch 헤더만 붙여 확인을
+ *   건너뛰지 못하게 하기 위해서다. 그만큼 관리자 화면 안 링크의 prefetch마다 /api/auth/me를 한 번씩 더 부른다.
+ *   액세스 쿠키가 사라진 뒤의 prefetch는 재발급(/api/auth/session)도 타서 화면의 재발급과 드물게 겹칠 수 있다.
+ *   관리자만 쓰는 화면이라 이 정도는 감수한다.
  */
 async function adminOnly(request: NextRequest, accessToken: string) {
   let response: Response;
@@ -62,6 +65,9 @@ async function adminOnly(request: NextRequest, accessToken: string) {
   if (response.status === 401) {
     return toSession(request);
   }
+  if (response.status === 403) {
+    return notFound(request);
+  }
   if (!response.ok) {
     return roleCheckUnavailable();
   }
@@ -69,11 +75,15 @@ async function adminOnly(request: NextRequest, accessToken: string) {
   if (member?.role === "ADMIN") {
     return NextResponse.next();
   }
-  // 없는 경로로 바꿔 그리면 app/not-found.tsx가 404 상태로 나온다. 브라우저 주소는 /admin 그대로다
-  const notFound = request.nextUrl.clone();
-  notFound.pathname = "/404";
-  notFound.search = "";
-  return NextResponse.rewrite(notFound);
+  return notFound(request);
+}
+
+/** 없는 경로로 바꿔 그리면 app/not-found.tsx가 404 상태로 나온다. 브라우저 주소는 /admin 그대로다 */
+function notFound(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  url.pathname = "/404";
+  url.search = "";
+  return NextResponse.rewrite(url);
 }
 
 function roleCheckUnavailable() {
@@ -104,6 +114,7 @@ function publicUrl(request: NextRequest): URL {
  * /api/auth/session이 리프레시 토큰을 쓰고(재발급), 같은 순간 화면의 apiFetch 재발급과 겹칠 수 있다.
  * prefetch 헤더는 proxy 안에서는 지워져서 보이지 않으므로 matcher의 missing으로 거른다(Next proxy 문서).
  * 대신 로그인 전 화면에서 보호 화면으로 가는 링크는 prefetch={false}로 둬서, 누를 때 이 proxy를 거치게 한다.
+ * 단 /admin은 prefetch도 거친다(adminOnly 설명). 관리자인지 확인을 건너뛰지 못하게 하기 위해서다.
  * config는 빌드할 때 그대로 읽히므로 상수로 빼지 않고 값을 직접 적는다.
  */
 export const config = {
@@ -123,13 +134,8 @@ export const config = {
         { type: "header", key: "purpose", value: "prefetch" },
       ],
     },
-    {
-      source: "/admin/:path*",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
-    },
+    // /admin은 prefetch도 거친다(위 adminOnly 설명). 빼면 prefetch 헤더만 붙여 관리자 확인을 건너뛸 수 있다
+    "/admin/:path*",
     {
       source: "/item/new",
       missing: [
