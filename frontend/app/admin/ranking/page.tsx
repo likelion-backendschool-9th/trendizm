@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import AdminPage from "@/app/admin/_components/AdminPage";
-import { AdminHeading } from "@/app/admin/_components/AdminParts";
+import AdminPage from "@/app/admin/components/AdminPage";
+import { AdminHeading } from "@/app/admin/components/AdminParts";
 import RankingBoardEditor from "@/app/admin/ranking/_components/RankingBoardEditor";
 import RankingCategoryEditor from "@/app/admin/ranking/_components/RankingCategoryEditor";
 import RankingCsvUpload from "@/app/admin/ranking/_components/RankingCsvUpload";

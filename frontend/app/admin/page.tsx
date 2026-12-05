@@ -1,6 +1,6 @@
 import Link from "next/link";
-import AdminPage from "@/app/admin/_components/AdminPage";
-import { AdminHeading, AdminStats } from "@/app/admin/_components/AdminParts";
+import AdminPage from "@/app/admin/components/AdminPage";
+import { AdminHeading, AdminStats } from "@/app/admin/components/AdminParts";
 import styles from "@/app/admin/page.module.css";
 import Icon from "@/components/Icon";
 

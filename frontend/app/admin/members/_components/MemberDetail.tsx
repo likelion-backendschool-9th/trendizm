@@ -1,7 +1,7 @@
 "use client";
 
 import type { Ref } from "react";
-import { AdminDetail } from "@/app/admin/_components/AdminParts";
+import { AdminDetail } from "@/app/admin/components/AdminParts";
 import { formatCount } from "@/app/admin/_lib/format";
 import SanctionHistory from "@/app/admin/members/_components/SanctionHistory";
 import type { AdminMember } from "@/app/admin/members/_lib/types";

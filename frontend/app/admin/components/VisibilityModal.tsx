@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import styles from "@/app/admin/_components/VisibilityModal.module.css";
+import styles from "@/app/admin/components/VisibilityModal.module.css";
 import { REASONS } from "@/app/admin/accuses/_lib/types";
 import Modal from "@/components/Modal";
 import { apiFetch } from "@/lib/api/client";

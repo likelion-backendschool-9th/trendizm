@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/_components/AdminParts";
-import VisibilityModal from "@/app/admin/_components/VisibilityModal";
+import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/components/AdminParts";
+import VisibilityModal from "@/app/admin/components/VisibilityModal";
 import { formatDate } from "@/app/admin/_lib/format";
 import type { AdminMeme } from "@/app/admin/memes/_lib/types";
 import Icon from "@/components/Icon";
