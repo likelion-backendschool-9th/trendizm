@@ -90,6 +90,11 @@ public class InMemoryEmailVerificationStore implements EmailVerificationStore {
                 .sum();
     }
 
+    /** IP별 수를 센 IP 종류 수(테스트 확인용) */
+    public long ipKeyCount() {
+        return ipSends.keySet().stream().map(key -> key.substring(0, key.indexOf('|'))).distinct().count();
+    }
+
     /** 서버 전체 그날 보낸 수(테스트 확인용) */
     public long globalSends(String dateKey) {
         return globalSends.getOrDefault(dateKey, 0L);

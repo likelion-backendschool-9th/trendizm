@@ -301,7 +301,10 @@ proxy(nginx)가 IP별로 인증 API 요청 수를 제한한다(`nginx/proxy.conf
 - IP는 proxy가 `X-Real-IP`를 `$remote_addr`로 다시 써서 BFF에 넘기고(`nginx/frontend-proxy.inc`), BFF가 백엔드에 그대로 넘긴다(`frontend/app/api/[...path]/route.ts`). 백엔드는 바깥에 포트를 열지 않아 이 길로만 요청이 온다. 헤더가 없으면(로컬 실행) IP별 하루 제한은 건너뛴다.
 
 사용자 IP는 서버 nginx가 덮어써서 넘기는 `X-Real-IP`로 안다(서버 nginx 설정의 `proxy_set_header X-Real-IP $remote_addr`). 서버 nginx 설정이 바뀌어 이 헤더가 빠지면 모든 요청이 같은 IP(Docker 내부 주소)로 보여 한꺼번에 막히므로(nginx 제한과 백엔드의 IP별 하루 50번 모두), 그때는 이 제한을 먼저 확인한다.
-발표장처럼 여러 명이 한 IP로 접속하면 제한에 걸릴 수 있다. 막히면 proxy 로그에 `limiting requests`가 남는다: `sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml logs --tail 50 proxy`
+발표장처럼 여러 명이 한 IP로 접속하면 제한에 걸릴 수 있다. 휴대폰 데이터도 통신사가 여러 사용자에게 공인 IP 하나를 같이 쓰게 하는 경우가 많다(CGNAT).
+- nginx 제한에 막히면 proxy 로그에 `limiting requests`가 남는다: `sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml logs --tail 50 proxy`
+- 백엔드의 IP별 하루 한도에 막히면 backend 로그에 `메일 요청 IP별 하루 한도(50번)에 막힘: {IP}`가 남는다(`logs --tail 200 backend`)
+- backend 로그에 `메일 요청에 사용자 IP(X-Real-IP)가 없거나`가 보이면 IP를 넘기는 길이 끊겨 IP별 하루 제한이 꺼진 것이다(서버를 켠 뒤 한 번만 남긴다). 메일 요청에 catch-all이 아닌 전용 BFF route를 만들면 `x-real-ip`도 넘겨야 한다
 
 ### 썸네일 옮기기 (#106 배포 뒤 한 번)
 

@@ -287,7 +287,7 @@ class EmailVerificationTest {
     @DisplayName("IP 제한에 막히면 이메일 대기 시간을 풀어 다른 네트워크로 바로 받을 수 있다")
     void IP_제한이면_대기_시간_풀림() throws Exception {
         for (int i = 0; i < 50; i++) {
-            store.incrementIpDailySends("203.0.113.7", java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).toString());
+            sendFrom("203.0.113.7", "user" + i + "@test.com").andExpect(status().isNoContent());
         }
         sendFrom("203.0.113.7", "new@test.com").andExpect(jsonPath("$.code").value("MAIL_IP_LIMIT"));
         sendFrom("198.51.100.2", "new@test.com").andExpect(status().isNoContent());
@@ -299,7 +299,8 @@ class EmailVerificationTest {
         send("a@test.com").andExpect(status().isNoContent());
         sendFrom("not an ip; DROP", "b@test.com").andExpect(status().isNoContent());
         sendFrom("1".repeat(46), "c@test.com").andExpect(status().isNoContent());
-        assertThat(store.ipSends("not an ip; DROP")).isZero();
-        assertThat(store.ipSends("1".repeat(46))).isZero();
+        // 16진수 글자로만 된 이름은 DNS로 찾지 않고 버린다
+        sendFrom("bad.cafe", "d@test.com").andExpect(status().isNoContent());
+        assertThat(store.ipKeyCount()).isZero();
     }
 }

@@ -98,10 +98,14 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             throw new BusinessException(AuthErrorCode.PASSWORD_RESET_COOLDOWN);
         }
         String today = LocalDate.ofInstant(clock.instant(), SEOUL).toString();
-        String ip = EmailVerificationServiceImpl.validIp(clientIp);
+        String ip = EmailVerificationServiceImpl.limitIp(clientIp);
         // 이메일별 수보다 먼저 센다. IP에서 막히면 이 이메일의 하루 수를 쓰지 않는다
         if (ip != null && sendCounter.incrementIpDailySends(ip, today) > EmailVerificationServiceImpl.DAILY_MAIL_REQUESTS_PER_IP) {
             sendCounter.undoIpDailySend(ip, today);
+            EmailVerificationServiceImpl.logIpLimited(ip);
+            // 다른 네트워크(모바일 데이터 등)로 바로 다시 요청할 수 있게 대기 시간도 풀어 준다.
+            // 계정이 있든 없든 똑같이 풀리므로 가입 여부는 드러나지 않는다
+            store.clearCooldown(normalized);
             throw new BusinessException(AuthErrorCode.MAIL_IP_LIMIT);
         }
         if (store.incrementDailyRequests(normalized) > DAILY_REQUESTS_PER_EMAIL) {

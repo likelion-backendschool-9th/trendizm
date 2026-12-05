@@ -244,12 +244,10 @@ class PasswordResetTest {
         assertThat(store.dailyRequests(EMAIL)).isEqualTo(1);
         assertThat(mailSender.lastResetToken(EMAIL)).isEqualTo(sent);
 
-        // 다른 IP는 영향을 받지 않는다
-        store.clearCooldown(EMAIL);
+        // IP 한도에 막히면 대기 시간이 풀려 다른 IP로 바로 다시 요청할 수 있다(계정이 있든 없든 같다)
         requestFrom("198.51.100.2", EMAIL).andExpect(status().isNoContent());
 
         // 계정이 없는 이메일도 계정이 있을 때와 똑같이 IP 수를 쓴다(세는 법으로 가입 여부가 드러나지 않게)
-        store.clearCooldown("nobody@test.com");
         requestFrom("192.0.2.1", "nobody@test.com").andExpect(status().isNoContent());
         assertThat(sendCounter.ipSends("192.0.2.1")).isEqualTo(1);
     }
