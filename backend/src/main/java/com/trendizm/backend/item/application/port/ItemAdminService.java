@@ -3,6 +3,7 @@ package com.trendizm.backend.item.application.port;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionAdminStats;
 import com.trendizm.backend.item.application.dto.ItemQuestionAdminSummary;
+import java.util.Collection;
 
 /**
  * 관리자 트렌드 아이템 관리의 질문 글 조회. 관리자 API(admin 패키지)가 부른다.
@@ -17,6 +18,13 @@ public interface ItemAdminService {
      */
     PageResponse<ItemQuestionAdminSummary> getQuestions(String status, String category, String keyword, int page,
                                                         int size);
+
+    /**
+     * ids 안의 질문 글만 담은 목록(최신순, 숨긴 글 포함). 관리자의 "신고 접수" 보기처럼 고를 글을 다른 도메인이 정할 때 쓴다.
+     * ids가 비었으면 조회하지 않고 빈 페이지. category·keyword는 getQuestions와 같다
+     */
+    PageResponse<ItemQuestionAdminSummary> getQuestionsIn(Collection<Long> ids, String category, String keyword,
+                                                          int page, int size);
 
     ItemQuestionAdminStats getStats();
 }

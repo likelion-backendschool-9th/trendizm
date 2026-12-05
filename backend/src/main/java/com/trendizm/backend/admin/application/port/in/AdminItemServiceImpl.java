@@ -28,19 +28,30 @@ public class AdminItemServiceImpl implements AdminItemService {
     static final String UNKNOWN_MEMBER = "탈퇴한 회원";
     /** 신고(accuses.target)에 저장된 질문 글 테이블 이름 */
     private static final String QUESTION = AccuseTargetType.ITEM_QUESTION.tableName();
+    /** 처리 대기 신고가 있는 글만 보는 상태 필터 */
+    private static final String ACCUSED = "accused";
 
     private final ItemAdminService itemAdminService;
     private final AccuseService accuseService;
     private final MemberService memberService;
 
-    /** 질문 글을 한 페이지 가져온 뒤 그 글들의 작성자와 처리 대기 신고 수를 한 번에 붙인다 */
+    /**
+     * 질문 글을 한 페이지 가져온 뒤 그 글들의 작성자와 처리 대기 신고 수를 한 번에 붙인다.
+     * status가 accused면 처리 대기 신고가 걸린 글 id(관리자가 처리하므로 적다)를 먼저 받아 그 글만 가져온다
+     */
     @Override
     public PageResponse<AdminItemQuestionSummary> getQuestions(String status, String category, String keyword,
                                                                int page, int size) {
-        PageResponse<ItemQuestionAdminSummary> questions =
-                itemAdminService.getQuestions(status, category, keyword, page, size);
-        List<Long> ids = questions.content().stream().map(ItemQuestionAdminSummary::id).toList();
-        Map<Long, Long> accuses = accuseService.countOpenAccuses(QUESTION, ids);
+        PageResponse<ItemQuestionAdminSummary> questions;
+        Map<Long, Long> accuses;
+        if (ACCUSED.equalsIgnoreCase(status == null ? null : status.strip())) {
+            accuses = accuseService.countAllOpenAccuses(QUESTION);
+            questions = itemAdminService.getQuestionsIn(accuses.keySet(), category, keyword, page, size);
+        } else {
+            questions = itemAdminService.getQuestions(status, category, keyword, page, size);
+            List<Long> ids = questions.content().stream().map(ItemQuestionAdminSummary::id).toList();
+            accuses = accuseService.countOpenAccuses(QUESTION, ids);
+        }
         Set<Long> authorIds = questions.content().stream().map(ItemQuestionAdminSummary::userId)
                 .filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, MemberInfo> members = authorIds.isEmpty() ? Map.of() : memberService.getMembers(authorIds);

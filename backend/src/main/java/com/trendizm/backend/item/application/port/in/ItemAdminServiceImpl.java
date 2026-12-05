@@ -42,8 +42,31 @@ public class ItemAdminServiceImpl implements ItemAdminService {
     @Override
     public PageResponse<ItemQuestionAdminSummary> getQuestions(String status, String category, String keyword,
                                                                int page, int size) {
-        Page<ItemQuestion> questions = findQuestions(parseStatuses(status), parseCategory(category),
-                keyword == null ? "" : keyword.strip(), PageRequest.of(page, size, LATEST_FIRST));
+        return toSummaries(findQuestions(parseStatuses(status), parseCategory(category),
+                keyword == null ? "" : keyword.strip(), PageRequest.of(page, size, LATEST_FIRST)));
+    }
+
+    @Override
+    public PageResponse<ItemQuestionAdminSummary> getQuestionsIn(Collection<Long> ids, String category,
+                                                                 String keyword, int page, int size) {
+        ItemCategory parsedCategory = parseCategory(category);
+        Pageable pageable = PageRequest.of(page, size, LATEST_FIRST);
+        if (ids.isEmpty()) {
+            return toSummaries(Page.empty(pageable));
+        }
+        String title = keyword == null ? "" : keyword.strip();
+        if (parsedCategory == null) {
+            return toSummaries(title.isEmpty()
+                    ? questionRepository.findByIdIn(ids, pageable)
+                    : questionRepository.findByIdInAndTitleContainingIgnoreCase(ids, title, pageable));
+        }
+        return toSummaries(title.isEmpty()
+                ? questionRepository.findByIdInAndCategory(ids, parsedCategory, pageable)
+                : questionRepository.findByIdInAndCategoryAndTitleContainingIgnoreCase(ids, parsedCategory, title,
+                        pageable));
+    }
+
+    private PageResponse<ItemQuestionAdminSummary> toSummaries(Page<ItemQuestion> questions) {
         List<Long> ids = questions.map(ItemQuestion::getId).getContent();
         Map<Long, Long> recommendations = ids.isEmpty() ? Map.of() : toMap(itemRepository.countGroupByQuestionId(ids));
         Map<Long, Long> comments = ids.isEmpty() ? Map.of() : toMap(commentRepository.countGroupByQuestionId(ids));

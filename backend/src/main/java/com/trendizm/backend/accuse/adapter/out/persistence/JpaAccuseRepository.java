@@ -41,6 +41,16 @@ public interface JpaAccuseRepository extends JpaRepository<Accuse, Long>, Accuse
     /** INDEX(target, closed_at, target_id)를 탄다 */
     @Override
     @Query("""
+            select new com.trendizm.backend.accuse.application.port.out.TargetAccuseCount(a.targetId, count(a))
+            from Accuse a
+            where a.target = :target and a.closedAt is null
+            group by a.targetId
+            """)
+    List<TargetAccuseCount> countOpenGroupByTargetIdOf(@Param("target") String target);
+
+    /** INDEX(target, closed_at, target_id)를 탄다 */
+    @Override
+    @Query("""
             select new com.trendizm.backend.accuse.application.port.out.OpenAccuseCount(
                 a.target, a.targetId, count(a), min(a.createdAt), max(a.createdAt))
             from Accuse a
