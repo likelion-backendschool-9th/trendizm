@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { adminLoadError } from "@/app/admin/_components/AdminLoadError";
 import AdminPage from "@/app/admin/_components/AdminPage";
 import {
   AdminFilters,
@@ -11,10 +11,12 @@ import {
   AdminStats,
   AdminToolbar,
 } from "@/app/admin/_components/AdminParts";
+import { formatCount } from "@/app/admin/_lib/format";
+import { firstParam } from "@/app/admin/_lib/params";
 import MemeTable from "@/app/admin/memes/_components/MemeTable";
 import type { AdminMeme, AdminMemeStats } from "@/app/admin/memes/_lib/types";
 import { serverFetch } from "@/lib/api/server";
-import { ApiError, toApiPage, toUiPage, type PageResponse } from "@/lib/api/types";
+import { toApiPage, type PageResponse } from "@/lib/api/types";
 
 // 와이어프레임: 관리자 · 밈 등록 관리 (admin/memes)
 
@@ -29,9 +31,6 @@ const STATUSES = [
   { slug: "visible", label: "공개 중" },
   { slug: "hidden", label: "숨김" },
 ];
-
-/** 같은 이름을 여러 번 쓴 주소(?page=1&page=2)면 배열로 온다. 첫 번째 값을 쓴다 */
-const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 type Props = PageProps<"/admin/memes">;
 
@@ -57,9 +56,9 @@ export default function AdminMemesPage({ searchParams }: Props) {
 // 현황 숫자, 필터·검색, 목록. 조건은 주소(?status=&q=&page=)에 둬서 새로고침·뒤로 가기에도 유지된다.
 async function MemeSection({ searchParams }: Pick<Props, "searchParams">) {
   const params = await searchParams;
-  const status = STATUSES.find((option) => option.slug === first(params.status)) ?? STATUSES[0];
-  const keyword = first(params.q)?.trim() ?? "";
-  const page = toApiPage(first(params.page));
+  const status = STATUSES.find((option) => option.slug === firstParam(params.status)) ?? STATUSES[0];
+  const keyword = firstParam(params.q)?.trim() ?? "";
+  const page = toApiPage(firstParam(params.page));
   const query = new URLSearchParams({ status: status.slug, q: keyword, page: String(page), size: String(PAGE_SIZE) });
 
   let stats: AdminMemeStats;
@@ -70,41 +69,20 @@ async function MemeSection({ searchParams }: Pick<Props, "searchParams">) {
       serverFetch<PageResponse<AdminMeme>>(`/api/admin/memes?${query}`, { withAuth: true }),
     ]);
   } catch (error) {
-    if (!(error instanceof ApiError) || error.status === 0 || error.status >= 500) {
-      throw error; // app/error.tsx
-    }
-    if (error.status === 401) {
-      const next = new URLSearchParams({ status: status.slug, q: keyword, page: String(toUiPage(page)) });
-      // 쿠키는 있는데 토큰이 무효인 경우다. proxy.ts처럼 재발급을 먼저 시도한다(실패하면 로그인 화면으로 간다)
-      redirect(`/api/auth/session?${new URLSearchParams({ next: `${PATH}?${next}` })}`);
-    }
-    return (
-      <div role="alert" className="empty">
-        <p className="empty-title">
-          {error.status === 403 ? "관리자만 볼 수 있어요" : "목록을 불러오지 못했어요"}
-        </p>
-        <p>{error.status === 403 ? "관리자 계정으로 로그인해 주세요." : "검색어나 주소를 확인해 주세요."}</p>
-        {error.status !== 403 && (
-          <Link href={PATH} className="btn btn-secondary btn-sm">
-            조건 지우기
-          </Link>
-        )}
-      </div>
-    );
+    return adminLoadError(error, PATH);
   }
 
   // 상태를 바꾸면 검색어는 두고 첫 페이지부터 본다
   const statusHref = (slug: string) =>
     `${PATH}?${new URLSearchParams({ status: slug, ...(keyword && { q: keyword }) })}`;
-  const count = (value: number) => value.toLocaleString("ko-KR");
 
   return (
     <AdminStack>
       <AdminStats
         stats={[
-          { label: "전체 밈", value: count(stats.total) },
-          { label: "공개 중", value: count(stats.visible) },
-          { label: "숨김", value: count(stats.hidden) },
+          { label: "전체 밈", value: formatCount(stats.total) },
+          { label: "공개 중", value: formatCount(stats.visible) },
+          { label: "숨김", value: formatCount(stats.hidden) },
         ]}
       />
       <AdminToolbar>

@@ -182,6 +182,14 @@
   margin-left: auto;
 }
 
+/* ── 방금 한 처리 ── */
+
+.notice:not(:empty) {
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg-muted);
+}
+
 /* ── 덧붙이는 말 ── */
 
 .note {

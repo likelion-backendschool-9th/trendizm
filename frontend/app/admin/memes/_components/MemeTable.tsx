@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { AdminDetail, AdminStatus, AdminTable } from "@/app/admin/_components/AdminParts";
-import styles from "@/app/admin/memes/_components/Memes.module.css";
+import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/_components/AdminParts";
+import { formatDate } from "@/app/admin/_lib/format";
 import VisibilityModal from "@/app/admin/memes/_components/VisibilityModal";
 import type { AdminMeme } from "@/app/admin/memes/_lib/types";
 import Icon from "@/components/Icon";
@@ -16,7 +16,6 @@ const STATUS_LABELS: Record<AdminMeme["status"], string> = {
   warned: "공개 중 · 경고",
   hidden: "숨김",
 };
-const formatDate = (value: string) => value.slice(0, 10).replaceAll("-", ".");
 
 // 문서 목록과 아래 "선택한 밈". "보기"로 고르고, 숨기거나 숨김을 풀면 현황 숫자까지 다시 받는다(router.refresh).
 // 목록이 비어도 이 컴포넌트가 그린다. 목록의 마지막 문서를 처리해 비었을 때 처리했다는 안내가 남아야 하기 때문이다.
@@ -32,6 +31,9 @@ export default function MemeTable({
   const [refreshing, startRefresh] = useTransition();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [changing, setChanging] = useState<AdminMeme | null>(null);
+  // 팝업을 열 때마다 늘린다. 팝업의 key로 써서 열 때만 새로 만든다(사유·오류를 처음 상태로).
+  // 닫을 때 새로 만들면 열린 <dialog>가 close() 없이 빠져서, 브라우저가 초점을 숨김 버튼으로 돌려주지 못한다
+  const [opened, setOpened] = useState(0);
   const [notice, setNotice] = useState("");
   const detailRef = useRef<HTMLDivElement>(null);
   // 처음이거나, 고른 문서가 목록에서 빠지면(공개 중만 보다가 숨긴 경우) 첫 번째 문서를 보인다
@@ -49,15 +51,10 @@ export default function MemeTable({
     startRefresh(() => router.refresh());
   }
 
-  const noticeLine = (
-    <p role="status" className={styles.notice}>
-      {notice}
-    </p>
-  );
   if (!selected) {
     return (
       <div>
-        {noticeLine}
+        <AdminNotice>{notice}</AdminNotice>
         {empty}
       </div>
     );
@@ -88,7 +85,7 @@ export default function MemeTable({
       />
       <Pagination currentPage={toUiPage(memes.page)} totalPages={memes.totalPages} />
       <div ref={detailRef}>
-        {noticeLine}
+        <AdminNotice>{notice}</AdminNotice>
         <AdminDetail
           title={`선택한 밈 · ${selected.word}`}
           rows={[
@@ -114,14 +111,16 @@ export default function MemeTable({
             {
               label: selected.status === "hidden" ? "숨김 해제" : "숨김",
               disabled: refreshing,
-              onClick: () => setChanging(selected),
+              onClick: () => {
+                setChanging(selected);
+                setOpened((count) => count + 1);
+              },
             },
           ]}
         />
       </div>
       <VisibilityModal
-        // 문서마다 사유·오류를 처음 상태로 되돌린다
-        key={changing?.id ?? "closed"}
+        key={opened}
         meme={changing}
         onClose={() => setChanging(null)}
         onDone={afterChange}

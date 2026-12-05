@@ -6,6 +6,32 @@
   margin-top: var(--space-5);
 }
 
+/* 제한·해제 팝업의 입력란 */
+.form {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.history {
+  margin-top: var(--space-5);
+}
+
+.sanctions {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 관리자가 적은 줄바꿈을 살리고, 띄어쓰기 없는 긴 글도 줄을 바꾼다 */
+.sanctionDetail {
+  color: var(--color-text-tertiary);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 767px) {
   .status {
     max-width: none;
