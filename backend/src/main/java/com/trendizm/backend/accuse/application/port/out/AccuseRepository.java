@@ -26,6 +26,9 @@ public interface AccuseRepository {
     /** 대상의 처리 대기 신고 수. 신고를 저장한 뒤 기준 수에 닿았는지 볼 때 쓴다 */
     long countByTargetAndTargetIdAndClosedAtIsNull(String target, Long targetId);
 
+    /** target의 targetIds별 처리 대기 신고 수. 대기 신고가 없는 대상은 결과에 없다 */
+    List<TargetAccuseCount> countOpenGroupByTargetId(String target, Collection<Long> targetIds);
+
     /** 대상의 처리된 신고(closed_at이 있음) */
     List<Accuse> findByTargetAndTargetIdAndClosedAtIsNotNull(String target, Long targetId);
 

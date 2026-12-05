@@ -44,4 +44,20 @@ public interface ItemQuestionRepository {
 
     /** 작성자 id별 질문 글 수(숨긴 글 포함). 하나도 없는 회원은 결과에 없다 */
     List<CountByKey> countGroupByUserId(Collection<Long> userIds);
+
+    /** 관리자 목록. 숨긴 글도 statuses에 넣으면 준다 */
+    Page<ItemQuestion> findByStatusIn(Collection<ItemQuestionStatus> statuses, Pageable pageable);
+
+    Page<ItemQuestion> findByStatusInAndCategory(Collection<ItemQuestionStatus> statuses, ItemCategory category,
+                                                 Pageable pageable);
+
+    Page<ItemQuestion> findByStatusInAndTitleContainingIgnoreCase(Collection<ItemQuestionStatus> statuses, String title,
+                                                                  Pageable pageable);
+
+    Page<ItemQuestion> findByStatusInAndCategoryAndTitleContainingIgnoreCase(Collection<ItemQuestionStatus> statuses,
+                                                                             ItemCategory category, String title,
+                                                                             Pageable pageable);
+
+    /** 상태별 질문 글 수. 글이 없는 상태는 결과에 없다 */
+    List<ItemQuestionStatusCount> countGroupByStatus();
 }

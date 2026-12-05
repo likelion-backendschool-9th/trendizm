@@ -9,6 +9,7 @@ import com.trendizm.backend.global.response.PageResponse;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -61,6 +62,15 @@ public interface AccuseService {
 
     /** 관리자용. 대상의 처리된 신고를 오래된 순으로. 없으면 빈 목록 */
     List<AccuseDetailResponse> getClosedAccuses(String target, Long targetId);
+
+    /**
+     * 관리자용. 대상들(target의 targetIds)별 처리 대기 신고 수. 대기 신고가 없는 대상은 결과에 없다(0으로 본다).
+     * targetIds가 비었으면 빈 Map
+     */
+    Map<Long, Long> countOpenAccuses(String target, Collection<Long> targetIds);
+
+    /** 관리자용. target에서 처리 대기 신고가 하나라도 있는 대상 수 */
+    long countOpenTargets(String target);
 
     /** 대상들(target의 targetIds) 중 신고된 적이 있는 것이 하나라도 있는지(처리된 신고 포함). 다른 도메인이 글을 지워도 되는지 볼 때 쓴다 */
     boolean hasAccuses(String target, Collection<Long> targetIds);

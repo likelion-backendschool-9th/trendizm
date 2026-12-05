@@ -18,6 +18,9 @@ public enum ItemErrorCode implements ErrorCode {
     ITEM_INVALID_PARENT_COMMENT(HttpStatus.BAD_REQUEST, "답글을 달 수 없는 댓글입니다."),
     /** 없는 카테고리 slug */
     ITEM_INVALID_CATEGORY(HttpStatus.BAD_REQUEST, "없는 카테고리입니다."),
+
+    /** 관리자 질문 글 목록의 상태 필터가 all, public, hidden이 아님 */
+    ITEM_INVALID_STATUS_FILTER(HttpStatus.BAD_REQUEST, "질문 글 상태는 all, public, hidden 중 하나여야 합니다."),
     /** 없는 광고 표시 slug (ItemAdDisclosure 참고) */
     ITEM_INVALID_AD_DISCLOSURE(HttpStatus.BAD_REQUEST, "없는 광고 표시입니다."),
     /** 해당 없음을 다른 광고 표시와 함께 고른 경우 */

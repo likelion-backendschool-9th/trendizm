@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 import com.trendizm.backend.admin.application.port.AdminAccuseService;
+import com.trendizm.backend.admin.application.port.AdminItemService;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
 import com.trendizm.backend.admin.application.port.AdminMemeService;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
@@ -76,6 +77,7 @@ class SecurityConfigTest {
             Map.entry("/api/points", false),
             Map.entry("/api/members/me", false),
             Map.entry("/api/admin/accuses", false),
+            Map.entry("/api/admin/items", false),
             Map.entry("/api/admin/lookup", false),
             Map.entry("/api/admin/members", false),
             Map.entry("/api/admin/memes", false),
@@ -95,6 +97,7 @@ class SecurityConfigTest {
     private RequestMappingHandlerMapping handlerMapping;
 
     @MockitoBean private AdminAccuseService adminAccuseService;
+    @MockitoBean private AdminItemService adminItemService;
     @MockitoBean private AdminMemberService adminMemberService;
     @MockitoBean private AdminMemeService adminMemeService;
     @MockitoBean private AdminModerationService adminModerationService;
