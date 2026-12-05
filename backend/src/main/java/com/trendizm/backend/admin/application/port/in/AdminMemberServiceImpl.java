@@ -63,14 +63,17 @@ public class AdminMemberServiceImpl implements AdminMemberService {
         return memberAdminService.getSanctions(memberId);
     }
 
-    /** 회원이 있는지 먼저 본다(없는 id로 빈 목록을 주지 않게). 요약과 목록은 accuse가 회원 기준 인덱스로 센다 */
+    /**
+     * 회원이 있는지 먼저 본다(없는 id로 빈 목록을 주지 않게). 요약과 목록은 accuse가 회원 기준 인덱스로 센다.
+     * 전체 수는 목록의 totalElements를 써서 요약과 목록의 숫자가 어긋나지 않게 한다
+     */
     @Override
     public AdminReceivedAccuses getReceivedAccuses(Long memberId, int page, int size) {
         memberService.getMember(memberId);
         ReceivedAccuseStats stats = accuseService.getReceivedAccuseStats(memberId);
         PageResponse<ReceivedAccuseResponse> accuses = accuseService.getReceivedAccuses(memberId, page, size);
         List<AdminReceivedAccuse> content = accuses.content().stream().map(AdminReceivedAccuse::of).toList();
-        return new AdminReceivedAccuses(stats.total(), stats.open(), stats.actioned(),
+        return new AdminReceivedAccuses(accuses.totalElements(), stats.open(), stats.actioned(),
                 new PageResponse<>(content, accuses.page(), accuses.size(), accuses.totalElements(),
                         accuses.totalPages(), accuses.hasNext()));
     }

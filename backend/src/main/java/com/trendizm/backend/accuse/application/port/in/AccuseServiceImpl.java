@@ -141,7 +141,6 @@ public class AccuseServiceImpl implements AccuseService {
     @Override
     public ReceivedAccuseStats getReceivedAccuseStats(Long memberId) {
         return new ReceivedAccuseStats(
-                accuseRepository.countByTargetUserId(memberId),
                 accuseRepository.countByTargetUserIdAndClosedAtIsNull(memberId),
                 accuseRepository.countByTargetUserIdAndCloseActionIn(memberId, ACTIONED));
     }

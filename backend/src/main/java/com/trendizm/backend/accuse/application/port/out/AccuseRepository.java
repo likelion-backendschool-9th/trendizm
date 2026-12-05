@@ -65,8 +65,6 @@ public interface AccuseRepository {
     /** 한 회원이 받은 신고(그 회원의 글이 신고된 것). INDEX(target_user_id, closed_at)로 찾는다 */
     Page<Accuse> findByTargetUserId(Long targetUserId, Pageable pageable);
 
-    long countByTargetUserId(Long targetUserId);
-
     long countByTargetUserIdAndClosedAtIsNull(Long targetUserId);
 
     long countByTargetUserIdAndCloseActionIn(Long targetUserId, Collection<AccuseCloseAction> closeActions);

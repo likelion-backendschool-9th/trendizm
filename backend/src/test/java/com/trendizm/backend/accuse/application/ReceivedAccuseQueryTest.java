@@ -93,11 +93,11 @@ class ReceivedAccuseQueryTest {
     }
 
     @Test
-    @DisplayName("요약: 전체, 처리 대기, 조치된 신고(숨김·광고 표시 등). 기각과 처리 결과 없이 닫힌 신고는 조치에 넣지 않는다")
+    @DisplayName("요약: 처리 대기, 조치된 신고(숨김·광고 표시 등). 기각과 처리 결과 없이 닫힌 신고는 조치에 넣지 않는다")
     void 요약() {
-        assertThat(accuseService.getReceivedAccuseStats(OWNER)).isEqualTo(new ReceivedAccuseStats(5, 1, 2));
-        assertThat(accuseService.getReceivedAccuseStats(OTHER_OWNER)).isEqualTo(new ReceivedAccuseStats(1, 1, 0));
-        assertThat(accuseService.getReceivedAccuseStats(-1L)).isEqualTo(new ReceivedAccuseStats(0, 0, 0));
+        assertThat(accuseService.getReceivedAccuseStats(OWNER)).isEqualTo(new ReceivedAccuseStats(1, 2));
+        assertThat(accuseService.getReceivedAccuseStats(OTHER_OWNER)).isEqualTo(new ReceivedAccuseStats(1, 0));
+        assertThat(accuseService.getReceivedAccuseStats(-1L)).isEqualTo(new ReceivedAccuseStats(0, 0));
     }
 
     @Test
