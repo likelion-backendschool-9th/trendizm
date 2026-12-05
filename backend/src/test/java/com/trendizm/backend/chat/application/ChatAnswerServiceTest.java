@@ -25,7 +25,9 @@ import com.trendizm.backend.chat.application.port.ChatAnswerListener;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import com.trendizm.backend.chat.application.port.ChatService;
 import com.trendizm.backend.chat.application.port.out.AnswerGenerator;
+import com.trendizm.backend.chat.application.port.out.ChatCancelStore;
 import com.trendizm.backend.chat.application.port.out.ChatQuotaStore;
+import com.trendizm.backend.chat.support.InMemoryChatCancelStore;
 import com.trendizm.backend.chat.support.InMemoryChatQuotaStore;
 import com.trendizm.backend.embedding.application.dto.EmbeddingMatch;
 import com.trendizm.backend.embedding.application.exception.EmbeddingErrorCode;
@@ -39,6 +41,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -70,6 +73,8 @@ class ChatAnswerServiceTest {
 
     private static final Long ME = 1L;
     private static final Long OTHER = 2L;
+    /** 질문마다 새로 만드는 값. 한 테스트에서 여러 번 질문하면 ask가 새로 만든다 */
+    private String requestId;
     private static final MemeSource LUCKY = new MemeSource(10L, "럭키비키", "원영적 사고", "https://youtu.be/1", false,
             List.of(new MemeSource.Opinion("긍정", "좋게 보는 말", 9, 1)));
 
@@ -79,6 +84,12 @@ class ChatAnswerServiceTest {
         @Primary
         InMemoryChatQuotaStore inMemoryChatQuotaStore() {
             return new InMemoryChatQuotaStore();
+        }
+
+        @Bean
+        @Primary
+        InMemoryChatCancelStore inMemoryChatCancelStore() {
+            return new InMemoryChatCancelStore();
         }
     }
 
@@ -90,6 +101,9 @@ class ChatAnswerServiceTest {
 
     @Autowired
     private ChatQuotaStore quotaStore;
+
+    @Autowired
+    private ChatCancelStore cancelStore;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -139,6 +153,7 @@ class ChatAnswerServiceTest {
     @BeforeEach
     void setUp() {
         quota().clear();
+        cancels().fail(false);
         when(embeddingService.isEnabled()).thenReturn(true);
         when(embeddingService.search(eq("memes"), anyString(), anyInt()))
                 .thenReturn(List.of(new EmbeddingMatch(10L, 0.83), new EmbeddingMatch(11L, 0.41)));
@@ -151,6 +166,10 @@ class ChatAnswerServiceTest {
 
     private InMemoryChatQuotaStore quota() {
         return (InMemoryChatQuotaStore) quotaStore;
+    }
+
+    private InMemoryChatCancelStore cancels() {
+        return (InMemoryChatCancelStore) cancelStore;
     }
 
     private int usedToday(Long userId) {
@@ -177,9 +196,19 @@ class ChatAnswerServiceTest {
     }
 
     private Screen ask(Long userId, Long conversationId, String question) {
+        return ask(userId, conversationId, question, newRequestId());
+    }
+
+    private Screen ask(Long userId, Long conversationId, String question, String requestId) {
         Screen screen = new Screen();
-        chatAnswerService.ask(new AskQuestionCommand(userId, conversationId, question), screen);
+        this.requestId = requestId;
+        chatAnswerService.ask(new AskQuestionCommand(userId, conversationId, question, requestId), screen);
         return screen;
+    }
+
+    /** 실제 API 형식(AskQuestionRequest.REQUEST_ID)과 같은 16진수 32자 */
+    private static String newRequestId() {
+        return UUID.randomUUID().toString().replace("-", "");
     }
 
     private static Screen await(Screen screen) throws InterruptedException {
@@ -400,7 +429,7 @@ class ChatAnswerServiceTest {
     void 중간에_끊음() throws Exception {
         Screen screen = new Screen();
         screen.connected = false;
-        chatAnswerService.ask(new AskQuestionCommand(ME, null, "질문"), screen);
+        chatAnswerService.ask(new AskQuestionCommand(ME, null, "질문", null), screen);
         awaitUnlocked(ME);
 
         assertThat(screen.parts).hasSize(1);
@@ -408,6 +437,83 @@ class ChatAnswerServiceTest {
         assertThat(screen.error).isNull();
         assertThat(count("chat_conversations")).isZero();
         assertThat(usedToday(ME)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("답변을 다 만들기 전에 정지하면 CHAT_ANSWER_CANCELED이고 저장하지 않는다. 질문 수는 돌려주지 않고 잠금은 푼다")
+    void 정지() throws Exception {
+        generates(invocation -> {
+            Predicate<String> onDelta = invocation.getArgument(4);
+            onDelta.test("거의 끝난 답변");
+            assertThat(chatAnswerService.cancel(ME, requestId).canceled()).isTrue();
+            return true;
+        });
+
+        Screen screen = await(ask(ME, null, "질문"));
+
+        assertThat(screen.error).isEqualTo(ChatErrorCode.CHAT_ANSWER_CANCELED);
+        assertThat(count("chat_conversations") + count("chat_messages")).isZero();
+        assertThat(usedToday(ME)).isEqualTo(1);
+        assertThat(quota().isLocked(ME)).isFalse();
+
+        answers("다시 물은 답변");
+        assertThat(await(ask(ME, null, "질문")).error).isNull();
+        assertThat(count("chat_messages")).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("문서를 찾는 중에 정지하면 답변 생성 AI를 부르지 않는다")
+    void 답변_전_정지() throws Exception {
+        when(memeSourceService.getSources(anyList())).thenAnswer(invocation -> {
+            chatAnswerService.cancel(ME, requestId);
+            return List.of(LUCKY);
+        });
+
+        assertThat(await(ask(ME, null, "질문")).error).isEqualTo(ChatErrorCode.CHAT_ANSWER_CANCELED);
+
+        verify(answerGenerator, never()).streamAnswer(anyList(), anyString(), anyList(), any(), any());
+        assertThat(quota().isLocked(ME)).isFalse();
+    }
+
+    @Test
+    @DisplayName("정지가 질문보다 먼저 오면 CHAT_ANSWER_CANCELED로 시작하지 않는다. 질문 수를 쓰지 않고 AI를 부르지 않으며 잠금도 남지 않는다")
+    void 질문보다_먼저_온_정지() throws Exception {
+        Long conversationId = await(ask(ME, null, "첫 질문")).result.conversationId();
+        String stopped = newRequestId();
+        assertThat(chatAnswerService.cancel(ME, stopped).canceled()).isTrue();
+
+        assertThatThrownBy(() -> ask(ME, conversationId, "이어지는 질문", stopped)).isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ChatErrorCode.CHAT_ANSWER_CANCELED);
+
+        verify(answerGenerator, never()).rewriteQuestion(anyList(), anyString());
+        verify(embeddingService, never()).search(anyString(), eq("이어지는 질문"), anyInt());
+        assertThat(usedToday(ME)).isEqualTo(1);
+        assertThat(quota().isLocked(ME)).isFalse();
+        assertThat(count("chat_messages")).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("정지 기록을 확인할 수 없으면(Redis 오류) 다 만든 답변을 그대로 저장한다")
+    void 정지_확인_실패() throws Exception {
+        cancels().fail(true);
+
+        assertThat(await(ask(ME, null, "질문")).error).isNull();
+        assertThat(count("chat_messages")).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("저장한 답변은 정지할 수 없다(canceled=false). 다른 회원의 취소는 내 답변에 영향이 없다")
+    void 늦은_정지() throws Exception {
+        generates(invocation -> {
+            chatAnswerService.cancel(OTHER, requestId);
+            return invocation.<Predicate<String>>getArgument(4).test("답변");
+        });
+
+        Screen screen = await(ask(ME, null, "질문"));
+
+        assertThat(screen.error).isNull();
+        assertThat(chatAnswerService.cancel(ME, requestId).canceled()).isFalse();
+        assertThat(count("chat_messages")).isEqualTo(2);
     }
 
     @Test

@@ -3,12 +3,14 @@ package com.trendizm.backend.chat.application.port.in;
 import com.trendizm.backend.chat.application.dto.AskQuestionCommand;
 import com.trendizm.backend.chat.application.dto.ChatAnswerResult;
 import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
+import com.trendizm.backend.chat.application.dto.ChatCancelResult;
 import com.trendizm.backend.chat.application.dto.ChatQuotaResult;
 import com.trendizm.backend.chat.application.dto.ChatTurn;
 import com.trendizm.backend.chat.application.exception.ChatErrorCode;
 import com.trendizm.backend.chat.application.port.ChatAnswerListener;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import com.trendizm.backend.chat.application.port.out.AnswerGenerator;
+import com.trendizm.backend.chat.application.port.out.ChatCancelStore;
 import com.trendizm.backend.chat.application.port.out.ChatConversationRepository;
 import com.trendizm.backend.chat.application.port.out.ChatMessageRepository;
 import com.trendizm.backend.chat.application.port.out.ChatMessageSourceRepository;
@@ -32,6 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,7 +54,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * - 답변은 전용 스레드에서 만든다. 요청 스레드는 바로 돌아가고, 만드는 동안 DB 연결을 쥐지 않는다(조회와 저장 때만 잠깐 빌린다).
  * - 질문과 답변은 끝까지 만들었을 때만 함께 저장한다. 실패하거나 중간에 끊기면 아무것도 남지 않는다(새 대화면 대화도 안 생긴다).
  * - 하루 질문 수는 시작할 때 쓰고, 우리 쪽이나 AI 오류로 답하지 못했을 때만 돌려준다.
- *   회원이 중간에 끊었거나, 답변이 안전 정책으로 막혔거나, 만드는 중에 대화를 지운 경우는 이미 AI를 불렀으므로 돌려주지 않는다.
+ *   회원이 중간에 끊거나 정지했거나, 답변이 안전 정책으로 막혔거나, 만드는 중에 대화를 지운 경우는 이미 AI를 불렀으므로 돌려주지 않는다.
  * - 실행기를 Spring 빈으로 등록하지 않는다. 등록하면 Boot가 기본 실행기를 만들지 않아 다른 비동기 기능까지 이 실행기를 쓰게 된다.
  */
 @Slf4j
@@ -75,6 +78,7 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
     private final ChatMessageRepository messageRepository;
     private final ChatMessageSourceRepository sourceRepository;
     private final ChatQuotaStore quotaStore;
+    private final ChatCancelStore cancelStore;
     private final AnswerGenerator answerGenerator;
     /** 다른 도메인은 in 포트로만 부른다. 호출 방향은 chat → embedding, chat → lookup만이다 */
     private final EmbeddingService embeddingService;
@@ -94,6 +98,7 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
                                  ChatMessageRepository messageRepository,
                                  ChatMessageSourceRepository sourceRepository,
                                  ChatQuotaStore quotaStore,
+                                 ChatCancelStore cancelStore,
                                  AnswerGenerator answerGenerator,
                                  EmbeddingService embeddingService,
                                  MemeSourceService memeSourceService,
@@ -106,6 +111,7 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
         this.messageRepository = messageRepository;
         this.sourceRepository = sourceRepository;
         this.quotaStore = quotaStore;
+        this.cancelStore = cancelStore;
         this.answerGenerator = answerGenerator;
         this.embeddingService = embeddingService;
         this.memeSourceService = memeSourceService;
@@ -144,6 +150,8 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
                 && conversationRepository.findByIdAndUserId(command.conversationId(), userId).isEmpty()) {
             throw new BusinessException(ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND);
         }
+        // 정지가 질문보다 먼저 왔으면(보내자마자 정지, 다시 보내는 순간 정지) 질문 수를 쓰거나 AI를 부르기 전에 멈춘다
+        checkNotCanceled(command, () -> cancelStore.isCanceled(userId, command.requestId()));
         String lock = UUID.randomUUID().toString();
         if (!quotaStore.acquire(userId, lock, LOCK_TTL)) {
             throw new BusinessException(ChatErrorCode.CHAT_ANSWER_IN_PROGRESS);
@@ -168,6 +176,13 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
         }
     }
 
+    /** Redis에 기록만 한다. 답변을 만드는 스레드가 저장하기 직전에 확인한다. 답변이 가장 오래 걸려도 남아 있게 LOCK_TTL 동안 둔다 */
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public ChatCancelResult cancel(Long userId, String requestId) {
+        return new ChatCancelResult(cancelStore.cancel(userId, requestId, LOCK_TTL));
+    }
+
     /** Redis만 읽는다. 한도를 낮춰 이미 더 썼으면 0으로 준다 */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -189,7 +204,8 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
             result = generate(command, listener);
         } catch (BusinessException e) {
             error = chatError(e.getErrorCode());
-            refund = error != ChatErrorCode.CHAT_ANSWER_BLOCKED && error != ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND;
+            refund = error != ChatErrorCode.CHAT_ANSWER_BLOCKED && error != ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND
+                    && error != ChatErrorCode.CHAT_ANSWER_CANCELED;
         } catch (RuntimeException e) {
             log.error("챗봇 답변 실패 userId={}", command.userId(), e);
             error = ChatErrorCode.CHAT_ANSWER_FAILED;
@@ -231,6 +247,9 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
                 .collect(Collectors.toMap(EmbeddingMatch::targetId, EmbeddingMatch::similarity));
         List<MemeSource> memes = memeSourceService.getSources(matches.stream().map(EmbeddingMatch::targetId).toList());
 
+        // 질문을 다시 쓰거나 문서를 찾는 동안에는 화면이 끊은 것을 알 수 없다. 이미 정지했으면 답변을 만들지 않는다
+        checkNotCanceled(command, () -> cancelStore.isCanceled(command.userId(), command.requestId()));
+
         // 유사도 기준을 넘었어도 질문과 상관없는 문서일 수 있다. 답변에 실제로 쓴 문서만 근거로 보내고 저장한다
         List<ChatAnswerSource> sources = new ArrayList<>();
         StringBuilder answer = new StringBuilder();
@@ -249,7 +268,24 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
         if (answer.toString().isBlank()) {
             throw new BusinessException(ChatErrorCode.CHAT_ANSWER_FAILED);
         }
+        checkNotCanceled(command, () -> !cancelStore.startSaving(command.userId(), command.requestId(), LOCK_TTL));
         return transactionTemplate.execute(status -> save(command, answer.toString().strip(), sources));
+    }
+
+    /** 정지했으면 CHAT_ANSWER_CANCELED. Redis를 쓸 수 없으면 정지도 기록되지 못했을 것이라, 만들던 답변을 버리지 않고 계속한다 */
+    private static void checkNotCanceled(AskQuestionCommand command, BooleanSupplier canceled) {
+        if (command.requestId() == null) {
+            return;
+        }
+        boolean stop = false;
+        try {
+            stop = canceled.getAsBoolean();
+        } catch (RuntimeException e) {
+            log.warn("챗봇 답변 정지 확인 실패 userId={}", command.userId(), e);
+        }
+        if (stop) {
+            throw new BusinessException(ChatErrorCode.CHAT_ANSWER_CANCELED);
+        }
     }
 
     private List<ChatTurn> history(Long conversationId) {

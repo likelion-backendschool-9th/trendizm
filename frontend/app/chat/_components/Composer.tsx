@@ -8,10 +8,14 @@ import Icon from "@/components/Icon";
 /** 이 글자 수부터 남은 길이를 보여 준다 */
 const SHOW_COUNT_FROM = MAX_QUESTION_LENGTH - 100;
 
+/** 정지를 누른 뒤의 상태. canceling: 서버에 알리는 중, finishing: 이미 저장하기 시작해 멈출 수 없음 */
+export type Stopping = "canceling" | "finishing" | null;
+
 type ComposerProps = {
   answering: boolean;
   /** 질문할 수 없는 까닭. undefined면 질문할 수 있다(빈 글자면 막기만 하고 안내는 없다) */
   blockedReason?: string;
+  stopping: Stopping;
   /** 대화가 길어져 AI가 앞부분을 기억하지 못하는지 */
   remembersRecentOnly: boolean;
   onAsk: (question: string) => void;
@@ -19,7 +23,7 @@ type ComposerProps = {
 };
 
 /** 질문 입력창. Enter로 보내고 Shift+Enter로 줄을 바꾼다. 답변을 만드는 동안에는 보내기가 정지로 바뀐다 */
-export default function Composer({ answering, blockedReason, remembersRecentOnly, onAsk, onStop }: ComposerProps) {
+export default function Composer({ answering, stopping, blockedReason, remembersRecentOnly, onAsk, onStop }: ComposerProps) {
   const [draft, setDraft] = useState("");
   const blocked = blockedReason !== undefined;
   const canSend = !answering && !blocked && draft.trim() !== "";
@@ -62,8 +66,15 @@ export default function Composer({ answering, blockedReason, remembersRecentOnly
           )}
           {/* key가 다르지 않으면 정지를 누르는 순간 같은 버튼이 보내기로 바뀌어 눌린 것으로 이어질 수 있다 */}
           {answering ? (
-            <button key="stop" type="button" className="b-btn b-btn-sec" onClick={onStop}>
-              정지
+            // disabled로 막으면 키보드로 누른 뒤 초점이 사라진다. 다시 눌러도 부모가 무시한다
+            <button
+              key="stop"
+              type="button"
+              className="b-btn b-btn-sec"
+              aria-disabled={stopping !== null || undefined}
+              onClick={onStop}
+            >
+              {stopping === "canceling" ? "멈추는 중..." : stopping === "finishing" ? "곧 답변이 끝나요" : "정지"}
             </button>
           ) : (
             <button key="send" type="submit" className="b-btn b-btn-pri" disabled={!canSend}>
