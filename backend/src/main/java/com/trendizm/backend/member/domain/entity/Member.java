@@ -120,7 +120,8 @@ public class Member extends BaseTimeEntity {
 
     /**
      * 비밀번호 변경. encodedPassword는 PasswordEncoder로 암호화한 값이어야 한다.
-     * changedAt 이전에 로그인한 기기는 재발급이 막혀 다시 로그인해야 한다
+     * changedAt 이전에 로그인한 기기는 재발급이 막혀 다시 로그인해야 한다.
+     * 비밀번호 찾기의 재설정만 이 메서드를 쓴다. 현재 비밀번호를 확인하는 변경은 MemberRepository.changePasswordIfUnchanged가 저장한다. 바꾸면 함께 바꾼다
      */
     public void changePassword(String encodedPassword, Instant changedAt) {
         this.password = encodedPassword;
@@ -134,7 +135,8 @@ public class Member extends BaseTimeEntity {
 
     /**
      * 탈퇴. 탈퇴 시각을 비밀번호 바꾼 시각처럼 기록해서, 복구하더라도 탈퇴 전에 로그인해 둔 기기는 다시 로그인해야 한다.
-     * 이미 탈퇴했으면 아무것도 바꾸지 않는다(처음 탈퇴 시각 유지)
+     * 이미 탈퇴했으면 아무것도 바꾸지 않는다(처음 탈퇴 시각 유지).
+     * 회원이 직접 하는 탈퇴는 이 메서드가 아니라 MemberRepository.withdrawIfUnchanged(조건부 UPDATE)가 저장한다. 바꾸면 함께 바꾼다
      */
     public void withdraw(Instant withdrawnAt) {
         if (deletedAt == null) {

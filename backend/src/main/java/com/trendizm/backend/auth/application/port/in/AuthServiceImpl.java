@@ -161,18 +161,14 @@ public class AuthServiceImpl implements AuthService {
         return new LoginMember(member.id(), member.nickname(), member.role());
     }
 
+    /**
+     * 저장은 member가 "비밀번호가 확인한 그대로일 때만" 한다(MemberService.changePassword, DB 값으로 비교하는 조건부 UPDATE).
+     * 확인과 저장 사이에 비밀번호 찾기 등으로 비밀번호가 바뀌면, 옛 비밀번호로 확인한 이 변경은 저장되지 않는다
+     */
     @Override
     @Transactional
     public void changePassword(Long memberId, String currentPassword, String newPassword) {
-        MemberCredentials credentials;
-        try {
-            credentials = memberService.getCredentials(memberId);
-        } catch (BusinessException e) {
-            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
-        }
-        if (credentials.withdrawn()) {
-            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
-        }
+        MemberCredentials credentials = activeCredentials(memberId);
         requireNotSuspended(credentials.id());
         if (!passwordEncoder.matches(currentPassword, credentials.encodedPassword())) {
             throw new BusinessException(AuthErrorCode.WRONG_CURRENT_PASSWORD);
@@ -180,12 +176,31 @@ public class AuthServiceImpl implements AuthService {
         if (passwordEncoder.matches(newPassword, credentials.encodedPassword())) {
             throw new BusinessException(AuthErrorCode.SAME_AS_CURRENT_PASSWORD);
         }
-        memberService.changePassword(memberId, passwordEncoder.encode(newPassword), now());
+        if (!memberService.changePassword(memberId, credentials.encodedPassword(), passwordEncoder.encode(newPassword),
+                now())) {
+            throw credentialsChanged(memberId);
+        }
     }
 
+    /** changePassword와 같은 이유로, 탈퇴는 비밀번호가 확인한 그대로일 때만 한다 */
     @Override
     @Transactional
     public void withdraw(Long memberId, String password) {
+        MemberCredentials credentials = activeCredentials(memberId);
+        requireNotSuspended(credentials.id());
+        if ("ADMIN".equals(credentials.role())) {
+            throw new BusinessException(AuthErrorCode.ADMIN_CANNOT_WITHDRAW);
+        }
+        if (!passwordEncoder.matches(password, credentials.encodedPassword())) {
+            throw new BusinessException(AuthErrorCode.WRONG_CURRENT_PASSWORD);
+        }
+        if (!memberService.withdraw(memberId, credentials.encodedPassword(), now())) {
+            throw credentialsChanged(memberId);
+        }
+    }
+
+    /** 회원의 로그인 정보. 회원이 없거나 탈퇴했으면 UNAUTHORIZED */
+    private MemberCredentials activeCredentials(Long memberId) {
         MemberCredentials credentials;
         try {
             credentials = memberService.getCredentials(memberId);
@@ -195,14 +210,16 @@ public class AuthServiceImpl implements AuthService {
         if (credentials.withdrawn()) {
             throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
         }
-        requireNotSuspended(credentials.id());
-        if ("ADMIN".equals(credentials.role())) {
-            throw new BusinessException(AuthErrorCode.ADMIN_CANNOT_WITHDRAW);
-        }
-        if (!passwordEncoder.matches(password, credentials.encodedPassword())) {
-            throw new BusinessException(AuthErrorCode.WRONG_CURRENT_PASSWORD);
-        }
-        memberService.withdraw(memberId, now());
+        return credentials;
+    }
+
+    /**
+     * 확인한 뒤 저장하지 못한 이유를 다시 읽어 고른다. 그사이 탈퇴했거나 없어졌으면 activeCredentials가 UNAUTHORIZED를 던지고,
+     * 아니면 비밀번호가 바뀐 것이므로(비밀번호 찾기, 다른 기기의 변경) 확인한 비밀번호가 더는 현재 비밀번호가 아니다(WRONG_CURRENT_PASSWORD)
+     */
+    private BusinessException credentialsChanged(Long memberId) {
+        activeCredentials(memberId);
+        return new BusinessException(AuthErrorCode.WRONG_CURRENT_PASSWORD);
     }
 
     @Override
