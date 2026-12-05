@@ -111,6 +111,17 @@ class AdminItemServiceTest {
     }
 
     @Test
+    @DisplayName("accused는 처리 대기 신고가 있는 글만 준다(대소문자 무시). 신고 수와 개수는 현황의 accused와 맞는다")
+    void 신고_접수_필터() {
+        List<AdminItemQuestionSummary> questions = adminItemService.getQuestions(" Accused ", null, KEY, 0, 20).content();
+
+        assertThat(questions).extracting(AdminItemQuestionSummary::id).containsExactly(accused);
+        assertThat(questions.getFirst().openAccuseCount()).isEqualTo(2);
+        assertThat(questions.getFirst().authorNickname()).isEqualTo("탈퇴한 회원");
+        assertThat(adminItemService.getQuestions("accused", "beauty", KEY, 0, 20).content()).isEmpty();
+    }
+
+    @Test
     @DisplayName("목록이 비어도 신고·회원을 조회하지 않고 빈 페이지를 준다")
     void 빈_목록() {
         assertThat(adminItemService.getQuestions("all", null, KEY + " 없는 제목", 0, 20).content()).isEmpty();

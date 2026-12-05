@@ -126,6 +126,12 @@ public class AccuseServiceImpl implements AccuseService {
     }
 
     @Override
+    public Map<Long, Long> countAllOpenAccuses(String target) {
+        return accuseRepository.countOpenGroupByTargetIdOf(target).stream()
+                .collect(Collectors.toMap(TargetAccuseCount::targetId, TargetAccuseCount::count));
+    }
+
+    @Override
     public long countOpenTargets(String target) {
         return sum(accuseRepository.countOpenTargetsGroupByTarget(List.of(target)));
     }

@@ -114,6 +114,20 @@ class ItemAdminServiceTest {
     }
 
     @Test
+    @DisplayName("id 목록 안의 글만 최신순으로 주고(숨긴 글 포함), 카테고리·제목으로 거른다. 없는 id는 빠지고 빈 목록이면 빈 페이지다")
+    void 고른_글만() {
+        List<Long> chosen = List.of(socks, hidden, -1L);
+
+        assertThat(adminService.getQuestionsIn(chosen, null, null, 0, 20).content())
+                .extracting(ItemQuestionAdminSummary::id).containsExactly(hidden, socks);
+        assertThat(adminService.getQuestionsIn(chosen, "fashion", "socks", 0, 20).content())
+                .extracting(ItemQuestionAdminSummary::id).containsExactly(socks);
+        assertThat(adminService.getQuestionsIn(chosen, "beauty", null, 0, 20).content()).isEmpty();
+        assertThat(adminService.getQuestionsIn(List.of(), null, null, 0, 20).totalElements()).isZero();
+        assertError(() -> adminService.getQuestionsIn(chosen, "food", null, 0, 20), ItemErrorCode.ITEM_INVALID_CATEGORY);
+    }
+
+    @Test
     @DisplayName("상태 필터가 all·public·hidden이 아니면 ITEM_INVALID_STATUS_FILTER, 없는 카테고리면 ITEM_INVALID_CATEGORY")
     void 잘못된_필터() {
         assertError(() -> adminService.getQuestions("visible", null, null, 0, 20),
