@@ -1,6 +1,0 @@
-/* 관리자 밈 등록 관리에서 공용 클래스와 AdminParts에 없는 간격만 둔다. */
-
-/* 확인 팝업의 설명과 사유 사이 */
-.reason {
-  margin-top: var(--space-4);
-}

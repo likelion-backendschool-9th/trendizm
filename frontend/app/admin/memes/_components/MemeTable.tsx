@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/_components/AdminParts";
+import VisibilityModal from "@/app/admin/_components/VisibilityModal";
 import { formatDate } from "@/app/admin/_lib/format";
-import VisibilityModal from "@/app/admin/memes/_components/VisibilityModal";
 import type { AdminMeme } from "@/app/admin/memes/_lib/types";
 import Icon from "@/components/Icon";
 import Pagination from "@/components/Pagination";
@@ -121,7 +121,11 @@ export default function MemeTable({
       </div>
       <VisibilityModal
         key={opened}
-        meme={changing}
+        target={changing}
+        type="memes"
+        noun="문서"
+        owner="문서를 만든 회원"
+        describe={(meme) => ({ id: meme.id, hidden: meme.status === "hidden", name: meme.word })}
         onClose={() => setChanging(null)}
         onDone={afterChange}
       />

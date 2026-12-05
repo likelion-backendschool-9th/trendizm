@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/_components/AdminParts";
+import VisibilityModal from "@/app/admin/_components/VisibilityModal";
 import { formatCount, formatDate } from "@/app/admin/_lib/format";
-import VisibilityModal from "@/app/admin/items/_components/VisibilityModal";
+import styles from "@/app/admin/items/_components/Items.module.css";
 import { STATUS_LABELS, type AdminItemQuestion } from "@/app/admin/items/_lib/types";
 import Pagination from "@/components/Pagination";
 import { toUiPage, type PageResponse } from "@/lib/api/types";
@@ -83,7 +84,8 @@ export default function QuestionTable({
         <AdminDetail
           title={`선택한 게시글 · ${selected.title}`}
           rows={[
-            { label: "본문", value: selected.contentPreview },
+            // 여러 줄 글이라 줄바꿈을 살리고, 띄어쓰기 없는 긴 주소는 칸 안에서 접는다(신고 내역·회원 관리와 같다)
+            { label: "본문", value: <span className={styles.preview}>{selected.contentPreview}</span> },
             {
               label: "반응",
               value: `추천 ${formatCount(selected.recommendationCount)}개 · 댓글 ${formatCount(selected.commentCount)}개 · 조회 ${formatCount(selected.viewCount)}`,
@@ -112,7 +114,11 @@ export default function QuestionTable({
       </div>
       <VisibilityModal
         key={opened}
-        question={changing}
+        target={changing}
+        type="item-questions"
+        noun="글"
+        owner="글쓴이"
+        describe={(question) => ({ id: question.id, hidden: question.status === "hidden", name: question.title })}
         onClose={() => setChanging(null)}
         onDone={afterChange}
       />

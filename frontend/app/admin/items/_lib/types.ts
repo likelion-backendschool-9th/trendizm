@@ -32,16 +32,6 @@ export type AdminItemStats = {
   accused: number;
 };
 
-/** 대분류. 백엔드 ItemCategory와 같은 순서·slug다 */
-export const CATEGORIES = [
-  { slug: "fashion", label: "패션" },
-  { slug: "beauty", label: "뷰티" },
-  { slug: "living", label: "리빙" },
-  { slug: "hobby", label: "취미" },
-  { slug: "digital", label: "디지털" },
-  { slug: "finance", label: "재테크" },
-] as const;
-
 export const STATUS_LABELS: Record<AdminItemQuestion["status"], string> = {
   public: "게시 중",
   hidden: "숨김",

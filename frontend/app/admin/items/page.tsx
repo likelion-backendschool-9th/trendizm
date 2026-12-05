@@ -14,7 +14,8 @@ import {
 import { formatCount } from "@/app/admin/_lib/format";
 import { firstParam } from "@/app/admin/_lib/params";
 import QuestionTable from "@/app/admin/items/_components/QuestionTable";
-import { CATEGORIES, type AdminItemQuestion, type AdminItemStats } from "@/app/admin/items/_lib/types";
+import type { AdminItemQuestion, AdminItemStats } from "@/app/admin/items/_lib/types";
+import { ITEM_CATEGORIES } from "@/app/item/_lib/categories";
 import { serverFetch } from "@/lib/api/server";
 import { toApiPage, type PageResponse } from "@/lib/api/types";
 
@@ -25,15 +26,19 @@ const PAGE_SIZE = 10;
 /** API가 받는 검색어 길이 */
 const MAX_KEYWORD_LENGTH = 100;
 
-/** 노출 상태 필터. 첫 번째가 기본값이다 */
+/** 노출 상태 필터. 첫 번째가 기본값이다. 신고 접수는 처리 대기 신고가 있는 글만 본다(현황의 신고 접수와 같은 글) */
 const STATUSES = [
   { slug: "all", label: "전체" },
   { slug: "public", label: "게시 중" },
   { slug: "hidden", label: "숨김" },
+  { slug: "accused", label: "신고 접수" },
 ];
 
-/** 카테고리 필터. 첫 번째(빈 slug)가 전체다 */
-const CATEGORY_FILTERS = [{ slug: "", label: "전체" }, ...CATEGORIES];
+/** 카테고리 필터. 첫 번째(빈 slug)가 전체다. 대분류는 사용자 화면과 같은 목록(item/_lib/categories)을 쓴다 */
+const CATEGORY_FILTERS = [
+  { slug: "", label: "전체" },
+  ...ITEM_CATEGORIES.map(({ slug, name }) => ({ slug, label: name })),
+];
 
 type Props = PageProps<"/admin/items">;
 
@@ -104,7 +109,7 @@ async function QuestionSection({ searchParams }: Pick<Props, "searchParams">) {
       />
       <AdminToolbar>
         <AdminFilters
-          label="노출 상태"
+          label="상태"
           filters={STATUSES.map(({ slug, label }) => ({
             label,
             href: href({ status: slug }),
@@ -137,7 +142,7 @@ async function QuestionSection({ searchParams }: Pick<Props, "searchParams">) {
             <p className="empty-title">
               {page > 0 && questions.totalElements > 0 ? "이 페이지에는 게시글이 없어요" : "조건에 맞는 게시글이 없어요"}
             </p>
-            {(page > 0 || keyword || category.slug) && (
+            {(page > 0 || keyword || category.slug || status.slug !== STATUSES[0].slug) && (
               <Link href={page > 0 ? href({}) : PATH} className="btn btn-secondary btn-sm">
                 {page > 0 ? "첫 페이지로" : "조건 지우기"}
               </Link>
