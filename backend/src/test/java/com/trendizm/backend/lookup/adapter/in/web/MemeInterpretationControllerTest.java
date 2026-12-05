@@ -1,9 +1,11 @@
 package com.trendizm.backend.lookup.adapter.in.web;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -18,6 +20,7 @@ import com.trendizm.backend.lookup.application.dto.AddMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
 import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
+import com.trendizm.backend.lookup.application.dto.UpdateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
@@ -228,6 +231,27 @@ class MemeInterpretationControllerTest {
         mockMvc.perform(get(LIST, 3L).with(user(LOGIN_USER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].myVote").value("agree"));
+    }
+
+    @Test
+    @DisplayName("의견 수정·삭제와 문서 삭제는 로그인한 회원 id로 부르고, 로그인하지 않으면 401")
+    void 수정_삭제() throws Exception {
+        String body = "{\"meaning\":\" 고친 뜻 \",\"content\":\"고친 내용\"}";
+        given(interpretationService.updateInterpretation(new UpdateMemeInterpretationCommand(1L, 7L, "고친 뜻", "고친 내용")))
+                .willReturn(INTERPRETATION);
+
+        mockMvc.perform(patch(DETAIL, 1L).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete(DETAIL, 1L)).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/lookup/memes/{memeId}", 3L)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(interpretationService);
+
+        mockMvc.perform(patch(DETAIL, 1L).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(1));
+        mockMvc.perform(delete(DETAIL, 1L).with(user(LOGIN_USER))).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/lookup/memes/{memeId}", 3L).with(user(LOGIN_USER))).andExpect(status().isNoContent());
+        verify(interpretationService).deleteInterpretation(1L, 7L);
+        verify(interpretationService).deleteMeme(3L, 7L);
     }
 
     @Test

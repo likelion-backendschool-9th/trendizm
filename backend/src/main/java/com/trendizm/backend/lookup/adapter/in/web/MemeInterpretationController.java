@@ -4,6 +4,7 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.adapter.in.web.dto.AddMemeInterpretationRequest;
 import com.trendizm.backend.lookup.adapter.in.web.dto.CreateMemeInterpretationRequest;
+import com.trendizm.backend.lookup.adapter.in.web.dto.UpdateMemeInterpretationRequest;
 import com.trendizm.backend.lookup.adapter.in.web.dto.VoteMemeInterpretationRequest;
 import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
 import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
@@ -18,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -86,6 +88,30 @@ public class MemeInterpretationController {
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateMemeInterpretationRequest request) {
         return interpretationService.createInterpretation(request.toCommand(userId));
+    }
+
+    /** 내 의견 수정. 투표와 댓글은 그대로다 */
+    @PatchMapping("/interpretations/{interpretationId}")
+    public MemeInterpretationResponse updateInterpretation(
+            @PathVariable Long interpretationId,
+            @AuthenticationPrincipal(expression = "id") Long userId,
+            @Valid @RequestBody UpdateMemeInterpretationRequest request) {
+        return interpretationService.updateInterpretation(request.toCommand(interpretationId, userId));
+    }
+
+    /** 내 의견 삭제. 다른 사람의 반응이 없을 때만 된다. 마지막 의견이면 문서도 함께 지운다 */
+    @DeleteMapping("/interpretations/{interpretationId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteInterpretation(
+            @PathVariable Long interpretationId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        interpretationService.deleteInterpretation(interpretationId, userId);
+    }
+
+    /** 내가 만든 문서 삭제(내 의견도 함께). 다른 사람의 의견이나 반응이 없을 때만 된다 */
+    @DeleteMapping("/memes/{memeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteMeme(@PathVariable Long memeId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        interpretationService.deleteMeme(memeId, userId);
     }
 
     /** 투표. 처음이면 저장, 다른 쪽이면 변경, 같은 쪽이면 그대로. 처리 후의 찬성·반대 수와 myVote를 돌려준다 */

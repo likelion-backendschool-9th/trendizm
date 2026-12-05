@@ -15,6 +15,7 @@ import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.enums.ModerationReason;
 import java.util.Collection;
@@ -70,18 +71,21 @@ public class MemeModerationServiceImpl implements MemeModerationService {
     @Transactional
     public void changeInterpretationVisibility(Long interpretationId, boolean hidden, String reason) {
         ModerationReason moderationReason = hidden ? parseReason(reason) : null;
+        // 작성자가 지운 의견은 숨김 해제로 되살릴 수 없다
         MemeInterpretation interpretation = interpretationRepository.findById(interpretationId)
+                .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
         boolean changed = interpretation.isHidden() != hidden;
+        if (changed) {
+            interpretationRepository.changeStatus(interpretationId,
+                    hidden ? MemeInterpretationStatus.HIDDEN : MemeInterpretationStatus.PUBLIC);
+        }
         if (hidden) {
-            interpretation.hide();
             accuseService.closeOpenAccuses(MemeInterpretation.TABLE_NAME, interpretation.getId(), "hidden");
             if (changed) {
                 publishModerated(MemeInterpretation.TABLE_NAME, interpretation.getId(), interpretation.getUserId(),
                         interpretation.getMemeId(), "hidden", moderationReason);
             }
-        } else {
-            interpretation.show();
         }
         if (changed) {
             eventPublisher.publishEvent(new MemeOpinionsChangedEvent(interpretation.getMemeId()));
@@ -119,7 +123,9 @@ public class MemeModerationServiceImpl implements MemeModerationService {
     @Transactional
     public void changeMemeVisibility(Long memeId, boolean hidden, String reason) {
         ModerationReason moderationReason = hidden ? parseReason(reason) : null;
+        // 만든 사람이 지운 문서는 숨김 해제로 되살릴 수 없다
         Meme meme = memeRepository.findById(memeId)
+                .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
         boolean changed = meme.isHidden() != hidden;
         if (hidden) {
@@ -161,7 +167,8 @@ public class MemeModerationServiceImpl implements MemeModerationService {
                     return new MemeAccuseTarget(interpretation.getId(), interpretation.getUserId(),
                             interpretation.getText(), interpretation.isHidden() ? "hidden" : "public",
                             interpretation.getMemeId(), meme == null ? null : meme.getWord(),
-                            meme == null ? null : meme.getSourceUrl(), null);
+                            meme == null ? null : meme.getSourceUrl(),
+                            interpretation.isDeleted() ? null : interpretation.getUpdatedAt());
                 })
                 .toList();
     }

@@ -4,6 +4,7 @@ import com.trendizm.backend.lookup.application.port.out.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.VoteCounts;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -50,6 +51,11 @@ public interface JpaMemeInterpretationRepository
                        @Param("disagreeDelta") int disagreeDelta);
 
     @Override
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update MemeInterpretation i set i.status = :status where i.id = :id and i.deletedAt is null")
+    void changeStatus(@Param("id") Long id, @Param("status") MemeInterpretationStatus status);
+
+    @Override
     @Query("""
             select new com.trendizm.backend.lookup.application.port.out.VoteCounts(i.agreeCount, i.disagreeCount)
             from MemeInterpretation i
@@ -87,7 +93,7 @@ public interface JpaMemeInterpretationRepository
     @Query("""
             select new com.trendizm.backend.lookup.application.port.out.CountByKey(i.userId, count(i))
             from MemeInterpretation i
-            where i.userId in :userIds
+            where i.userId in :userIds and i.deletedAt is null
             group by i.userId
             """)
     List<CountByKey> countGroupByUserId(@Param("userIds") Collection<Long> userIds);

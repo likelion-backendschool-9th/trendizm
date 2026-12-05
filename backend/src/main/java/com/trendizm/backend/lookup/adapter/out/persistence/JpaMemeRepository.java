@@ -4,16 +4,42 @@ import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeStatusCount;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
+import jakarta.persistence.LockModeType;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** MemeRepository(out 포트)의 메서드를 Spring Data가 구현한다. 서비스는 MemeRepository만 알고 이 인터페이스는 모른다. */
 public interface JpaMemeRepository extends JpaRepository<Meme, Long>, MemeRepository {
+
+    @Override
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Meme m where m.id = :id")
+    Optional<Meme> findByIdForUpdate(@Param("id") Long id);
+
+    @Override
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Meme m where m.word = :word and m.sourceUrl = :sourceUrl")
+    Optional<Meme> findByWordAndSourceUrlForUpdate(@Param("word") String word, @Param("sourceUrl") String sourceUrl);
+
+    /** 같은 트랜잭션에서 먼저 읽은 문서가 지운 상태로 남지 않게 영속성 컨텍스트를 비운다 */
+    @Override
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update Meme m
+            set m.userId = :userId, m.title = :title, m.status = :status, m.createdAt = :now, m.deletedAt = null
+            where m.id = :id and m.deletedAt is not null
+            """)
+    int revive(@Param("id") Long id, @Param("userId") Long userId, @Param("title") String title,
+               @Param("status") MemeStatus status, @Param("now") LocalDateTime now);
 
     /** 문서 하나의 공개 의견 */
     String PUBLIC_OPINIONS = "from MemeInterpretation i where i.memeId = m.id"
@@ -55,6 +81,7 @@ public interface JpaMemeRepository extends JpaRepository<Meme, Long>, MemeReposi
     @Query("""
             select new com.trendizm.backend.lookup.application.port.out.MemeStatusCount(m.status, count(m))
             from Meme m
+            where m.deletedAt is null
             group by m.status
             """)
     List<MemeStatusCount> countGroupByStatus();

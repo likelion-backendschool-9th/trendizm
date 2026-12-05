@@ -164,7 +164,7 @@ class MemeServiceTest {
 
     /** 목록에는 공개 의견이 있는 문서만 나오므로 모든 문서(숨김 포함)에 의견을 하나씩 단다 */
     private void addOpinionToAll() {
-        memeRepository.findByStatusIn(List.of(MemeStatus.values()), Pageable.unpaged())
+        memeRepository.findByStatusInAndDeletedAtIsNull(List.of(MemeStatus.values()), Pageable.unpaged())
                 .forEach(meme -> opinion(meme, 1L, "뜻", 0));
     }
 

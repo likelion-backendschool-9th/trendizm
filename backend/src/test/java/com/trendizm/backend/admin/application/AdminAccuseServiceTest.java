@@ -23,10 +23,12 @@ import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.lookup.application.port.MemeCommentService;
-import com.trendizm.backend.lookup.application.port.MemeAccuseService;
-import com.trendizm.backend.lookup.application.dto.UpdateMemeCommentCommand;
 import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
+import com.trendizm.backend.lookup.application.dto.UpdateMemeCommentCommand;
+import com.trendizm.backend.lookup.application.dto.UpdateMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.port.MemeAccuseService;
+import com.trendizm.backend.lookup.application.port.MemeCommentService;
+import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
@@ -68,6 +70,7 @@ class AdminAccuseServiceTest {
     @Autowired private MemeInterpretationRepository interpretationRepository;
     @Autowired private MemeCommentRepository memeCommentRepository;
     @Autowired private MemeAccuseService memeAccuseService;
+    @Autowired private MemeInterpretationService memeInterpretationService;
     @Autowired private MemeCommentService memeCommentService;
     @Autowired private ItemService itemService;
     @Autowired private RatingService ratingService;
@@ -189,6 +192,23 @@ class AdminAccuseServiceTest {
                 .extracting(AdminAccuseDetail::targetContent).containsExactly(text);
         assertThat(adminAccuseService.getAccuseDetails("memes", meme.getId(), "open"))
                 .extracting(AdminAccuseDetail::targetContent).containsOnlyNulls();
+    }
+
+    @Test
+    @DisplayName("신고 당시 글: 작성자가 밈 의견을 고치면 신고 당시 글이 남고, 목록은 지금 글과 '신고 후 수정됨'을 준다")
+    void 신고_당시_글_의견_수정() {
+        Long id = opinion.getId();
+        memeAccuseService.accuseInterpretation(new CreateMemeAccuseCommand(id, reporter1, "hate", null));
+        assertThat(opinionCard().editedAfterAccuse()).isFalse();
+        memeInterpretationService.updateInterpretation(new UpdateMemeInterpretationCommand(id, writer, "고친 뜻", "설명"));
+        assertThat(opinionCard().editedAfterAccuse()).isTrue();
+        assertThat(opinionCard().text()).isEqualTo("고친 뜻\n\n설명");
+        assertThat(adminAccuseService.getAccuseDetails("meme-interpretations", id, "open"))
+                .extracting(AdminAccuseDetail::targetContent).containsExactly("너무 많은 정보\n\n설명");
+    }
+
+    private AdminAccuseSummary opinionCard() {
+        return adminAccuseService.getAccuses(List.of("meme-interpretations"), "open", 90, 0, 20).content().get(0);
     }
 
     @Test

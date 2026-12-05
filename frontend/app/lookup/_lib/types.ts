@@ -27,6 +27,9 @@ export type MemeOpinion = {
   meaning: string;
   content: string;
   agreeCount: number;
+  createdAt: string;
+  /** createdAt과 다르면 고친 의견이다 */
+  updatedAt: string;
   /** 보는 사람의 투표. 투표하지 않았거나 로그인하지 않았으면 null */
   myVote: MemeVote | null;
   /** 대댓글은 세지 않는다 */

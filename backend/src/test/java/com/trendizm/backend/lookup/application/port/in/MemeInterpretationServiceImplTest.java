@@ -37,7 +37,7 @@ class MemeInterpretationServiceImplTest {
     @Test
     @DisplayName("조회와 저장 사이에 다른 요청이 같은 단어·출처로 문서를 만들면 409 MEME_ALREADY_EXISTS")
     void 동시_문서_생성() {
-        given(memeRepository.findByWordAndSourceUrl("알잘딱깔센", "https://example.com/1")).willReturn(Optional.empty());
+        given(memeRepository.findByWordAndSourceUrlForUpdate("알잘딱깔센", "https://example.com/1")).willReturn(Optional.empty());
         given(memeRepository.saveAndFlush(any(Meme.class))).willThrow(new DataIntegrityViolationException("uk_memes_word"));
 
         assertThatThrownBy(() -> service.createInterpretation(

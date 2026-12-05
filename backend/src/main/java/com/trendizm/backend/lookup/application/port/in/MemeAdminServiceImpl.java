@@ -82,8 +82,8 @@ public class MemeAdminServiceImpl implements MemeAdminService {
         String word = keyword == null ? "" : Meme.normalizeWord(keyword);
         // 빈 검색어는 모든 문서에 들어 있는 것으로 나오므로 아예 거르지 않는다
         return word.isEmpty()
-                ? memeRepository.findByStatusIn(statuses, pageable)
-                : memeRepository.findByStatusInAndWordContainingOrStatusInAndSourceUrlContainingIgnoreCase(
+                ? memeRepository.findByStatusInAndDeletedAtIsNull(statuses, pageable)
+                : memeRepository.findByStatusInAndDeletedAtIsNullAndWordContainingOrStatusInAndDeletedAtIsNullAndSourceUrlContainingIgnoreCase(
                         statuses, word, statuses, sourceUrlKeyword(word), pageable);
     }
 

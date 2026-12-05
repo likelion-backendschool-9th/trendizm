@@ -62,6 +62,7 @@
 
 .votes {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-5);
@@ -76,8 +77,32 @@
 }
 
 /* 신고는 동의/비동의와 떨어뜨려 줄 끝에 둔다 */
+.votes .mine,
 .votes .report {
   margin-left: auto;
+}
+
+.mine {
+  display: inline-flex;
+  flex: none;
+}
+
+/* ── 내 의견 수정 ── */
+
+.editForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.editContent {
+  min-height: 160px;
+}
+
+.editActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 /* ── 댓글 ── */

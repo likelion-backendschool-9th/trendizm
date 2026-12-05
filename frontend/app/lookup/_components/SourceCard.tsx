@@ -1,4 +1,5 @@
 import Image from "next/image";
+import DeleteMemeButton from "@/app/lookup/_components/DeleteMemeButton";
 import styles from "@/app/lookup/_components/SourceCard.module.css";
 import type { Meme } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
@@ -10,11 +11,11 @@ import { thumbnailSrc } from "@/lib/lookupLinks";
 
 type SourceCardProps = {
   meme: Meme;
-  /** 신고 버튼을 둘지. 의견 쓰기 화면에서는 두지 않는다 */
-  reportable?: boolean;
+  /** 신고·삭제 버튼을 둘지. 의견 쓰기 화면에서는 두지 않는다 */
+  showActions?: boolean;
 };
 
-export default function SourceCard({ meme, reportable = true }: SourceCardProps) {
+export default function SourceCard({ meme, showActions = true }: SourceCardProps) {
   return (
     <section aria-label="콘텐츠 정보" className={`card ${styles.source}`}>
       {/* TODO: 부가 기능으로 들어온 경우 확대 화면에서 단어를 테두리로 강조 */}
@@ -50,16 +51,19 @@ export default function SourceCard({ meme, reportable = true }: SourceCardProps)
           <dd className="text-violet">{meme.word}</dd>
         </div>
       </dl>
-      {/* 유해한 출처를 알린다. 내가 만든 문서는 신고할 수 없다 */}
-      {reportable && !meme.mine && (
-        <ReportButton
-          className={`action ${styles.report}`}
-          reported={meme.accusedByMe}
-          target={{ label: `"${meme.word}" 문서`, path: `/api/lookup/memes/${meme.id}/accuses` }}
-        >
-          <Icon name="flag" size={16} /> 신고
-        </ReportButton>
-      )}
+      {/* 내가 만든 문서는 신고 대신 삭제할 수 있다 */}
+      {showActions &&
+        (meme.mine ? (
+          <DeleteMemeButton memeId={meme.id} word={meme.word} className={`action ${styles.report}`} />
+        ) : (
+          <ReportButton
+            className={`action ${styles.report}`}
+            reported={meme.accusedByMe}
+            target={{ label: `"${meme.word}" 문서`, path: `/api/lookup/memes/${meme.id}/accuses` }}
+          >
+            <Icon name="flag" size={16} /> 신고
+          </ReportButton>
+        ))}
     </section>
   );
 }
