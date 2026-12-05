@@ -8,6 +8,7 @@ import com.trendizm.backend.member.application.port.MemberFurtherService;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +35,7 @@ class MemberProfileValueCountTest {
     @Autowired private MemberService memberService;
     @Autowired private MemberFurtherService furtherService;
     @Autowired private MemberRepository memberRepository;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     /** (항목, 선택지 이름) → 선택지 id */
     private final Map<List<String>, Long> options = new HashMap<>();
@@ -96,6 +99,35 @@ class MemberProfileValueCountTest {
         Map<String, Long> counts = byKey(memberService.countProfileValues(ids, ATTRIBUTES));
 
         assertThat(counts).containsOnly(Map.entry("ageGroup:10대", 1_001L));
+    }
+
+    @Test
+    @DisplayName("하나만 고르는 항목에 값이 둘 남아 있으면(선택지 이름이 바뀐 경우 등) 먼저 저장한 값만 센다. 여러 개 고르는 항목은 값마다 센다")
+    void 하나만_고르는_항목() {
+        Long a = memberWith("ageGroup:20대 초반", "hobbies:여행", "hobbies:독서");
+        // 이름이 바뀌기 전의 옛 값이 나중 행으로 남아 있는 회원
+        jdbcTemplate.update("""
+                INSERT INTO user_profile_values (user_id, attribute_id, "value")
+                SELECT ?, id, '20대(옛 이름)' FROM user_profile_attributes WHERE attribute = 'ageGroup'
+                """, a);
+
+        Map<String, Long> counts = byKey(memberService.countProfileValues(List.of(a), ATTRIBUTES));
+
+        assertThat(counts).containsOnly(
+                Map.entry("ageGroup:20대 초반", 1L),
+                Map.entry("hobbies:여행", 1L),
+                Map.entry("hobbies:독서", 1L));
+    }
+
+    @Test
+    @DisplayName("탈퇴한 회원은 세지 않는다(익명화 전이라 값이 남아 있어도)")
+    void 탈퇴_회원() {
+        Long stay = memberWith("ageGroup:30대");
+        Long leave = memberWith("ageGroup:30대");
+        memberService.withdraw(leave, "encoded", Instant.now());
+
+        assertThat(byKey(memberService.countProfileValues(List.of(stay, leave), ATTRIBUTES)))
+                .containsOnly(Map.entry("ageGroup:30대", 1L));
     }
 
     @Test

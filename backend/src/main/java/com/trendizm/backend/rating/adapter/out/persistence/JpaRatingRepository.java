@@ -1,6 +1,7 @@
 package com.trendizm.backend.rating.adapter.out.persistence;
 
 import com.trendizm.backend.rating.application.port.out.RatingRepository;
+import com.trendizm.backend.rating.application.port.out.ReviewContentId;
 import com.trendizm.backend.rating.application.port.out.ReviewCount;
 import com.trendizm.backend.rating.application.port.out.SentimentCount;
 import com.trendizm.backend.rating.domain.entity.Rating;
@@ -114,4 +115,13 @@ public interface JpaRatingRepository extends JpaRepository<Rating, Long>, Rating
             """)
     List<Long> findPublicUserIdsByContentIdAndSentiment(@Param("contentId") Long contentId,
                                                         @Param("sentiment") Sentiment sentiment);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.rating.application.port.out.ReviewContentId(r.id, r.contentId)
+            from Rating r
+            where r.id in :reviewIds and r.contentId in :contentIds
+            """)
+    List<ReviewContentId> findReviewContentIds(@Param("reviewIds") Collection<Long> reviewIds,
+                                               @Param("contentIds") Collection<Long> contentIds);
 }

@@ -6,19 +6,20 @@ import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.MemberProfile;
-import com.trendizm.backend.member.application.dto.MemberProfileValueCount;
 import com.trendizm.backend.member.application.dto.MemberProfileResponse;
+import com.trendizm.backend.member.application.dto.MemberProfileValueCount;
 import com.trendizm.backend.member.application.dto.MemberSuspension;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.dto.UpdateProfileCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
+import com.trendizm.backend.member.application.port.out.FurtherQuestionRepository;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
-import com.trendizm.backend.member.application.port.out.ProfileValueCount;
 import com.trendizm.backend.member.application.port.out.ProfileValueRow;
 import com.trendizm.backend.member.application.port.out.UserProfileValueRepository;
 import com.trendizm.backend.member.domain.FurtherQuestionCatalog;
+import com.trendizm.backend.member.domain.entity.FurtherQuestion;
 import com.trendizm.backend.member.domain.entity.Member;
 import com.trendizm.backend.member.domain.enums.Role;
 import java.time.Clock;
@@ -28,9 +29,11 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -58,6 +61,7 @@ public class MemberServiceImpl implements MemberService {
     private final MemberRepository memberRepository;
     private final MemberSanctionRepository sanctionRepository;
     private final UserProfileValueRepository profileValueRepository;
+    private final FurtherQuestionRepository furtherQuestionRepository;
     private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate transactionTemplate;
@@ -159,20 +163,32 @@ public class MemberServiceImpl implements MemberService {
     }
 
     /**
-     * 회원 id를 PROFILE_COUNT_CHUNK개씩 나눠 센 뒤 더한다. 나눈 묶음끼리 회원이 겹치지 않으므로 더해도 회원 수가 맞다.
+     * 회원 id를 PROFILE_COUNT_CHUNK개씩 나눠 값을 읽어 센다. 나눈 묶음끼리 회원이 겹치지 않으므로 더해도 회원 수가 맞다.
      * (PostgreSQL은 쿼리 하나의 파라미터가 32767개까지라 후기가 많은 콘텐츠의 회원 id를 한 번에 넘길 수 없다)
+     * 하나만 고르는 항목(further_questions.multiple = false)은 회원마다 먼저 저장한 값 하나만 센다. 질문을 여러 개 고르기에서 바꿨거나
+     * 선택지 이름이 바뀌어 옛 값이 남은 회원이 두 번 세지지 않게 하려는 것이고, findProfiles와 같은 기준이다.
+     * 여러 개 고르는 항목은 회원·항목·값이 unique라 값마다 한 번씩 센다. 탈퇴한 회원은 세지 않는다(사용자 화면 TOP5와 같은 기준, #11)
      */
     @Override
     public List<MemberProfileValueCount> countProfileValues(Collection<Long> memberIds, Collection<String> attributes) {
         if (memberIds.isEmpty() || attributes.isEmpty()) {
             return List.of();
         }
+        Set<String> singleChoice = furtherQuestionRepository.findAllByOrderBySortOrderAsc().stream()
+                .filter(question -> !question.isMultiple())
+                .map(FurtherQuestion::getCode)
+                .collect(Collectors.toSet());
         List<Long> ids = memberIds.stream().distinct().toList();
         Map<List<String>, Long> counts = new HashMap<>();
         for (int from = 0; from < ids.size(); from += PROFILE_COUNT_CHUNK) {
             List<Long> chunk = ids.subList(from, Math.min(from + PROFILE_COUNT_CHUNK, ids.size()));
-            for (ProfileValueCount row : profileValueRepository.countProfileValues(chunk, attributes)) {
-                counts.merge(List.of(row.attribute(), row.value()), row.count(), Long::sum);
+            Set<List<Object>> countedSingle = new HashSet<>();
+            for (ProfileValueRow row : profileValueRepository.findActiveProfileValues(chunk, attributes)) {
+                if (singleChoice.contains(row.attribute())
+                        && !countedSingle.add(List.of(row.userId(), row.attribute()))) {
+                    continue;
+                }
+                counts.merge(List.of(row.attribute(), row.value()), 1L, Long::sum);
             }
         }
         List<MemberProfileValueCount> result = new ArrayList<>();
