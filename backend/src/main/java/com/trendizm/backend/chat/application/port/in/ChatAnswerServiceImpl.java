@@ -150,6 +150,8 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
                 && conversationRepository.findByIdAndUserId(command.conversationId(), userId).isEmpty()) {
             throw new BusinessException(ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND);
         }
+        // 정지가 질문보다 먼저 왔으면(보내자마자 정지, 다시 보내는 순간 정지) 질문 수를 쓰거나 AI를 부르기 전에 멈춘다
+        checkNotCanceled(command, () -> cancelStore.isCanceled(userId, command.requestId()));
         String lock = UUID.randomUUID().toString();
         if (!quotaStore.acquire(userId, lock, LOCK_TTL)) {
             throw new BusinessException(ChatErrorCode.CHAT_ANSWER_IN_PROGRESS);

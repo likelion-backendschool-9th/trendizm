@@ -196,10 +196,19 @@ class ChatAnswerServiceTest {
     }
 
     private Screen ask(Long userId, Long conversationId, String question) {
+        return ask(userId, conversationId, question, newRequestId());
+    }
+
+    private Screen ask(Long userId, Long conversationId, String question, String requestId) {
         Screen screen = new Screen();
-        requestId = UUID.randomUUID().toString();
+        this.requestId = requestId;
         chatAnswerService.ask(new AskQuestionCommand(userId, conversationId, question, requestId), screen);
         return screen;
+    }
+
+    /** 실제 API 형식(AskQuestionRequest.REQUEST_ID)과 같은 16진수 32자 */
+    private static String newRequestId() {
+        return UUID.randomUUID().toString().replace("-", "");
     }
 
     private static Screen await(Screen screen) throws InterruptedException {
@@ -464,6 +473,23 @@ class ChatAnswerServiceTest {
 
         verify(answerGenerator, never()).streamAnswer(anyList(), anyString(), anyList(), any(), any());
         assertThat(quota().isLocked(ME)).isFalse();
+    }
+
+    @Test
+    @DisplayName("정지가 질문보다 먼저 오면 CHAT_ANSWER_CANCELED로 시작하지 않는다. 질문 수를 쓰지 않고 AI를 부르지 않으며 잠금도 남지 않는다")
+    void 질문보다_먼저_온_정지() throws Exception {
+        Long conversationId = await(ask(ME, null, "첫 질문")).result.conversationId();
+        String stopped = newRequestId();
+        assertThat(chatAnswerService.cancel(ME, stopped).canceled()).isTrue();
+
+        assertThatThrownBy(() -> ask(ME, conversationId, "이어지는 질문", stopped)).isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ChatErrorCode.CHAT_ANSWER_CANCELED);
+
+        verify(answerGenerator, never()).rewriteQuestion(anyList(), anyString());
+        verify(embeddingService, never()).search(anyString(), eq("이어지는 질문"), anyInt());
+        assertThat(usedToday(ME)).isEqualTo(1);
+        assertThat(quota().isLocked(ME)).isFalse();
+        assertThat(count("chat_messages")).isEqualTo(2);
     }
 
     @Test
