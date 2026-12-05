@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { formatCount, formatDate } from "@/app/admin/_lib/format";
 import AdminPage from "@/app/admin/components/AdminPage";
 import { AdminHeading, AdminStats } from "@/app/admin/components/AdminParts";
+import { adminLoadError } from "@/app/admin/components/AdminLoadError";
 import AdminReissue from "@/app/admin/components/AdminReissue";
 import type { AdminItemQuestion, AdminItemStats } from "@/app/admin/items/_lib/types";
 import type { AdminMemberStats } from "@/app/admin/members/_lib/types";
@@ -21,6 +22,13 @@ const RECENT_SIZE = 5;
 const NOT_READY = "준비 중";
 
 type Row = { id: number; name: string; meta: string; date: string };
+
+/** 밈 보조 정보 뒤에 붙이는 상태. 경고 밈도 사용자에게 보이지만 공개 밈과 구별되게 적는다 */
+const MEME_STATUS_SUFFIX: Record<AdminMeme["status"], string> = {
+  public: "",
+  warned: " · 경고",
+  hidden: " · 숨김",
+};
 
 /** 한 칸의 결과. 불러오지 못했으면 rows·value 대신 failed */
 type Loaded<T> = { ok: true; value: T } | { ok: false };
@@ -55,15 +63,20 @@ async function Dashboard() {
     }),
   ]);
   // 서버에 닿지 못한 오류(status 0)와 예상하지 못한 오류는 다른 관리자 화면처럼 그대로 던진다(app/error.tsx).
-  // 요청마다 Next가 먼저 미리 그려 보는데, 그때 cookies()가 거절되면 serverFetch가 status 0으로 바꿔 던진다.
-  // 이것을 칸 하나의 실패로 삼키면 Next가 이 부분을 요청 때 그려야 한다는 것을 알 수 없다
+  // 요청 때 Next가 먼저 미리 그려 보는 단계에서는 cookies()는 풀리지만 fetch()는 멈춰 있다가 거절되고,
+  // fetchOrNetworkError가 이것을 status 0으로 바꾼다. 칸 하나의 실패로 삼키면 그때마다 실패 로그가 남는다
   for (const result of results) {
     if (result.status === "rejected" && !(result.reason instanceof ApiError && result.reason.status !== 0)) {
       throw result.reason;
     }
   }
-  if (results.some((result) => result.status === "rejected" && isUnauthorized(result.reason))) {
-    return <AdminReissue />;
+  // 401(토큰 무효)·403(관리자가 아님)은 칸마다 안내하지 않고 화면 전체에 한 번만 보인다.
+  // 401은 재발급을 한 번만 하려는 것이고(리프레시 토큰은 한 번만 쓸 수 있다), 403은 새로고침해도 풀리지 않는다
+  const authError = results
+    .map((result) => (result.status === "rejected" ? result.reason : null))
+    .find((reason) => reason instanceof ApiError && (reason.status === 401 || reason.status === 403));
+  if (authError) {
+    return authError.status === 401 ? <AdminReissue /> : adminLoadError(authError, "/admin");
   }
   const [members, memes, items, recentMemes, recentQuestions] = [
     toLoaded(results[0]),
@@ -79,15 +92,18 @@ async function Dashboard() {
       <section className={styles.section}>
         <div className={styles.subhead}>
           <h3 className={styles.subtitle}>주요 지표</h3>
+          {/* 실패한 칸의 "—"와 준비 중인 칸의 "—"를 구별할 수 있게 두 안내를 함께 보인다 */}
           <p className={styles.hint}>
-            {statFailed ? "일부 지표를 불러오지 못했어요 · 새로고침해 주세요" : "평점 콘텐츠·피드 영상은 준비 중"}
+            {statFailed && "일부 지표를 불러오지 못했어요 · 새로고침해 주세요 · "}
+            평점 콘텐츠·피드 영상은 준비 중
           </p>
         </div>
         <AdminStats
           stats={[
             { label: "전체 회원", value: count(members, (stats) => stats.total) },
             { label: "등록된 밈", value: count(memes, (stats) => stats.total) },
-            { label: "트렌드 아이템", value: count(items, (stats) => stats.total) },
+            // 추천 아이템 수로 읽히지 않게 질문 글이라고 적는다
+            { label: "아이템 질문 글", value: count(items, (stats) => stats.total) },
             { label: "평점 콘텐츠", value: "—" },
             { label: "피드 영상", value: "—" },
           ]}
@@ -106,7 +122,7 @@ async function Dashboard() {
             rows={rows(recentMemes, (meme) => ({
               id: meme.id,
               name: meme.word,
-              meta: `의견 ${formatCount(meme.interpretationCount)}개${meme.status === "hidden" ? " · 숨김" : ""}`,
+              meta: `의견 ${formatCount(meme.interpretationCount)}개${MEME_STATUS_SUFFIX[meme.status]}`,
               date: formatDate(meme.createdAt),
             }))}
           />
@@ -169,10 +185,6 @@ function RecentCard({
       )}
     </section>
   );
-}
-
-function isUnauthorized(error: unknown) {
-  return error instanceof ApiError && error.status === 401;
 }
 
 /** 서버 오류(4xx·5xx)는 칸마다 안내로 보인다. 서버 로그에는 남겨 원인을 찾을 수 있게 한다 */
