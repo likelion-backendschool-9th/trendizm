@@ -107,7 +107,8 @@ public class RatingAdminServiceImpl implements RatingAdminService {
                 content.getStatusLabel(),
                 content.getVisibility().name().toLowerCase(Locale.ROOT),
                 count[0],
-                count[1]);
+                count[1],
+                content.getCreatedAt());
     }
 
     private static Collection<RatingContentVisibility> parseVisibilities(String visibility) {

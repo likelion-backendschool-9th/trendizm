@@ -108,6 +108,7 @@ class RatingAdminServiceTest {
         assertThat(all.get(hidden).likeCount()).isEqualTo(1);
         assertThat(all.get(empty).likeCount()).isZero();
         assertThat(all.get(game).category()).isEqualTo("game");
+        assertThat(all.values()).allSatisfy(content -> assertThat(content.createdAt()).isNotNull());
     }
 
     @Test
