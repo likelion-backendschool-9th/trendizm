@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { AdminNotice, AdminStatus, AdminTable } from "@/app/admin/_components/AdminParts";
+import { AdminNotice, AdminStatus, AdminTable } from "@/app/admin/components/AdminParts";
 import { formatCount, formatDate } from "@/app/admin/_lib/format";
 import MemberDetail from "@/app/admin/members/_components/MemberDetail";
 import SanctionModal from "@/app/admin/members/_components/SanctionModal";

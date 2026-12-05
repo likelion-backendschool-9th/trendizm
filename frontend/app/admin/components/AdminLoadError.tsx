@@ -1,5 +1,5 @@
 import Link from "next/link";
-import AdminReissue from "@/app/admin/_components/AdminReissue";
+import AdminReissue from "@/app/admin/components/AdminReissue";
 import { ApiError } from "@/lib/api/types";
 
 // 관리자 목록을 서버에서 불러오다 실패했을 때 보일 내용. 목록을 부르는 서버 컴포넌트의 catch에서 쓴다.

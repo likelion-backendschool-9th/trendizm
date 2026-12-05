@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import AdminPage from "@/app/admin/_components/AdminPage";
+import AdminPage from "@/app/admin/components/AdminPage";
 import AccuseList from "@/app/admin/accuses/_components/AccuseList";
 import styles from "@/app/admin/accuses/_components/Accuses.module.css";
 import { PERIODS, TABS, type AccuseStatus } from "@/app/admin/accuses/_lib/types";

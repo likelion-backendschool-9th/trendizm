@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import styles from "@/app/admin/_components/AdminMenu.module.css";
+import styles from "@/app/admin/components/AdminMenu.module.css";
 import Icon, { type IconName } from "@/components/Icon";
 
 // 와이어프레임: 관리자 공통 메뉴 (wireframe). 신고 내역은 와이어프레임에 없고 이슈 #100으로 더했다.
