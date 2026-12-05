@@ -115,7 +115,7 @@ export default function QuestionTable({
       <VisibilityModal
         key={opened}
         target={changing}
-        type="item-questions"
+        api="/api/admin/moderation/item-questions"
         noun="글"
         owner="글쓴이"
         describe={(question) => ({ id: question.id, hidden: question.status === "hidden", name: question.title })}
