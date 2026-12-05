@@ -8,6 +8,7 @@ import AdminReissue from "@/app/admin/components/AdminReissue";
 import type { AdminItemQuestion, AdminItemStats } from "@/app/admin/items/_lib/types";
 import type { AdminMemberStats } from "@/app/admin/members/_lib/types";
 import type { AdminMeme, AdminMemeStats } from "@/app/admin/memes/_lib/types";
+import type { AdminRatingContent } from "@/app/admin/ratings/_lib/types";
 import styles from "@/app/admin/page.module.css";
 import Icon from "@/components/Icon";
 import { serverFetch } from "@/lib/api/server";
@@ -18,7 +19,7 @@ import { ApiError, type PageResponse } from "@/lib/api/types";
 /** 관리 항목별 최근 목록에 보일 개수 */
 const RECENT_SIZE = 5;
 
-/** 아직 연결하지 않은 칸의 안내. 평점은 #168 화면, 피드는 피드 관리(#12) 뒤에 연결한다 */
+/** 아직 연결하지 않은 칸의 안내. 피드는 피드 관리(#12) 뒤에 연결한다 */
 const NOT_READY = "준비 중";
 
 type Row = { id: number; name: string; meta: string; date: string };
@@ -61,6 +62,10 @@ async function Dashboard() {
     serverFetch<PageResponse<AdminItemQuestion>>(`/api/admin/items/questions?size=${RECENT_SIZE}`, {
       withAuth: true,
     }),
+    // 평점은 현황 API가 없어 목록 한 번으로 전체 개수(지표)와 최근 목록을 함께 받는다(숨긴 콘텐츠 포함)
+    serverFetch<PageResponse<AdminRatingContent>>(`/api/admin/ratings/contents?size=${RECENT_SIZE}`, {
+      withAuth: true,
+    }),
   ]);
   // 서버에 닿지 못한 오류(status 0)와 예상하지 못한 오류는 다른 관리자 화면처럼 그대로 던진다(app/error.tsx).
   // 요청 때 Next가 먼저 미리 그려 보는 단계에서는 cookies()는 풀리지만 fetch()는 멈춰 있다가 거절되고,
@@ -78,14 +83,15 @@ async function Dashboard() {
   if (authError) {
     return authError.status === 401 ? <AdminReissue /> : adminLoadError(authError, "/admin");
   }
-  const [members, memes, items, recentMemes, recentQuestions] = [
+  const [members, memes, items, recentMemes, recentQuestions, recentRatings] = [
     toLoaded(results[0]),
     toLoaded(results[1]),
     toLoaded(results[2]),
     toLoaded(results[3]),
     toLoaded(results[4]),
+    toLoaded(results[5]),
   ];
-  const statFailed = !members.ok || !memes.ok || !items.ok;
+  const statFailed = !members.ok || !memes.ok || !items.ok || !recentRatings.ok;
 
   return (
     <>
@@ -95,7 +101,7 @@ async function Dashboard() {
           {/* 실패한 칸의 "—"와 준비 중인 칸의 "—"를 구별할 수 있게 두 안내를 함께 보인다 */}
           <p className={styles.hint}>
             {statFailed && "일부 지표를 불러오지 못했어요 · 새로고침해 주세요 · "}
-            평점 콘텐츠·피드 영상은 준비 중
+            피드 영상은 준비 중
           </p>
         </div>
         <AdminStats
@@ -104,7 +110,7 @@ async function Dashboard() {
             { label: "등록된 밈", value: count(memes, (stats) => stats.total) },
             // 추천 아이템 수로 읽히지 않게 질문 글이라고 적는다
             { label: "아이템 질문 글", value: count(items, (stats) => stats.total) },
-            { label: "평점 콘텐츠", value: "—" },
+            { label: "평점 콘텐츠", value: count(recentRatings, (page) => page.totalElements) },
             { label: "피드 영상", value: "—" },
           ]}
         />
@@ -136,7 +142,16 @@ async function Dashboard() {
               date: formatDate(question.createdAt),
             }))}
           />
-          <RecentCard title="호불호 평점 콘텐츠" href="/admin/ratings" rows={NOT_READY} />
+          <RecentCard
+            title="호불호 평점 콘텐츠"
+            href="/admin/ratings"
+            rows={rows(recentRatings, (content) => ({
+              id: content.id,
+              name: content.title,
+              meta: `${content.categoryLabel}/${content.subcategoryLabel}${content.visibility === "hidden" ? " · 숨김" : ""}`,
+              date: formatDate(content.createdAt),
+            }))}
+          />
           <RecentCard title="피드 리스트" href="/admin/feeds" rows={NOT_READY} />
         </div>
       </section>

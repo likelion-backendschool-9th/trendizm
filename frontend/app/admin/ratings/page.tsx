@@ -50,7 +50,7 @@ export default function AdminRatingsPage({ searchParams }: Props) {
     >
       <AdminHeading
         action={
-          // 콘텐츠 등록은 다음 이슈에서 만든다(#168)
+          // 콘텐츠 등록은 #168 범위가 아니라 다음 이슈에서 만든다
           <button type="button" className="btn btn-primary" disabled>
             <Icon name="plus" size={16} />
             콘텐츠 등록

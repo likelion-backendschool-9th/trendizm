@@ -100,7 +100,7 @@ export default function ContentTable({
               disabled: hidden,
               onClick: () => window.open(`/rating/${selected.id}/like`, "_blank", "noopener"),
             },
-            // 콘텐츠 편집·등록은 다음 이슈에서 만든다(#168)
+            // 콘텐츠 편집·등록은 #168 범위가 아니라 다음 이슈에서 만든다
             { label: "콘텐츠 편집", disabled: true },
             {
               label: hidden ? "숨김 해제" : "숨김",
