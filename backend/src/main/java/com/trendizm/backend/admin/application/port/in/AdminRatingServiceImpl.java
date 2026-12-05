@@ -10,11 +10,9 @@ import com.trendizm.backend.admin.domain.enums.RatingTraitAttribute;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.member.application.dto.MemberProfileValueCount;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.rating.application.dto.RatingAccuseTarget;
 import com.trendizm.backend.rating.application.dto.RatingContentAdminSummary;
 import com.trendizm.backend.rating.application.dto.RatingParticipants;
 import com.trendizm.backend.rating.application.port.RatingAdminService;
-import com.trendizm.backend.rating.application.port.RatingModerationService;
 import com.trendizm.backend.rating.application.port.RatingService;
 import java.util.Arrays;
 import java.util.Collection;
@@ -22,7 +20,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -43,7 +40,6 @@ public class AdminRatingServiceImpl implements AdminRatingService {
                     .thenComparing(MemberProfileValueCount::value);
 
     private final RatingAdminService ratingAdminService;
-    private final RatingModerationService ratingModerationService;
     private final RatingService ratingService;
     private final AccuseService accuseService;
     private final MemberService memberService;
@@ -79,7 +75,8 @@ public class AdminRatingServiceImpl implements AdminRatingService {
 
     /**
      * 콘텐츠는 신고 대상이 아니라서 그 콘텐츠 후기에 걸린 처리 대기 신고를 센다.
-     * 콘텐츠의 후기 id를 모두 모으는 대신, 대기 신고가 걸린 후기(관리자가 처리하므로 적다)를 먼저 찾고 그 후기의 콘텐츠로 묶는다
+     * 대기 신고가 걸린 후기 id(관리자가 처리하므로 보통 적다)를 받아, 이 페이지의 콘텐츠에 속한 것만 rating에서 콘텐츠 id로 바꾼다.
+     * rating은 후기 id·콘텐츠 id 두 칼럼만 읽고, 후기 id가 많으면 나눠 조회한다(#170 리뷰)
      */
     private List<AdminRatingContentSummary> withOpenAccuses(List<RatingContentAdminSummary> contents) {
         if (contents.isEmpty()) {
@@ -88,12 +85,9 @@ public class AdminRatingServiceImpl implements AdminRatingService {
         Map<Long, Long> byReview = accuseService.countAllOpenAccuses(REVIEW);
         Map<Long, Long> byContent = new HashMap<>();
         if (!byReview.isEmpty()) {
-            Set<Long> contentIds = contents.stream().map(RatingContentAdminSummary::id).collect(Collectors.toSet());
-            for (RatingAccuseTarget review : ratingModerationService.getReviewTargets(byReview.keySet())) {
-                if (contentIds.contains(review.contentId())) {
-                    byContent.merge(review.contentId(), byReview.get(review.id()), Long::sum);
-                }
-            }
+            List<Long> contentIds = contents.stream().map(RatingContentAdminSummary::id).toList();
+            ratingAdminService.getReviewContentIds(byReview.keySet(), contentIds)
+                    .forEach((reviewId, contentId) -> byContent.merge(contentId, byReview.get(reviewId), Long::sum));
         }
         return contents.stream()
                 .map(content -> AdminRatingContentSummary.of(content, byContent.getOrDefault(content.id(), 0L)))

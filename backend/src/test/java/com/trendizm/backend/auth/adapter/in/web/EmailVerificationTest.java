@@ -56,6 +56,14 @@ class EmailVerificationTest {
                 .content("{\"email\": \"%s\"}".formatted(email)));
     }
 
+    /** proxy가 넘긴 IP(X-Real-IP)를 달고 요청한다 */
+    private ResultActions sendFrom(String ip, String email) throws Exception {
+        return mockMvc.perform(post("/api/auth/email-verification")
+                .header("X-Real-IP", ip)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\": \"%s\"}".formatted(email)));
+    }
+
     private ResultActions confirm(String email, String code) throws Exception {
         return mockMvc.perform(post("/api/auth/email-verification/confirm")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -225,5 +233,74 @@ class EmailVerificationTest {
 
         send("new@test.com").andExpect(status().isNoContent());
         assertThat(store.dailySends("new@test.com")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("같은 IP에서는 하루 50번까지 받을 수 있고, 넘으면 429 MAIL_IP_LIMIT. 막힌 요청은 이메일의 하루 수를 쓰지 않는다")
+    void IP별_하루_한도() throws Exception {
+        for (int i = 0; i < 50; i++) {
+            sendFrom("203.0.113.7", "user" + i + "@test.com").andExpect(status().isNoContent());
+        }
+
+        sendFrom("203.0.113.7", "late@test.com")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("MAIL_IP_LIMIT"));
+        assertThat(store.dailySends("late@test.com")).isZero();
+        assertThat(store.ipSends("203.0.113.7")).isEqualTo(50);
+
+        // 다른 IP는 영향을 받지 않는다
+        store.clearCooldown("late@test.com");
+        sendFrom("198.51.100.2", "late@test.com").andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("이메일의 하루 한도에 막히면 IP 수도 쓰지 않은 것으로 한다")
+    void 이메일_한도에_막히면_IP_수_되돌림() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            sendFrom("203.0.113.7", "new@test.com").andExpect(status().isNoContent());
+            store.clearCooldown("new@test.com");
+        }
+        sendFrom("203.0.113.7", "new@test.com")
+                .andExpect(jsonPath("$.code").value("EMAIL_SEND_LIMIT"));
+        assertThat(store.ipSends("203.0.113.7")).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("메일을 보내지 못하면 IP 수도 되돌린다")
+    void 발송_실패면_IP_수_되돌림() throws Exception {
+        mailSender.failNext();
+        sendFrom("203.0.113.7", "new@test.com").andExpect(status().isServiceUnavailable());
+        assertThat(store.ipSends("203.0.113.7")).isZero();
+    }
+
+    @Test
+    @DisplayName("IPv6는 같은 /64 대역을 한 IP로 센다")
+    void IPv6는_64대역으로_셈() throws Exception {
+        sendFrom("2001:db8:1:2::1", "a@test.com").andExpect(status().isNoContent());
+        sendFrom("2001:db8:1:2:ffff::9", "b@test.com").andExpect(status().isNoContent());
+        sendFrom("2001:db8:1:3::1", "c@test.com").andExpect(status().isNoContent());
+        assertThat(store.ipSends("20010db800010002::/64")).isEqualTo(2);
+        assertThat(store.ipSends("20010db800010003::/64")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("IP 제한에 막히면 이메일 대기 시간을 풀어 다른 네트워크로 바로 받을 수 있다")
+    void IP_제한이면_대기_시간_풀림() throws Exception {
+        for (int i = 0; i < 50; i++) {
+            sendFrom("203.0.113.7", "user" + i + "@test.com").andExpect(status().isNoContent());
+        }
+        sendFrom("203.0.113.7", "new@test.com").andExpect(jsonPath("$.code").value("MAIL_IP_LIMIT"));
+        sendFrom("198.51.100.2", "new@test.com").andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("IP 헤더가 없거나 IP 모양이 아니면 IP별 제한을 건너뛴다")
+    void IP가_없거나_이상하면_건너뜀() throws Exception {
+        send("a@test.com").andExpect(status().isNoContent());
+        sendFrom("not an ip; DROP", "b@test.com").andExpect(status().isNoContent());
+        sendFrom("1".repeat(46), "c@test.com").andExpect(status().isNoContent());
+        // 16진수 글자로만 된 이름은 DNS로 찾지 않고 버린다
+        sendFrom("bad.cafe", "d@test.com").andExpect(status().isNoContent());
+        assertThat(store.ipKeyCount()).isZero();
     }
 }

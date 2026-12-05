@@ -11,6 +11,7 @@ import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.in.MemberServiceImpl;
 import com.trendizm.backend.member.application.port.out.UserProfileValueRepository;
+import com.trendizm.backend.member.application.port.out.FurtherQuestionRepository;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
 import java.time.Clock;
@@ -32,7 +33,7 @@ class MemberRegisterRaceTest {
         given(repository.saveAndFlush(any())).willThrow(new DataIntegrityViolationException("unique"));
         MemberServiceImpl service = new MemberServiceImpl(
                 repository, mock(MemberSanctionRepository.class), mock(UserProfileValueRepository.class),
-                Clock.systemUTC(),
+                mock(FurtherQuestionRepository.class), Clock.systemUTC(),
                 mock(ApplicationEventPublisher.class), mock(TransactionTemplate.class));
 
         assertThatThrownBy(() -> service.register(

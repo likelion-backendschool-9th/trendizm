@@ -73,6 +73,11 @@ public class RedisPasswordResetStore implements PasswordResetStore {
     }
 
     @Override
+    public void clearCooldown(String email) {
+        redisTemplate.delete(key("cooldown", email));
+    }
+
+    @Override
     public long incrementDailyRequests(String email) {
         Long count = redisTemplate.execute(RedisEmailVerificationStore.INCREMENT,
                 List.of(key("daily", email)), String.valueOf(DAY.toMillis()));

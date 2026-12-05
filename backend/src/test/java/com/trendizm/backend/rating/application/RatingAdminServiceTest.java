@@ -15,9 +15,11 @@ import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.application.port.RatingAdminService;
 import com.trendizm.backend.rating.application.port.RatingService;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,9 @@ class RatingAdminServiceTest {
     private Long m2;
     private Long m3;
     private Long hiddenReviewer;
+    private Long popularLike;
+    private Long hiddenReview;
+    private Long gameReview;
 
     /**
      * popular(드라마): 좋아요 2 + 싫어요 1, 숨긴 좋아요 후기 1 / hidden(드라마, 숨긴 콘텐츠): 좋아요 1 /
@@ -60,14 +65,14 @@ class RatingAdminServiceTest {
         empty = content("drama", "후기 없는 드라마");
         game = content("mobile", "모바일 게임");
 
-        review(popular, m1, Sentiment.LIKE);
+        popularLike = review(popular, m1, Sentiment.LIKE);
         review(popular, m2, Sentiment.LIKE);
         review(popular, m3, Sentiment.DISLIKE);
-        Long hiddenReview = review(popular, hiddenReviewer, Sentiment.LIKE);
+        hiddenReview = review(popular, hiddenReviewer, Sentiment.LIKE);
         ratingService.changeReviewVisibility(hiddenReview, false);
         review(hidden, m1, Sentiment.LIKE);
         ratingService.changeContentVisibility(hidden, false);
-        review(game, m1, Sentiment.LIKE);
+        gameReview = review(game, m1, Sentiment.LIKE);
     }
 
     private Long member(String id) {
@@ -108,6 +113,7 @@ class RatingAdminServiceTest {
         assertThat(all.get(hidden).likeCount()).isEqualTo(1);
         assertThat(all.get(empty).likeCount()).isZero();
         assertThat(all.get(game).category()).isEqualTo("game");
+        assertThat(all.values()).allSatisfy(content -> assertThat(content.createdAt()).isNotNull());
     }
 
     @Test
@@ -139,6 +145,20 @@ class RatingAdminServiceTest {
 
         assertThat(ranking).contains(popular, game).doesNotContain(hidden, empty);
         assertThat(ranking.indexOf(popular)).isLessThan(ranking.indexOf(game));
+    }
+
+    @Test
+    @DisplayName("후기 id → 콘텐츠 id: 고른 콘텐츠의 후기만 주고(숨긴 후기 포함) 없는 id는 빠진다. 1,000개 넘게 넘겨도 나눠 조회한다")
+    void 후기_콘텐츠_id() {
+        List<Long> reviewIds = new ArrayList<>(LongStream.rangeClosed(-1_500, -1).boxed().toList());
+        reviewIds.add(popularLike);
+        reviewIds.add(hiddenReview);
+        reviewIds.add(gameReview);
+
+        Map<Long, Long> result = ratingAdminService.getReviewContentIds(reviewIds, List.of(popular, empty));
+
+        assertThat(result).containsOnly(Map.entry(popularLike, popular), Map.entry(hiddenReview, popular));
+        assertThat(ratingAdminService.getReviewContentIds(List.of(), List.of(popular))).isEmpty();
     }
 
     @Test

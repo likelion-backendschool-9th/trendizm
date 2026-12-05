@@ -15,6 +15,9 @@ public interface PasswordResetStore {
     /** 재요청 대기 시간을 건다. 이미 걸려 있으면 false */
     boolean startCooldown(String email, Duration cooldown);
 
+    /** 재요청 대기 시간을 푼다(IP별 하루 한도에 막혀 보내지 않았을 때) */
+    void clearCooldown(String email);
+
     /** 이 이메일로 오늘 요청한 수를 1 올리고 올린 값을 돌려준다. 하루 뒤 0으로 돌아간다 */
     long incrementDailyRequests(String email);
 

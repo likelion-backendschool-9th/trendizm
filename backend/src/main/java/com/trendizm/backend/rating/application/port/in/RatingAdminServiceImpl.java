@@ -8,6 +8,7 @@ import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.application.port.RatingAdminService;
 import com.trendizm.backend.rating.application.port.out.RatingContentRepository;
 import com.trendizm.backend.rating.application.port.out.RatingRepository;
+import com.trendizm.backend.rating.application.port.out.ReviewContentId;
 import com.trendizm.backend.rating.application.port.out.SentimentCount;
 import com.trendizm.backend.rating.domain.entity.RatingContent;
 import com.trendizm.backend.rating.domain.enums.RatingContentCategory;
@@ -33,6 +34,9 @@ public class RatingAdminServiceImpl implements RatingAdminService {
 
     private static final Sort LATEST_FIRST = Sort.by(Sort.Direction.DESC, "id");
 
+    /** getReviewContentIds가 쿼리 하나에 넘기는 후기 id 수 */
+    static final int ID_CHUNK = 1_000;
+
     private final RatingContentRepository contentRepository;
     private final RatingRepository ratingRepository;
 
@@ -57,6 +61,26 @@ public class RatingAdminServiceImpl implements RatingAdminService {
                 .filter(content -> counts.containsKey(content.getId()))
                 .map(content -> toSummary(content, counts))
                 .toList();
+    }
+
+    /**
+     * 후기 id를 ID_CHUNK개씩 나눠 조회한다. 대기 신고가 걸린 후기 수만큼 늘어날 수 있어,
+     * PostgreSQL의 쿼리 하나당 파라미터 한계(32767개)를 넘지 않게 한다
+     */
+    @Override
+    public Map<Long, Long> getReviewContentIds(Collection<Long> reviewIds, Collection<Long> contentIds) {
+        Map<Long, Long> result = new HashMap<>();
+        if (reviewIds.isEmpty() || contentIds.isEmpty()) {
+            return result;
+        }
+        List<Long> ids = List.copyOf(reviewIds);
+        for (int from = 0; from < ids.size(); from += ID_CHUNK) {
+            List<Long> chunk = ids.subList(from, Math.min(from + ID_CHUNK, ids.size()));
+            for (ReviewContentId row : ratingRepository.findReviewContentIds(chunk, contentIds)) {
+                result.put(row.reviewId(), row.contentId());
+            }
+        }
+        return result;
     }
 
     @Override
@@ -107,7 +131,8 @@ public class RatingAdminServiceImpl implements RatingAdminService {
                 content.getStatusLabel(),
                 content.getVisibility().name().toLowerCase(Locale.ROOT),
                 count[0],
-                count[1]);
+                count[1],
+                content.getCreatedAt());
     }
 
     private static Collection<RatingContentVisibility> parseVisibilities(String visibility) {

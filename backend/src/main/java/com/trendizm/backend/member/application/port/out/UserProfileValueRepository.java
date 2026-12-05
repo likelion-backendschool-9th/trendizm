@@ -24,8 +24,8 @@ public interface UserProfileValueRepository {
     List<ProfileValueRow> findProfileValues(Collection<Long> userIds, Collection<String> attributes);
 
     /**
-     * 회원들이 항목(attributes)마다 고른 값별 회원 수. "응답하지 않음"류는 저장하지 않으므로 없다.
-     * 같은 회원이 한 항목에 같은 값을 두 번 가질 수 없어서(unique: 회원·항목·값) 행 수가 곧 회원 수다
+     * 탈퇴하지 않은 회원들의 항목(attributes) 값. 먼저 저장한 값부터(id 순서). "응답하지 않음"류는 저장하지 않으므로 없다.
+     * 여러 회원의 값을 모아 셀 때(MemberService.countProfileValues) 쓴다
      */
-    List<ProfileValueCount> countProfileValues(Collection<Long> userIds, Collection<String> attributes);
+    List<ProfileValueRow> findActiveProfileValues(Collection<Long> userIds, Collection<String> attributes);
 }

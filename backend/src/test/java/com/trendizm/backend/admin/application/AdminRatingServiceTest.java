@@ -125,6 +125,7 @@ class AdminRatingServiceTest {
         assertThat(popular.likeCount()).isEqualTo(3);
         assertThat(popular.dislikeCount()).isEqualTo(1);
         assertThat(popular.participantCount()).isEqualTo(4);
+        assertThat(popular.createdAt()).isNotNull();
         assertThat(contents.get(0).openAccuseCount()).isZero();
     }
 
