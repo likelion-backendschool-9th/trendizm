@@ -1,66 +1,37 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { formatCount, formatDate } from "@/app/admin/_lib/format";
 import AdminPage from "@/app/admin/components/AdminPage";
 import { AdminHeading, AdminStats } from "@/app/admin/components/AdminParts";
+import { adminLoadError } from "@/app/admin/components/AdminLoadError";
+import AdminReissue from "@/app/admin/components/AdminReissue";
+import type { AdminItemQuestion, AdminItemStats } from "@/app/admin/items/_lib/types";
+import type { AdminMemberStats } from "@/app/admin/members/_lib/types";
+import type { AdminMeme, AdminMemeStats } from "@/app/admin/memes/_lib/types";
 import styles from "@/app/admin/page.module.css";
 import Icon from "@/components/Icon";
+import { serverFetch } from "@/lib/api/server";
+import { ApiError, type PageResponse } from "@/lib/api/types";
 
 // 와이어프레임: 관리자 · 대시보드 (admin)
 
-const STATS = [
-  { label: "전체 회원", value: "—" },
-  { label: "등록된 밈", value: "—" },
-  { label: "트렌드 아이템", value: "—" },
-  { label: "평점 콘텐츠", value: "—" },
-  { label: "피드 영상", value: "—" },
-];
+/** 관리 항목별 최근 목록에 보일 개수 */
+const RECENT_SIZE = 5;
 
-// 관리 항목별 최근 목록. 영역마다 최대 5개.
-const SECTIONS = [
-  {
-    title: "밈 등록 관리",
-    href: "/admin/memes",
-    rows: [
-      { id: 1, name: "알잘딱깔센", meta: "의견 3개", date: "YYYY-MM-DD" },
-      { id: 2, name: "폼 미쳤다", meta: "의견 5개", date: "YYYY-MM-DD" },
-      { id: 3, name: "억까", meta: "의견 2개", date: "YYYY-MM-DD" },
-      { id: 4, name: "예시 밈 D", meta: "의견 —", date: "YYYY-MM-DD" },
-      { id: 5, name: "예시 밈 E", meta: "의견 —", date: "YYYY-MM-DD" },
-    ],
-  },
-  {
-    title: "트렌드 아이템",
-    href: "/admin/items",
-    rows: [
-      { id: 1, name: "양말 추천해주세요ㅠㅠ", meta: "패션", date: "YYYY-MM-DD" },
-      { id: 2, name: "화이트 스니커즈", meta: "패션", date: "YYYY-MM-DD" },
-      { id: 3, name: "가을 데일리 룩", meta: "패션", date: "YYYY-MM-DD" },
-      { id: 4, name: "예시 게시글 D", meta: "뷰티", date: "YYYY-MM-DD" },
-      { id: 5, name: "예시 게시글 E", meta: "리빙", date: "YYYY-MM-DD" },
-    ],
-  },
-  {
-    title: "호불호 평점 콘텐츠",
-    href: "/admin/ratings",
-    rows: [
-      { id: 1, name: "예시 영화 A", meta: "미디어/영화", date: "YYYY-MM-DD" },
-      { id: 2, name: "예시 음료 B", meta: "푸드/음료", date: "YYYY-MM-DD" },
-      { id: 3, name: "예시 게임 C", meta: "게임", date: "YYYY-MM-DD" },
-      { id: 4, name: "예시 콘텐츠 D", meta: "음악", date: "YYYY-MM-DD" },
-      { id: 5, name: "예시 콘텐츠 E", meta: "도서·웹툰", date: "YYYY-MM-DD" },
-    ],
-  },
-  {
-    title: "피드 리스트",
-    href: "/admin/feeds",
-    rows: [
-      { id: 1, name: "생성형 AI, 일상에서", meta: "YouTube", date: "YYYY-MM-DD" },
-      { id: 2, name: "AI 도구로 작업 시간", meta: "Vimeo", date: "YYYY-MM-DD" },
-      { id: 3, name: "ChatGPT 질문 팁", meta: "YouTube", date: "YYYY-MM-DD" },
-      { id: 4, name: "오늘의 AI 소식", meta: "Dailymotion", date: "YYYY-MM-DD" },
-      { id: 5, name: "예시 영상 E", meta: "YouTube", date: "YYYY-MM-DD" },
-    ],
-  },
-];
+/** 아직 연결하지 않은 칸의 안내. 평점은 #168 화면, 피드는 피드 관리(#12) 뒤에 연결한다 */
+const NOT_READY = "준비 중";
+
+type Row = { id: number; name: string; meta: string; date: string };
+
+/** 밈 보조 정보 뒤에 붙이는 상태. 경고 밈도 사용자에게 보이지만 공개 밈과 구별되게 적는다 */
+const MEME_STATUS_SUFFIX: Record<AdminMeme["status"], string> = {
+  public: "",
+  warned: " · 경고",
+  hidden: " · 숨김",
+};
+
+/** 한 칸의 결과. 불러오지 못했으면 rows·value 대신 failed */
+type Loaded<T> = { ok: true; value: T } | { ok: false };
 
 export default function AdminDashboardPage() {
   return (
@@ -71,43 +42,164 @@ export default function AdminDashboardPage() {
       <AdminHeading description="주요 서비스 지표와 관리 영역을 한곳에서 확인합니다.">
         운영 요약
       </AdminHeading>
+      {/* 쿠키로 관리자를 확인하며 불러와서 요청이 와야 알 수 있다. 읽는 부분을 Suspense로 감싼다 */}
+      <Suspense fallback={<p className="empty">불러오는 중...</p>}>
+        <Dashboard />
+      </Suspense>
+    </AdminPage>
+  );
+}
 
+// 지표와 최근 목록을 한 번에 부르되 칸마다 따로 결과를 본다. 한 API가 서버 오류(4xx·5xx)로 실패해도 그 칸에만 안내를 보인다.
+// 401(토큰 무효)이면 칸마다 재발급하지 않고 화면 전체에 재발급을 한 번만 그린다(AdminReissue).
+async function Dashboard() {
+  const results = await Promise.allSettled([
+    serverFetch<AdminMemberStats>("/api/admin/members/stats", { withAuth: true }),
+    serverFetch<AdminMemeStats>("/api/admin/memes/stats", { withAuth: true }),
+    serverFetch<AdminItemStats>("/api/admin/items/stats", { withAuth: true }),
+    serverFetch<PageResponse<AdminMeme>>(`/api/admin/memes?size=${RECENT_SIZE}`, { withAuth: true }),
+    serverFetch<PageResponse<AdminItemQuestion>>(`/api/admin/items/questions?size=${RECENT_SIZE}`, {
+      withAuth: true,
+    }),
+  ]);
+  // 서버에 닿지 못한 오류(status 0)와 예상하지 못한 오류는 다른 관리자 화면처럼 그대로 던진다(app/error.tsx).
+  // 요청 때 Next가 먼저 미리 그려 보는 단계에서는 cookies()는 풀리지만 fetch()는 멈춰 있다가 거절되고,
+  // fetchOrNetworkError가 이것을 status 0으로 바꾼다. 칸 하나의 실패로 삼키면 그때마다 실패 로그가 남는다
+  for (const result of results) {
+    if (result.status === "rejected" && !(result.reason instanceof ApiError && result.reason.status !== 0)) {
+      throw result.reason;
+    }
+  }
+  // 401(토큰 무효)·403(관리자가 아님)은 칸마다 안내하지 않고 화면 전체에 한 번만 보인다.
+  // 401은 재발급을 한 번만 하려는 것이고(리프레시 토큰은 한 번만 쓸 수 있다), 403은 새로고침해도 풀리지 않는다
+  const authError = results
+    .map((result) => (result.status === "rejected" ? result.reason : null))
+    .find((reason) => reason instanceof ApiError && (reason.status === 401 || reason.status === 403));
+  if (authError) {
+    return authError.status === 401 ? <AdminReissue /> : adminLoadError(authError, "/admin");
+  }
+  const [members, memes, items, recentMemes, recentQuestions] = [
+    toLoaded(results[0]),
+    toLoaded(results[1]),
+    toLoaded(results[2]),
+    toLoaded(results[3]),
+    toLoaded(results[4]),
+  ];
+  const statFailed = !members.ok || !memes.ok || !items.ok;
+
+  return (
+    <>
       <section className={styles.section}>
         <div className={styles.subhead}>
           <h3 className={styles.subtitle}>주요 지표</h3>
+          {/* 실패한 칸의 "—"와 준비 중인 칸의 "—"를 구별할 수 있게 두 안내를 함께 보인다 */}
+          <p className={styles.hint}>
+            {statFailed && "일부 지표를 불러오지 못했어요 · 새로고침해 주세요 · "}
+            평점 콘텐츠·피드 영상은 준비 중
+          </p>
         </div>
-        <AdminStats stats={STATS} />
+        <AdminStats
+          stats={[
+            { label: "전체 회원", value: count(members, (stats) => stats.total) },
+            { label: "등록된 밈", value: count(memes, (stats) => stats.total) },
+            // 추천 아이템 수로 읽히지 않게 질문 글이라고 적는다
+            { label: "아이템 질문 글", value: count(items, (stats) => stats.total) },
+            { label: "평점 콘텐츠", value: "—" },
+            { label: "피드 영상", value: "—" },
+          ]}
+        />
       </section>
 
       <section className={styles.section}>
         <div className={styles.subhead}>
           <h3 className={styles.subtitle}>관리 항목별 목록</h3>
-          <p className={styles.hint}>예시 목록 · 최대 5개</p>
+          <p className={styles.hint}>최신순 · 최대 {RECENT_SIZE}개 · 숨긴 글 포함</p>
         </div>
         <div className={styles.grid}>
-          {SECTIONS.map((section) => (
-            <section key={section.href} className="card">
-              <header className={styles.listHead}>
-                <h4 className={styles.listTitle}>{section.title}</h4>
-                <Link href={section.href} className="section-more">
-                  전체 보기
-                  <Icon name="arrow-right" size={14} strokeWidth={2} />
-                </Link>
-              </header>
-              {/* 이름 · 보조 정보 · 날짜 세 칸. 줄 사이는 가로선으로 구분한다. */}
-              <ul className={styles.rows}>
-                {section.rows.map((row) => (
-                  <li key={row.id} className={styles.row}>
-                    <span className="truncate">{row.name}</span>
-                    <span className={`truncate ${styles.rowMeta}`}>{row.meta}</span>
-                    <span className={`num ${styles.rowDate}`}>{row.date}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          <RecentCard
+            title="밈 등록 관리"
+            href="/admin/memes"
+            rows={rows(recentMemes, (meme) => ({
+              id: meme.id,
+              name: meme.word,
+              meta: `의견 ${formatCount(meme.interpretationCount)}개${MEME_STATUS_SUFFIX[meme.status]}`,
+              date: formatDate(meme.createdAt),
+            }))}
+          />
+          <RecentCard
+            title="트렌드 아이템"
+            href="/admin/items"
+            rows={rows(recentQuestions, (question) => ({
+              id: question.id,
+              name: question.title,
+              meta: `${question.categoryLabel}${question.status === "hidden" ? " · 숨김" : ""}`,
+              date: formatDate(question.createdAt),
+            }))}
+          />
+          <RecentCard title="호불호 평점 콘텐츠" href="/admin/ratings" rows={NOT_READY} />
+          <RecentCard title="피드 리스트" href="/admin/feeds" rows={NOT_READY} />
         </div>
       </section>
-    </AdminPage>
+    </>
   );
+}
+
+function RecentCard({
+  title,
+  href,
+  rows,
+}: {
+  title: string;
+  href: string;
+  /** 목록, 불러오지 못했으면 null, 아직 연결하지 않았으면 NOT_READY */
+  rows: Row[] | null | typeof NOT_READY;
+}) {
+  return (
+    <section className="card">
+      <header className={styles.listHead}>
+        <h4 className={styles.listTitle}>{title}</h4>
+        <Link href={href} className="section-more">
+          전체 보기
+          <Icon name="arrow-right" size={14} strokeWidth={2} />
+        </Link>
+      </header>
+      {rows === NOT_READY ? (
+        <p className={styles.cardMessage}>준비 중이에요</p>
+      ) : rows === null ? (
+        <p role="alert" className={styles.cardMessage}>
+          목록을 불러오지 못했어요 · 새로고침해 주세요
+        </p>
+      ) : rows.length === 0 ? (
+        <p className={styles.cardMessage}>아직 등록된 항목이 없어요</p>
+      ) : (
+        // 이름 · 보조 정보 · 날짜 세 칸. 줄 사이는 가로선으로 구분한다.
+        <ul className={styles.rows}>
+          {rows.map((row) => (
+            <li key={row.id} className={styles.row}>
+              <span className="truncate">{row.name}</span>
+              <span className={`truncate ${styles.rowMeta}`}>{row.meta}</span>
+              <span className={`num ${styles.rowDate}`}>{row.date}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** 서버 오류(4xx·5xx)는 칸마다 안내로 보인다. 서버 로그에는 남겨 원인을 찾을 수 있게 한다 */
+function toLoaded<T>(result: PromiseSettledResult<T>): Loaded<T> {
+  if (result.status === "fulfilled") {
+    return { ok: true, value: result.value };
+  }
+  console.error("관리자 대시보드 일부를 불러오지 못함", result.reason);
+  return { ok: false };
+}
+
+function count<T>(loaded: Loaded<T>, pick: (value: T) => number) {
+  return loaded.ok ? formatCount(pick(loaded.value)) : "—";
+}
+
+function rows<T>(loaded: Loaded<PageResponse<T>>, toRow: (item: T) => Row): Row[] | null {
+  return loaded.ok ? loaded.value.content.map(toRow) : null;
 }
