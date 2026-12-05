@@ -86,7 +86,7 @@ export default function RankingCard({ ranking }: { ranking: AdminRatingContent[]
         <TraitPanel
           icon="thumb-up"
           title="좋아요한 사람 · 특성 TOP5"
-          basis={`좋아요 후기를 남긴 회원 ${formatCount(content.likeCount)}명 기준 · 답한 회원만 셉니다`}
+          basis={`좋아요 후기 ${formatCount(content.likeCount)}개 기준 · 탈퇴 회원과 답하지 않은 회원은 세지 않습니다`}
           traits={loaded?.like}
           failed={failed}
           onRetry={retry}
@@ -94,7 +94,7 @@ export default function RankingCard({ ranking }: { ranking: AdminRatingContent[]
         <TraitPanel
           icon="thumb-down"
           title="싫어요한 사람 · 특성 TOP5"
-          basis={`싫어요 후기를 남긴 회원 ${formatCount(content.dislikeCount)}명 기준 · 답한 회원만 셉니다`}
+          basis={`싫어요 후기 ${formatCount(content.dislikeCount)}개 기준 · 탈퇴 회원과 답하지 않은 회원은 세지 않습니다`}
           traits={loaded?.dislike}
           failed={failed}
           onRetry={retry}
