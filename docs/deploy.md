@@ -297,9 +297,10 @@ proxy(nginx)가 IP별로 인증 API 요청 수를 제한한다(`nginx/proxy.conf
 | `/api/auth/check-email`, `/api/auth/check-nickname` | 1분 60번 (한 번에 31번) | 가입 여부 대량 조회 |
 
 - "한 번에 N번"은 `burst` + 1이다. `burst`는 첫 요청에 더해 받는 수다.
-- 메일 제한은 하루 상한 소진을 막지 못하고 늦추기만 한다. 한 IP가 다른 이메일로 10초에 1통씩 보내면 서버 전체 하루 상한(400통, `EmailVerificationServiceImpl`)을 약 66분에 다 쓴다. `limit_req`는 1분에 1번(하루 1,440번)보다 느리게 둘 수 없어서, 막으려면 앱이 IP별 하루 횟수를 세야 한다. 지금은 BFF가 사용자 IP를 백엔드에 넘기지 않아 후속 이슈로 남긴다.
+- 메일 제한은 하루 상한 소진을 막지 못하고 늦추기만 한다(`limit_req`는 1분에 1번, 하루 1,440번보다 느리게 둘 수 없다). 그래서 하루 수는 백엔드가 IP별로 센다: 가입 인증번호와 비밀번호 찾기를 합쳐 **한 IP 하루 50번**(`EmailVerificationServiceImpl.DAILY_MAIL_REQUESTS_PER_IP`), 넘으면 429 `{"code":"MAIL_IP_LIMIT"}`. 서버 전체 하루 상한은 400통이라 한 IP가 다 쓰지 못한다(#163).
+- IP는 proxy가 `X-Real-IP`를 `$remote_addr`로 다시 써서 BFF에 넘기고(`nginx/frontend-proxy.inc`), BFF가 백엔드에 그대로 넘긴다(`frontend/app/api/[...path]/route.ts`). 백엔드는 바깥에 포트를 열지 않아 이 길로만 요청이 온다. 헤더가 없으면(로컬 실행) IP별 하루 제한은 건너뛴다.
 
-사용자 IP는 서버 nginx가 덮어써서 넘기는 `X-Real-IP`로 안다(서버 nginx 설정의 `proxy_set_header X-Real-IP $remote_addr`). 서버 nginx 설정이 바뀌어 이 헤더가 빠지면 모든 요청이 같은 IP로 보여 한꺼번에 막히므로, 그때는 이 제한을 먼저 확인한다.
+사용자 IP는 서버 nginx가 덮어써서 넘기는 `X-Real-IP`로 안다(서버 nginx 설정의 `proxy_set_header X-Real-IP $remote_addr`). 서버 nginx 설정이 바뀌어 이 헤더가 빠지면 모든 요청이 같은 IP(Docker 내부 주소)로 보여 한꺼번에 막히므로(nginx 제한과 백엔드의 IP별 하루 50번 모두), 그때는 이 제한을 먼저 확인한다.
 발표장처럼 여러 명이 한 IP로 접속하면 제한에 걸릴 수 있다. 막히면 proxy 로그에 `limiting requests`가 남는다: `sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml logs --tail 50 proxy`
 
 ### 썸네일 옮기기 (#106 배포 뒤 한 번)

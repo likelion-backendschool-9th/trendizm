@@ -22,6 +22,7 @@ import org.springframework.stereotype.Component;
  * email_verify:cooldown:{h}  재발송 대기 (1분)
  * email_verify:daily:{h}     이 이메일의 오늘 발송 수 (첫 발송부터 하루)
  * email_verify:total:{날짜}   서버 전체 그날 발송 수 (이틀 뒤 만료)
+ * email_verify:ip:{날짜}:{h}  이 IP의 그날 메일 요청 수. 가입 인증번호·비밀번호 찾기를 합쳐 센다 (이틀 뒤 만료)
  * email_verify:verified:{h}  확인을 마친 이메일. 값은 가입 토큰의 해시 (30분)
  * </pre>
  * 횟수를 올리고 만료를 거는 일은 Lua 스크립트 하나로 한다. INCR과 EXPIRE를 따로 보내면 그 사이에 연결이 끊길 때
@@ -105,6 +106,21 @@ public class RedisEmailVerificationStore implements EmailVerificationStore {
     @Override
     public void undoGlobalDailySend(String dateKey) {
         decrementIfPositive(PREFIX + "total:" + dateKey);
+    }
+
+    @Override
+    public long incrementIpDailySends(String ip, String dateKey) {
+        return incrementWithExpiry(ipKey(ip, dateKey), DAY.multipliedBy(2));
+    }
+
+    @Override
+    public void undoIpDailySend(String ip, String dateKey) {
+        decrementIfPositive(ipKey(ip, dateKey));
+    }
+
+    /** IP 원문 대신 해시를 쓴다. 날짜를 앞에 둬서 그날이 지나면 새로 센다 */
+    private static String ipKey(String ip, String dateKey) {
+        return PREFIX + "ip:" + dateKey + ":" + sha256Hex(ip);
     }
 
     @Override

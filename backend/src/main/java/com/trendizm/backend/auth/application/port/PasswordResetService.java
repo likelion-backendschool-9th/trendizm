@@ -14,9 +14,11 @@ public interface PasswordResetService {
      * 메일은 응답을 늦추지 않게(응답 시간으로 가입 여부가 드러나지 않게) 다른 스레드에서 보낸다. 그래서 발송 실패는 알리지 못한다.
      * 다시 요청하면 앞의 링크는 쓸 수 없다.
      * 같은 이메일로 1분 안에 다시 요청하면 PASSWORD_RESET_COOLDOWN(429), 하루 5번을 넘으면 PASSWORD_RESET_LIMIT(429).
-     * 이 두 제한은 계정이 없는 이메일에도 똑같이 건다
+     * 같은 IP에서 하루에 요청할 수 있는 메일 수(가입 인증번호와 합쳐 센다)를 넘으면 MAIL_IP_LIMIT(429).
+     * 이 세 제한은 계정이 없는 이메일에도 똑같이 건다(IP 수는 회원을 찾기 전에 센다).
+     * clientIp는 요청한 사람의 IP(proxy가 넘긴 X-Real-IP)다. 없으면 IP별 제한을 건너뛴다(로컬 실행·테스트)
      */
-    void requestReset(String email);
+    void requestReset(String email, String clientIp);
 
     /**
      * 링크의 토큰으로 비밀번호를 바꾼다. 토큰은 한 번만 쓸 수 있다. 바꾸면 모든 기기에서 다시 로그인해야 한다.

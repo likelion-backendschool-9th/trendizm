@@ -34,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 비밀번호 찾기. 링크 방식(와이어프레임 forgot-password)이다.
  * - 토큰은 임의의 32바이트이고 Redis에는 SHA-256 해시만 둔다(Redis 내용이 새어도 링크를 만들 수 없게).
  * - 가입 여부 숨기기: 계정이 있든 없든 응답이 같다. 대기 시간·하루 횟수도 계정이 없는 이메일에 똑같이 건다(429로 구분되지 않게).
+ *   같은 IP의 하루 메일 요청 수(가입 인증번호와 합쳐 센다, EmailVerificationServiceImpl.DAILY_MAIL_REQUESTS_PER_IP)도 회원을 찾기 전에 센다.
  *   메일은 전용 스레드에서 보낸다. 요청 스레드에서 보내면 계정이 있을 때만 응답이 SMTP 시간(약 1초)만큼 늦어져 가입 여부가 드러난다.
  *   서버 전체 하루 발송 상한(가입 메일과 같이 센다)에 닿아도 오류 대신 보내지 않고 로그만 남긴다. 계정이 있을 때만 오류가 나면 드러나서다.
  * - 메일 스레드는 1개, 대기열은 MAX_QUEUE개다. 요청이 몰려도 스레드가 늘지 않는다. 대기열이 차거나 보내지 못하면 로그를 남기고
@@ -91,12 +92,23 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     // DB는 회원 조회 한 번(member 쪽 트랜잭션)뿐이다. 클래스의 읽기 전용 트랜잭션이 걸리면 로그인 없이 열린 이 경로가 연결을 오래 잡는다
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public void requestReset(String email) {
+    public void requestReset(String email, String clientIp) {
         String normalized = normalize(email);
         if (!store.startCooldown(normalized, REQUEST_COOLDOWN)) {
             throw new BusinessException(AuthErrorCode.PASSWORD_RESET_COOLDOWN);
         }
+        String today = LocalDate.ofInstant(clock.instant(), SEOUL).toString();
+        String ip = EmailVerificationServiceImpl.validIp(clientIp);
+        // 이메일별 수보다 먼저 센다. IP에서 막히면 이 이메일의 하루 수를 쓰지 않는다
+        if (ip != null && sendCounter.incrementIpDailySends(ip, today) > EmailVerificationServiceImpl.DAILY_MAIL_REQUESTS_PER_IP) {
+            sendCounter.undoIpDailySend(ip, today);
+            throw new BusinessException(AuthErrorCode.MAIL_IP_LIMIT);
+        }
         if (store.incrementDailyRequests(normalized) > DAILY_REQUESTS_PER_EMAIL) {
+            // 보내지 않으므로 IP 수도 쓰지 않은 것으로 한다
+            if (ip != null) {
+                sendCounter.undoIpDailySend(ip, today);
+            }
             throw new BusinessException(AuthErrorCode.PASSWORD_RESET_LIMIT);
         }
         MemberCredentials credentials = memberService.findCredentials(normalized).orElse(null);
@@ -104,7 +116,6 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         if (credentials == null || credentials.withdrawn()) {
             return;
         }
-        String today = LocalDate.ofInstant(clock.instant(), SEOUL).toString();
         if (sendCounter.incrementGlobalDailySends(today) > EmailVerificationServiceImpl.DAILY_SENDS_TOTAL) {
             log.warn("오늘 메일 발송 상한({}건)에 닿아 비밀번호 재설정 메일을 보내지 않음",
                     EmailVerificationServiceImpl.DAILY_SENDS_TOTAL);

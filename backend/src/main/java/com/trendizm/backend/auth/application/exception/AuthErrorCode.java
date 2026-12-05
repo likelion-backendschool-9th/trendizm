@@ -53,6 +53,12 @@ public enum AuthErrorCode implements ErrorCode {
     /** 비밀번호 찾기: 이 이메일의 하루 요청 수(5번)를 넘음. 계정이 없는 이메일에도 똑같이 준다 */
     PASSWORD_RESET_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘은 재설정 메일을 더 요청할 수 없어요. 내일 다시 시도해 주세요."),
 
+    /**
+     * 가입 인증번호·비밀번호 찾기 메일: 같은 IP에서 하루에 요청할 수 있는 수(두 메일을 합쳐 센다)를 넘음.
+     * 한 곳에서 서버 전체 하루 발송 상한을 다 쓰지 못하게 한다. 비밀번호 찾기는 회원 조회 전에 세서 가입 여부가 드러나지 않는다
+     */
+    MAIL_IP_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "이 네트워크에서 오늘 요청할 수 있는 메일 수를 넘었어요. 내일 다시 시도해 주세요."),
+
     /** 비밀번호 찾기: 링크가 없거나 30분이 지났거나 이미 썼거나 더 새 링크가 있음. 다시 요청해야 한다 */
     PASSWORD_RESET_TOKEN_INVALID(HttpStatus.BAD_REQUEST, "링크가 만료됐거나 이미 사용됐어요. 비밀번호 찾기를 다시 요청해 주세요.");
 

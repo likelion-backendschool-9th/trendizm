@@ -25,6 +25,8 @@ public class InMemoryEmailVerificationStore implements EmailVerificationStore {
     private final Set<String> cooldowns = ConcurrentHashMap.newKeySet();
     private final Map<String, Long> dailySends = new ConcurrentHashMap<>();
     private final Map<String, Long> globalSends = new ConcurrentHashMap<>();
+    /** 키는 "ip|날짜" */
+    private final Map<String, Long> ipSends = new ConcurrentHashMap<>();
     private final Map<String, String> codes = new ConcurrentHashMap<>();
     private final Map<String, Long> attempts = new ConcurrentHashMap<>();
     private final Map<String, String> verified = new ConcurrentHashMap<>();
@@ -33,6 +35,7 @@ public class InMemoryEmailVerificationStore implements EmailVerificationStore {
         cooldowns.clear();
         dailySends.clear();
         globalSends.clear();
+        ipSends.clear();
         codes.clear();
         attempts.clear();
         verified.clear();
@@ -67,6 +70,24 @@ public class InMemoryEmailVerificationStore implements EmailVerificationStore {
     @Override
     public void undoGlobalDailySend(String dateKey) {
         globalSends.computeIfPresent(dateKey, (key, count) -> count > 0 ? count - 1 : 0L);
+    }
+
+    @Override
+    public long incrementIpDailySends(String ip, String dateKey) {
+        return ipSends.merge(ip + "|" + dateKey, 1L, Long::sum);
+    }
+
+    @Override
+    public void undoIpDailySend(String ip, String dateKey) {
+        ipSends.computeIfPresent(ip + "|" + dateKey, (key, count) -> count > 0 ? count - 1 : 0L);
+    }
+
+    /** 이 IP에서 요청한 메일 수, 날짜 구분 없이 합친 값(테스트 확인용) */
+    public long ipSends(String ip) {
+        return ipSends.entrySet().stream()
+                .filter(entry -> entry.getKey().startsWith(ip + "|"))
+                .mapToLong(Map.Entry::getValue)
+                .sum();
     }
 
     /** 서버 전체 그날 보낸 수(테스트 확인용) */

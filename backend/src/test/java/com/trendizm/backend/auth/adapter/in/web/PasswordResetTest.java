@@ -20,7 +20,9 @@ import com.trendizm.backend.member.domain.entity.MemberSanction;
 import com.trendizm.backend.member.domain.enums.SanctionReason;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -97,6 +99,15 @@ class PasswordResetTest {
     void tearDown() {
         jdbcTemplate.update("DELETE FROM member_sanctions");
         jdbcTemplate.update("DELETE FROM users");
+    }
+
+    private ResultActions requestFrom(String ip, String email) throws Exception {
+        ResultActions result = mockMvc.perform(post("/api/auth/password-reset")
+                .header("X-Real-IP", ip)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\": \"%s\"}".formatted(email)));
+        awaitMail();
+        return result;
     }
 
     private ResultActions request(String email) throws Exception {
@@ -208,6 +219,39 @@ class PasswordResetTest {
         confirm(token, NEW_PASSWORD).andExpect(status().isNoContent());
         login(EMAIL, NEW_PASSWORD).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("MEMBER_SUSPENDED"));
+    }
+
+    @Test
+    @DisplayName("가입 인증번호와 IP별 하루 수를 함께 센다. 넘으면 계정이 있든 없든 같은 429 MAIL_IP_LIMIT이고 이메일의 하루 수는 쓰지 않는다")
+    void IP별_하루_한도() throws Exception {
+        String today = LocalDate.ofInstant(START, ZoneId.of("Asia/Seoul")).toString();
+        for (int i = 0; i < 49; i++) {
+            sendCounter.incrementIpDailySends("203.0.113.7", today);
+        }
+        requestFrom("203.0.113.7", EMAIL).andExpect(status().isNoContent());
+        String sent = mailSender.lastResetToken(EMAIL);
+        assertThat(sent).isNotNull();
+
+        requestFrom("203.0.113.7", "nobody@test.com")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("MAIL_IP_LIMIT"));
+        store.clearCooldown(EMAIL);
+        requestFrom("203.0.113.7", EMAIL)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("MAIL_IP_LIMIT"));
+        assertThat(store.dailyRequests("nobody@test.com")).isZero();
+        assertThat(sendCounter.ipSends("203.0.113.7")).isEqualTo(50);
+        assertThat(store.dailyRequests(EMAIL)).isEqualTo(1);
+        assertThat(mailSender.lastResetToken(EMAIL)).isEqualTo(sent);
+
+        // 다른 IP는 영향을 받지 않는다
+        store.clearCooldown(EMAIL);
+        requestFrom("198.51.100.2", EMAIL).andExpect(status().isNoContent());
+
+        // 계정이 없는 이메일도 계정이 있을 때와 똑같이 IP 수를 쓴다(세는 법으로 가입 여부가 드러나지 않게)
+        store.clearCooldown("nobody@test.com");
+        requestFrom("192.0.2.1", "nobody@test.com").andExpect(status().isNoContent());
+        assertThat(sendCounter.ipSends("192.0.2.1")).isEqualTo(1);
     }
 
     @Test

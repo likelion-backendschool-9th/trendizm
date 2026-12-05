@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -43,6 +44,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AuthController {
 
+    /**
+     * 요청한 사람의 IP. proxy(nginx)가 덮어써서 BFF(frontend/app/api/[...path]/route.ts)가 그대로 넘긴다.
+     * 백엔드는 바깥에 포트를 열지 않아(compose.prod.yaml) BFF를 거친 요청만 온다. 메일 요청의 IP별 하루 제한에만 쓴다
+     */
+    static final String CLIENT_IP_HEADER = "X-Real-IP";
+
     private final AuthService authService;
     private final EmailVerificationService emailVerificationService;
     private final PasswordResetService passwordResetService;
@@ -50,8 +57,9 @@ public class AuthController {
     /** 가입 전 이메일 인증 1단계: 6자리 인증번호를 메일로 보낸다 */
     @PostMapping("/email-verification")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void sendEmailCode(@Valid @RequestBody EmailCodeRequest request) {
-        emailVerificationService.sendSignupCode(request.email());
+    public void sendEmailCode(@Valid @RequestBody EmailCodeRequest request,
+                              @RequestHeader(value = CLIENT_IP_HEADER, required = false) String clientIp) {
+        emailVerificationService.sendSignupCode(request.email(), clientIp);
     }
 
     /** 가입 전 이메일 인증 2단계: 번호를 확인하고 가입 토큰을 준다. 이 토큰과 함께 30분 안에 이 이메일로 가입할 수 있다 */
@@ -131,8 +139,9 @@ public class AuthController {
     /** 비밀번호 찾기 1단계: 가입한 이메일이면 재설정 링크를 메일로 보낸다. 가입 여부와 관계없이 204 */
     @PostMapping("/password-reset")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
-        passwordResetService.requestReset(request.email());
+    public void requestPasswordReset(@Valid @RequestBody PasswordResetRequest request,
+                                     @RequestHeader(value = CLIENT_IP_HEADER, required = false) String clientIp) {
+        passwordResetService.requestReset(request.email(), clientIp);
     }
 
     /**
