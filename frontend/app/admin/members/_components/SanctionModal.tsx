@@ -32,6 +32,9 @@ export default function SanctionModal({ member, onClose, onDone, onStale }: Sanc
   const [releaseType, setReleaseType] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 그사이 회원의 상태가 바뀌어 처리하지 못했으면, 이 팝업의 회원 정보는 옛것이라 다시 보내도 같은 오류가 난다.
+  // 버튼을 끄고 닫은 뒤 새로 받은 상태를 보고 다시 열게 한다. 팝업은 열 때마다 새로 만들어져 처음 값으로 돌아간다
+  const [stale, setStale] = useState(false);
   const detailId = useId();
   const suspending = member !== null && !member.suspended;
   const detailRequired = reason === "etc";
@@ -54,6 +57,7 @@ export default function SanctionModal({ member, onClose, onDone, onStale }: Sanc
       setError(caught instanceof ApiError ? caught.message : "처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
       setSubmitting(false);
       if (caught instanceof ApiError && (caught.status === 404 || caught.status === 409)) {
+        setStale(true);
         onStale();
       }
     }
@@ -74,7 +78,7 @@ export default function SanctionModal({ member, onClose, onDone, onStale }: Sanc
           <button
             type="button"
             className={suspending ? "btn btn-danger" : "btn btn-primary"}
-            disabled={submitting || !ready}
+            disabled={submitting || stale || !ready}
             onClick={() => void submit()}
           >
             {submitting ? "처리 중..." : suspending ? "이용 제한" : "제한 해제"}

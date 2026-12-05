@@ -31,6 +31,9 @@ export default function MemeTable({
   const [refreshing, startRefresh] = useTransition();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [changing, setChanging] = useState<AdminMeme | null>(null);
+  // 팝업을 열 때마다 늘린다. 팝업의 key로 써서 열 때만 새로 만든다(사유·오류를 처음 상태로).
+  // 닫을 때 새로 만들면 열린 <dialog>가 close() 없이 빠져서, 브라우저가 초점을 숨김 버튼으로 돌려주지 못한다
+  const [opened, setOpened] = useState(0);
   const [notice, setNotice] = useState("");
   const detailRef = useRef<HTMLDivElement>(null);
   // 처음이거나, 고른 문서가 목록에서 빠지면(공개 중만 보다가 숨긴 경우) 첫 번째 문서를 보인다
@@ -108,14 +111,16 @@ export default function MemeTable({
             {
               label: selected.status === "hidden" ? "숨김 해제" : "숨김",
               disabled: refreshing,
-              onClick: () => setChanging(selected),
+              onClick: () => {
+                setChanging(selected);
+                setOpened((count) => count + 1);
+              },
             },
           ]}
         />
       </div>
       <VisibilityModal
-        // 문서마다 사유·오류를 처음 상태로 되돌린다
-        key={changing?.id ?? "closed"}
+        key={opened}
         meme={changing}
         onClose={() => setChanging(null)}
         onDone={afterChange}
