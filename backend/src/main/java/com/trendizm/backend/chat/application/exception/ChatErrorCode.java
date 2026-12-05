@@ -18,6 +18,12 @@ public enum ChatErrorCode implements ErrorCode {
     /** 하루 질문 수를 다 씀. 한국 시간 자정에 다시 채워진다 */
     CHAT_DAILY_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "오늘 질문할 수 있는 횟수를 모두 썼습니다. 내일 다시 질문해 주세요."),
 
+    /**
+     * 서버 전체 하루 AI 호출 수(trendizm.chat.global-daily-limit)를 다 씀. Gemini 하루 한도에 맞춘 것이라
+     * 태평양 시간 자정(한국 오후 4~5시)에 다시 채워진다. 그 시각은 바뀔 수 있어 문구에는 적지 않는다
+     */
+    CHAT_SERVICE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "오늘 받을 수 있는 AI 질문이 모두 찼습니다. 나중에 다시 질문해 주세요."),
+
     /** 서버 전체에서 동시에 만드는 답변이 너무 많거나 서버가 꺼지는 중 */
     CHAT_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "질문이 몰리고 있습니다. 잠시 후 다시 시도해 주세요."),
 
