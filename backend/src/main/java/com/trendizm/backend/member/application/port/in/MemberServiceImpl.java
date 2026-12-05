@@ -199,7 +199,7 @@ public class MemberServiceImpl implements MemberService {
     public boolean changePassword(Long memberId, String verifiedEncodedPassword, String encodedPassword,
             Instant changedAt) {
         return memberRepository.changePasswordIfUnchanged(memberId, verifiedEncodedPassword, encodedPassword,
-                changedAt) == 1;
+                changedAt, LocalDateTime.ofInstant(changedAt, ZoneId.systemDefault())) == 1;
     }
 
     /**

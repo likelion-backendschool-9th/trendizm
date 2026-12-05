@@ -2,8 +2,8 @@ package com.trendizm.backend.member.application.port.out;
 
 import com.trendizm.backend.member.domain.entity.Member;
 import com.trendizm.backend.member.domain.enums.Role;
-import java.time.LocalDateTime;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -34,12 +34,14 @@ public interface MemberRepository {
     /**
      * 비밀번호가 아직 verifiedPassword(auth가 현재 비밀번호를 확인한 그 값)일 때만 바꾼다. 탈퇴 회원은 바꾸지 않는다. 바꾼 행 수(0 또는 1).
      * 확인한 뒤 저장하기 전에 다른 요청(비밀번호 찾기, 다른 기기의 변경)이 비밀번호를 바꿨으면 0이다.
-     * 읽은 엔티티를 고쳐 저장하지 않고 조건과 변경을 한 번에 한다(같은 트랜잭션에서 미리 읽은 엔티티가 옛 값이어도 DB 값으로 비교한다)
+     * 읽은 엔티티를 고쳐 저장하지 않고 조건과 변경을 한 번에 한다(같은 트랜잭션에서 미리 읽은 엔티티가 옛 값이어도 DB 값으로 비교한다).
+     * 일괄 UPDATE는 자동 수정 시각(@LastModifiedDate)을 채우지 않아서 updatedAt을 함께 넘긴다
      */
-    int changePasswordIfUnchanged(Long id, String verifiedPassword, String newPassword, Instant changedAt);
+    int changePasswordIfUnchanged(Long id, String verifiedPassword, String newPassword, Instant changedAt,
+                                  LocalDateTime updatedAt);
 
     /**
-     * 비밀번호가 아직 verifiedPassword일 때만 탈퇴로 바꾼다(Member.withdraw와 같은 값: 탈퇴 시각, 비밀번호 변경 시각). 바꾼 행 수(0 또는 1).
+     * 비밀번호가 아직 verifiedPassword일 때만 탈퇴로 바꾼다(Member.withdraw와 같은 값: 탈퇴 시각, 비밀번호 변경 시각. 수정 시각은 탈퇴 시각). 바꾼 행 수(0 또는 1).
      * 이미 탈퇴했거나, 확인한 뒤 비밀번호가 바뀌었으면 0이다
      */
     int withdrawIfUnchanged(Long id, String verifiedPassword, LocalDateTime deletedAt, Instant changedAt);

@@ -32,16 +32,17 @@ public interface JpaMemberRepository extends JpaRepository<Member, Long>, Member
     @Override
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
-            update Member m set m.password = :newPassword, m.credentialsChangedAt = :changedAt
+            update Member m set m.password = :newPassword, m.credentialsChangedAt = :changedAt, m.updatedAt = :updatedAt
             where m.id = :id and m.password = :verifiedPassword and m.deletedAt is null
             """)
     int changePasswordIfUnchanged(@Param("id") Long id, @Param("verifiedPassword") String verifiedPassword,
-                                  @Param("newPassword") String newPassword, @Param("changedAt") Instant changedAt);
+                                  @Param("newPassword") String newPassword, @Param("changedAt") Instant changedAt,
+                                  @Param("updatedAt") LocalDateTime updatedAt);
 
     @Override
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
-            update Member m set m.deletedAt = :deletedAt, m.credentialsChangedAt = :changedAt
+            update Member m set m.deletedAt = :deletedAt, m.credentialsChangedAt = :changedAt, m.updatedAt = :deletedAt
             where m.id = :id and m.password = :verifiedPassword and m.deletedAt is null
             """)
     int withdrawIfUnchanged(@Param("id") Long id, @Param("verifiedPassword") String verifiedPassword,

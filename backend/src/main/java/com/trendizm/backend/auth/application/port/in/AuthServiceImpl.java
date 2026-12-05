@@ -168,15 +168,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void changePassword(Long memberId, String currentPassword, String newPassword) {
-        MemberCredentials credentials;
-        try {
-            credentials = memberService.getCredentials(memberId);
-        } catch (BusinessException e) {
-            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
-        }
-        if (credentials.withdrawn()) {
-            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
-        }
+        MemberCredentials credentials = activeCredentials(memberId);
         requireNotSuspended(credentials.id());
         if (!passwordEncoder.matches(currentPassword, credentials.encodedPassword())) {
             throw new BusinessException(AuthErrorCode.WRONG_CURRENT_PASSWORD);
@@ -194,15 +186,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void withdraw(Long memberId, String password) {
-        MemberCredentials credentials;
-        try {
-            credentials = memberService.getCredentials(memberId);
-        } catch (BusinessException e) {
-            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
-        }
-        if (credentials.withdrawn()) {
-            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
-        }
+        MemberCredentials credentials = activeCredentials(memberId);
         requireNotSuspended(credentials.id());
         if ("ADMIN".equals(credentials.role())) {
             throw new BusinessException(AuthErrorCode.ADMIN_CANNOT_WITHDRAW);
@@ -215,18 +199,26 @@ public class AuthServiceImpl implements AuthService {
         }
     }
 
+    /** 회원의 로그인 정보. 회원이 없거나 탈퇴했으면 UNAUTHORIZED */
+    private MemberCredentials activeCredentials(Long memberId) {
+        MemberCredentials credentials;
+        try {
+            credentials = memberService.getCredentials(memberId);
+        } catch (BusinessException e) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        if (credentials.withdrawn()) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        return credentials;
+    }
+
     /**
-     * 확인한 뒤 저장하지 못한 이유를 다시 읽어 고른다. 그사이 탈퇴했거나 없어졌으면 UNAUTHORIZED,
-     * 비밀번호가 바뀌었으면(비밀번호 찾기, 다른 기기의 변경) 확인한 비밀번호가 더는 현재 비밀번호가 아니므로 WRONG_CURRENT_PASSWORD
+     * 확인한 뒤 저장하지 못한 이유를 다시 읽어 고른다. 그사이 탈퇴했거나 없어졌으면 activeCredentials가 UNAUTHORIZED를 던지고,
+     * 아니면 비밀번호가 바뀐 것이므로(비밀번호 찾기, 다른 기기의 변경) 확인한 비밀번호가 더는 현재 비밀번호가 아니다(WRONG_CURRENT_PASSWORD)
      */
     private BusinessException credentialsChanged(Long memberId) {
-        try {
-            if (memberService.getCredentials(memberId).withdrawn()) {
-                return new BusinessException(CommonErrorCode.UNAUTHORIZED);
-            }
-        } catch (BusinessException e) {
-            return new BusinessException(CommonErrorCode.UNAUTHORIZED);
-        }
+        activeCredentials(memberId);
         return new BusinessException(AuthErrorCode.WRONG_CURRENT_PASSWORD);
     }
 

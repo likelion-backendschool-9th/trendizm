@@ -1,6 +1,10 @@
 package com.trendizm.backend.auth.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -28,6 +32,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -42,7 +47,8 @@ class CredentialChangeRaceTest {
     private static final String PASSWORD = "password123";
 
     @Autowired private MockMvc mockMvc;
-    @Autowired private MemberService memberService;
+    /** 확인과 저장 사이에 다른 요청을 끼워 넣으려고 감싼다. 따로 정하지 않은 호출은 실제 메서드로 간다 */
+    @MockitoSpyBean private MemberService memberService;
     @Autowired private MemberRepository memberRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private TokenProvider tokenProvider;
@@ -143,7 +149,7 @@ class CredentialChangeRaceTest {
     }
 
     @Test
-    @DisplayName("비밀번호 찾기로 바꾼 뒤에는 옛 비밀번호로 탈퇴할 수 없다(API)")
+    @DisplayName("비밀번호 찾기로 바꾼 뒤에는 옛 비밀번호로 탈퇴할 수 없다(API, 회귀 방지: 요청 전에 바꿔서 현재 비밀번호 확인 단계에서 막힌다)")
     void 재설정_후_옛_비밀번호로_탈퇴() throws Exception {
         memberService.changePassword(memberId, verified, passwordEncoder.encode("resetpw999"), Instant.now());
 
@@ -154,5 +160,62 @@ class CredentialChangeRaceTest {
                 .andReturn().getResponse().getStatus();
         assertThat(status).isEqualTo(400);
         assertThat(memberRepository.findById(memberId).orElseThrow().isWithdrawn()).isFalse();
+    }
+
+    /** 다른 요청이 탈퇴시키고 커밋한다. 확인을 마친 요청과 다른 트랜잭션이어야 해서 다른 스레드에서 한다 */
+    private void withdrawnByAnotherRequest() {
+        CompletableFuture.runAsync(() -> jdbcTemplate.update(
+                "UPDATE users SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", memberId)).join();
+    }
+
+    private int request(org.springframework.test.web.servlet.RequestBuilder request) throws Exception {
+        return mockMvc.perform(request).andReturn().getResponse().getStatus();
+    }
+
+    @Test
+    @DisplayName("비밀번호를 확인한 뒤 저장하기 전에 탈퇴했으면, 탈퇴 요청은 401이고 처음 탈퇴만 남는다")
+    void 탈퇴_확인_뒤_탈퇴() throws Exception {
+        doAnswer(invocation -> {
+            withdrawnByAnotherRequest();
+            return invocation.callRealMethod();
+        }).when(memberService).withdraw(eq(memberId), anyString(), any());
+
+        int status = request(post("/api/auth/withdraw")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenProvider.createAccessToken(memberId, "USER"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\": \"%s\"}".formatted(PASSWORD)));
+
+        assertThat(status).isEqualTo(401);
+        assertThat(memberRepository.findById(memberId).orElseThrow().getCredentialsChangedAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("현재 비밀번호를 확인한 뒤 저장하기 전에 탈퇴했으면, 비밀번호 변경은 401이고 비밀번호는 그대로다")
+    void 변경_확인_뒤_탈퇴() throws Exception {
+        doAnswer(invocation -> {
+            withdrawnByAnotherRequest();
+            return invocation.callRealMethod();
+        }).when(memberService).changePassword(eq(memberId), anyString(), anyString(), any());
+
+        int status = request(patch("/api/auth/password")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenProvider.createAccessToken(memberId, "USER"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\": \"%s\", \"newPassword\": \"newpass9999\"}".formatted(PASSWORD)));
+
+        assertThat(status).isEqualTo(401);
+        assertThat(password()).isEqualTo(verified);
+    }
+
+    @Test
+    @DisplayName("비밀번호 변경·탈퇴는 회원의 수정 시각도 바꾼다(일괄 UPDATE라 자동으로 채워지지 않는다)")
+    void 수정_시각() {
+        var before = memberRepository.findById(memberId).orElseThrow().getUpdatedAt();
+        Instant changedAt = Instant.now().plusSeconds(60);
+        memberService.changePassword(memberId, verified, "next-encoded", changedAt);
+        var afterChange = memberRepository.findById(memberId).orElseThrow().getUpdatedAt();
+        assertThat(afterChange).isAfter(before);
+
+        memberService.withdraw(memberId, "next-encoded", changedAt.plusSeconds(60));
+        assertThat(memberRepository.findById(memberId).orElseThrow().getUpdatedAt()).isAfter(afterChange);
     }
 }
