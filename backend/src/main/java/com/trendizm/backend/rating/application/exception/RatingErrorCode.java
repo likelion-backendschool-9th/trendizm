@@ -23,7 +23,9 @@ public enum RatingErrorCode implements ErrorCode {
     /** 없는 후기 정렬 slug */
     RATING_INVALID_SORT(HttpStatus.BAD_REQUEST, "없는 정렬 방식입니다."),
     /** 목록 필터의 대분류와 소분류가 서로 맞지 않는 경우 */
-    RATING_CATEGORY_MISMATCH(HttpStatus.BAD_REQUEST, "대분류와 소분류가 맞지 않습니다.");
+    RATING_CATEGORY_MISMATCH(HttpStatus.BAD_REQUEST, "대분류와 소분류가 맞지 않습니다."),
+    /** 관리자 콘텐츠 목록의 공개 상태 필터가 all·public·hidden이 아닌 경우 */
+    RATING_INVALID_VISIBILITY_FILTER(HttpStatus.BAD_REQUEST, "공개 상태는 all, public, hidden 중 하나여야 합니다.");
 
     private final HttpStatus status;
     private final String message;

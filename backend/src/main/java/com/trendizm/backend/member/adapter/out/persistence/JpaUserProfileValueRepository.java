@@ -35,4 +35,16 @@ public interface JpaUserProfileValueRepository
             """)
     List<ProfileValueRow> findProfileValues(@Param("userIds") Collection<Long> userIds,
                                             @Param("attributes") Collection<String> attributes);
+
+    /** 탈퇴한 회원(deleted_at이 있음)은 뺀다. 먼저 저장한 값부터(id 순서) */
+    @Override
+    @Query("""
+            select new com.trendizm.backend.member.application.port.out.ProfileValueRow(v.userId, a.attribute, v.value)
+            from UserProfileValue v, UserProfileAttribute a, Member m
+            where v.attributeId = a.id and m.id = v.userId and m.deletedAt is null
+              and v.userId in :userIds and a.attribute in :attributes
+            order by v.id
+            """)
+    List<ProfileValueRow> findActiveProfileValues(@Param("userIds") Collection<Long> userIds,
+                                                  @Param("attributes") Collection<String> attributes);
 }

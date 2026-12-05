@@ -22,4 +22,10 @@ public interface UserProfileValueRepository {
      * 다른 도메인에 회원 정보를 넘길 때(MemberService.findProfiles) 쓴다
      */
     List<ProfileValueRow> findProfileValues(Collection<Long> userIds, Collection<String> attributes);
+
+    /**
+     * 탈퇴하지 않은 회원들의 항목(attributes) 값. 먼저 저장한 값부터(id 순서). "응답하지 않음"류는 저장하지 않으므로 없다.
+     * 여러 회원의 값을 모아 셀 때(MemberService.countProfileValues) 쓴다
+     */
+    List<ProfileValueRow> findActiveProfileValues(Collection<Long> userIds, Collection<String> attributes);
 }

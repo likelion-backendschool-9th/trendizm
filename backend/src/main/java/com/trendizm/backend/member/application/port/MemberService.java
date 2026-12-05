@@ -3,6 +3,7 @@ package com.trendizm.backend.member.application.port;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.MemberProfile;
+import com.trendizm.backend.member.application.dto.MemberProfileValueCount;
 import com.trendizm.backend.member.application.dto.MemberProfileResponse;
 import com.trendizm.backend.member.application.dto.MemberSuspension;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
@@ -54,6 +55,15 @@ public interface MemberService {
      * 예: 평점 집단 특성 TOP5, 추천 아이템의 등록자 연령대·성별
      */
     Map<Long, MemberProfile> findProfiles(Collection<Long> memberIds);
+
+    /**
+     * 회원들이 항목(attributes, 예: ageGroup·hobbies)마다 고른 값별 회원 수. 순서는 보장하지 않는다.
+     * 답하지 않았거나 "선택 안 함"류를 고른 회원, 없는 회원, 탈퇴한 회원은 세지 않는다. 여러 개 고르는 항목은 값마다 세고,
+     * 하나만 고르는 항목은 회원마다 먼저 저장한 값 하나만 센다(findProfiles와 같은 기준).
+     * 참여자가 적으면 숫자로 회원이 짐작될 수 있어, 사용자 화면에 보일 때는 부르는 쪽이 적은 경우를 숨긴다
+     * 예: 관리자 평점 관리에서 콘텐츠에 좋아요한 회원들의 특성
+     */
+    List<MemberProfileValueCount> countProfileValues(Collection<Long> memberIds, Collection<String> attributes);
 
     /**
      * 회원을 등록하고 id를 돌려준다.

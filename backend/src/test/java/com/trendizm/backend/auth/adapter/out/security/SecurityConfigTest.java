@@ -11,6 +11,7 @@ import com.trendizm.backend.admin.application.port.AdminItemService;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
 import com.trendizm.backend.admin.application.port.AdminMemeService;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
+import com.trendizm.backend.admin.application.port.AdminRatingService;
 import com.trendizm.backend.auth.application.port.AuthService;
 import com.trendizm.backend.auth.application.port.EmailVerificationService;
 import com.trendizm.backend.auth.application.port.PasswordResetService;
@@ -82,6 +83,7 @@ class SecurityConfigTest {
             Map.entry("/api/admin/members", false),
             Map.entry("/api/admin/memes", false),
             Map.entry("/api/admin/moderation", false),
+            Map.entry("/api/admin/ratings", false),
             Map.entry("/api/admin/rankings", false));
 
     /** 가입·로그인·재발급·로그아웃은 로그인 전에 POST로 부르므로 쓰기 검사에서 뺀다 */
@@ -101,6 +103,7 @@ class SecurityConfigTest {
     @MockitoBean private AdminMemberService adminMemberService;
     @MockitoBean private AdminMemeService adminMemeService;
     @MockitoBean private AdminModerationService adminModerationService;
+    @MockitoBean private AdminRatingService adminRatingService;
     @MockitoBean private AuthService authService;
     @MockitoBean private EmailVerificationService emailVerificationService;
     @MockitoBean private PasswordResetService passwordResetService;

@@ -61,6 +61,12 @@ public interface RatingRepository {
     /** 목록 미리보기용. 콘텐츠·호불호마다 공감 많은 후기를 limit개씩 (같으면 최신 후기). 순서는 보장하지 않는다 */
     List<Rating> findTopLikedByContentIds(Collection<Long> contentIds, int limit);
 
+    /** 콘텐츠에 고른 호/불호로 공개 후기를 남긴 회원 id (관리자 특성 집계). 순서는 보장하지 않는다 */
+    List<Long> findPublicUserIdsByContentIdAndSentiment(Long contentId, Sentiment sentiment);
+
+    /** reviewIds 중 contentIds에 속한 후기의 콘텐츠 id. 숨긴 후기도 준다. 두 칼럼만 읽는다 */
+    List<ReviewContentId> findReviewContentIds(Collection<Long> reviewIds, Collection<Long> contentIds);
+
     /** 작성자 id별 후기 수(숨긴 후기 포함). 하나도 없는 회원은 결과에 없다 */
     List<ReviewCount> countGroupByUserId(Collection<Long> userIds);
 }
