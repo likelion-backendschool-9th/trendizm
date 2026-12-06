@@ -214,7 +214,7 @@ class MemberAdminServiceTest {
     }
 
     @Test
-    @DisplayName("1년보다 오래된 제재와 오처분 취소는 권장 기간 횟수에 넣지 않고, 감경은 넣는다. 전체 위반 횟수에는 오래된 것도 남는다")
+    @DisplayName("1년보다 오래된 제재와 오처분 취소는 권장 기간 횟수·최근 1년 전체 위반 수에 넣지 않고, 감경은 넣는다. 전체 위반 횟수에는 오래된 것도 남는다")
     void 권장_기간_횟수_기준() {
         jdbcTemplate.update("UPDATE member_sanctions SET started_at = ?, ends_at = ? WHERE user_id = ?",
                 LocalDateTime.now().minusYears(1).minusDays(1), LocalDateTime.now().minusYears(1), lee);
@@ -222,6 +222,7 @@ class MemberAdminServiceTest {
         assertThat(reason(lee, "abuse").recentCount()).isZero();
         assertThat(reason(lee, "abuse").recommendedPeriod()).isEqualTo("1d");
         assertThat(memberAdminService.getSanctions(lee).violationCount()).isEqualTo(1);
+        assertThat(memberAdminService.getSanctions(lee).recentViolationCount()).isZero();
 
         sanction(kim, "7d", "privacy", null);
         release(kim, "canceled");
@@ -231,6 +232,12 @@ class MemberAdminServiceTest {
         release(kim, "early");
         assertThat(reason(kim, "privacy").recentCount()).isEqualTo(1);
         assertThat(reason(kim, "privacy").recommendedPeriod()).isEqualTo("30d");
+
+        // 사유가 달라도 최근 1년 전체 위반 수에는 모두 들어간다(권장 기간은 사유별)
+        sanction(kim, "1d", "spam", null);
+        release(kim, "early");
+        assertThat(memberAdminService.getSanctions(kim).recentViolationCount()).isEqualTo(2);
+        assertThat(reason(kim, "spam").recommendedPeriod()).isEqualTo("3d");
     }
 
     @Test
