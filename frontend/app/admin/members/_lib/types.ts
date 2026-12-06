@@ -1,4 +1,7 @@
-// 관리자 회원 관리 API 응답. 백엔드 AdminMemberSummary, MemberAdminStats, MemberSanctionHistory와 같은 모양이다.
+// 관리자 회원 관리 API 응답. 백엔드 AdminMemberSummary, MemberAdminStats, MemberSanctionHistory, AdminReceivedAccuses와 같은 모양이다.
+
+import type { AccuseType, CloseAction } from "@/app/admin/accuses/_lib/types";
+import type { PageResponse } from "@/lib/api/types";
 
 /** GET /api/admin/members 목록의 회원 하나. 탈퇴한 회원은 나오지 않는다 */
 export type AdminMember = {
@@ -48,6 +51,38 @@ export type MemberSanctionHistory = {
   /** 오처분으로 취소한 것은 뺀 수 */
   violationCount: number;
   sanctions: MemberSanction[];
+};
+
+/** 받은 신고 한 건(그 회원의 글이 신고된 것). 신고한 회원은 담지 않는다 */
+export type AdminReceivedAccuse = {
+  id: number;
+  /** 신고된 글의 종류. 알 수 없는 대상이면 null */
+  type: AccuseType | null;
+  /** 신고 사유 slug(예: hate) */
+  reason: string;
+  /** open(처리 대기), 처리 결과, 또는 closed(처리 결과를 남기기 전에 닫힌 옛 신고) */
+  status: "open" | "closed" | CloseAction;
+  /** 신고 당시 글 앞부분(200자, 넘으면 …). 남기지 않았으면 null */
+  contentPreview: string | null;
+  createdAt: string;
+  /** 처리 대기면 null */
+  closedAt: string | null;
+};
+
+/**
+ * GET /api/admin/members/{id}/accuses?page=&size=. 요약은 단위가 둘이다.
+ * total·open은 신고 건수(목록과 같은 단위), actioned·adMarked는 글 수(신고 30건이 달린 글을 한 번 숨기면 1)
+ */
+export type AdminReceivedAccuses = {
+  total: number;
+  /** 처리 대기 신고 건수 */
+  open: number;
+  /** 숨기거나 삭제한 글 수. 기각·단어 경고·광고 표시는 넣지 않는다 */
+  actioned: number;
+  /** 광고로 표시한 추천 아이템 수(뒷광고) */
+  adMarked: number;
+  /** 최신순 */
+  accuses: PageResponse<AdminReceivedAccuse>;
 };
 
 /** 이용 제한 기간. 백엔드 SanctionPeriod와 같다 */
