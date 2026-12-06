@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import styles from "@/app/page.module.css";
 import type { RankingCategory, RankingPlatform, RankingSnapshot, RankingTabs } from "@/app/ranking/_lib/types";
 import { serverFetch } from "@/lib/api/server";
@@ -25,7 +26,9 @@ export default async function HomeRanking() {
   let tabs: RankingTabs;
   try {
     tabs = await serverFetch<RankingTabs>("/api/rankings/tabs");
-  } catch {
+  } catch (error) {
+    // Next 내부 오류(미리 그리기 중단, notFound·redirect 등)는 삼키지 않고 다시 던진다(#176)
+    unstable_rethrow(error);
     // 메인페이지는 한 구역이 실패해도 나머지를 보여 준다
     return <p className={`b-empty ${styles.blockEmpty}`}>순위를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>;
   }
@@ -66,15 +69,22 @@ async function loadColumn(platform: RankingPlatform): Promise<Column> {
   try {
     const query = new URLSearchParams({ platform: platform.slug });
     [category] = (await serverFetch<RankingTabs>(`/api/rankings/tabs?${query}`)).categories;
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     return { category: null, snapshot: null, failed: true };
   }
   if (!category) {
     return { category: null, snapshot: null, failed: false };
   }
   const query = new URLSearchParams({ platform: platform.slug, category: category.slug });
-  const snapshot = await serverFetch<RankingSnapshot>(`/api/rankings?${query}`).catch(() => null);
-  return { category, snapshot, failed: snapshot === null };
+  let snapshot: RankingSnapshot;
+  try {
+    snapshot = await serverFetch<RankingSnapshot>(`/api/rankings?${query}`);
+  } catch (error) {
+    unstable_rethrow(error);
+    return { category, snapshot: null, failed: true };
+  }
+  return { category, snapshot, failed: false };
 }
 
 function RankColumn({ platform, column }: { platform: RankingPlatform; column: Column }) {
