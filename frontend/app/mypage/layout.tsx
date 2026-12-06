@@ -29,6 +29,11 @@ const MENU: MypageMenuItem[] = [
     description: "계정 정보를 확인하고 개인정보를 관리합니다.",
     subpages: [
       {
+        label: "사용자화 정보",
+        href: "/mypage/further",
+        description: "추천에 쓰는 연령대·관심사·취미 같은 정보를 고칩니다.",
+      },
+      {
         label: "회원 탈퇴",
         href: "/mypage/withdrawal",
         description: "탈퇴하기 전에 안내를 확인하고 비밀번호로 본인임을 확인합니다.",

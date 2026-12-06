@@ -15,10 +15,11 @@ import { ApiError } from "@/lib/api/types";
 // - 완료(마지막 질문): 고른 답을 저장하고(PUT /api/members/me/further) 첫 화면으로 간다. 실패하면 이 화면에 남아 다시 누를 수 있다.
 // 질문과 선택지는 백엔드 테이블에 있다(GET /api/members/me/further, #142). 전에 저장한 답이 있으면 골라 둔 채로 시작한다.
 
-type FurtherOption = { id: number; label: string };
+// 마이페이지 사용자화 정보 수정(/mypage/further)도 아래 타입과 toAnswers를 같이 쓴다
+export type FurtherOption = { id: number; label: string };
 
 /** 백엔드 FurtherQuestionInfo */
-type FurtherQuestion = {
+export type FurtherQuestion = {
   /** 질문 이름. 예: "ageGroup" */
   code: string;
   title: string;
@@ -32,13 +33,13 @@ type FurtherQuestion = {
 };
 
 /** 백엔드 MemberFurtherInfo */
-type MemberFurther = { questions: FurtherQuestion[]; selectedOptionIds: number[] };
+export type MemberFurther = { questions: FurtherQuestion[]; selectedOptionIds: number[] };
 
 /** 질문 code → 고른 선택지 id들 */
-type Answers = Record<string, number[]>;
+export type Answers = Record<string, number[]>;
 
 /** 저장해 둔 답(선택지 id 목록)을 질문별로 나눈다 */
-function toAnswers(further: MemberFurther): Answers {
+export function toAnswers(further: MemberFurther): Answers {
   const selected = new Set(further.selectedOptionIds);
   return Object.fromEntries(
     further.questions.map((question) => [
