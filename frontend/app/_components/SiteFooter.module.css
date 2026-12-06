@@ -92,8 +92,10 @@
   .bottom {
     margin-top: var(--space-8);
   }
+}
 
-  /* 화면 아래에 떠 있는 하단 내비가 푸터를 가리지 않도록 내비 높이만큼 비운다. */
+/* 화면 아래에 떠 있는 하단 내비(1023px 이하)가 푸터를 가리지 않도록 내비 높이만큼 비운다. */
+@media (max-width: 1023px) {
   .bottomNavSpace {
     height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
     background: var(--color-bg-subtle);
