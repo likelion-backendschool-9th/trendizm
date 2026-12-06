@@ -19,7 +19,8 @@ public enum Platform {
             "instagram_ranking_links_snapshots.py", "RANKING_PLATFORM_KEY"),
     threads("Threads", "https://www.threads.com/@{author}/post/{id}", null, null),
     x("X", "https://x.com/i/status/{id}", null, null),
-    tiktok("TikTok", "https://www.tiktok.com/@{author}/video/{id}", null, null);
+    tiktok("TikTok", "https://www.tiktok.com/@{author}/video/{id}",
+            "tiktok_ranking_links_snapshots.py", "RANKING_PLATFORM_KEY");
 
     private static final Pattern POST_ID = Pattern.compile("[A-Za-z0-9_-]+");
     private static final Pattern AUTHOR = Pattern.compile("[A-Za-z0-9._]+");

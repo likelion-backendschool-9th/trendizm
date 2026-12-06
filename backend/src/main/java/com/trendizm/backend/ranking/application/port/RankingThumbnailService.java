@@ -12,7 +12,7 @@ public interface RankingThumbnailService {
      * 새로 찾아 덮어쓰는 작업을 백그라운드에서 시작하고, 시작 직후 상태를 준다. platform은 slug다(예: instagram).
      * 찾지 못한 링크는 썸네일을 그대로 둔다. 다른 플랫폼의 작업이 돌고 있어도 시작한다.
      * - 없는 slug면 RANKING_PLATFORM_NOT_FOUND(404)
-     * - 썸네일 파이프라인(Platform.getSnapshotPipeline())이 없는 플랫폼이면 RANKING_THUMBNAIL_PIPELINE_UNSUPPORTED(400). 지금은 youtube·instagram만 된다
+     * - 썸네일 파이프라인(Platform.getSnapshotPipeline())이 없는 플랫폼이면 RANKING_THUMBNAIL_PIPELINE_UNSUPPORTED(400). 지금은 youtube·instagram·tiktok만 된다
      * - 그 플랫폼의 작업이 이미 실행 중이면 RANKING_THUMBNAIL_REFRESH_RUNNING(409)
      */
     RankingThumbnailStatus startRefresh(String platform);

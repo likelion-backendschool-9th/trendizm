@@ -181,7 +181,7 @@ public class RankingAdminController {
     /**
      * 그 플랫폼의 화면에 나오는 순위 링크(카테고리별 최신 스냅샷 1~10위)의 썸네일을 새로 찾아 저장하는 작업을 시작한다.
      * 예: POST /api/admin/rankings/snapshots-ranked?platform=instagram. 본문은 없다.
-     * platform은 slug이고 썸네일 파이프라인이 있는 플랫폼(지금은 instagram)만 된다.
+     * platform은 slug이고 썸네일 파이프라인이 있는 플랫폼(지금은 youtube·instagram·tiktok)만 된다.
      * 파이프라인 실행과 이미지 수백 건 받기에 몇 분 걸려서, 작업은 서버에서 따로 돌고 이 요청은 시작 직후 상태를 202로 준다.
      * 진행 상황은 GET으로 본다.
      * - platform이 없으면 400 INVALID_INPUT, 없는 slug면 404 RANKING_PLATFORM_NOT_FOUND

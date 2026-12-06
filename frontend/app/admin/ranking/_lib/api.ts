@@ -84,7 +84,7 @@ export function uploadRankingThumbnail(linkId: number, file: File): Promise<Rank
 
 /**
  * DELETE /api/admin/rankings/links/{linkId}/thumbnail: 썸네일을 지운다(thumbnailUrl null). 서버가 저장한 파일도 지운다.
- * Instagram 링크는 다음 썸네일 받아오기 때 다시 받아 올 수 있다
+ * 썸네일 파이프라인이 있는 플랫폼(YouTube·Instagram·TikTok)의 링크는 다음 썸네일 받아오기 때 다시 받아 올 수 있다
  */
 export function deleteRankingThumbnail(linkId: number): Promise<RankingLink> {
   return apiFetch<RankingLink>(`/api/admin/rankings/links/${linkId}/thumbnail`, { method: "DELETE" });

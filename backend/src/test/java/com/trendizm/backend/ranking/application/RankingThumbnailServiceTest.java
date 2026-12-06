@@ -273,11 +273,11 @@ class RankingThumbnailServiceTest {
     }
 
     @Test
-    @DisplayName("상태는 썸네일 파이프라인이 있는 플랫폼마다 하나씩 준다(지금은 youtube·instagram, 탭 순서). 작업 결과는 그 플랫폼의 상태에 남는다")
+    @DisplayName("상태는 썸네일 파이프라인이 있는 플랫폼마다 하나씩 준다(지금은 youtube·instagram·tiktok, 탭 순서). 작업 결과는 그 플랫폼의 상태에 남는다")
     void 플랫폼별_상태() {
         assertThat(thumbnailService.getRefreshStatuses())
                 .extracting(RankingThumbnailStatus::platform)
-                .containsExactly("youtube", "instagram");
+                .containsExactly("youtube", "instagram", "tiktok");
 
         runAndWait();
 
