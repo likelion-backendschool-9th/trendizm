@@ -85,6 +85,18 @@ class RatingAccuseServiceTest {
     }
 
     @Test
+    @DisplayName("후기 신고는 신고 당시 본문을 남기고, 작성자가 그 뒤에 다시 저장해 고쳐도 남긴 글은 바뀌지 않는다")
+    void 후기_신고_당시_글() {
+        ratingAccuseService.accuseReview(command(reviewId, reporter));
+        ratingService.saveReview(new SaveRatingReviewCommand(contentId, writer, Sentiment.LIKE, 5,
+                "고친 제목", "고친 본문", null, null));
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT target_content FROM accuses WHERE target = 'ratings' AND target_id = ? AND user_id = ?",
+                String.class, reviewId, reporter)).isEqualTo("본문");
+    }
+
+    @Test
     @DisplayName("내용을 가린 후기(경고문)도 신고할 수 있다")
     void 가린_후기_신고() {
         ratingService.saveReview(new SaveRatingReviewCommand(contentId, writer, Sentiment.DISLIKE, 1,

@@ -25,7 +25,11 @@ public class RatingAccuseServiceImpl implements RatingAccuseService {
     /** 호출 방향은 rating → accuse만이다. accuse는 rating을 부르지 않는다 */
     private final AccuseService accuseService;
 
-    /** 작성자가 가린 후기(warning)도 내용을 펼쳐 볼 수 있으니 그대로 신고할 수 있다. 신고받은 회원은 후기 작성자다 */
+    /**
+     * 작성자가 가린 후기(warning)도 내용을 펼쳐 볼 수 있으니 그대로 신고할 수 있다. 신고받은 회원은 후기 작성자다.
+     * 후기는 다시 저장하면 수정되므로 신고 당시의 본문을 함께 남긴다. 관리자 신고 카드의 "지금 글"이 본문이라 같은 기준으로 비교한다
+     * (제목·별점만 바꾼 것은 남지 않는다)
+     */
     @Override
     @Transactional
     public AccuseResponse accuseReview(CreateRatingAccuseCommand command) {
@@ -36,6 +40,6 @@ public class RatingAccuseServiceImpl implements RatingAccuseService {
                         .isPresent())
                 .orElseThrow(() -> new BusinessException(RatingErrorCode.RATING_REVIEW_NOT_FOUND));
         return accuseService.accuse(new CreateAccuseCommand(Rating.TABLE_NAME, review.getId(), review.getUserId(),
-                command.userId(), command.reason(), command.description()));
+                command.userId(), command.reason(), command.description(), review.getBody()));
     }
 }

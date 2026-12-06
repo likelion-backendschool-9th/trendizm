@@ -36,7 +36,7 @@ public class ItemAccuseServiceImpl implements ItemAccuseService {
         ItemQuestion question = questionRepository.findById(command.targetId())
                 .filter(ItemQuestion::isPublic)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_QUESTION_NOT_FOUND));
-        return accuse(ItemQuestion.TABLE_NAME, question.getId(), question.getUserId(), command);
+        return accuse(ItemQuestion.TABLE_NAME, question.getId(), question.getUserId(), null, command);
     }
 
     /**
@@ -53,7 +53,7 @@ public class ItemAccuseServiceImpl implements ItemAccuseService {
                 && !unlockRepository.existsByItemIdAndUserId(item.getId(), command.userId())) {
             throw new BusinessException(ItemErrorCode.ITEM_ACCUSE_NOT_UNLOCKED);
         }
-        return accuse(Item.TABLE_NAME, item.getId(), item.getUserId(), command);
+        return accuse(Item.TABLE_NAME, item.getId(), item.getUserId(), null, command);
     }
 
     @Override
@@ -63,16 +63,20 @@ public class ItemAccuseServiceImpl implements ItemAccuseService {
                 .filter(found -> !found.isDeleted())
                 .filter(found -> isPublicQuestion(found.getQuestionId()))
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
-        return accuse(ItemComment.TABLE_NAME, comment.getId(), comment.getUserId(), command);
+        return accuse(ItemComment.TABLE_NAME, comment.getId(), comment.getUserId(), comment.getContent(), command);
     }
 
     private boolean isPublicQuestion(Long questionId) {
         return questionRepository.findById(questionId).filter(ItemQuestion::isPublic).isPresent();
     }
 
-    /** 대상의 작성자를 신고받은 회원(targetUserId)으로 함께 넘긴다. 자기 글 신고 검사도 accuse가 이 값으로 한다 */
-    private AccuseResponse accuse(String target, Long targetId, Long targetUserId, CreateItemAccuseCommand command) {
+    /**
+     * 대상의 작성자를 신고받은 회원(targetUserId)으로 함께 넘긴다. 자기 글 신고 검사도 accuse가 이 값으로 한다.
+     * content는 신고 당시의 글이다. 작성자가 고칠 수 있는 댓글만 넘기고, 질문 글·추천 아이템은 수정 기능이 없어 null로 넘긴다
+     */
+    private AccuseResponse accuse(String target, Long targetId, Long targetUserId, String content,
+                                  CreateItemAccuseCommand command) {
         return accuseService.accuse(new CreateAccuseCommand(target, targetId, targetUserId,
-                command.userId(), command.reason(), command.description()));
+                command.userId(), command.reason(), command.description(), content));
     }
 }
