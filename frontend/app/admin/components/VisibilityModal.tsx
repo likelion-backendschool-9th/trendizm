@@ -15,18 +15,22 @@ export type VisibilityTarget = {
   name: string;
 };
 
-type VisibilityModalProps<T> = {
+/**
+ * 숨김 API(PUT {api}/{id}/visibility)와 숨길 때 알림을 받는 사람(owner)을 묶는다.
+ * - 회원이 쓴 대상(밈 문서, 질문 글): owner가 꼭 있어야 하고, 숨길 때 알림에 들어갈 사유를 골라야 한다.
+ *   백엔드도 사유가 없으면 400으로 거절하므로, 빠뜨리면 빌드(타입 검사)에서 막는다. 예: "글쓴이", "문서를 만든 회원"
+ * - 관리자가 등록한 평점 콘텐츠: 알릴 사람이 없어 owner 없이 사유 칸 없이 숨긴다
+ * 새 숨김 API를 쓰려면 여기에 경로를 추가한다
+ */
+type VisibilityApi =
+  | { api: "/api/admin/moderation/memes" | "/api/admin/moderation/item-questions"; owner: string }
+  | { api: "/api/admin/ratings/contents"; owner?: never };
+
+type VisibilityModalProps<T> = VisibilityApi & {
   /** 숨기거나 숨김을 풀 대상. null이면 닫혀 있다 */
   target: T | null;
-  /** 숨김 API에서 "/{id}/visibility" 앞부분. 예: /api/admin/moderation/memes → PUT /api/admin/moderation/memes/{id}/visibility */
-  api: string;
   /** 대상을 부르는 말. 예: "글", "문서", "콘텐츠" */
   noun: string;
-  /**
-   * 숨기면 알림을 받는 사람. 예: "글쓴이", "문서를 만든 회원". 주면 숨길 때 알림에 들어갈 사유를 골라야 한다.
-   * 주지 않으면 사유 칸 없이 숨긴다(관리자가 등록한 평점 콘텐츠처럼 알릴 사람이 없는 대상)
-   */
-  owner?: string;
   /** 숨길 때 보이는 설명. 주지 않으면 대기 중인 신고가 함께 처리된다는 기본 문구 */
   hideHint?: string;
   describe: (target: T) => VisibilityTarget;

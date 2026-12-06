@@ -20,11 +20,14 @@ export default function RankingCard({ ranking }: { ranking: AdminRatingContent[]
   const index = found === -1 ? 0 : found;
   const content = ranking.at(index);
   const loaded = content ? traits[content.id] : undefined;
+  // 순위 목록은 새로 받을 때마다(필터·페이지 이동, 숨긴 뒤 새로고침) 새 객체로 온다.
+  // 객체에 기대면 같은 콘텐츠인데도 받던 특성을 버리고 다시 요청하므로 id에만 기댄다
+  const contentId = content?.id;
 
   useEffect(() => {
-    if (!content || traits[content.id]) return;
+    if (contentId === undefined || traits[contentId]) return;
     let ignore = false;
-    const id = content.id;
+    const id = contentId;
     apiFetch<AdminRatingTraits>(`/api/admin/ratings/contents/${id}/traits`).then(
       (result) => {
         if (ignore) return;
@@ -38,7 +41,7 @@ export default function RankingCard({ ranking }: { ranking: AdminRatingContent[]
     return () => {
       ignore = true;
     };
-  }, [content, traits, attempt]);
+  }, [contentId, traits, attempt]);
 
   if (!content) {
     return (
