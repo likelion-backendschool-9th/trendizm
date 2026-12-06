@@ -139,16 +139,20 @@ class AdminMemberControllerTest {
     }
 
     @Test
-    @DisplayName("제재 이력과 위반 횟수를 준다")
+    @DisplayName("제재 이력과 위반 횟수, 사유별 최근 1년 횟수와 권장 기간을 준다")
     void 제재_이력() throws Exception {
-        when(memberService.getSanctions(3L)).thenReturn(new MemberSanctionHistory(1, List.of(new MemberSanctionHistory.Entry(
+        when(memberService.getSanctions(3L)).thenReturn(new MemberSanctionHistory(1,
+                List.of(new MemberSanctionHistory.ReasonCount("abuse", "욕설·비방", false, 1, "3d")),
+                List.of(new MemberSanctionHistory.Entry(
                 12L, "abuse", "욕설·비방", null, LocalDateTime.of(2026, 12, 3, 18, 0), null, true, null, null, null))));
 
         mockMvc.perform(get("/api/admin/members/3/sanctions").with(ADMIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.violationCount").value(1))
                 .andExpect(jsonPath("$.sanctions[0].reasonLabel").value("욕설·비방"))
-                .andExpect(jsonPath("$.sanctions[0].active").value(true));
+                .andExpect(jsonPath("$.sanctions[0].active").value(true))
+                .andExpect(jsonPath("$.reasons[0].recentCount").value(1))
+                .andExpect(jsonPath("$.reasons[0].recommendedPeriod").value("3d"));
     }
 
     @Test

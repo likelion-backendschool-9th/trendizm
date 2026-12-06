@@ -26,6 +26,10 @@ public enum SanctionPeriod {
         this.days = days;
     }
 
+    public String slug() {
+        return slug;
+    }
+
     /**
      * 제한이 끝나는 시각. 영구면 null.
      * 회원에게 분까지만 보여 주므로 초를 버린다. 남겨 두면 안내한 시각이 됐는데도 잠깐 로그인할 수 없다
