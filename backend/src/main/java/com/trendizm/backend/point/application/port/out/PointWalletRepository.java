@@ -21,6 +21,6 @@ public interface PointWalletRepository {
     /** 지갑 행을 잠그고 읽는다 (SELECT ... FOR UPDATE). 잔액을 바꿀 때 쓴다 */
     Optional<PointWallet> findByUserIdForUpdate(Long userId);
 
-    /** 잔액이 있는 지갑 (기존 잔액을 묶음으로 옮길 때) */
-    List<PointWallet> findByBalanceGreaterThan(int balance);
+    /** 잔액이 있는데 묶음(point_lots)이 하나도 없는 지갑의 회원 id (기존 잔액을 묶음으로 옮길 대상). 다 옮긴 뒤에는 비어 있다 */
+    List<Long> findUserIdsWithBalanceAndNoLots();
 }

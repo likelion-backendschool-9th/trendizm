@@ -5,26 +5,25 @@ import com.trendizm.backend.point.application.port.out.PointLotRepository;
 import com.trendizm.backend.point.domain.entity.PointHistory;
 import com.trendizm.backend.point.domain.entity.PointLot;
 import com.trendizm.backend.point.domain.entity.PointWallet;
+import com.trendizm.backend.point.domain.enums.PointLotKind;
 import com.trendizm.backend.point.domain.enums.PointType;
 import java.time.LocalDateTime;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
 
 /**
- * 포인트 묶음(PointLot) 계산. PointServiceImpl·PointChargeServiceImpl이 지갑을 잠근 트랜잭션 안에서 쓴다.
+ * 포인트 묶음(PointLot) 계산. PointServiceImpl이 지갑을 잠근 트랜잭션 안에서 쓴다.
  * 쓰는 순서: FREE를 만료가 빠른 것부터, 그다음 PAID를 먼저 받은 것부터. 같으면 먼저 만든 묶음부터.
  */
 @Slf4j
 final class PointLots {
 
-    /** 쓰는 순서. FREE가 먼저고, FREE끼리는 만료 시각, PAID끼리는 id(받은 순서) */
-    static final Comparator<PointLot> USE_ORDER = Comparator
-            .comparing((PointLot lot) -> lot.isFree() ? 0 : 1)
-            .thenComparing(lot -> lot.isFree() ? lot.getExpiresAt() : LocalDateTime.MIN)
-            .thenComparing(PointLot::getId, Comparator.nullsLast(Comparator.naturalOrder()));
+    /** 한 번에 읽는 묶음 수. 다 쓴 묶음은 다음 조회에서 빠지므로 매번 첫 쪽을 다시 읽는다 */
+    private static final int BATCH = 20;
 
     private final PointLotRepository lotRepository;
     private final PointHistoryRepository historyRepository;
@@ -36,32 +35,44 @@ final class PointLots {
 
     /**
      * 회원의 묶음에서 amount만큼 쓰는 순서대로 뺀다. 지갑 잔액은 호출한 쪽이 이미 뺐다.
-     * 만료된 FREE 묶음은 건너뛴다(먼저 expire를 부른다). 묶음이 모자라면(옮기기 전 잔액 등) 뺄 수 있는 만큼만 빼고 경고를 남긴다
+     * FREE(만료 빠른 순, 만료된 것은 제외) → PAID(먼저 받은 순)로, DB에서 정렬한 묶음을 필요한 만큼만 읽는다
+     * (적립을 많이 받은 회원도 결제 비용이 늘지 않게). 묶음이 모자라면(옮기기 전 잔액 등) 뺄 수 있는 만큼만 빼고 경고를 남긴다
      */
     void use(Long userId, int amount, LocalDateTime now) {
-        List<PointLot> lots = lotRepository.findByUserIdAndRemainingGreaterThanOrderByIdAsc(userId, 0).stream()
-                .filter(lot -> !lot.isExpired(now))
-                .sorted(USE_ORDER)
-                .toList();
         int left = amount;
-        for (PointLot lot : lots) {
-            if (left == 0) {
-                break;
-            }
-            left -= lot.use(left);
-        }
+        left = useFrom(left, () -> lotRepository
+                .findByUserIdAndKindAndExpiresAtAfterAndRemainingGreaterThanOrderByExpiresAtAscIdAsc(
+                        userId, PointLotKind.FREE, now, 0, PageRequest.of(0, BATCH)));
+        left = useFrom(left, () -> lotRepository
+                .findByUserIdAndKindAndRemainingGreaterThanOrderByIdAsc(userId, PointLotKind.PAID, 0, PageRequest.of(0, BATCH)));
         if (left > 0) {
             log.warn("포인트 묶음이 잔액보다 적음 userId={} amount={} missing={}", userId, amount, left);
         }
     }
 
+    /** 다 쓴 묶음은 remaining이 0이 되어 다음 조회(자동 flush 뒤)에서 빠지므로, 첫 쪽을 다시 읽으며 남은 양을 뺀다 */
+    private static int useFrom(int amount, Supplier<List<PointLot>> nextBatch) {
+        int left = amount;
+        while (left > 0) {
+            List<PointLot> lots = nextBatch.get();
+            if (lots.isEmpty()) {
+                break;
+            }
+            for (PointLot lot : lots) {
+                left -= lot.use(left);
+                if (left == 0) {
+                    break;
+                }
+            }
+        }
+        return left;
+    }
+
     /** 만료된 FREE 묶음을 모두 소멸시키고(지갑 차감, EXPIRE 내역) 소멸한 양을 돌려준다. 지갑은 잠겨 있어야 한다 */
     int expire(PointWallet wallet, LocalDateTime now) {
         int expired = 0;
-        for (PointLot lot : lotRepository.findByUserIdAndRemainingGreaterThanOrderByIdAsc(wallet.getUserId(), 0)) {
-            if (!lot.isExpired(now)) {
-                continue;
-            }
+        for (PointLot lot : lotRepository.findByUserIdAndKindAndExpiresAtLessThanEqualAndRemainingGreaterThan(
+                wallet.getUserId(), PointLotKind.FREE, now, 0)) {
             int amount = Math.min(lot.takeAll(), wallet.getBalance());
             if (amount <= 0) {
                 continue;
@@ -95,6 +106,12 @@ final class PointLots {
                     PointLot lot = paidByCharge.get(history.getChargeId());
                     if (lot != null) {
                         lot.use(amount);
+                    }
+                }
+                case REFUND_CANCEL -> {
+                    PointLot lot = paidByCharge.get(history.getChargeId());
+                    if (lot != null) {
+                        lot.restore(amount);
                     }
                 }
                 case EXPIRE -> {

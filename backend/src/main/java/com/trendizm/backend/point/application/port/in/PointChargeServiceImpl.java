@@ -19,6 +19,7 @@ import com.trendizm.backend.point.domain.entity.PointWallet;
 import com.trendizm.backend.point.domain.enums.ChargeStatus;
 import com.trendizm.backend.point.domain.enums.PointType;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -46,6 +47,8 @@ public class PointChargeServiceImpl implements PointChargeService {
     static final int MAX_AMOUNT = 100_000;
     static final int AMOUNT_UNIT = 1_000;
     private static final String ORDER_ID_PREFIX = "point-";
+    /** 환불을 시작하고 이만큼 지나도 환불 중이면 스케줄러가 PG에 다시 조회한다(지금 처리 중인 환불은 건드리지 않게) */
+    private static final Duration PENDING_REFUND_GRACE = Duration.ofMinutes(1);
 
     private final PointChargeRepository chargeRepository;
     private final PointWalletRepository walletRepository;
@@ -166,29 +169,133 @@ public class PointChargeServiceImpl implements PointChargeService {
 
     /**
      * 환불은 세 단계다. PG 취소(외부 HTTP)를 기다리는 동안 DB 연결과 잠금을 쥐지 않으려고 나눈다.
-     * 1. 충전·지갑을 잠그고 남은 포인트를 먼저 빼 둔다(묶음 remaining 0, 지갑 차감, 충전에 환불 금액 기록).
-     *    빼 둔 포인트는 그사이 쓸 수 없고, 같은 충전을 또 환불하지 못한다.
+     * 1. 충전·지갑을 잠그고 남은 포인트를 먼저 빼며 REFUND 내역을 남긴다(묶음 remaining 0, 지갑 차감, 충전에 환불 금액 기록).
+     *    빼 둔 포인트는 그사이 쓸 수 없고, 같은 충전을 또 환불하지 못한다. 잔액과 내역은 이때부터 맞는다.
      * 2. PG에 그 금액만큼 일부 취소를 요청한다.
-     * 3. 성공하면 환불을 마치고 REFUND 내역을 남긴다. PG가 거절하면 빼 둔 포인트를 되돌린다.
-     *    PG 응답을 알 수 없으면(연결 실패) 취소됐을 수 있어서 되돌리지 않고 환불 중으로 둔다(관리자가 확인).
+     * 3. 취소가 끝났으면 환불을 마친다(REFUNDED). PG가 거절했으면 포인트를 되돌리고 REFUND_CANCEL 내역을 남긴다.
+     *    이미 취소된 결제라고 하면 PG에 다시 조회해 정한다(resolve). 접수만 됐거나(REQUESTED) 응답을 알 수 없으면
+     *    취소됐을 수 있어서 환불 중으로 두고, 마무리 스케줄러가 PG에 다시 조회해 정한다.
      * userId가 null이면 관리자 환불이라 회원 확인과 기간 확인을 하지 않는다.
      */
     private PointChargeResponse processRefund(Long chargeId, Long userId) {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         RefundTarget target = tx.execute(status -> reserveRefund(chargeId, userId));
+        boolean completed;
         try {
-            paymentGateway.cancelPayment(target.orderId(), target.amount(), target.cancellableAmount(),
+            completed = paymentGateway.cancelPayment(target.orderId(), target.amount(), target.cancellableAmount(),
                     userId == null ? "관리자 포인트 환불" : "회원 포인트 환불(남은 포인트)", userId == null);
         } catch (BusinessException e) {
             if (e.getErrorCode() == PointErrorCode.POINT_REFUND_REJECTED) {
-                tx.executeWithoutResult(status -> restoreRefund(chargeId));
-            } else {
-                log.error("환불 PG 취소 결과를 알 수 없어 환불 중으로 둠(관리자 확인 필요) chargeId={} orderId={} amount={}",
-                        chargeId, target.orderId(), target.amount());
+                restoreLogged(tx, chargeId, target);
+                throw e;
             }
+            if (e.getErrorCode() == PointErrorCode.POINT_REFUND_ALREADY_CANCELLED) {
+                // 거절이 아니라 이미 취소가 있다는 뜻이라, 실제 취소 금액을 조회해 정한다
+                RefundResolution resolution = resolve(tx, chargeId);
+                return switch (resolution.outcome()) {
+                    case COMPLETED -> resolution.charge();
+                    case RESTORED -> throw new BusinessException(PointErrorCode.POINT_REFUND_REJECTED);
+                    case PENDING -> throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
+                };
+            }
+            log.error("환불 PG 취소 결과를 알 수 없어 환불 중으로 둠(스케줄러가 다시 조회) chargeId={} orderId={} amount={}",
+                    chargeId, target.orderId(), target.amount());
             throw e;
         }
-        return tx.execute(status -> completeRefund(chargeId));
+        if (!completed) {
+            return tx.execute(status -> PointChargeResponse.from(chargeRepository.findByIdForUpdate(chargeId).orElseThrow()));
+        }
+        return completeLogged(tx, chargeId, target);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public PointChargeResponse resolvePendingRefund(Long chargeId) {
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        if (chargeRepository.findById(chargeId).isEmpty()) {
+            throw new BusinessException(PointErrorCode.POINT_CHARGE_NOT_FOUND);
+        }
+        return resolve(tx, chargeId).charge();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public int resolvePendingRefunds() {
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        int resolved = 0;
+        List<PointCharge> pending = chargeRepository.findByStatusAndRefundedAmountGreaterThanAndRefundedAtIsNullAndUpdatedAtBefore(
+                ChargeStatus.PAID, 0, now().minus(PENDING_REFUND_GRACE));
+        for (PointCharge charge : pending) {
+            try {
+                if (resolve(tx, charge.getId()).outcome() != RefundOutcome.PENDING) {
+                    resolved++;
+                }
+            } catch (RuntimeException e) {
+                log.error("환불 중인 충전 마무리 실패 chargeId={}", charge.getId(), e);
+            }
+        }
+        return resolved;
+    }
+
+    /**
+     * 환불 중인 충전을 PG에 조회한 취소 금액으로 정한다. 환불 중이 아니면 그대로 둔다.
+     * - 취소 금액 = 환불 금액: 같은 환불이 끝났다(응답만 못 받았거나 접수 뒤 처리됨) → 마무리
+     * - 취소 금액 0이고 처리 중인 취소도 없음: 취소된 것이 없다 → 포인트 되돌리기(REFUND_CANCEL)
+     * - 그 밖(금액이 다름, 아직 처리 중, 조회 실패): 환불 중으로 두고 기록을 남긴다(금액이 다르면 관리자가 판단)
+     */
+    private RefundResolution resolve(TransactionTemplate tx, Long chargeId) {
+        PointCharge charge = tx.execute(status -> chargeRepository.findByIdForUpdate(chargeId).orElseThrow());
+        if (!isRefundPending(charge)) {
+            return new RefundResolution(RefundOutcome.PENDING, PointChargeResponse.from(charge));
+        }
+        RefundTarget target = new RefundTarget(charge.getOrderId(), charge.getRefundedAmount(), charge.getAmount());
+        PgPayment payment;
+        try {
+            payment = paymentGateway.findPayment(charge.getOrderId()).orElse(null);
+        } catch (RuntimeException e) {
+            payment = null;
+        }
+        if (payment == null) {
+            log.error("환불 중인 충전의 PG 결제를 조회하지 못해 환불 중으로 둠 chargeId={} orderId={} amount={}",
+                    chargeId, target.orderId(), target.amount());
+            return new RefundResolution(RefundOutcome.PENDING, PointChargeResponse.from(charge));
+        }
+        if (payment.cancelledAmount() == target.amount()) {
+            return new RefundResolution(RefundOutcome.COMPLETED, completeLogged(tx, chargeId, target));
+        }
+        if (payment.cancelledAmount() == 0 && !payment.cancelPending()) {
+            return new RefundResolution(RefundOutcome.RESTORED, restoreLogged(tx, chargeId, target));
+        }
+        log.error("환불 중인 충전의 PG 취소 금액이 달라 환불 중으로 둠(관리자 확인 필요) chargeId={} orderId={} amount={} "
+                + "pgCancelled={} pgCancelPending={}", chargeId, target.orderId(), target.amount(),
+                payment.cancelledAmount(), payment.cancelPending());
+        return new RefundResolution(RefundOutcome.PENDING, PointChargeResponse.from(charge));
+    }
+
+    /** PG 취소 뒤 마무리. 실패하면 돈은 돌려줬는데 기록이 환불 중으로 남으므로 찾을 수 있게 남긴다 */
+    private PointChargeResponse completeLogged(TransactionTemplate tx, Long chargeId, RefundTarget target) {
+        try {
+            return tx.execute(status -> completeRefund(chargeId));
+        } catch (RuntimeException e) {
+            log.error("PG 취소 뒤 환불 마무리 실패(관리자 확인 필요) chargeId={} orderId={} amount={}",
+                    chargeId, target.orderId(), target.amount(), e);
+            throw e;
+        }
+    }
+
+    /** PG가 취소하지 않았을 때 포인트 되돌리기. 실패하면 포인트만 빠진 채 남으므로 찾을 수 있게 남긴다 */
+    private PointChargeResponse restoreLogged(TransactionTemplate tx, Long chargeId, RefundTarget target) {
+        try {
+            return tx.execute(status -> restoreRefund(chargeId));
+        } catch (RuntimeException e) {
+            log.error("PG 취소 거절 뒤 포인트 되돌리기 실패(관리자 확인 필요) chargeId={} orderId={} amount={}",
+                    chargeId, target.orderId(), target.amount(), e);
+            throw e;
+        }
+    }
+
+    private static boolean isRefundPending(PointCharge charge) {
+        return charge.getStatus() == ChargeStatus.PAID && charge.hasRefund() && charge.getRefundedAt() == null;
     }
 
     private RefundTarget reserveRefund(Long chargeId, Long userId) {
@@ -213,28 +320,36 @@ public class PointChargeServiceImpl implements PointChargeService {
         lot.use(amount);
         wallet.deduct(amount);
         charge.startRefund(amount);
+        historyRepository.save(PointHistory.create(wallet, PointType.REFUND, amount, charge.getId()));
         return new RefundTarget(charge.getOrderId(), amount, charge.getAmount());
     }
 
-    private void restoreRefund(Long chargeId) {
+    /** 빼 둔 포인트를 되돌리고 REFUND_CANCEL(+) 내역을 남긴다. 충전 → 지갑 순서로 잠근다 */
+    private PointChargeResponse restoreRefund(Long chargeId) {
         PointCharge charge = chargeRepository.findByIdForUpdate(chargeId).orElseThrow();
         int amount = charge.getRefundedAmount();
         PointWallet wallet = walletRepository.findByUserIdForUpdate(charge.getUserId()).orElseThrow();
         lotRepository.findByChargeId(chargeId).orElseThrow().restore(amount);
         wallet.earn(amount);
         charge.cancelRefund();
+        historyRepository.save(PointHistory.create(wallet, PointType.REFUND_CANCEL, amount, charge.getId()));
+        return PointChargeResponse.from(charge);
     }
 
+    /** 내역은 포인트를 뺄 때(1단계) 이미 남겼으므로 상태만 바꾼다 */
     private PointChargeResponse completeRefund(Long chargeId) {
         PointCharge charge = chargeRepository.findByIdForUpdate(chargeId).orElseThrow();
-        PointWallet wallet = walletRepository.findByUserIdForUpdate(charge.getUserId()).orElseThrow();
         charge.completeRefund(now());
-        historyRepository.save(PointHistory.create(wallet, PointType.REFUND, charge.getRefundedAmount(), charge.getId()));
         return PointChargeResponse.from(charge);
     }
 
     /** 환불할 PG 결제와 금액. cancellableAmount는 지금 PG에서 취소할 수 있어야 하는 금액(아직 취소한 적 없으니 결제 금액 전체) */
     private record RefundTarget(String orderId, int amount, int cancellableAmount) {
+    }
+
+    private enum RefundOutcome { COMPLETED, RESTORED, PENDING }
+
+    private record RefundResolution(RefundOutcome outcome, PointChargeResponse charge) {
     }
 
     /** created_at(LocalDateTime.now)과 같은 시간대로 비교한다 */

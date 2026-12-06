@@ -10,8 +10,10 @@ public enum PointType {
     EARN,
     /** 후기 작성 등 활동 보상 (+) */
     REWARD,
-    /** 충전 환불 (-) */
+    /** 충전 환불 (-). PG 취소를 요청하기 전에 포인트를 빼면서 남긴다 */
     REFUND,
+    /** PG가 환불(결제 취소)을 거절해 REFUND로 뺀 포인트를 되돌림 (+) */
+    REFUND_CANCEL,
     /** 1년이 지난 무료 포인트 소멸 (-) */
     EXPIRE
 }

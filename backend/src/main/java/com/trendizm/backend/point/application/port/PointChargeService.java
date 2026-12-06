@@ -43,11 +43,22 @@ public interface PointChargeService {
      * 회원이 자기 충전을 환불한다. 그 충전에서 남은 포인트만큼 PG 결제를 일부 취소하고 포인트를 뺀다(REFUND).
      * 내 충전이 아니거나 없으면 POINT_CHARGE_NOT_FOUND, 결제하지 않았거나 이미 환불했으면 POINT_REFUND_NOT_ALLOWED,
      * 결제 확인 후 7일이 지났으면 POINT_REFUND_PERIOD_EXPIRED, 남은 포인트가 없으면 POINT_REFUND_NOTHING,
-     * PG가 거절하면 POINT_REFUND_REJECTED(포인트는 그대로), PG에 연결하지 못하면 POINT_PG_UNAVAILABLE
-     * (취소됐는지 알 수 없어 포인트는 뺀 채로 환불 중으로 두고 관리자가 확인한다)
+     * PG가 거절하면 POINT_REFUND_REJECTED(포인트를 되돌리고 REFUND_CANCEL 내역), PG에 연결하지 못하면 POINT_PG_UNAVAILABLE
+     * (취소됐는지 알 수 없어 포인트는 뺀 채로 환불 중으로 두고, 마무리 스케줄러가 PG에 다시 조회해 정한다).
+     * PG가 취소를 접수만 했으면(REQUESTED) 환불 중인 주문(status PAID, refundedAmount 있음)을 돌려주고 스케줄러가 마무리한다
      */
     PointChargeResponse refund(Long userId, Long chargeId);
 
     /** 관리자 환불. 회원 환불과 같지만 기간(7일)을 보지 않는다. 관리자 API(admin)가 부른다 */
     PointChargeResponse refundByAdmin(Long chargeId);
+
+    /**
+     * 환불 중인 충전 하나를 PG에 다시 조회해 정한다(관리자 확인용). PG의 취소 금액이 환불 금액과 같으면 마무리(REFUNDED),
+     * 취소된 것이 없으면 포인트를 되돌리고(REFUND_CANCEL), 그 밖이면(금액이 다름, 아직 처리 중, 조회 실패) 환불 중으로 둔다.
+     * 환불 중이 아니면 그대로 돌려준다. 없으면 POINT_CHARGE_NOT_FOUND
+     */
+    PointChargeResponse resolvePendingRefund(Long chargeId);
+
+    /** 환불을 시작한 지 1분이 지났는데 아직 환불 중인 충전을 모두 resolvePendingRefund와 같이 정하고, 마무리·되돌린 수를 돌려준다 */
+    int resolvePendingRefunds();
 }

@@ -110,11 +110,20 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
     setRefunding(true);
     try {
       const charge = await apiFetch<PointCharge>(`/api/points/charges/${target.id}/refund`, { method: "POST" });
-      setNotice({
-        tone: "success",
-        title: "환불 완료",
-        text: `${charge.refundedAmount.toLocaleString()}원을 환불했어요. 카드사에 따라 취소가 반영되기까지 며칠 걸릴 수 있어요.`,
-      });
+      // 결제사가 접수만 했으면 PAID인 채로 온다. 서버가 잠시 뒤 결제사에 다시 확인해 마무리한다
+      setNotice(
+        charge.status === "REFUNDED"
+          ? {
+              tone: "success",
+              title: "환불 완료",
+              text: `${charge.refundedAmount.toLocaleString()}원을 환불했어요. 카드사에 따라 취소가 반영되기까지 며칠 걸릴 수 있어요.`,
+            }
+          : {
+              tone: "info",
+              title: "환불 접수",
+              text: `${charge.refundedAmount.toLocaleString()}원 환불을 접수했어요. 결제사에서 처리되면 완료돼요.`,
+            },
+      );
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) {
         setNotice({ tone: "danger", title: "환불 실패", text: refundFailText(error) });
@@ -363,7 +372,7 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
                     <span className={`num ${styles.refundDate}`}>{formatDate(item.approvedAt)} 결제</span>
                   </span>
                   <span className={`num ${styles.refundMeta}`}>
-                    환불 가능 {item.refundableAmount.toLocaleString()}원 · {formatDate(item.refundableUntil)}까지
+                    환불 가능 최대 {item.refundableAmount.toLocaleString()}원 · {formatDate(item.refundableUntil)}까지
                   </span>
                 </span>
                 <button
@@ -406,10 +415,10 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
               </div>
               <div>
                 <dt>환불 금액</dt>
-                <dd className={`num ${styles.dialogStrong}`}>{refundTarget.refundableAmount.toLocaleString()}원</dd>
+                <dd className={`num ${styles.dialogStrong}`}>최대 {refundTarget.refundableAmount.toLocaleString()}원</dd>
               </div>
             </dl>
-            <p className={styles.dialogNote}>결제한 수단으로 취소되며, 되돌릴 수 없어요.</p>
+            <p className={styles.dialogNote}>그사이 쓴 포인트를 빼고 남은 만큼 결제한 수단으로 취소돼요. 되돌릴 수 없어요.</p>
           </>
         )}
       </ConfirmDialog>

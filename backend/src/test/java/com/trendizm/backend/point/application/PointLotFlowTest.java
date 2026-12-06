@@ -78,6 +78,7 @@ class PointLotFlowTest {
         given(paymentGateway.isConfigured()).willReturn(true);
         given(clock.instant()).willAnswer(invocation -> now);
         given(clock.getZone()).willReturn(ZoneOffset.UTC);
+        given(paymentGateway.cancelPayment(anyString(), anyInt(), anyInt(), anyString(), anyBoolean())).willReturn(true);
     }
 
     @Test
@@ -159,7 +160,7 @@ class PointLotFlowTest {
     }
 
     @Test
-    @DisplayName("환불: PG가 거절하면 빼 둔 포인트를 되돌리고 다시 환불할 수 있다")
+    @DisplayName("환불: PG가 거절하면 빼 둔 포인트를 되돌리고(REFUND_CANCEL) 다시 환불할 수 있다. 내역 잔액은 이어진다")
     void PG_거절() {
         Long chargeId = paidCharge(USER, 1_000);
         willThrow(new BusinessException(PointErrorCode.POINT_REFUND_REJECTED))
@@ -169,21 +170,99 @@ class PointLotFlowTest {
 
         assertThat(pointService.getBalance(USER).balance()).isEqualTo(1_000);
         assertThat(refundable(USER)).containsEntry(chargeId, 1_000);
-        assertThat(histories(USER, PointHistoryFilter.CHARGE)).extracting(PointHistoryResponse::type)
-                .containsExactly("CHARGE");
+        assertThat(histories(USER, PointHistoryFilter.CHARGE))
+                .extracting(PointHistoryResponse::type, PointHistoryResponse::amount, PointHistoryResponse::balanceAfter)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("REFUND_CANCEL", 1_000, 1_000),
+                        org.assertj.core.groups.Tuple.tuple("REFUND", -1_000, 0),
+                        org.assertj.core.groups.Tuple.tuple("CHARGE", 1_000, 1_000));
     }
 
     @Test
-    @DisplayName("환불: PG 응답을 알 수 없으면 취소됐을 수 있어서 포인트를 뺀 채로 환불 중으로 두고 다시 환불하지 못한다")
-    void PG_응답_모름() {
+    @DisplayName("환불: PG 응답을 알 수 없으면 포인트를 뺀 채(REFUND 내역) 환불 중으로 두고, 다시 조회해 취소됐으면 마무리한다")
+    void PG_응답_모름_뒤_마무리() {
         Long chargeId = paidCharge(USER, 1_000);
+        String orderId = orderIdOf(chargeId);
         willThrow(new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE))
                 .given(paymentGateway).cancelPayment(anyString(), anyInt(), anyInt(), anyString(), anyBoolean());
 
         assertError(() -> chargeService.refund(USER, chargeId), PointErrorCode.POINT_PG_UNAVAILABLE);
-
         assertThat(pointService.getBalance(USER).balance()).isZero();
+        assertThat(histories(USER, PointHistoryFilter.CHARGE).getFirst().type()).isEqualTo("REFUND");
         assertError(() -> chargeService.refund(USER, chargeId), PointErrorCode.POINT_REFUND_NOT_ALLOWED);
+
+        given(paymentGateway.findPayment(orderId)).willReturn(Optional.of(
+                new PgPayment(orderId, "CANCELLED", 1_000, "KRW", 1_000, false)));
+        PointChargeResponse resolved = chargeService.resolvePendingRefund(chargeId);
+
+        assertThat(resolved.status()).isEqualTo("REFUNDED");
+        assertThat(pointService.getBalance(USER).balance()).isZero();
+    }
+
+    @Test
+    @DisplayName("환불: 환불 중인데 PG에 취소된 것이 없으면 포인트를 되돌린다")
+    void 환불_중_취소_없음() {
+        Long chargeId = paidCharge(USER, 1_000);
+        String orderId = orderIdOf(chargeId);
+        willThrow(new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE))
+                .given(paymentGateway).cancelPayment(anyString(), anyInt(), anyInt(), anyString(), anyBoolean());
+        assertError(() -> chargeService.refund(USER, chargeId), PointErrorCode.POINT_PG_UNAVAILABLE);
+
+        given(paymentGateway.findPayment(orderId)).willReturn(Optional.of(
+                new PgPayment(orderId, "PAID", 1_000, "KRW", 0, false)));
+        PointChargeResponse resolved = chargeService.resolvePendingRefund(chargeId);
+
+        assertThat(resolved.status()).isEqualTo("PAID");
+        assertThat(resolved.refundedAmount()).isZero();
+        assertThat(pointService.getBalance(USER).balance()).isEqualTo(1_000);
+        assertThat(refundable(USER)).containsEntry(chargeId, 1_000);
+    }
+
+    @Test
+    @DisplayName("환불: PG가 이미 취소된 결제라고 하면 다시 조회해 같은 금액이면 마무리, 0이면 되돌리기, 다르면 환불 중으로 둔다")
+    void 이미_취소된_결제() {
+        willThrow(new BusinessException(PointErrorCode.POINT_REFUND_ALREADY_CANCELLED))
+                .given(paymentGateway).cancelPayment(anyString(), anyInt(), anyInt(), anyString(), anyBoolean());
+
+        Long same = paidCharge(USER, 1_000);
+        given(paymentGateway.findPayment(orderIdOf(same))).willReturn(Optional.of(
+                new PgPayment(orderIdOf(same), "CANCELLED", 1_000, "KRW", 1_000, false)));
+        assertThat(chargeService.refund(USER, same).status()).isEqualTo("REFUNDED");
+
+        Long none = paidCharge(USER, 1_000);
+        given(paymentGateway.findPayment(orderIdOf(none))).willReturn(Optional.of(
+                new PgPayment(orderIdOf(none), "PAID", 1_000, "KRW", 0, false)));
+        assertError(() -> chargeService.refund(USER, none), PointErrorCode.POINT_REFUND_REJECTED);
+        assertThat(refundable(USER)).containsEntry(none, 1_000);
+
+        // 1,000원 중 300P를 써서 700원을 환불하려는데, 관리자가 콘솔에서 1,000원을 먼저 전액 취소한 경우
+        unlock(USER, 300);
+        given(paymentGateway.findPayment(orderIdOf(none))).willReturn(Optional.of(
+                new PgPayment(orderIdOf(none), "CANCELLED", 1_000, "KRW", 1_000, false)));
+        assertError(() -> chargeService.refund(USER, none), PointErrorCode.POINT_PG_UNAVAILABLE);
+        assertError(() -> chargeService.refund(USER, none), PointErrorCode.POINT_REFUND_NOT_ALLOWED);
+    }
+
+    @Test
+    @DisplayName("환불: PG가 접수만 하면(REQUESTED) 환불 중으로 두고, 스케줄러가 1분 뒤 다시 조회해 마무리한다")
+    void 접수만_된_환불() {
+        Long chargeId = paidCharge(USER, 1_000);
+        given(paymentGateway.cancelPayment(anyString(), anyInt(), anyInt(), anyString(), anyBoolean())).willReturn(false);
+
+        PointChargeResponse requested = chargeService.refund(USER, chargeId);
+        assertThat(requested.status()).isEqualTo("PAID");
+        assertThat(requested.refundedAmount()).isEqualTo(1_000);
+
+        String orderId = orderIdOf(chargeId);
+        given(paymentGateway.findPayment(orderId)).willReturn(Optional.of(
+                new PgPayment(orderId, "PAID", 1_000, "KRW", 0, true)));
+        now = Instant.now().plus(Duration.ofMinutes(2));
+        assertThat(chargeService.resolvePendingRefunds()).isZero();
+
+        given(paymentGateway.findPayment(orderId)).willReturn(Optional.of(
+                new PgPayment(orderId, "CANCELLED", 1_000, "KRW", 1_000, false)));
+        assertThat(chargeService.resolvePendingRefunds()).isEqualTo(1);
+        assertThat(chargeService.resolvePendingRefunds()).isZero();
     }
 
     @Test
@@ -250,6 +329,10 @@ class PointLotFlowTest {
     /** 다른 회원의 추천 아이템을 열람해 amount를 쓴다(등록자 적립 없음) */
     private void unlock(Long userId, int amount) {
         pointService.payForUnlock(new UnlockPaymentCommand(userId, 99L, unlockIds.incrementAndGet(), amount, 0));
+    }
+
+    private String orderIdOf(Long chargeId) {
+        return jdbcTemplate.queryForObject("select order_id from point_charges where id = ?", String.class, chargeId);
     }
 
     private java.util.Map<Long, Integer> refundable(Long userId) {

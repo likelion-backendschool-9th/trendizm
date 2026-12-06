@@ -4,7 +4,7 @@
 export type PointBalance = { balance: number };
 
 /** 백엔드 point.domain.enums.PointType */
-export type PointType = "CHARGE" | "UNLOCK" | "EARN" | "REWARD" | "REFUND" | "EXPIRE";
+export type PointType = "CHARGE" | "UNLOCK" | "EARN" | "REWARD" | "REFUND" | "REFUND_CANCEL" | "EXPIRE";
 
 /** GET /api/points 의 한 줄. amount는 적립 +, 차감 - */
 export type PointHistory = {
@@ -29,7 +29,10 @@ export type PointCharge = {
   refundedAt: string | null;
 };
 
-/** GET /api/points/charges/refundable 의 한 줄. 그 충전에서 쓰고 남은 만큼(refundableAmount)만 환불한다 */
+/**
+ * GET /api/points/charges/refundable 의 한 줄. 그 충전에서 쓰고 남은 만큼만 환불한다.
+ * refundableAmount는 받은 시점의 값이라, 그 뒤 포인트를 쓰면 실제 환불은 더 적을 수 있다(그래서 화면은 "최대"로 보여 준다)
+ */
 export type RefundableCharge = {
   id: number;
   orderName: string;
@@ -71,6 +74,8 @@ export const HISTORY_LABELS: Record<PointType, { kind: "적립" | "사용" | "�
   REWARD: { kind: "적립", tag: "적립", description: "후기 작성 보상" },
   // 환불은 충전 탭에 나오므로(백엔드 CHARGE 필터가 CHARGE·REFUND) 충전 색을 쓴다. 금액은 −로 보인다
   REFUND: { kind: "충전", tag: "환불", description: "충전 환불" },
+  // 결제사가 환불을 거절해 환불로 뺀 포인트를 되돌린 줄(+)
+  REFUND_CANCEL: { kind: "충전", tag: "환불 취소", description: "충전 환불 취소" },
   EXPIRE: { kind: "사용", tag: "소멸", description: "적립 포인트 소멸(1년 경과)" },
 };
 

@@ -15,6 +15,7 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.extern.slf4j.Slf4j;
@@ -145,8 +146,14 @@ public class PortOnePaymentGateway implements PaymentGateway {
         }
     }
 
+    /** 이미 누가 취소했다는 뜻일 수 있는 취소 오류. 거절로 보고 포인트를 되돌리면 돈과 포인트를 둘 다 줄 수 있다 */
+    private static final Set<String> ALREADY_CANCELLED_ERRORS =
+            Set.of("PAYMENT_ALREADY_CANCELLED", "CANCELLABLE_AMOUNT_CONSISTENCY_BROKEN");
+    /** PG사가 오류를 돌려준 경우(502). 취소되지 않은 것이 확실하다 */
+    private static final String PG_PROVIDER_ERROR = "PG_PROVIDER";
+
     @Override
-    public void cancelPayment(String paymentId, int amount, int cancellableAmount, String reason, boolean byAdmin) {
+    public boolean cancelPayment(String paymentId, int amount, int cancellableAmount, String reason, boolean byAdmin) {
         if (!isConfigured()) {
             throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
         }
@@ -170,31 +177,44 @@ public class PortOnePaymentGateway implements PaymentGateway {
                     .body(String.class);
             response = JSON.readTree(text == null ? "" : text);
         } catch (RestClientResponseException e) {
-            if (e.getStatusCode().is4xxClientError()) {
-                log.warn("포트원 결제 취소 거절 paymentId={} status={} body={}", paymentId, e.getStatusCode().value(),
-                        errorType(e.getResponseBodyAsString()));
+            JsonNode error = errorBody(e.getResponseBodyAsString());
+            String type = error.path("type").asString("");
+            if (ALREADY_CANCELLED_ERRORS.contains(type)) {
+                log.warn("포트원 결제 취소: 이미 취소된 결제 paymentId={} type={}", paymentId, type);
+                throw new BusinessException(PointErrorCode.POINT_REFUND_ALREADY_CANCELLED);
+            }
+            if (e.getStatusCode().is4xxClientError() || PG_PROVIDER_ERROR.equals(type)) {
+                log.warn("포트원 결제 취소 거절 paymentId={} status={} type={} pgCode={} pgMessage={}", paymentId,
+                        e.getStatusCode().value(), type, error.path("pgCode").asString(""),
+                        error.path("pgMessage").asString(""));
                 throw new BusinessException(PointErrorCode.POINT_REFUND_REJECTED);
             }
-            log.error("포트원 결제 취소 실패(취소 여부 모름) paymentId={} status={}", paymentId, e.getStatusCode().value());
+            log.error("포트원 결제 취소 실패(취소 여부 모름) paymentId={} status={} type={}", paymentId,
+                    e.getStatusCode().value(), type);
             throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
         } catch (RestClientException | JacksonException e) {
             log.error("포트원 결제 취소 연결 실패(취소 여부 모름) paymentId={}: {}", paymentId, e.getMessage());
             throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
         }
-        // SUCCEEDED는 취소 완료, REQUESTED는 PG가 접수해 처리 중이다. FAILED만 거절로 본다
+        // SUCCEEDED는 취소 완료, REQUESTED는 PG가 접수해 처리 중(나중에 결제를 조회해 마무리한다), FAILED는 거절이다
         String status = response.path("cancellation").path("status").asString("");
         if ("FAILED".equals(status)) {
             log.warn("포트원 결제 취소 실패 응답 paymentId={}", paymentId);
             throw new BusinessException(PointErrorCode.POINT_REFUND_REJECTED);
         }
+        if ("REQUESTED".equals(status)) {
+            log.info("포트원 결제 취소 접수(처리 중) paymentId={}", paymentId);
+            return false;
+        }
+        return true;
     }
 
-    /** 오류 본문의 type(예: CANCELLABLE_AMOUNT_CONSISTENCY_BROKEN)만 로그에 남긴다 */
-    private static String errorType(String body) {
+    /** 오류 본문(type, message, pgCode, pgMessage). 읽지 못하면 빈 객체 */
+    private static JsonNode errorBody(String body) {
         try {
-            return JSON.readTree(body == null ? "" : body).path("type").asString("");
+            return JSON.readTree(body == null || body.isBlank() ? "{}" : body);
         } catch (JacksonException e) {
-            return "";
+            return JSON.createObjectNode();
         }
     }
 
@@ -230,8 +250,13 @@ public class PortOnePaymentGateway implements PaymentGateway {
             log.warn("실연동이 아닌 채널의 결제 paymentId={} channelType={}", paymentId, channelType);
             return Optional.empty();
         }
+        boolean cancelPending = false;
+        for (JsonNode cancellation : payment.path("cancellations")) {
+            cancelPending |= "REQUESTED".equals(cancellation.path("status").asString(""));
+        }
         return Optional.of(new PgPayment(paymentId, payment.path("status").asString(""),
-                payment.path("amount").path("total").asLong(-1), payment.path("currency").asString("")));
+                payment.path("amount").path("total").asLong(-1), payment.path("currency").asString(""),
+                payment.path("amount").path("cancelled").asLong(0), cancelPending));
     }
 
     @Override

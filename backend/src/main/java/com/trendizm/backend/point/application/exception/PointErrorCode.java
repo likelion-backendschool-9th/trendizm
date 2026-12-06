@@ -28,7 +28,12 @@ public enum PointErrorCode implements ErrorCode {
     /** 그 충전에서 받은 포인트를 모두 써서 환불할 금액이 없는 경우 */
     POINT_REFUND_NOTHING(HttpStatus.CONFLICT, "환불할 수 있는 남은 포인트가 없습니다."),
     /** PG가 결제 취소를 거절한 경우. 포인트는 되돌린다 */
-    POINT_REFUND_REJECTED(HttpStatus.CONFLICT, "결제사에서 환불을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    POINT_REFUND_REJECTED(HttpStatus.CONFLICT, "결제사에서 환불을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요."),
+    /**
+     * PG가 이미 취소된 결제라고 알린 경우(누가 먼저 취소했거나 앞선 취소가 성공했는데 응답만 받지 못함).
+     * 서비스가 PG에 다시 조회해 마무리·되돌리기·환불 중으로 바꾸므로 화면까지 가지 않는다
+     */
+    POINT_REFUND_ALREADY_CANCELLED(HttpStatus.CONFLICT, "이미 취소된 결제입니다.");
 
     private final HttpStatus status;
     private final String message;

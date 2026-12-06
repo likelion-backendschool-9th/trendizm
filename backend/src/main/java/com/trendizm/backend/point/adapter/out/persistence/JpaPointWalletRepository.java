@@ -3,6 +3,7 @@ package com.trendizm.backend.point.adapter.out.persistence;
 import com.trendizm.backend.point.application.port.out.PointWalletRepository;
 import com.trendizm.backend.point.domain.entity.PointWallet;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -28,4 +29,12 @@ public interface JpaPointWalletRepository extends JpaRepository<PointWallet, Lon
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select w from PointWallet w where w.userId = :userId")
     Optional<PointWallet> findByUserIdForUpdate(@Param("userId") Long userId);
+
+    @Override
+    @Query("""
+            select w.userId from PointWallet w
+            where w.balance > 0
+              and not exists (select 1 from PointLot l where l.userId = w.userId)
+            """)
+    List<Long> findUserIdsWithBalanceAndNoLots();
 }

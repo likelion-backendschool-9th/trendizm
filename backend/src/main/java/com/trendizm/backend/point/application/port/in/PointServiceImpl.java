@@ -153,7 +153,8 @@ public class PointServiceImpl implements PointService {
     }
 
     /**
-     * 묶음 테이블이 생기기 전에 받은 잔액을 묶음으로 옮긴다. 묶음이 하나도 없는 지갑만 내역을 처음부터 다시 계산한다.
+     * 묶음 테이블이 생기기 전에 받은 잔액을 묶음으로 옮긴다. 대상(잔액이 있는데 묶음이 없는 지갑)을 쿼리 하나로 고르고,
+     * 그 지갑만 내역을 처음부터 다시 계산한다. 다 옮긴 뒤에는 쿼리 한 번으로 끝난다.
      * 충전은 PAID, 적립·보상은 FREE(받은 날 + 1년)로 만들고, 사용·환불·소멸은 쓸 때와 같은 순서로 뺀다.
      * 계산한 남은 양 합이 지갑 잔액과 다르면 그 회원은 옮기지 않고 경고를 남긴다(되돌림).
      */
@@ -162,8 +163,7 @@ public class PointServiceImpl implements PointService {
     public int migrateLegacyBalances() {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         int migrated = 0;
-        for (PointWallet candidate : walletRepository.findByBalanceGreaterThan(0)) {
-            Long userId = candidate.getUserId();
+        for (Long userId : walletRepository.findUserIdsWithBalanceAndNoLots()) {
             try {
                 Boolean done = tx.execute(status -> {
                     PointWallet wallet = walletRepository.findByUserIdForUpdate(userId).orElseThrow();
@@ -220,7 +220,7 @@ public class PointServiceImpl implements PointService {
             case ALL -> EnumSet.allOf(PointType.class);
             case EARN -> EnumSet.of(PointType.EARN, PointType.REWARD);
             case USE -> EnumSet.of(PointType.UNLOCK, PointType.EXPIRE);
-            case CHARGE -> EnumSet.of(PointType.CHARGE, PointType.REFUND);
+            case CHARGE -> EnumSet.of(PointType.CHARGE, PointType.REFUND, PointType.REFUND_CANCEL);
         };
     }
 }
