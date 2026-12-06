@@ -68,8 +68,9 @@ async function Dashboard() {
     }),
   ]);
   // 서버에 닿지 못한 오류(status 0)와 예상하지 못한 오류는 다른 관리자 화면처럼 그대로 던진다(app/error.tsx).
-  // 요청 때 Next가 먼저 미리 그려 보는 단계에서는 cookies()는 풀리지만 fetch()는 멈춰 있다가 거절되고,
-  // fetchOrNetworkError가 이것을 status 0으로 바꾼다. 칸 하나의 실패로 삼키면 그때마다 실패 로그가 남는다
+  // 요청 때 Next가 먼저 미리 그려 보는 단계에서는 cookies()는 풀리지만 fetch()는 멈춰 있다가 Next 내부 오류로 거절된다.
+  // fetchOrNetworkError는 이것을 바꾸지 않고 그대로 던지므로(ApiError가 아님) 여기서도 그대로 던진다.
+  // 칸 하나의 실패로 삼키면 그때마다 실패 로그가 남는다
   for (const result of results) {
     if (result.status === "rejected" && !(result.reason instanceof ApiError && result.reason.status !== 0)) {
       throw result.reason;
