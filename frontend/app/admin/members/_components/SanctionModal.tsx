@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   MAX_DETAIL_LENGTH,
   PERIODS,
@@ -28,8 +28,11 @@ type SanctionModalProps = {
 // 기간이 끝나면 저절로 풀리고, 이미 발급된 액세스 토큰은 만료(30분)까지 쓸 수 있다.
 // 제한할 때는 열면서 그 회원의 제재 이력을 받아, 사유를 고르면 같은 사유의 최근 1년 횟수에 맞는 권장 기간을 미리 골라 둔다(#186).
 // 관리자가 기간을 직접 고른 뒤에는 덮어쓰지 않는다. 권장 기간을 받지 못해도 제한은 할 수 있다.
+// 직접 고른 기간만 state로 두고, 실제 기간은 그릴 때 "직접 고른 기간 ?? 고른 사유의 권장 기간"으로 계산한다.
+// 그래서 이력이 사유보다 늦게 와도 도착하면 권장 기간이 채워지고, 직접 고른 기간은 그대로 남는다.
 export default function SanctionModal({ member, onClose, onDone, onStale }: SanctionModalProps) {
-  const [period, setPeriod] = useState("");
+  /** 관리자가 직접 고른 기간. 고르지 않았으면 null(권장 기간을 쓴다) */
+  const [manualPeriod, setManualPeriod] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [detail, setDetail] = useState("");
   const [releaseType, setReleaseType] = useState("");
@@ -40,11 +43,6 @@ export default function SanctionModal({ member, onClose, onDone, onStale }: Sanc
   const [stale, setStale] = useState(false);
   /** 권장 기간을 정하는 제재 이력. 받는 중이면 null, 받지 못했으면 "failed" */
   const [history, setHistory] = useState<MemberSanctionHistory | "failed" | null>(null);
-  /** 관리자가 기간을 직접 골랐는지. 고른 뒤에는 사유를 바꿔도 권장 기간으로 덮어쓰지 않는다 */
-  const [periodTouched, setPeriodTouched] = useState(false);
-  // 이력이 오기 전에 사유를 먼저 골랐으면, 이력이 왔을 때 그 사유의 권장 기간을 채운다(응답 처리에서 최신 값을 읽으려고 ref에도 둔다)
-  const reasonRef = useRef("");
-  const periodTouchedRef = useRef(false);
   const detailId = useId();
   const suspending = member !== null && !member.suspended;
   const memberId = member?.id;
@@ -55,10 +53,7 @@ export default function SanctionModal({ member, onClose, onDone, onStale }: Sanc
     let ignore = false;
     apiFetch<MemberSanctionHistory>(`/api/admin/members/${memberId}/sanctions`).then(
       (loaded) => {
-        if (ignore) return;
-        setHistory(loaded);
-        const recommended = loaded.reasons.find((item) => item.reason === reasonRef.current)?.recommendedPeriod;
-        if (recommended && !periodTouchedRef.current) setPeriod((current) => current || recommended);
+        if (!ignore) setHistory(loaded);
       },
       () => {
         if (!ignore) setHistory("failed");
@@ -71,14 +66,7 @@ export default function SanctionModal({ member, onClose, onDone, onStale }: Sanc
 
   const reasonCount =
     history && history !== "failed" ? history.reasons.find((item) => item.reason === reason) : undefined;
-
-  function chooseReason(slug: string) {
-    setReason(slug);
-    reasonRef.current = slug;
-    const recommended =
-      history && history !== "failed" ? history.reasons.find((item) => item.reason === slug)?.recommendedPeriod : undefined;
-    if (recommended && !periodTouched) setPeriod(recommended);
-  }
+  const period = manualPeriod ?? reasonCount?.recommendedPeriod ?? "";
   const detailRequired = reason === "etc";
   const ready = suspending ? period && reason && (!detailRequired || detail.trim()) : releaseType;
 
@@ -142,18 +130,14 @@ export default function SanctionModal({ member, onClose, onDone, onStale }: Sanc
               placeholder="사유를 골라 주세요"
               options={SANCTION_REASONS}
               value={reason}
-              onChange={chooseReason}
+              onChange={setReason}
             />
             <Choice
               label="제한 기간"
               placeholder="기간을 골라 주세요"
               options={PERIODS}
               value={period}
-              onChange={(slug) => {
-                setPeriod(slug);
-                setPeriodTouched(true);
-                periodTouchedRef.current = true;
-              }}
+              onChange={setManualPeriod}
               hint={recommendationHint(history, reasonCount)}
             />
             <div className="field">
