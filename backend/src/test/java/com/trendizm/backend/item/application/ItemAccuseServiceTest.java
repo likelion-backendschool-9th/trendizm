@@ -10,6 +10,7 @@ import com.trendizm.backend.item.application.dto.CreateItemAccuseCommand;
 import com.trendizm.backend.item.application.dto.CreateItemCommand;
 import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.ItemService;
@@ -81,6 +82,13 @@ class ItemAccuseServiceTest {
                 Long.class, target, targetId, userId, targetUserId);
     }
 
+    /** 신고 당시 글(accuses.target_content). 남기지 않았으면 null */
+    private String targetContent(String target, Long targetId, Long userId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT target_content FROM accuses WHERE target = ? AND target_id = ? AND user_id = ?",
+                String.class, target, targetId, userId);
+    }
+
     private long allAccuses() {
         return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM accuses", Long.class);
     }
@@ -97,6 +105,8 @@ class ItemAccuseServiceTest {
 
         assertThat(ItemQuestion.TABLE_NAME).isEqualTo("item_questions");
         assertThat(accuses(ItemQuestion.TABLE_NAME, questionId, reporter, asker)).isEqualTo(1);
+        // 질문 글은 수정 기능이 없어 당시 글을 남기지 않는다
+        assertThat(targetContent(ItemQuestion.TABLE_NAME, questionId, reporter)).isNull();
     }
 
     @Test
@@ -108,6 +118,7 @@ class ItemAccuseServiceTest {
 
         assertThat(Item.TABLE_NAME).isEqualTo("items");
         assertThat(accuses(Item.TABLE_NAME, itemId, reporter, recommender)).isEqualTo(1);
+        assertThat(targetContent(Item.TABLE_NAME, itemId, reporter)).isNull();
     }
 
     @Test
@@ -138,6 +149,15 @@ class ItemAccuseServiceTest {
         assertThat(ItemComment.TABLE_NAME).isEqualTo("item_comments");
         assertThat(accuses(ItemComment.TABLE_NAME, commentId, reporter, recommender)).isEqualTo(1);
         assertThat(accuses(ItemComment.TABLE_NAME, replyId, reporter, asker)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("댓글 신고는 신고 당시 댓글 내용을 남기고, 작성자가 그 뒤에 고쳐도 남긴 글은 바뀌지 않는다")
+    void 댓글_신고_당시_글() {
+        itemAccuseService.accuseComment(command(commentId, reporter));
+        itemService.updateComment(new UpdateItemCommentCommand(commentId, recommender, "고친 댓글"));
+
+        assertThat(targetContent(ItemComment.TABLE_NAME, commentId, reporter)).isEqualTo("댓글");
     }
 
     @Test
