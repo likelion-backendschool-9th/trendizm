@@ -52,4 +52,7 @@ public interface MemeCommentRepository {
 
     /** 작성자 id별 댓글 수(대댓글 포함, 삭제한 댓글 제외). 하나도 없는 회원은 결과에 없다 */
     List<CountByKey> countGroupByUserId(Collection<Long> userIds);
+
+    /** 회원이 쓴 댓글 수(대댓글 포함, 삭제한 댓글 제외). 마이페이지 활동 요약. INDEX(user_id)로 센다 */
+    long countByUserIdAndDeletedAtIsNull(Long userId);
 }

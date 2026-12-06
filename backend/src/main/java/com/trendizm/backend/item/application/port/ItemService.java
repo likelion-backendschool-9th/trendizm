@@ -105,4 +105,7 @@ public interface ItemService {
 
     /** "추천해요" 취소. 누르지 않았으면 아무것도 하지 않는다 */
     void unlikeRecommendation(Long recommendationId, Long userId);
+
+    /** 회원이 쓴 아이템 댓글 수(대댓글 포함, 삭제한 댓글 제외). 마이페이지 활동 요약(사용자 화면용, 관리자 활동 수와 따로 둔다) */
+    long countComments(Long userId);
 }
