@@ -32,7 +32,19 @@ export default function SanctionHistory({ memberId }: { memberId: number }) {
 
   return (
     <div className={styles.history}>
-      <h4 className="field-label">제재 이력{history && ` · 위반 ${history.violationCount}회`}</h4>
+      <h4 className="field-label">
+        제재 이력{history && ` · 위반 ${history.violationCount}회(최근 1년 ${history.recentViolationCount}회)`}
+      </h4>
+      {/* 권장 기간은 같은 사유의 최근 1년 횟수로 정한다(#186). 횟수가 있는 사유만 보인다 */}
+      {history && history.recentViolationCount > 0 && (
+        <p className="field-hint">
+          최근 1년:{" "}
+          {history.reasons
+            .filter((item) => item.recentCount > 0)
+            .map((item) => `${item.reasonLabel} ${item.recentCount}회`)
+            .join(" · ")}
+        </p>
+      )}
       {failed ? (
         <p className="field-hint">
           이력을 불러오지 못했어요.{" "}

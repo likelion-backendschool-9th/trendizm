@@ -46,10 +46,26 @@ export type MemberSanction = {
   releaseTypeLabel: string | null;
 };
 
+/** 사유 하나의 최근 1년 위반 횟수와, 그 사유로 이번에 제한할 때 권장하는 기간(백엔드 SanctionReason 규칙) */
+export type SanctionReasonCount = {
+  reason: string;
+  reasonLabel: string;
+  /** 한 번으로도 피해가 큰 사유(선정적 게시물·개인정보 노출·사칭). 권장 기간이 7일부터 시작한다 */
+  severe: boolean;
+  /** 최근 1년 안에 시작된 제재 중 오처분 취소를 뺀 수(감경은 넣는다) */
+  recentCount: number;
+  /** 권장 기간 slug. PERIODS의 slug와 같다(예: "7d", "permanent") */
+  recommendedPeriod: string;
+};
+
 /** GET /api/admin/members/{id}/sanctions. 최근 것부터 */
 export type MemberSanctionHistory = {
-  /** 오처분으로 취소한 것은 뺀 수 */
+  /** 오처분으로 취소한 것은 뺀 수(기간 제한 없이 전부) */
   violationCount: number;
+  /** 그중 최근 1년 안에 시작된 수(사유 상관없이) */
+  recentViolationCount: number;
+  /** 모든 사유. SANCTION_REASONS와 같은 순서 */
+  reasons: SanctionReasonCount[];
   sanctions: MemberSanction[];
 };
 
