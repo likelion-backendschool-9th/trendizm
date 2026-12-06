@@ -143,8 +143,14 @@ public class AccuseServiceImpl implements AccuseService {
     public ReceivedAccuseStats getReceivedAccuseStats(Long memberId) {
         return new ReceivedAccuseStats(
                 accuseRepository.countByTargetUserIdAndClosedAtIsNull(memberId),
-                accuseRepository.countByTargetUserIdAndCloseActionIn(memberId, ACTIONED),
-                accuseRepository.countByTargetUserIdAndCloseActionIn(memberId, List.of(AccuseCloseAction.AD_MARKED)));
+                countClosedTargets(memberId, ACTIONED),
+                countClosedTargets(memberId, List.of(AccuseCloseAction.AD_MARKED)));
+    }
+
+    /** 글 하나를 숨기면 그 글의 처리 대기 신고가 모두 닫히므로, 신고 건수가 아니라 글 수로 센다 */
+    private long countClosedTargets(Long memberId, List<AccuseCloseAction> closeActions) {
+        return accuseRepository.countClosedTargetsOfUserGroupByTarget(memberId, closeActions).stream()
+                .mapToLong(Long::longValue).sum();
     }
 
     @Override

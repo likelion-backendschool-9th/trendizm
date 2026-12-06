@@ -67,5 +67,9 @@ public interface AccuseRepository {
 
     long countByTargetUserIdAndClosedAtIsNull(Long targetUserId);
 
-    long countByTargetUserIdAndCloseActionIn(Long targetUserId, Collection<AccuseCloseAction> closeActions);
+    /**
+     * 한 회원의 글 중 closeActions로 닫힌 신고가 있는 글 수를 대상 테이블마다 하나씩. 신고가 여러 건인 글도 한 번만 센다.
+     * 다른 테이블의 같은 id는 다른 글이라 테이블마다 따로 세고, 호출하는 쪽에서 더한다
+     */
+    List<Long> countClosedTargetsOfUserGroupByTarget(Long targetUserId, Collection<AccuseCloseAction> closeActions);
 }

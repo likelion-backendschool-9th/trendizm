@@ -104,6 +104,24 @@ class ReceivedAccuseQueryTest {
     }
 
     @Test
+    @DisplayName("조치·광고 표시는 글 수로 센다: 신고 여러 건이 달린 글을 한 번 숨기면 1이고, 다른 테이블의 같은 id는 다른 글이다")
+    void 조치는_글_수() {
+        Long owner = 7003L;
+        for (long reporter = 1; reporter <= 3; reporter++) {
+            accuse("meme_comments", 9L, owner, reporter, "hate", null);
+        }
+        accuseService.closeOpenAccuses("meme_comments", 9L, "hidden");
+        accuse("meme_interpretations", 9L, owner, 1L, "hate", null);
+        accuseService.closeOpenAccuses("meme_interpretations", 9L, "deleted");
+        accuse("items", 9L, owner, 1L, "ad", null);
+        accuse("items", 9L, owner, 2L, "ad", null);
+        accuseService.closeOpenAccuses("items", 9L, "ad_marked");
+
+        assertThat(accuseService.getReceivedAccuseStats(owner)).isEqualTo(new ReceivedAccuseStats(0, 2, 1));
+        assertThat(accuseService.getReceivedAccuses(owner, 0, 10).totalElements()).isEqualTo(6);
+    }
+
+    @Test
     @DisplayName("페이지로 나눠 준다")
     void 페이지() {
         PageResponse<ReceivedAccuseResponse> first = accuseService.getReceivedAccuses(OWNER, 0, 2);

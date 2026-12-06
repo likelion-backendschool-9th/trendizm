@@ -62,7 +62,7 @@ public class AdminMemberController {
     }
 
     /**
-     * 회원이 받은 신고(그 회원의 글이 신고된 것): 요약(전체·처리 대기·조치된·광고 표시된 신고 수)과 최신순 목록.
+     * 회원이 받은 신고(그 회원의 글이 신고된 것): 요약(전체·처리 대기 신고 건수, 조치된·광고 표시된 글 수)과 최신순 목록.
      * 예: GET /api/admin/members/3/accuses?page=0&amp;size=10
      */
     @GetMapping("/{memberId}/accuses")
