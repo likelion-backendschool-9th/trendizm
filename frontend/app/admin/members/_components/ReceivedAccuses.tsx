@@ -8,7 +8,8 @@ import styles from "@/app/admin/members/page.module.css";
 import { apiFetch } from "@/lib/api/client";
 
 // 선택한 회원이 받은 신고(그 회원의 글이 신고된 것). 요약과 최신순 목록을 10건씩 더 본다.
-// 회원을 고를 때마다 새로 받는다(부르는 쪽에서 key로 회원·상태가 바뀌면 새로 만든다).
+// 다른 회원을 고르면 새로 받는다(부르는 쪽에서 key로 새로 만든다). 계정 상태를 저장해도 다시 받지 않는다.
+// 요약은 처음 받은 값으로 둔다. 더 보기로 끝까지 펼쳤을 때 제목의 건수와 목록 줄 수가 같고, 요약과 목록이 같은 시점의 값이 된다.
 // 요약은 단위가 둘이다: 받은 신고·처리 대기는 신고 건수, 조치·광고 표시는 글 수(한 글에 신고가 여러 건이어도 한 번).
 // 목록은 높이를 제한하고 그 안에서 스크롤한다. 더 볼수록 카드 아래의 '상태 저장'이 계정 상태 선택에서 멀어지지 않게 한다.
 
@@ -54,13 +55,12 @@ export default function ReceivedAccuses({ memberId }: { memberId: number }) {
       const loaded = await apiFetch<AdminReceivedAccuses>(
         `/api/admin/members/${memberId}/accuses?page=${nextPage}&size=${PAGE_SIZE}`,
       );
-      const { accuses: page, ...counts } = loaded;
+      const { accuses: page } = loaded;
       // 보는 사이에 새 신고가 들어오면 페이지가 한 칸씩 밀려 이미 받은 신고가 다시 온다. id로 걸러 낸다
       setAccuses((previous) => {
         const seen = new Set(previous.map((accuse) => accuse.id));
         return [...previous, ...page.content.filter((accuse) => !seen.has(accuse.id))];
       });
-      setSummary(counts);
       setNextPage(page.hasNext ? page.page + 1 : null);
     } catch {
       setMoreFailed(true);

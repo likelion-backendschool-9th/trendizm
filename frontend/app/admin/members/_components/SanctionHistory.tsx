@@ -6,7 +6,7 @@ import type { MemberSanction, MemberSanctionHistory } from "@/app/admin/members/
 import styles from "@/app/admin/members/page.module.css";
 import { apiFetch } from "@/lib/api/client";
 
-// 선택한 회원의 제재 이력. 회원을 고를 때마다 받는다(부르는 쪽에서 key로 회원·상태가 바뀌면 새로 만든다).
+// 선택한 회원의 제재 이력. 회원을 고를 때마다 받는다(부르는 쪽에서 key로 회원이나 지금 제재(sanctionId)가 바뀌면 새로 만든다).
 export default function SanctionHistory({ memberId }: { memberId: number }) {
   const [history, setHistory] = useState<MemberSanctionHistory | null>(null);
   const [failed, setFailed] = useState(false);

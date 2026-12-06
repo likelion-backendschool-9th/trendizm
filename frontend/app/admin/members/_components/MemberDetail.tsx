@@ -68,7 +68,8 @@ export default function MemberDetail({
         </select>
         {locked && <span className="field-hint">관리자 계정은 이용을 제한할 수 없어요.</span>}
       </label>
-      <SanctionHistory memberId={member.id} />
+      {/* 상태를 저장하면 sanctionId가 바뀌어 제재 이력만 새로 받는다 */}
+      <SanctionHistory key={member.sanctionId ?? "none"} memberId={member.id} />
       <ReceivedAccuses memberId={member.id} />
     </AdminDetail>
   );

@@ -103,8 +103,9 @@ export default function MemberTable({
       <div ref={detailRef}>
         <AdminNotice>{notice}</AdminNotice>
         <MemberDetail
-          // 다른 회원을 고르거나 상태가 바뀌면 제재 이력을 새로 받는다
-          key={detailKey}
+          // 다른 회원을 고르면 새로 만든다. 상태가 바뀌어도 받은 신고(펼친 목록·스크롤)는 그대로 두고,
+          // 제재 이력만 MemberDetail 안에서 sanctionId key로 새로 받는다
+          key={selected.id}
           member={selected}
           suspended={draft?.key === detailKey ? draft.suspended : selected.suspended}
           onChangeSuspended={(suspended) => setDraft({ key: detailKey, suspended })}

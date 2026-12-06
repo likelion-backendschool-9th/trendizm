@@ -25,7 +25,6 @@
   list-style: none;
 }
 
-/* 관리자가 적은 줄바꿈을 살리고, 띄어쓰기 없는 긴 글도 줄을 바꾼다 */
 /* 받은 신고 요약(처리 대기·조치된 글·광고 표시) */
 .accuseSummary {
   margin-top: var(--space-1);
@@ -49,6 +48,7 @@
   margin-top: var(--space-3);
 }
 
+/* 관리자가 적은 줄바꿈을 살리고, 띄어쓰기 없는 긴 글도 줄을 바꾼다 */
 .sanctionDetail {
   color: var(--color-text-tertiary);
   white-space: pre-line;
