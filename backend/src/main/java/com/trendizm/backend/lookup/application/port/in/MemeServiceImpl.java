@@ -3,8 +3,10 @@ package com.trendizm.backend.lookup.application.port.in;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeCardResponse;
 import com.trendizm.backend.lookup.application.dto.MemeListQuery;
 import com.trendizm.backend.lookup.application.dto.MemeResponse;
+import com.trendizm.backend.lookup.application.dto.MemeSearchedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse;
 import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse.TopOpinion;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
@@ -19,12 +21,16 @@ import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.port.MemberService;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -42,6 +48,7 @@ public class MemeServiceImpl implements MemeService {
     private final MemeCommentRepository commentRepository;
     private final MemberService memberService;
     private final AccuseService accuseService;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** 문서를 한 페이지 가져온 뒤, 그 문서들의 의견 수·대표 의견·댓글 수·닉네임을 문서마다 묻지 않고 한 번씩만 묻는다 */
     @Override
@@ -134,5 +141,33 @@ public class MemeServiceImpl implements MemeService {
                 .toList(), viewerId);
         return meme -> MemeResponse.from(meme)
                 .withViewer(meme.getUserId().equals(viewerId), accused.contains(meme.getId()));
+    }
+
+    @Override
+    public void recordSearch(String word, Long viewerId, String visitorId) {
+        String normalized = Meme.normalizeWord(word);
+        if (!normalized.isEmpty()) {
+            eventPublisher.publishEvent(new MemeSearchedEvent(normalized, viewerId, visitorId));
+        }
+    }
+
+    @Override
+    public Set<String> findWordsWithVisibleMemes(Collection<String> words) {
+        if (words.isEmpty()) {
+            return Set.of();
+        }
+        return new HashSet<>(memeRepository.findWordsWithMemes(words, Meme.VISIBLE_STATUSES));
+    }
+
+    /** 한 번에 읽고 ids 순서로 돌려준다. 숨겼거나 지운 문서는 뺀다 */
+    @Override
+    public List<MemeCardResponse> getVisibleMemes(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Meme> memes = memeRepository.findByIdIn(ids).stream()
+                .filter(meme -> !meme.isHidden() && !meme.isDeleted())
+                .collect(Collectors.toMap(Meme::getId, Function.identity()));
+        return ids.stream().map(memes::get).filter(Objects::nonNull).map(MemeCardResponse::from).toList();
     }
 }

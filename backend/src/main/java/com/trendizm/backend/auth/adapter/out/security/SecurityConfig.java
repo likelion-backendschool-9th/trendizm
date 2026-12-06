@@ -26,7 +26,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  * 접근 규칙(위에서부터 먼저 맞는 규칙이 적용된다):
  * 1. /api/auth/** (가입·가입 전 이메일 인증·로그인·재발급·로그아웃·복구) → 누구나. 단 GET /api/auth/me, PATCH /api/auth/password,
  *    POST /api/auth/withdraw는 로그인 필요
- * 2. feed·item·lookup·ranking·rating 조회(GET) → 누구나. 쓰기(POST·PUT·PATCH·DELETE)는 로그인 필요
+ * 2. feed·item·lookup·ranking·rating 조회(GET)와 인기 검색어(GET /api/activity/popular-searches) → 누구나. 쓰기(POST·PUT·PATCH·DELETE)는 로그인 필요
  * 3. /api/admin/** → ADMIN만
  * 4. 그 외(notification, members 등) → 로그인 필요
  * 막히면 SecurityErrorHandler가 401·403을 { code, message }로 응답한다.
@@ -70,7 +70,7 @@ public class SecurityConfig {
                         // 공개 경로는 조회만 허용한다. 메서드를 빼면 비로그인 쓰기·삭제까지 열린다
                         .requestMatchers(HttpMethod.GET,
                                 "/api/feeds/**", "/api/items/**", "/api/lookup/**",
-                                "/api/rankings/**", "/api/ratings/**").permitAll()
+                                "/api/rankings/**", "/api/ratings/**", "/api/activity/popular-searches/**").permitAll()
                         // 쓰기 공개의 유일한 예외: 포트원 서버가 부르는 결제 웹훅. 로그인 대신 서명을 확인한다(PortOnePaymentGateway)
                         .requestMatchers(HttpMethod.POST, "/api/points/webhook").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

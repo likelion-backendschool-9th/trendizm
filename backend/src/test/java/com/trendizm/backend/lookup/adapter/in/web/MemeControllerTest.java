@@ -1,6 +1,11 @@
 package com.trendizm.backend.lookup.adapter.in.web;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -186,5 +191,23 @@ class MemeControllerTest {
         mockMvc.perform(post("/api/lookup/memes"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(memeService);
+    }
+
+    @Test
+    @DisplayName("검색창 검색(from=search)이고 출처 주소 없이 첫 페이지를 찾을 때만 인기 검색어에 넘긴다(익명 방문자 id 포함)")
+    void 검색창_검색만_집계() throws Exception {
+        given(memeService.getMemesByWord(anyString(), any(), any(), anyInt(), anyInt()))
+                .willReturn(new PageResponse<>(List.of(MEME), 0, 20, 1, 1, false));
+
+        mockMvc.perform(get("/api/lookup/memes").param("q", "알잘딱깔센").param("from", "search")
+                .header("X-Visitor-Id", "a1b2c3d4-0000-4000-8000-000000000001")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/lookup/memes").param("q", "알잘딱깔센")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/lookup/memes").param("q", "알잘딱깔센").param("from", "search")
+                .param("sourceUrl", "https://youtu.be/abc")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/lookup/memes").param("q", "알잘딱깔센").param("from", "search").param("page", "1"))
+                .andExpect(status().isOk());
+
+        verify(memeService, times(1)).recordSearch(anyString(), any(), any());
+        verify(memeService).recordSearch("알잘딱깔센", null, "a1b2c3d4-0000-4000-8000-000000000001");
     }
 }

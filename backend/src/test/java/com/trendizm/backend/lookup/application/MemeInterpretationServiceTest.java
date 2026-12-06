@@ -14,6 +14,7 @@ import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
 import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeResponse;
 import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.MemeViewedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
@@ -355,5 +356,15 @@ class MemeInterpretationServiceTest {
         ReflectionTestUtils.setField(interpretation, "agreeCount", agree);
         ReflectionTestUtils.setField(interpretation, "disagreeCount", disagree);
         return interpretationRepository.save(interpretation);
+    }
+
+    @Test
+    @DisplayName("로그인 회원이 의견 첫 페이지를 부르면 문서를 봤다고 알린다(최근 본 밈). 다음 페이지·비로그인은 알리지 않는다")
+    void 문서_보기_알림() {
+        interpretationService.getInterpretations(tmi.getId(), reader, MemeInterpretationSort.TRUST, 0, 20);
+        interpretationService.getInterpretations(tmi.getId(), reader, MemeInterpretationSort.TRUST, 1, 20);
+        interpretationService.getInterpretations(tmi.getId(), null, MemeInterpretationSort.TRUST, 0, 20);
+
+        assertThat(events.stream(MemeViewedEvent.class)).containsExactly(new MemeViewedEvent(tmi.getId(), reader));
     }
 }

@@ -15,6 +15,7 @@ import com.trendizm.backend.lookup.application.dto.MemeVisibilityChangedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
 import com.trendizm.backend.lookup.application.dto.UpdateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.MemeViewedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
@@ -264,6 +265,10 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
                     meme.getId(), MemeInterpretationStatus.PUBLIC, PageRequest.of(page, size, LATEST_FIRST));
         };
         List<MemeInterpretation> content = interpretations.getContent();
+        // 검색 결과 화면은 고른 문서의 의견 첫 페이지를 부른다. 그때를 "문서를 봤다"로 알린다(최근 본 밈, #194)
+        if (page == 0 && viewerId != null) {
+            eventPublisher.publishEvent(new MemeViewedEvent(meme.getId(), viewerId));
+        }
         return PageResponse.from(interpretations, responses(content, viewerId));
     }
 

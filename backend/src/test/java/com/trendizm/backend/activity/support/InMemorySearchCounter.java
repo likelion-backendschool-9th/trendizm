@@ -1,0 +1,60 @@
+package com.trendizm.backend.activity.support;
+
+import com.trendizm.backend.activity.application.port.out.SearchCounter;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.context.annotation.Primary;
+import org.springframework.stereotype.Component;
+
+/**
+ * 테스트용 인기 검색어 집계. 테스트 환경에는 Redis가 없어서 메모리에 시간·검색어별 방문자 집합을 둔다(HyperLogLog 대신 정확히 센다).
+ * src/test의 @Component라 모든 @SpringBootTest에서 RedisSearchCounter 대신 쓰인다(@Primary). 테스트마다 clear()로 비운다
+ */
+@Primary
+@Component
+public class InMemorySearchCounter implements SearchCounter {
+
+    /** 시간 → 검색어 → 방문자 */
+    private final Map<String, Map<String, Set<String>>> visitors = new ConcurrentHashMap<>();
+
+    public void clear() {
+        visitors.clear();
+    }
+
+    @Override
+    public void add(String hour, String keyword, String visitor) {
+        visitors.computeIfAbsent(hour, key -> new ConcurrentHashMap<>())
+                .computeIfAbsent(keyword, key -> ConcurrentHashMap.newKeySet())
+                .add(visitor);
+    }
+
+    @Override
+    public List<String> candidates(List<String> hours, int limit) {
+        Map<String, Integer> scores = new HashMap<>();
+        for (String hour : hours) {
+            visitors.getOrDefault(hour, Map.of()).forEach((keyword, set) -> scores.merge(keyword, set.size(), Integer::sum));
+        }
+        return scores.entrySet().stream()
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .limit(limit)
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
+    @Override
+    public Map<String, Long> countVisitors(List<String> hours, List<String> keywords) {
+        Map<String, Long> counts = new HashMap<>();
+        for (String keyword : keywords) {
+            Set<String> union = new HashSet<>();
+            for (String hour : hours) {
+                union.addAll(visitors.getOrDefault(hour, Map.of()).getOrDefault(keyword, Set.of()));
+            }
+            counts.put(keyword, (long) union.size());
+        }
+        return counts;
+    }
+}
