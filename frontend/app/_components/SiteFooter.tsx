@@ -9,7 +9,6 @@ import Logo from "@/components/Logo";
 // 와이어프레임: 공통 · 푸터 (footer)
 // 관리자 화면인지 알아야 해서 클라이언트 컴포넌트로 둔다.
 // 데스크톱은 로고와 3단 링크, 모바일은 로고·소개·묶음 이름을 세로로 쌓는다(같은 마크업을 CSS로 바꾼다).
-// TODO: 운영 주체·연락처는 확정 후 기입한다.
 
 const TAGLINE = "트렌드의 맥락을 발견하는 공간";
 
@@ -68,7 +67,6 @@ export default function SiteFooter() {
           </div>
           <div className={styles.bottom}>
             <p>© trendizm</p>
-            <p>운영 주체 · 연락처는 확정 후 기입</p>
           </div>
         </div>
       </footer>

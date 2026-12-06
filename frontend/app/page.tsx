@@ -20,7 +20,7 @@ import Icon from "@/components/Icon";
 export default function HomePage() {
   return (
     <main className="b-page b-page-wide">
-      <div className="b-wrap">
+      <div className={`b-wrap ${styles.home}`}>
         {/* 1. 밈 검색 + 오늘의 소식 */}
         <section className={styles.hero}>
           <div>
@@ -152,14 +152,14 @@ function VideoCard({ video, href, vertical = false }: { video: HomeVideo; href: 
         <span className="b-dur num">{video.duration}</span>
       </span>
       <h3 className={styles.vcTitle}>{video.title}</h3>
-      <div className="b-meta">
+      <div className={`b-meta ${styles.vcMeta}`}>
         <span className="b-plat" data-platform={video.platform.slug}>
           {video.platform.label}
         </span>
         {video.channel && (
           <>
             <span className="b-dot" />
-            <span>{video.channel}</span>
+            <span className={styles.vcChannel}>{video.channel}</span>
           </>
         )}
         <span className="b-dot" />
