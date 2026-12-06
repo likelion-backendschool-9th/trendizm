@@ -85,4 +85,12 @@ public interface JpaMemeRepository extends JpaRepository<Meme, Long>, MemeReposi
             group by m.status
             """)
     List<MemeStatusCount> countGroupByStatus();
+
+    @Override
+    @Query("""
+            select distinct m.word from Meme m
+            where m.word in :words and m.status in :statuses and m.deletedAt is null
+            """)
+    List<String> findWordsWithMemes(@Param("words") Collection<String> words,
+                                    @Param("statuses") Collection<MemeStatus> statuses);
 }

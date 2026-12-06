@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,6 +34,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/lookup/memes")
 @RequiredArgsConstructor
 public class MemeController {
+
+    /** Next가 넘겨주는 익명 방문자 id 헤더 */
+    static final String VISITOR_HEADER = "X-Visitor-Id";
 
     /** 비로그인 요청이면 principal이 문자열 "anonymousUser"라서 null로 바꾼다 */
     private static final String OPTIONAL_USER_ID = "#this == 'anonymousUser' ? null : id";
@@ -66,7 +70,9 @@ public class MemeController {
     /**
      * 단어가 정확히 같은 문서 목록(출처별, 의견 많은 순). 예: GET /api/lookup/memes?q=알잘딱깔센
      * sourceUrl을 주면 그 출처의 문서만(0개 또는 1개). 예: ?q=알잘딱깔센&amp;sourceUrl=https%3A%2F%2Fyoutu.be%2Fabc
-     * 값은 URL 인코딩해서 보낸다. 출처 주소의 ?·&amp;를 인코딩하지 않으면 다른 파라미터로 잘린다
+     * 값은 URL 인코딩해서 보낸다. 출처 주소의 ?·&amp;를 인코딩하지 않으면 다른 파라미터로 잘린다.
+     * from=search는 검색창에서 입력한 검색이라는 표시다. 그때만(출처 주소 없이 찾을 때) 인기 검색어에 센다(#194).
+     * X-Visitor-Id는 Next가 넘겨주는 익명 방문자 id다. 비로그인 방문자를 구별해 같은 사람의 검색을 한 번만 센다
      */
     @GetMapping(params = "q")
     public PageResponse<MemeResponse> getMemesByWord(
@@ -82,8 +88,14 @@ public class MemeController {
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
-            @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
-        return memeService.getMemesByWord(q, sourceUrl, viewerId, page, size);
+            @Max(value = 100, message = "size는 100 이하여야 합니다.") int size,
+            @RequestParam(required = false) String from,
+            @RequestHeader(value = VISITOR_HEADER, required = false) String visitorId) {
+        PageResponse<MemeResponse> memes = memeService.getMemesByWord(q, sourceUrl, viewerId, page, size);
+        if ("search".equals(from) && (sourceUrl == null || sourceUrl.isBlank()) && page == 0) {
+            memeService.recordSearch(q, viewerId, visitorId);
+        }
+        return memes;
     }
 
     /** 문서 하나. 목록에서 고른 문서를 조회한다 */
