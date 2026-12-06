@@ -46,7 +46,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 순위 링크 썸네일 갱신. 링크의 대표 이미지 주소를 찾고, 이미지를 받아 업로드 이미지 폴더의 thumbs에 저장한 뒤
  * 그 파일명(RankingThumbnailFilename)을 thumbnail 칼럼에 넣는다. 화면은 /images/thumbs/{파일명}으로 불러온다.
  * 작업 하나는 관리자가 고른 플랫폼 하나만 한다. 이미지 주소는 그 플랫폼의 썸네일 파이프라인(Platform.getSnapshotPipeline(),
- * LinkThumbnailPipeline)을 한 번 실행해 게시물 주소를 모두 넘겨 찾는다. 파이프라인이 없는 플랫폼(지금은 Threads·X·TikTok)은
+ * LinkThumbnailPipeline)을 한 번 실행해 게시물 주소를 모두 넘겨 찾는다. 파이프라인이 없는 플랫폼(지금은 Threads·X)은
  * 시작하지 않는다(400).
  * 플랫폼의 이미지 주소는 며칠 뒤 만료되지만 저장한 파일은 남으므로, 파일이 이미 있는 링크는 다시 받지 않는다.
  * 파이프라인이 몇 분 걸리고 이미지를 수백 건 받으므로 요청 스레드가 아니라 플랫폼마다 따로 만든 작업 스레드에서 실행한다.

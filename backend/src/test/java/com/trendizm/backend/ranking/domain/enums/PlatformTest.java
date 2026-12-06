@@ -32,13 +32,15 @@ class PlatformTest {
     }
 
     @Test
-    @DisplayName("썸네일 파이프라인 파일과 키 이름은 YouTube·Instagram에만 있고, 나머지는 null(썸네일을 찾지 않는다)")
+    @DisplayName("썸네일 파이프라인 파일과 키 이름은 YouTube·Instagram·TikTok에만 있고, 나머지는 null(썸네일을 찾지 않는다)")
     void 썸네일_파이프라인() {
         assertThat(Platform.youtube.getSnapshotPipeline()).isEqualTo("youtube_ranking_links_snapshots.py");
         assertThat(Platform.youtube.getSnapshotKey()).isEqualTo("PLATFORM_YOUTUBE_DATA_API_KEY");
         assertThat(Platform.instagram.getSnapshotPipeline()).isEqualTo("instagram_ranking_links_snapshots.py");
         assertThat(Platform.instagram.getSnapshotKey()).isEqualTo("RANKING_PLATFORM_KEY");
-        for (Platform platform : new Platform[] {Platform.threads, Platform.x, Platform.tiktok}) {
+        assertThat(Platform.tiktok.getSnapshotPipeline()).isEqualTo("tiktok_ranking_links_snapshots.py");
+        assertThat(Platform.tiktok.getSnapshotKey()).isEqualTo("RANKING_PLATFORM_KEY");
+        for (Platform platform : new Platform[] {Platform.threads, Platform.x}) {
             assertThat(platform.getSnapshotPipeline()).isNull();
             assertThat(platform.getSnapshotKey()).isNull();
         }

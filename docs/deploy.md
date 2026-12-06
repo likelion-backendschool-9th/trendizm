@@ -204,6 +204,7 @@ sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER"
 | --- | --- | --- |
 | YouTube | `youtube_ranking_links_snapshots.py` (YouTube Data API `videos.list`) | `PLATFORM_YOUTUBE_DATA_API_KEY` |
 | Instagram | `instagram_ranking_links_snapshots.py` | `RANKING_PLATFORM_KEY` |
+| TikTok | `tiktok_ranking_links_snapshots.py` (Instagram과 같은 키) | `RANKING_PLATFORM_KEY` |
 
 Python 폴더는 저장소 루트의 `python/`과 같은 구조이고, 저장소와 이미지에는 넣지 않는다(`.gitignore`의 `python/`). 팀에서 따로 받아 서버 `/home/trendizm/python`에 두면 백엔드 컨테이너의 `/data/python`으로 읽기 전용 연결된다(`compose.prod.yaml`의 `TRENDIZM_PYTHON_PIPELINE_DIR`).
 
@@ -211,6 +212,7 @@ Python 폴더는 저장소 루트의 `python/`과 같은 구조이고, 저장소
 | --- | --- |
 | `/home/trendizm/python/ranking/youtube/youtube_ranking_links_snapshots.py` | YouTube 썸네일 받아오기(`POST /api/admin/rankings/snapshots-ranked?platform=youtube`) |
 | `/home/trendizm/python/ranking/instagram/instagram_ranking_links_snapshots.py` | Instagram 썸네일 받아오기(`POST /api/admin/rankings/snapshots-ranked?platform=instagram`) |
+| `/home/trendizm/python/ranking/tiktok/tiktok_ranking_links_snapshots.py` | TikTok 썸네일 받아오기(`POST /api/admin/rankings/snapshots-ranked?platform=tiktok`) |
 | `/home/trendizm/python/cache/ranking_{플랫폼}_{YYYYMMDD}_{HHmmss}/ranking_{플랫폼}.csv` | 관리자 화면의 '서버에서 최신 스냅샷 가져오기'(`GET /api/admin/rankings/server`). 이름의 날짜·시각이 가장 늦은 폴더를 쓴다 |
 
 파일이나 키가 없어도 백엔드는 시작한다(경고 로그). 파이프라인 파일이나 키가 없으면 썸네일 받아오기는 실패로 남고, 수집 결과 폴더가 없으면 가져오기는 "서버에 가져올 순위 CSV가 없습니다"(404)로 끝난다.
@@ -218,9 +220,10 @@ Python 폴더는 저장소 루트의 `python/`과 같은 구조이고, 저장소
 ```bash
 # 1. Python 폴더를 서버에 둔다 (컨테이너 사용자 uid 100이 읽을 수 있으면 된다. 기본 권한 파일 644, 폴더 755로 충분하다)
 #    폴더 없이 배포하면 Docker가 root 소유 빈 폴더로 만든다. 그때는 sudo chown -R trendizm: /home/trendizm/python 뒤에 복사한다
-sudo -u trendizm mkdir -p /home/trendizm/python/ranking/youtube /home/trendizm/python/ranking/instagram /home/trendizm/python/cache
+sudo -u trendizm mkdir -p /home/trendizm/python/ranking/youtube /home/trendizm/python/ranking/instagram /home/trendizm/python/ranking/tiktok /home/trendizm/python/cache
 sudo -u trendizm cp youtube_ranking_links_snapshots.py /home/trendizm/python/ranking/youtube/
 sudo -u trendizm cp instagram_ranking_links_snapshots.py /home/trendizm/python/ranking/instagram/
+sudo -u trendizm cp tiktok_ranking_links_snapshots.py /home/trendizm/python/ranking/tiktok/
 #    수집 결과는 폴더째 복사한다. 예: sudo -u trendizm cp -r ranking_instagram_20261201_111323 /home/trendizm/python/cache/
 # 2. 서버 .env에 추가한다
 PLATFORM_YOUTUBE_DATA_API_KEY=<YouTube Data API 키>
