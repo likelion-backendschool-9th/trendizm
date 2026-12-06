@@ -45,7 +45,7 @@ import org.springframework.test.context.jdbc.Sql;
 @SpringBootTest
 @Sql(statements = {"DELETE FROM notifications", "DELETE FROM item_comments", "DELETE FROM items",
         "DELETE FROM item_questions", "DELETE FROM ratings", "DELETE FROM rating_contents",
-        "DELETE FROM point_histories", "DELETE FROM point_wallets", "DELETE FROM users"},
+        "DELETE FROM point_lots", "DELETE FROM point_histories", "DELETE FROM point_wallets", "DELETE FROM users"},
         executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class ItemRatingModerationNotificationFlowTest {
 

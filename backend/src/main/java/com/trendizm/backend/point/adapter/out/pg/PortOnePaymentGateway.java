@@ -35,6 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * 포트원 V2 연동.
  * - 결제 조회: GET https://api.portone.io/payments/{paymentId}, 헤더 Authorization: PortOne {API 시크릿}
+ * - 결제 취소(일부 환불): POST /payments/{paymentId}/cancel. amount를 주면 그만큼만 취소한다
  * - 결제 정보 사전 등록: POST /payments/{paymentId}/pre-register. 금액·통화를 미리 알려 두면 다른 금액의 결제를 포트원 결제창이 막는다
  * - 웹훅: Standard Webhooks 규격. 서명 = base64(HMAC-SHA256(키, "{webhook-id}.{webhook-timestamp}.{원문 본문}")),
  *   webhook-signature 헤더는 "v1,서명"을 공백으로 이어 붙인 목록이다(시크릿 교체 중에는 여러 개).
@@ -141,6 +142,59 @@ public class PortOnePaymentGateway implements PaymentGateway {
         } catch (RestClientException | JacksonException e) {
             log.warn("포트원 결제 사전 등록 연결 실패 paymentId={}: {}", paymentId, e.getMessage());
             throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
+        }
+    }
+
+    @Override
+    public void cancelPayment(String paymentId, int amount, int cancellableAmount, String reason, boolean byAdmin) {
+        if (!isConfigured()) {
+            throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        if (!storeId.isEmpty()) {
+            body.put("storeId", storeId);
+        }
+        body.put("amount", amount);
+        // PG가 아는 취소 가능 금액과 다르면 취소하지 않는다(그사이 콘솔에서 취소한 경우 등)
+        body.put("currentCancellableAmount", cancellableAmount);
+        body.put("reason", reason);
+        body.put("requester", byAdmin ? "ADMIN" : "CUSTOMER");
+        JsonNode response;
+        try {
+            String text = restClient.post()
+                    .uri("/payments/{paymentId}/cancel", paymentId)
+                    .header(HttpHeaders.AUTHORIZATION, "PortOne " + apiSecret)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(JSON.writeValueAsString(body))
+                    .retrieve()
+                    .body(String.class);
+            response = JSON.readTree(text == null ? "" : text);
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().is4xxClientError()) {
+                log.warn("포트원 결제 취소 거절 paymentId={} status={} body={}", paymentId, e.getStatusCode().value(),
+                        errorType(e.getResponseBodyAsString()));
+                throw new BusinessException(PointErrorCode.POINT_REFUND_REJECTED);
+            }
+            log.error("포트원 결제 취소 실패(취소 여부 모름) paymentId={} status={}", paymentId, e.getStatusCode().value());
+            throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
+        } catch (RestClientException | JacksonException e) {
+            log.error("포트원 결제 취소 연결 실패(취소 여부 모름) paymentId={}: {}", paymentId, e.getMessage());
+            throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
+        }
+        // SUCCEEDED는 취소 완료, REQUESTED는 PG가 접수해 처리 중이다. FAILED만 거절로 본다
+        String status = response.path("cancellation").path("status").asString("");
+        if ("FAILED".equals(status)) {
+            log.warn("포트원 결제 취소 실패 응답 paymentId={}", paymentId);
+            throw new BusinessException(PointErrorCode.POINT_REFUND_REJECTED);
+        }
+    }
+
+    /** 오류 본문의 type(예: CANCELLABLE_AMOUNT_CONSISTENCY_BROKEN)만 로그에 남긴다 */
+    private static String errorType(String body) {
+        try {
+            return JSON.readTree(body == null ? "" : body).path("type").asString("");
+        } catch (JacksonException e) {
+            return "";
         }
     }
 

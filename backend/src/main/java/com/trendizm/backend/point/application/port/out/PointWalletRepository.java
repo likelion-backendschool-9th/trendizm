@@ -1,6 +1,7 @@
 package com.trendizm.backend.point.application.port.out;
 
 import com.trendizm.backend.point.domain.entity.PointWallet;
+import java.util.List;
 import java.util.Optional;
 
 /** 구현체는 adapter/out/persistence/JpaPointWalletRepository (Spring Data가 자동 구현). */
@@ -19,4 +20,7 @@ public interface PointWalletRepository {
 
     /** 지갑 행을 잠그고 읽는다 (SELECT ... FOR UPDATE). 잔액을 바꿀 때 쓴다 */
     Optional<PointWallet> findByUserIdForUpdate(Long userId);
+
+    /** 잔액이 있는 지갑 (기존 잔액을 묶음으로 옮길 때) */
+    List<PointWallet> findByBalanceGreaterThan(int balance);
 }

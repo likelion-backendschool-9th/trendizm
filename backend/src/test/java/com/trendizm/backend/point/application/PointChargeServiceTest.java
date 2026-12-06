@@ -45,7 +45,7 @@ import org.springframework.test.context.jdbc.Sql;
  * 결제 확인·웹훅은 트랜잭션 밖에서 PG를 조회하고 따로 커밋하므로 @Transactional을 붙이지 않고, 테스트가 끝나면 테이블을 비운다.
  */
 @SpringBootTest
-@Sql(statements = {"DELETE FROM point_histories", "DELETE FROM point_wallets", "DELETE FROM point_charges"},
+@Sql(statements = {"DELETE FROM point_lots", "DELETE FROM point_histories", "DELETE FROM point_wallets", "DELETE FROM point_charges"},
         executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 @DisplayName("PG 충전")
 class PointChargeServiceTest {

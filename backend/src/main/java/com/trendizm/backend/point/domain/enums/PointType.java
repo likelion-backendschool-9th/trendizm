@@ -11,5 +11,7 @@ public enum PointType {
     /** 후기 작성 등 활동 보상 (+) */
     REWARD,
     /** 충전 환불 (-) */
-    REFUND
+    REFUND,
+    /** 1년이 지난 무료 포인트 소멸 (-) */
+    EXPIRE
 }

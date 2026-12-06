@@ -1,0 +1,24 @@
+package com.trendizm.backend.point.application.port.out;
+
+import com.trendizm.backend.point.domain.entity.PointLot;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+/** 구현체는 adapter/out/persistence/JpaPointLotRepository (Spring Data가 자동 구현). 바꿀 때는 그 회원의 지갑을 먼저 잠근다 */
+public interface PointLotRepository {
+
+    PointLot save(PointLot lot);
+
+    /** 남은 양이 있는 묶음. 쓰는 순서는 서비스에서 정한다(FREE 만료 빠른 순, PAID 먼저 받은 순) */
+    List<PointLot> findByUserIdAndRemainingGreaterThanOrderByIdAsc(Long userId, int remaining);
+
+    /** 충전으로 받은 묶음. 환불 금액은 이 묶음의 remaining이다 */
+    Optional<PointLot> findByChargeId(Long chargeId);
+
+    /** 회원의 묶음이 하나라도 있는지(기존 잔액 옮기기에서 이미 옮긴 회원을 건너뛴다) */
+    boolean existsByUserId(Long userId);
+
+    /** now까지 만료됐는데 남은 양이 있는 무료 묶음의 회원 id (만료 스케줄러) */
+    List<Long> findExpiredUserIds(LocalDateTime now);
+}

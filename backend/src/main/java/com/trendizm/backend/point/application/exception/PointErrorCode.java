@@ -20,7 +20,15 @@ public enum PointErrorCode implements ErrorCode {
     /** PG 설정이 없거나 PG에 연결하지 못한 경우 */
     POINT_PG_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "결제 서버에 연결할 수 없습니다. 잠시 뒤 다시 시도해 주세요."),
     /** 웹훅 서명이 틀리거나 너무 오래된 경우 */
-    POINT_WEBHOOK_INVALID(HttpStatus.BAD_REQUEST, "웹훅 서명이 올바르지 않습니다.");
+    POINT_WEBHOOK_INVALID(HttpStatus.BAD_REQUEST, "웹훅 서명이 올바르지 않습니다."),
+    /** 결제하지 않았거나 이미 환불했거나 환불 중인 충전 */
+    POINT_REFUND_NOT_ALLOWED(HttpStatus.CONFLICT, "환불할 수 없는 충전입니다."),
+    /** 사용자 환불 기간(결제 후 7일)이 지난 경우 */
+    POINT_REFUND_PERIOD_EXPIRED(HttpStatus.CONFLICT, "결제 후 7일이 지나 환불할 수 없습니다."),
+    /** 그 충전에서 받은 포인트를 모두 써서 환불할 금액이 없는 경우 */
+    POINT_REFUND_NOTHING(HttpStatus.CONFLICT, "환불할 수 있는 남은 포인트가 없습니다."),
+    /** PG가 결제 취소를 거절한 경우. 포인트는 되돌린다 */
+    POINT_REFUND_REJECTED(HttpStatus.CONFLICT, "결제사에서 환불을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
 
     private final HttpStatus status;
     private final String message;

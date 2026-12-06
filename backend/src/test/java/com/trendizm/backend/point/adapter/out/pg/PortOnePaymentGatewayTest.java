@@ -100,6 +100,52 @@ class PortOnePaymentGatewayTest {
     }
 
     @Test
+    @DisplayName("결제 취소: 금액·취소 가능 금액·사유·요청자를 보내고, SUCCEEDED·REQUESTED면 성공이다")
+    void 결제_취소() {
+        server.expect(requestTo(BASE_URL + "/payments/point-1/cancel"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "PortOne " + API_SECRET))
+                .andExpect(content().json("""
+                        {"storeId":"store-test","amount":700,"currentCancellableAmount":1000,
+                         "reason":"회원 포인트 환불","requester":"CUSTOMER"}
+                        """, JsonCompareMode.STRICT))
+                .andRespond(withSuccess("""
+                        {"cancellation":{"status":"SUCCEEDED","id":"c1","totalAmount":700}}
+                        """, MediaType.APPLICATION_JSON));
+        gateway.cancelPayment("point-1", 700, 1000, "회원 포인트 환불", false);
+
+        PortOnePaymentGateway another = gateway(API_SECRET, WEBHOOK_SECRET);
+        server.expect(requestTo(BASE_URL + "/payments/point-2/cancel"))
+                .andExpect(content().json("{\"requester\":\"ADMIN\"}", JsonCompareMode.LENIENT))
+                .andRespond(withSuccess("{\"cancellation\":{\"status\":\"REQUESTED\"}}", MediaType.APPLICATION_JSON));
+        another.cancelPayment("point-2", 1000, 1000, "관리자 포인트 환불", true);
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("결제 취소: PG가 거절(4xx)하거나 취소 실패(FAILED)면 POINT_REFUND_REJECTED, 서버 오류면 POINT_PG_UNAVAILABLE")
+    void 결제_취소_실패() {
+        server.expect(requestTo(BASE_URL + "/payments/point-1/cancel")).andRespond(withStatus(HttpStatus.CONFLICT)
+                .contentType(MediaType.APPLICATION_JSON).body("{\"type\":\"CANCELLABLE_AMOUNT_CONSISTENCY_BROKEN\"}"));
+        assertCancelError(gateway, PointErrorCode.POINT_REFUND_REJECTED);
+
+        PortOnePaymentGateway failed = gateway(API_SECRET, WEBHOOK_SECRET);
+        server.expect(requestTo(BASE_URL + "/payments/point-1/cancel"))
+                .andRespond(withSuccess("{\"cancellation\":{\"status\":\"FAILED\"}}", MediaType.APPLICATION_JSON));
+        assertCancelError(failed, PointErrorCode.POINT_REFUND_REJECTED);
+
+        PortOnePaymentGateway down = gateway(API_SECRET, WEBHOOK_SECRET);
+        server.expect(requestTo(BASE_URL + "/payments/point-1/cancel")).andRespond(withServerError());
+        assertCancelError(down, PointErrorCode.POINT_PG_UNAVAILABLE);
+    }
+
+    private static void assertCancelError(PortOnePaymentGateway target, PointErrorCode errorCode) {
+        assertThatThrownBy(() -> target.cancelPayment("point-1", 700, 1000, "회원 포인트 환불", false))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(errorCode);
+    }
+
+    @Test
     @DisplayName("사전 등록: 상점 ID·금액·원화를 PortOne 헤더와 함께 보낸다")
     void 사전_등록() {
         server.expect(requestTo(BASE_URL + "/payments/point-1/pre-register"))
