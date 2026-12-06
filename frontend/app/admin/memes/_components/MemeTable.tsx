@@ -105,14 +105,15 @@ export default function MemeTable({
             { label: "현재 상태", value: <AdminStatus status={STATUS_LABELS[selected.status]} /> },
             // 숨긴 문서는 사용자 화면에서 보이지 않아 "상세 보기"를 끈다. 왜 꺼졌는지 알린다
             ...(selected.status === "hidden"
-              ? [{ label: "상세 보기", value: "숨긴 문서는 사용자 화면에서 볼 수 없어요. 숨김을 풀면 열 수 있어요." }]
+              ? [{ label: "사용자 화면", value: "숨긴 문서는 사용자 화면에서 볼 수 없어요. 숨김을 풀면 열 수 있어요." }]
               : []),
           ]}
           actions={[
-            // 사용자 화면의 그 문서를 새 탭으로 연다(관리자 화면은 그대로 남는다). 경고 문서는 사용자처럼 경고 안내를 거친다
+            // 사용자 화면의 그 문서를 새 탭으로 연다(관리자 화면은 그대로 남는다). 경고 문서는 사용자처럼 경고 안내를 거친다.
+            // 숨긴 뒤 목록을 다시 받는 동안(refreshing)은 상태가 예전 값이라 끈다. 그때 열면 숨긴 문서 대신 다른 문서가 열린다
             {
               label: "상세 보기",
-              disabled: selected.status === "hidden",
+              disabled: refreshing || selected.status === "hidden",
               onClick: () =>
                 window.open(lookupHref(selected.word, { meme: selected.id }), "_blank", "noopener,noreferrer"),
             },
