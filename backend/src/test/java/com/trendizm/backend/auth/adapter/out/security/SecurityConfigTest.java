@@ -29,6 +29,7 @@ import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
 import com.trendizm.backend.member.application.port.MemberFurtherService;
 import com.trendizm.backend.member.application.port.MemberService;
+import com.trendizm.backend.mypage.application.port.MypageService;
 import com.trendizm.backend.notification.application.port.NotificationService;
 import com.trendizm.backend.point.application.port.PointChargeService;
 import com.trendizm.backend.point.application.port.PointService;
@@ -77,6 +78,7 @@ class SecurityConfigTest {
             Map.entry("/api/notifications", false),
             Map.entry("/api/points", false),
             Map.entry("/api/members/me", false),
+            Map.entry("/api/mypage", false),
             Map.entry("/api/admin/accuses", false),
             Map.entry("/api/admin/items", false),
             Map.entry("/api/admin/lookup", false),
@@ -129,6 +131,7 @@ class SecurityConfigTest {
     @MockitoBean private RatingAccuseService ratingAccuseService;
     @MockitoBean private MemberFurtherService memberFurtherService;
     @MockitoBean private MemberService memberService;
+    @MockitoBean private MypageService mypageService;
 
     @Test
     @DisplayName("모든 API 경로의 공개 여부가 정해져 있다")
