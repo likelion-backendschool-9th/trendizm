@@ -13,6 +13,7 @@ public interface ItemAdminService {
 
     /**
      * 질문 글 목록(최신순, 숨긴 글 포함). status는 all, public(게시 중), hidden(숨김). 그 밖이면 ITEM_INVALID_STATUS_FILTER.
+     * (accused(신고 접수)는 관리자 API가 getQuestionsIn으로 따로 처리해 여기로 오지 않는다)
      * category는 대분류 slug(예: fashion)이고 비우면 전체, 없는 slug면 ITEM_INVALID_CATEGORY.
      * keyword는 제목에서 대소문자 없이 찾고, 비우면 거르지 않는다
      */

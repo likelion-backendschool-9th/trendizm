@@ -1,64 +1,47 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { firstParam } from "@/app/admin/_lib/params";
+import { adminLoadError } from "@/app/admin/components/AdminLoadError";
 import AdminPage from "@/app/admin/components/AdminPage";
-import Pagination from "@/components/Pagination";
 import {
-  AdminDetail,
   AdminFilters,
   AdminHeading,
   AdminNote,
   AdminSearch,
   AdminStack,
-  AdminStatus,
-  AdminTable,
   AdminToolbar,
 } from "@/app/admin/components/AdminParts";
-import styles from "@/app/admin/ratings/page.module.css";
-import Icon, { type IconName } from "@/components/Icon";
+import ContentTable from "@/app/admin/ratings/_components/ContentTable";
+import RankingCard from "@/app/admin/ratings/_components/RankingCard";
+import type { AdminRatingContent } from "@/app/admin/ratings/_lib/types";
+import { RATING_CATEGORIES } from "@/app/rating/_lib/categories";
+import Icon from "@/components/Icon";
+import { serverFetch } from "@/lib/api/server";
+import { toApiPage, type PageResponse } from "@/lib/api/types";
 
 // 와이어프레임: 관리자 · 호불호 평점 콘텐츠 관리 (admin/ratings)
 
-// 호불호 평점의 대분류
-const CATEGORIES = ["미디어", "푸드", "음악", "도서·웹툰", "게임", "장소"];
+const PATH = "/admin/ratings";
+const PAGE_SIZE = 10;
+/** API가 받는 검색어 길이 */
+const MAX_KEYWORD_LENGTH = 100;
 
-const CONTENTS = [
-  { id: 1, title: "예시 영화 A", category: "미디어/영화", likeCount: 128, dislikeCount: 45, reviewCount: 23, status: "공개" },
-  { id: 2, title: "예시 음료 B", category: "푸드/음료", likeCount: 72, dislikeCount: 18, reviewCount: 11, status: "공개" },
-  { id: 3, title: "예시 게임 C", category: "게임", likeCount: 38, dislikeCount: 22, reviewCount: 8, status: "숨김" },
+/** 공개 상태 필터. 첫 번째가 기본값이다 */
+const VISIBILITIES = [
+  { slug: "all", label: "전체" },
+  { slug: "public", label: "공개" },
+  { slug: "hidden", label: "숨김" },
 ];
 
-// 참여자 수(좋아요+싫어요) 상위 몇 개까지 순위별로 탐색할지
-const RANKING_LIMIT = 10;
+/** 분류 필터. 첫 번째(빈 slug)가 전체다. 대분류는 사용자 화면과 같은 목록(rating/_lib/categories)을 쓴다 */
+const CATEGORY_FILTERS = [
+  { slug: "", label: "전체" },
+  ...RATING_CATEGORIES.map(({ slug, name }) => ({ slug, label: name })),
+];
 
-// 탐색 중인 콘텐츠에서 좋아요·싫어요를 누른 회원의 프로필 특성 상위 5개
-const TOP_TRAITS = {
-  like: [
-    "연령 · 20대",
-    "MBTI · ENFP",
-    "관심사 · 여행",
-    "직업 · 사무직",
-    "취향 · 영화",
-  ],
-  dislike: [
-    "연령 · 30대",
-    "MBTI · INFJ",
-    "관심사 · 독서",
-    "직업 · 학생",
-    "취향 · 드라마",
-  ],
-};
+type Props = PageProps<"/admin/ratings">;
 
-export default function AdminRatingsPage() {
-  const [selected] = CONTENTS;
-  // 전체 콘텐츠를 참여자 수 내림차순으로 줄 세운 상위 목록
-  const ranked = CONTENTS.map((content) => ({
-    ...content,
-    participantCount: content.likeCount + content.dislikeCount,
-  }))
-    .sort((a, b) => b.participantCount - a.participantCount)
-    .slice(0, RANKING_LIMIT);
-  // TODO: 이전·다음 순위 버튼으로 바꾸기. 지금은 1위를 보여 준다.
-  const rankIndex = 0;
-  const ranking = ranked[rankIndex];
-
+export default function AdminRatingsPage({ searchParams }: Props) {
   return (
     <AdminPage
       title="호불호 평점 콘텐츠 관리"
@@ -67,8 +50,8 @@ export default function AdminRatingsPage() {
     >
       <AdminHeading
         action={
-          // TODO: 콘텐츠 등록 화면 연결
-          <button type="button" className="btn btn-primary">
+          // 콘텐츠 등록은 #168 범위가 아니라 다음 이슈에서 만든다
+          <button type="button" className="btn btn-primary" disabled>
             <Icon name="plus" size={16} />
             콘텐츠 등록
           </button>
@@ -76,139 +59,102 @@ export default function AdminRatingsPage() {
       >
         호불호 평점 콘텐츠 현황
       </AdminHeading>
-      <AdminStack>
-        {/* 순위별 콘텐츠와 그 콘텐츠의 참여자 특성은 같은 콘텐츠를 가리키므로 한 카드로 묶는다. */}
-        <div className="card">
-          <section aria-label="참여도 순위별 콘텐츠" className={styles.ranking}>
-            <div className={styles.rankingText}>
-              <p className={styles.rankingLabel}>
-                <span className="badge badge-ink">참여도 {rankIndex + 1}위</span>
-                <span>/ 상위 {RANKING_LIMIT}개</span>
-              </p>
-              <h3 className={styles.rankingTitle}>{ranking.title}</h3>
-              <p className={styles.rankingCount}>
-                참여자 {ranking.participantCount}명 = 좋아요 {ranking.likeCount}명 +
-                싫어요 {ranking.dislikeCount}명
-                <br />
-                <span className={styles.rankingBasis}>(전체 콘텐츠 · 참여자 수 내림차순)</span>
-              </p>
-            </div>
-            <div className={styles.rankingNav}>
-              <RankButton direction="prev" disabled={rankIndex === 0} />
-              <RankButton direction="next" disabled={rankIndex === ranked.length - 1} />
-            </div>
-          </section>
-          <div className={styles.traits}>
-            <TraitPanel
-              icon="thumb-up"
-              title="좋아요한 사람 · 특성 TOP5"
-              basis={`${ranking.title}에 좋아요를 누른 회원 프로필 기준`}
-              traits={TOP_TRAITS.like}
-            />
-            <TraitPanel
-              icon="thumb-down"
-              title="싫어요한 사람 · 특성 TOP5"
-              basis={`${ranking.title}에 싫어요를 누른 회원 프로필 기준`}
-              traits={TOP_TRAITS.dislike}
-            />
-          </div>
-        </div>
-        <AdminToolbar>
-          <AdminFilters label="분류" filters={["전체", ...CATEGORIES]} />
-          <AdminSearch placeholder="콘텐츠 제목 또는 분류 검색" />
-        </AdminToolbar>
-        <AdminTable
-          columns={[
-            { label: "콘텐츠", width: 21 },
-            { label: "분류", width: 14 },
-            { label: "좋아요", width: 10 },
-            { label: "싫어요", width: 10 },
-            { label: "리뷰", width: 10 },
-            { label: "상태", width: 16 },
-          ]}
-          rows={CONTENTS.map((content) => ({
-            id: content.id,
-            cells: [
-              content.title,
-              content.category,
-              content.likeCount,
-              content.dislikeCount,
-              content.reviewCount,
-              <AdminStatus key="status" status={content.status} />,
-            ],
-          }))}
-          selectedId={selected.id}
-        />
-        {/* TODO: 실제 현재 페이지와 전체 페이지 수 연결 */}
-        <Pagination currentPage={1} totalPages={10} />
-        <AdminDetail
-          title={`선택한 콘텐츠 · ${selected.title}`}
-          rows={[
-            { label: "분류", value: selected.category.replace("/", " / ") },
-            {
-              label: "호불호",
-              value: `좋아요 ${selected.likeCount} · 싫어요 ${selected.dislikeCount} · 리뷰 ${selected.reviewCount}개`,
-            },
-            { label: "현재 상태", value: <AdminStatus status={selected.status} /> },
-          ]}
-          actions={["상세 보기", "콘텐츠 편집", "숨김"]}
-        />
-      </AdminStack>
+      {/* searchParams는 요청이 와야 알 수 있어서 읽는 부분을 Suspense로 감싼다 */}
+      <Suspense fallback={<p className="empty">불러오는 중...</p>}>
+        <ContentSection searchParams={searchParams} />
+      </Suspense>
       <AdminNote>
-        참여자 수(좋아요+싫어요) 상위 {RANKING_LIMIT}개 콘텐츠를 순위별로 탐색 · 각
-        콘텐츠의 참여자 특성 TOP5 · 값은 예시
+        참여자는 공개 후기를 남긴 회원(좋아요+싫어요) · 특성은 회원이 고른 사용자화 정보 기준 · 신고는 그 콘텐츠 후기에
+        걸린 처리 대기 건수로, 신고 내역에서 처리
       </AdminNote>
     </AdminPage>
   );
 }
 
-function RankButton({
-  direction,
-  disabled,
-}: {
-  direction: "prev" | "next";
-  disabled: boolean;
-}) {
-  return (
-    // TODO: 누르면 이전·다음 순위 콘텐츠로 바꾸기
-    <button type="button" disabled={disabled} className="btn btn-secondary btn-sm">
-      {direction === "prev" && <Icon name="chevron-left" size={14} strokeWidth={2} />}
-      {direction === "prev" ? "이전 순위" : "다음 순위"}
-      {direction === "next" && <Icon name="chevron-right" size={14} strokeWidth={2} />}
-    </button>
-  );
-}
+// 참여도 순위, 필터·검색, 목록. 조건은 주소(?visibility=&category=&q=&page=)에 둬서 새로고침·뒤로 가기에도 유지된다.
+async function ContentSection({ searchParams }: Pick<Props, "searchParams">) {
+  const params = await searchParams;
+  const visibility =
+    VISIBILITIES.find((option) => option.slug === firstParam(params.visibility)) ?? VISIBILITIES[0];
+  const category = CATEGORY_FILTERS.find((option) => option.slug === firstParam(params.category)) ?? CATEGORY_FILTERS[0];
+  const keyword = firstParam(params.q)?.trim() ?? "";
+  const page = toApiPage(firstParam(params.page));
+  const query = new URLSearchParams({
+    visibility: visibility.slug,
+    category: category.slug,
+    q: keyword,
+    page: String(page),
+    size: String(PAGE_SIZE),
+  });
 
-function TraitPanel({
-  icon,
-  title,
-  basis,
-  traits,
-}: {
-  icon: IconName;
-  title: string;
-  // 어떤 회원들의 프로필을 기준으로 했는지
-  basis: string;
-  traits: string[];
-}) {
+  let ranking: AdminRatingContent[];
+  let contents: PageResponse<AdminRatingContent>;
+  try {
+    [ranking, contents] = await Promise.all([
+      serverFetch<AdminRatingContent[]>("/api/admin/ratings/ranking", { withAuth: true }),
+      serverFetch<PageResponse<AdminRatingContent>>(`/api/admin/ratings/contents?${query}`, { withAuth: true }),
+    ]);
+  } catch (error) {
+    return adminLoadError(error, PATH);
+  }
+
+  // 조건을 바꾸면 나머지 조건과 검색어는 두고 첫 페이지부터 본다
+  const href = (next: { visibility?: string; category?: string }) => {
+    const nextVisibility = next.visibility ?? visibility.slug;
+    const nextCategory = next.category ?? category.slug;
+    return `${PATH}?${new URLSearchParams({
+      visibility: nextVisibility,
+      ...(nextCategory && { category: nextCategory }),
+      ...(keyword && { q: keyword }),
+    })}`;
+  };
+
   return (
-    <section className={styles.trait}>
-      <h3 className={styles.traitTitle}>
-        <Icon name={icon} size={16} />
-        {title}
-      </h3>
-      <p className={styles.traitBasis}>{basis}</p>
-      {/* 순위 사이는 가로선으로 구분한다. */}
-      <ol className={styles.traitList}>
-        {traits.map((trait, index) => (
-          <li key={trait} className={styles.traitRow}>
-            <span className={`num ${styles.traitRank}`}>{index + 1}</span>
-            <span className={styles.traitName}>{trait}</span>
-            {/* TODO: 실제 인원 수 연결 */}
-            <span className={styles.traitCount}>—명</span>
-          </li>
-        ))}
-      </ol>
-    </section>
+    <AdminStack>
+      <RankingCard ranking={ranking} />
+      <AdminToolbar>
+        <AdminFilters
+          label="상태"
+          filters={VISIBILITIES.map(({ slug, label }) => ({
+            label,
+            href: href({ visibility: slug }),
+            current: slug === visibility.slug,
+          }))}
+        />
+        <AdminFilters
+          label="분류"
+          filters={CATEGORY_FILTERS.map(({ slug, label }) => ({
+            label,
+            href: href({ category: slug }),
+            current: slug === category.slug,
+          }))}
+        />
+        <AdminSearch
+          placeholder="콘텐츠 제목 검색"
+          name="q"
+          action={PATH}
+          defaultValue={keyword}
+          hidden={{ visibility: visibility.slug, ...(category.slug && { category: category.slug }) }}
+          maxLength={MAX_KEYWORD_LENGTH}
+        />
+      </AdminToolbar>
+      <ContentTable
+        // 조건이 바뀌면 고른 콘텐츠와 안내를 처음 상태로 되돌린다
+        key={query.toString()}
+        contents={contents}
+        empty={
+          <div className="empty">
+            <p className="empty-title">
+              {page > 0 && contents.totalElements > 0 ? "이 페이지에는 콘텐츠가 없어요" : "조건에 맞는 콘텐츠가 없어요"}
+            </p>
+            {(page > 0 || keyword || category.slug || visibility.slug !== VISIBILITIES[0].slug) && (
+              <Link href={page > 0 ? href({}) : PATH} className="btn btn-secondary btn-sm">
+                {page > 0 ? "첫 페이지로" : "조건 지우기"}
+              </Link>
+            )}
+          </div>
+        }
+      />
+    </AdminStack>
   );
 }
