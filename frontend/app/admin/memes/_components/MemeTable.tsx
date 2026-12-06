@@ -9,6 +9,7 @@ import type { AdminMeme } from "@/app/admin/memes/_lib/types";
 import Icon from "@/components/Icon";
 import Pagination from "@/components/Pagination";
 import { toUiPage, type PageResponse } from "@/lib/api/types";
+import { lookupHref } from "@/lib/lookupLinks";
 
 /** 경고 문서도 사용자에게 보이는 문서라 공개 중에 경고를 덧붙인다. 경고를 걸고 푸는 것은 신고 내역에서 한다 */
 const STATUS_LABELS: Record<AdminMeme["status"], string> = {
@@ -102,10 +103,20 @@ export default function MemeTable({
             },
             { label: "등록 의견", value: `${selected.interpretationCount}개` },
             { label: "현재 상태", value: <AdminStatus status={STATUS_LABELS[selected.status]} /> },
+            // 숨긴 문서는 사용자 화면에서 보이지 않아 "상세 보기"를 끈다. 왜 꺼졌는지 알린다
+            ...(selected.status === "hidden"
+              ? [{ label: "사용자 화면", value: "숨긴 문서는 사용자 화면에서 볼 수 없어요. 숨김을 풀면 열 수 있어요." }]
+              : []),
           ]}
           actions={[
-            // TODO: 밈 결과 화면이 API에 연결되면 그 문서로 보낸다
-            { label: "상세 보기", disabled: true },
+            // 사용자 화면의 그 문서를 새 탭으로 연다(관리자 화면은 그대로 남는다). 경고 문서는 사용자처럼 경고 안내를 거친다.
+            // 숨긴 뒤 목록을 다시 받는 동안(refreshing)은 상태가 예전 값이라 끈다. 그때 열면 숨긴 문서 대신 다른 문서가 열린다
+            {
+              label: "상세 보기",
+              disabled: refreshing || selected.status === "hidden",
+              onClick: () =>
+                window.open(lookupHref(selected.word, { meme: selected.id }), "_blank", "noopener,noreferrer"),
+            },
             // TODO: 관리자가 고칠 수 있는 항목을 정한 뒤 연결
             { label: "수정", disabled: true },
             {
