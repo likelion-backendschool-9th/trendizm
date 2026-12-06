@@ -1,12 +1,13 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   MAX_DETAIL_LENGTH,
   PERIODS,
   RELEASE_TYPES,
   SANCTION_REASONS,
   type AdminMember,
+  type MemberSanctionHistory,
 } from "@/app/admin/members/_lib/types";
 import styles from "@/app/admin/members/page.module.css";
 import Modal from "@/components/Modal";
@@ -23,10 +24,15 @@ type SanctionModalProps = {
   onStale: () => void;
 };
 
-// 이용 제한·해제 팝업. 제한할 때는 기간·사유·위반 내용을, 풀 때는 푸는 이유를 받는다.
+// 이용 제한·해제 팝업. 제한할 때는 사유·기간·위반 내용을, 풀 때는 푸는 이유를 받는다.
 // 기간이 끝나면 저절로 풀리고, 이미 발급된 액세스 토큰은 만료(30분)까지 쓸 수 있다.
+// 제한할 때는 열면서 그 회원의 제재 이력을 받아, 사유를 고르면 같은 사유의 최근 1년 횟수에 맞는 권장 기간을 미리 골라 둔다(#186).
+// 관리자가 기간을 직접 고른 뒤에는 덮어쓰지 않는다. 권장 기간을 받지 못해도 제한은 할 수 있다.
+// 직접 고른 기간만 state로 두고, 실제 기간은 그릴 때 "직접 고른 기간 ?? 고른 사유의 권장 기간"으로 계산한다.
+// 그래서 이력이 사유보다 늦게 와도 도착하면 권장 기간이 채워지고, 직접 고른 기간은 그대로 남는다.
 export default function SanctionModal({ member, onClose, onDone, onStale }: SanctionModalProps) {
-  const [period, setPeriod] = useState("");
+  /** 관리자가 직접 고른 기간. 고르지 않았으면 null(권장 기간을 쓴다) */
+  const [manualPeriod, setManualPeriod] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [detail, setDetail] = useState("");
   const [releaseType, setReleaseType] = useState("");
@@ -35,8 +41,32 @@ export default function SanctionModal({ member, onClose, onDone, onStale }: Sanc
   // 그사이 회원의 상태가 바뀌어 처리하지 못했으면, 이 팝업의 회원 정보는 옛것이라 다시 보내도 같은 오류가 난다.
   // 버튼을 끄고 닫은 뒤 새로 받은 상태를 보고 다시 열게 한다. 팝업은 열 때마다 새로 만들어져 처음 값으로 돌아간다
   const [stale, setStale] = useState(false);
+  /** 권장 기간을 정하는 제재 이력. 받는 중이면 null, 받지 못했으면 "failed" */
+  const [history, setHistory] = useState<MemberSanctionHistory | "failed" | null>(null);
   const detailId = useId();
   const suspending = member !== null && !member.suspended;
+  const memberId = member?.id;
+
+  // 팝업은 열 때마다 새로 만들어지므로(부르는 쪽 key) 열 때 한 번 받는다
+  useEffect(() => {
+    if (!suspending || memberId === undefined) return;
+    let ignore = false;
+    apiFetch<MemberSanctionHistory>(`/api/admin/members/${memberId}/sanctions`).then(
+      (loaded) => {
+        if (!ignore) setHistory(loaded);
+      },
+      () => {
+        if (!ignore) setHistory("failed");
+      },
+    );
+    return () => {
+      ignore = true;
+    };
+  }, [suspending, memberId]);
+
+  const reasonCount =
+    history && history !== "failed" ? history.reasons.find((item) => item.reason === reason) : undefined;
+  const period = manualPeriod ?? reasonCount?.recommendedPeriod ?? "";
   const detailRequired = reason === "etc";
   const ready = suspending ? period && reason && (!detailRequired || detail.trim()) : releaseType;
 
@@ -94,19 +124,21 @@ export default function SanctionModal({ member, onClose, onDone, onStale }: Sanc
       <div className={styles.form}>
         {suspending ? (
           <>
-            <Choice
-              label="제한 기간"
-              placeholder="기간을 골라 주세요"
-              options={PERIODS}
-              value={period}
-              onChange={setPeriod}
-            />
+            {/* 사유에 따라 권장 기간이 정해지므로 사유를 먼저 고른다 */}
             <Choice
               label="제한 사유"
               placeholder="사유를 골라 주세요"
               options={SANCTION_REASONS}
               value={reason}
               onChange={setReason}
+            />
+            <Choice
+              label="제한 기간"
+              placeholder="기간을 골라 주세요"
+              options={PERIODS}
+              value={period}
+              onChange={setManualPeriod}
+              hint={recommendationHint(history, reasonCount)}
             />
             <div className="field">
               <label htmlFor={detailId} className="field-label">
@@ -151,12 +183,15 @@ function Choice({
   options,
   value,
   onChange,
+  hint,
 }: {
   label: string;
   placeholder: string;
   options: { slug: string; label: string }[];
   value: string;
   onChange: (slug: string) => void;
+  /** 선택 목록 아래 안내 */
+  hint?: string | null;
 }) {
   return (
     <label className="field">
@@ -171,6 +206,23 @@ function Choice({
           </option>
         ))}
       </select>
+      {hint && <span className="field-hint">{hint}</span>}
     </label>
   );
+}
+
+/**
+ * 기간 아래 안내. 사유를 고르기 전에는 최근 1년 전체 위반 수만, 고른 뒤에는 그 사유로 몇 번째인지와 권장 기간을 함께 보인다.
+ * 권장 기간은 사유별이라, 여러 사유로 자주 위반한 회원은 전체 수를 보고 관리자가 기간을 올린다
+ */
+function recommendationHint(
+  history: MemberSanctionHistory | "failed" | null,
+  reasonCount: MemberSanctionHistory["reasons"][number] | undefined,
+) {
+  if (history === null) return "권장 기간을 불러오는 중...";
+  if (history === "failed") return "권장 기간을 불러오지 못했어요. 기간을 직접 골라 주세요.";
+  const total = `최근 1년 전체 위반 ${history.recentViolationCount}회`;
+  if (!reasonCount) return total;
+  const period = PERIODS.find((item) => item.slug === reasonCount.recommendedPeriod)?.label ?? reasonCount.recommendedPeriod;
+  return `${reasonCount.reasonLabel} ${reasonCount.recentCount + 1}회째 · 권장 ${period} · ${total}`;
 }
