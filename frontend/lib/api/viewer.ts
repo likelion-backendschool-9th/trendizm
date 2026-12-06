@@ -7,12 +7,16 @@ import { ACCESS_TOKEN_COOKIE } from "./bff";
 import { serverFetch } from "./server";
 import { ApiError } from "./types";
 
-export async function fetchAsViewer<T>(path: string): Promise<T> {
+/** withClientIp: 사용자 IP도 함께 넘긴다(인기 검색어에 세는 검색, serverFetch 설명) */
+export async function fetchAsViewer<T>(
+  path: string,
+  { withClientIp = false }: { withClientIp?: boolean } = {},
+): Promise<T> {
   try {
-    return await serverFetch<T>(path, { withAuth: true });
+    return await serverFetch<T>(path, { withAuth: true, withClientIp });
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      return serverFetch<T>(path);
+      return serverFetch<T>(path, { withClientIp });
     }
     throw error;
   }

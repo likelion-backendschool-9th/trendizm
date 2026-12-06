@@ -66,7 +66,8 @@
 
 /* 구역 제목 바로 아래 목록 */
 .sectionHead + .menuList,
-.sectionHead + .hotList {
+.sectionHead + .hotList,
+.sectionHead + .hotEmpty {
   margin-top: 3px;
 }
 
@@ -159,6 +160,14 @@ a.menu:hover {
   min-width: 0;
 }
 
+/* 아직 집계가 없거나 불러오지 못했을 때. 단어 줄과 같은 왼쪽 여백 */
+.hotEmpty {
+  padding: 8px;
+  color: var(--b-ink-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .hotChange {
   flex: none;
   color: var(--b-ink-3);
@@ -166,8 +175,9 @@ a.menu:hover {
   font-weight: 600;
 }
 
-/* 상승은 분홍, 하락은 보라 */
-.hotChange[data-direction="up"] {
+/* 상승·새로 오름은 분홍, 하락은 보라 */
+.hotChange[data-direction="up"],
+.hotChange[data-direction="new"] {
   color: var(--b-pink);
 }
 

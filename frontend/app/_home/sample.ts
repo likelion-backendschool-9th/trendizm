@@ -1,9 +1,7 @@
-// 메인페이지의 예시 데이터. API가 아직 없는 블록(오늘의 소식, 많이 찾는 밈, 피드)의 모양을 잡으려고 둔 것이다.
-// 순위·트렌드 아이템·호·불호 평점은 예시가 아니라 백엔드 응답으로 그린다(HomeRanking, HomeItems, HomeRatings).
-// TODO(lookup): 인기 검색어·오늘의 소식 API가 생기면 POPULAR_WORDS·TODAY 대신 응답을 쓴다.
+// 메인페이지의 예시 데이터. API가 아직 없는 블록(오늘의 소식, 피드)의 모양을 잡으려고 둔 것이다.
+// 많이 찾는 밈·순위·트렌드 아이템·호·불호 평점은 예시가 아니라 백엔드 응답으로 그린다(HomePopular, HomeRanking, HomeItems, HomeRatings).
+// TODO(lookup): 오늘의 소식 API가 생기면 TODAY 대신 응답을 쓴다.
 // TODO(feed): 피드 API가 화면에 연결되면 LONG_VIDEOS·SHORT_VIDEOS 대신 응답을 쓴다.
-
-export const POPULAR_WORDS = ["중꺾마", "알잘딱깔센", "도파민", "럭키비키"];
 
 /** 오늘의 소식 한 줄. 강조할 낱말(strong)만 진하게 보인다 */
 export type TodayNews = {

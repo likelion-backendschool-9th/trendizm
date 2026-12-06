@@ -10,11 +10,20 @@ type ListPosition = {
   page?: number;
 };
 
-/** 검색 결과 화면 주소. url은 "사이트 주소와 함께 검색", meme은 그 문서를 바로 열 때 넘긴다 */
-export function lookupHref(word: string, query: ListPosition & { url?: string; meme?: number } = {}): string {
+/**
+ * 검색 결과 화면 주소. url은 "사이트 주소와 함께 검색", meme은 그 문서를 바로 열 때 넘긴다.
+ * from: "search"는 검색창에서 입력한 검색에만 붙인다. 붙은 검색만 인기 검색어에 센다(인기 단어를 눌러 들어온 검색은 세지 않는다, #194)
+ */
+export function lookupHref(
+  word: string,
+  query: ListPosition & { url?: string; meme?: number; from?: "search" } = {},
+): string {
   const params = positionParams(query);
   if (query.url) {
     params.set("url", query.url);
+  }
+  if (query.from) {
+    params.set("from", query.from);
   }
   if (query.meme) {
     params.set("meme", String(query.meme));

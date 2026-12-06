@@ -24,6 +24,9 @@ import { lookupHref, newOpinionHref, opinionHref, withHttps, type OpinionSort } 
 // 3. 의견이 가장 많은 문서
 // 1·2를 찾지 못해 다른 문서를 보일 때는 안내 문구를 띄운다.
 // 고른 뒤의 링크(정렬, 페이지 번호, 의견 상세의 "목록으로")에는 문서 id를 붙인다. 그사이 의견 수가 바뀌어도 같은 문서를 본다.
+//
+// 검색창에서 온 검색(?from=search)이면 문서 목록 요청에 from=search와 사용자 IP를 함께 보내 인기 검색어에 센다(#194).
+// 백엔드는 결과가 1건 이상일 때만 센다. 고른 뒤의 링크에는 from을 붙이지 않는다. 새로고침으로 다시 보내도 같은 방문자는 한 번만 센다.
 
 const OPINION_PAGE_SIZE = 10;
 /** 한 번에 불러오는 같은 단어의 문서 수 */
@@ -42,11 +45,16 @@ async function LookupResult({ params, searchParams }: PageProps<"/lookup/[slug]"
   // params에는 인코딩된 값이 그대로 들어온다.
   const word = decodeURIComponent(slug);
   const sourceUrl = first(query.url)?.trim();
+  // 사이트 주소와 함께 찾는 검색은 세지 않는다(이 화면은 목록 요청에 주소를 넘기지 않아 백엔드가 구별하지 못한다)
+  const fromSearch = first(query.from) === "search" && !sourceUrl;
 
   let memes: Meme[];
   try {
-    memes = (await fetchAsViewer<PageResponse<Meme>>(`/api/lookup/memes?${new URLSearchParams({ q: word, size: String(MEME_SIZE) })}`))
-      .content;
+    const memeQuery = new URLSearchParams({ q: word, size: String(MEME_SIZE) });
+    if (fromSearch) {
+      memeQuery.set("from", "search");
+    }
+    memes = (await fetchAsViewer<PageResponse<Meme>>(`/api/lookup/memes?${memeQuery}`, { withClientIp: fromSearch })).content;
   } catch (error) {
     // 너무 길거나 쓸 수 없는 문자가 든 단어
     if (error instanceof ApiError && error.status === 400) {
