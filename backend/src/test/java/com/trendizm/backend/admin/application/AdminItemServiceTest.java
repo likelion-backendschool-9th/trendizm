@@ -129,11 +129,8 @@ class AdminItemServiceTest {
     void 잘못된_상태_필터() {
         assertThatThrownBy(() -> adminItemService.getQuestions("deleted", null, KEY, 0, 20))
                 .isInstanceOf(BusinessException.class)
-                .satisfies(e -> {
-                    BusinessException error = (BusinessException) e;
-                    assertThat(error.getErrorCode()).isEqualTo(ItemErrorCode.ITEM_INVALID_STATUS_FILTER);
-                    assertThat(error.getErrorCode().message()).contains("all", "public", "hidden", "accused");
-                });
+                .hasMessageContainingAll("all", "public", "hidden", "accused")
+                .extracting("errorCode").isEqualTo(ItemErrorCode.ITEM_INVALID_STATUS_FILTER);
     }
 
     @Test
