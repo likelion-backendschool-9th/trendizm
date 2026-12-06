@@ -126,6 +126,13 @@
   min-width: 96px;
 }
 
+/* 하단 고정 내비(1023px 이하) 바로 위에 붙인다 */
+@media (max-width: 1023px) {
+  .bar {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 767px) {
   .top {
     padding-top: var(--space-5);
@@ -146,11 +153,6 @@
   .options {
     gap: var(--space-2);
     margin-top: var(--space-8);
-  }
-
-  /* 하단 고정 내비 바로 위에 붙인다 */
-  .bar {
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
   }
 
   .barInner {

@@ -1,4 +1,5 @@
-/* 공통 헤더. 768px 이상은 데스크톱 헤더, 그보다 좁으면 모바일 상단 헤더와 하단 고정 내비가 보인다. */
+/* 공통 헤더. 768px 이상은 데스크톱 헤더, 그보다 좁으면 모바일 상단 헤더가 보인다.
+   하단 고정 내비는 사이드바가 없는 1023px 이하에서 보인다. */
 /* 둘 다 화면 위에 붙는다. 모바일 헤더만 아래로 내리면 숨고 위로 올리면 다시 나온다. */
 /* 데스크톱 헤더는 화면 폭을 다 쓴다(최대 폭 없음). 높이·좌우 여백·버튼의 크기와 글자는 다음과 같다:
    높이 60px, 좌우 20px, 오른쪽 버튼 사이 10px, 알약 버튼 34px 높이·좌우 12px·14px/700. */
@@ -132,7 +133,9 @@
   }
 }
 
+/* 하단 고정 내비는 사이드바가 사라지는 1023px 이하에서 보인다(모바일 헤더보다 넓은 구간까지 쓴다) */
 .bottomNav {
+  display: none;
   position: fixed;
   right: 0;
   bottom: 0;
@@ -142,6 +145,12 @@
   border-top: 1px solid var(--color-border);
   background: rgb(255 255 255 / 0.96);
   backdrop-filter: saturate(180%) blur(12px);
+}
+
+@media (max-width: 1023px) {
+  .bottomNav {
+    display: block;
+  }
 }
 
 .bottomNavList {

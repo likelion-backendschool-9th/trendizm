@@ -10,7 +10,7 @@ import Icon, { type IconName } from "@/components/Icon";
 // 구성: 서비스 메뉴 → 지금 많이 찾는 단어 → 내 공간(마이페이지, 저장한 콘텐츠와 보관함 항목들).
 // 폭·여백·항목 높이·글자 크기는 SiteSidebar.module.css 머리말에 적혀 있다.
 // 관리자 화면과 로그인·회원가입·비밀번호 찾기·탈퇴 완료 화면에서는 보이지 않는다. 1023px 이하에서는 CSS가 숨기고,
-// 767px 이하에서는 하단 고정 내비가 같은 메뉴를 보여 준다(768~1023px에는 메뉴가 없다).
+// 그때는 하단 고정 내비(SiteHeader.tsx)가 같은 메뉴를 보여 준다.
 
 type SidebarLink = {
   label: string;

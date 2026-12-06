@@ -150,8 +150,8 @@ export default function SiteHeader() {
         </div>
       </header>
 
-      {/* 모바일: 화면 하단에 고정한 핵심 메뉴 5개 */}
-      <nav aria-label="주요 메뉴" className={`${styles.bottomNav} ${styles.mobile}`}>
+      {/* 1023px 이하(사이드바가 없는 폭): 화면 하단에 고정한 핵심 메뉴 5개 */}
+      <nav aria-label="주요 메뉴" className={styles.bottomNav}>
         <ul className={styles.bottomNavList}>
           {SITE_MENU.map((item) => {
             const selected = isUnder(pathname, item.href);

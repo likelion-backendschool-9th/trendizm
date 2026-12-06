@@ -175,7 +175,7 @@ a.menu:hover {
   color: var(--b-purple);
 }
 
-/* 태블릿·모바일에서는 숨긴다. 모바일(767px 이하)에서는 하단 내비가 같은 메뉴를 보여 준다 */
+/* 태블릿·모바일에서는 숨긴다. 대신 하단 내비가 같은 메뉴를 보여 준다 */
 @media (max-width: 1023px) {
   .sidebar {
     display: none;

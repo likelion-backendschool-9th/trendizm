@@ -201,8 +201,17 @@
   font-size: var(--b-fs-meta);
 }
 
+/* 아래에 고정된 내비(1023px 이하)만큼 더 뺀다 */
+@media (max-width: 1023px) {
+  .chat {
+    height: calc(
+      100dvh - var(--header-height) - var(--space-10) - var(--space-6) - var(--bottom-nav-height) -
+        env(safe-area-inset-bottom)
+    );
+  }
+}
+
 @media (max-width: 767px) {
-  /* 아래에 고정된 내비만큼 더 뺀다 */
   .chat {
     height: calc(
       100dvh - var(--header-height) - var(--space-6) - var(--space-3) - var(--bottom-nav-height) -
