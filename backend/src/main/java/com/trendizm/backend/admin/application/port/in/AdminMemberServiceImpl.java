@@ -73,7 +73,7 @@ public class AdminMemberServiceImpl implements AdminMemberService {
         ReceivedAccuseStats stats = accuseService.getReceivedAccuseStats(memberId);
         PageResponse<ReceivedAccuseResponse> accuses = accuseService.getReceivedAccuses(memberId, page, size);
         List<AdminReceivedAccuse> content = accuses.content().stream().map(AdminReceivedAccuse::of).toList();
-        return new AdminReceivedAccuses(accuses.totalElements(), stats.open(), stats.actioned(),
+        return new AdminReceivedAccuses(accuses.totalElements(), stats.open(), stats.actioned(), stats.adMarked(),
                 new PageResponse<>(content, accuses.page(), accuses.size(), accuses.totalElements(),
                         accuses.totalPages(), accuses.hasNext()));
     }

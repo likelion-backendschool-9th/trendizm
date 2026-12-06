@@ -40,7 +40,8 @@ class ReceivedAccuseQueryTest {
     private Long legacy;
 
     /**
-     * OWNER가 받은 신고 5건: 의견(대기, 당시 글 있음), 댓글(숨김), 질문 글(기각), 처리 결과를 남기기 전에 닫힌 신고, 질문 글 숨김(같은 처리 2건 중 1건).
+     * OWNER가 받은 신고 6건: 의견(대기, 당시 글 있음), 댓글(숨김), 질문 글(기각), 처리 결과를 남기기 전에 닫힌 신고,
+     * 추천 아이템(광고 표시), 밈 문서(단어 경고).
      * 다른 회원이 받은 신고 1건은 섞이지 않아야 한다
      */
     @BeforeEach
@@ -57,6 +58,8 @@ class ReceivedAccuseQueryTest {
         entityManager.clear();
         accuse("items", 5L, OWNER, 2L, "ad", null);
         accuseService.closeOpenAccuses("items", 5L, "ad_marked");
+        accuse("memes", 7L, OWNER, 1L, "hate", null);
+        accuseService.closeOpenAccuses("memes", 7L, "warned");
         accuse("memes", 6L, OTHER_OWNER, 1L, "hate", null);
     }
 
@@ -71,7 +74,7 @@ class ReceivedAccuseQueryTest {
     void 목록() {
         PageResponse<ReceivedAccuseResponse> page = accuseService.getReceivedAccuses(OWNER, 0, 10);
 
-        assertThat(page.totalElements()).isEqualTo(5);
+        assertThat(page.totalElements()).isEqualTo(6);
         // 등록 시각이 같으면 id가 큰(나중에 넣은) 신고가 먼저다
         assertThat(page.content()).extracting(ReceivedAccuseResponse::id)
                 .isSortedAccordingTo(Comparator.reverseOrder());
@@ -93,11 +96,11 @@ class ReceivedAccuseQueryTest {
     }
 
     @Test
-    @DisplayName("요약: 처리 대기, 조치된 신고(숨김·광고 표시 등). 기각과 처리 결과 없이 닫힌 신고는 조치에 넣지 않는다")
+    @DisplayName("요약: 처리 대기, 조치(숨김·삭제), 광고 표시를 따로 센다. 기각·단어 경고·처리 결과 없이 닫힌 신고는 조치에 넣지 않는다")
     void 요약() {
-        assertThat(accuseService.getReceivedAccuseStats(OWNER)).isEqualTo(new ReceivedAccuseStats(1, 2));
-        assertThat(accuseService.getReceivedAccuseStats(OTHER_OWNER)).isEqualTo(new ReceivedAccuseStats(1, 0));
-        assertThat(accuseService.getReceivedAccuseStats(-1L)).isEqualTo(new ReceivedAccuseStats(0, 0));
+        assertThat(accuseService.getReceivedAccuseStats(OWNER)).isEqualTo(new ReceivedAccuseStats(1, 1, 1));
+        assertThat(accuseService.getReceivedAccuseStats(OTHER_OWNER)).isEqualTo(new ReceivedAccuseStats(1, 0, 0));
+        assertThat(accuseService.getReceivedAccuseStats(-1L)).isEqualTo(new ReceivedAccuseStats(0, 0, 0));
     }
 
     @Test
@@ -108,7 +111,7 @@ class ReceivedAccuseQueryTest {
 
         assertThat(first.content()).hasSize(2);
         assertThat(first.hasNext()).isTrue();
-        assertThat(last.content()).hasSize(1);
+        assertThat(last.content()).hasSize(2);
         assertThat(last.hasNext()).isFalse();
     }
 }

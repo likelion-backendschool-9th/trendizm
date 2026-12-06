@@ -80,7 +80,7 @@ public interface AccuseService {
     /** 관리자용. 회원이 받은 신고(그 회원의 글이 신고된 것). 최신순이고 처리된 신고도 준다 */
     PageResponse<ReceivedAccuseResponse> getReceivedAccuses(Long memberId, int page, int size);
 
-    /** 관리자용. 회원이 받은 신고 중 처리 대기·조치된 신고 수. 전체 수는 getReceivedAccuses의 totalElements를 쓴다 */
+    /** 관리자용. 회원이 받은 신고 중 처리 대기·조치된·광고 표시된 신고 수. 전체 수는 getReceivedAccuses의 totalElements를 쓴다 */
     ReceivedAccuseStats getReceivedAccuseStats(Long memberId);
 
     /** 관리자용. target에서 처리 대기 신고가 하나라도 있는 대상 수 */

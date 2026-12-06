@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 관리자 회원 관리. /api/admin/**은 ADMIN만 쓸 수 있다. 탈퇴한 회원은 나오지 않는다 */
+/** 관리자 회원 관리. /api/admin/**은 ADMIN만 쓸 수 있다. 회원 목록에는 탈퇴한 회원이 나오지 않는다 */
 @RestController
 @RequestMapping("/api/admin/members")
 @RequiredArgsConstructor
@@ -62,7 +62,7 @@ public class AdminMemberController {
     }
 
     /**
-     * 회원이 받은 신고(그 회원의 글이 신고된 것): 요약(전체·처리 대기·조치된 신고 수)과 최신순 목록.
+     * 회원이 받은 신고(그 회원의 글이 신고된 것): 요약(전체·처리 대기·조치된·광고 표시된 신고 수)과 최신순 목록.
      * 예: GET /api/admin/members/3/accuses?page=0&amp;size=10
      */
     @GetMapping("/{memberId}/accuses")

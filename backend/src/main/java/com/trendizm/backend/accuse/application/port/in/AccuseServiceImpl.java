@@ -27,6 +27,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -48,9 +49,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AccuseServiceImpl implements AccuseService {
 
-    /** 받은 신고 중 관리자가 글에 조치하며 닫은 처리. 기각은 조치가 아니다 */
-    private static final List<AccuseCloseAction> ACTIONED = List.of(
-            AccuseCloseAction.HIDDEN, AccuseCloseAction.WARNED, AccuseCloseAction.DELETED, AccuseCloseAction.AD_MARKED);
+    /** 받은 신고 중 관리자가 글에 조치하며 닫은 처리. 어느 처리를 넣을지는 enum의 actioned가 정한다 */
+    private static final List<AccuseCloseAction> ACTIONED = Arrays.stream(AccuseCloseAction.values())
+            .filter(AccuseCloseAction::isActioned).toList();
 
     private final AccuseRepository accuseRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -142,7 +143,8 @@ public class AccuseServiceImpl implements AccuseService {
     public ReceivedAccuseStats getReceivedAccuseStats(Long memberId) {
         return new ReceivedAccuseStats(
                 accuseRepository.countByTargetUserIdAndClosedAtIsNull(memberId),
-                accuseRepository.countByTargetUserIdAndCloseActionIn(memberId, ACTIONED));
+                accuseRepository.countByTargetUserIdAndCloseActionIn(memberId, ACTIONED),
+                accuseRepository.countByTargetUserIdAndCloseActionIn(memberId, List.of(AccuseCloseAction.AD_MARKED)));
     }
 
     @Override

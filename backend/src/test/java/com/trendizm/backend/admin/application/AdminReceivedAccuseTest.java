@@ -66,7 +66,8 @@ class AdminReceivedAccuseTest {
         Map<Long, AdminReceivedAccuse> byId = result.accuses().content().stream()
                 .collect(Collectors.toMap(AdminReceivedAccuse::id, accuse -> accuse));
 
-        assertThat(List.of(result.total(), result.open(), result.actioned())).containsExactly(3L, 1L, 1L);
+        assertThat(List.of(result.total(), result.open(), result.actioned(), result.adMarked()))
+                .containsExactly(3L, 1L, 1L, 0L);
         assertThat(byId).containsOnlyKeys(opinion, comment, review);
         assertThat(byId.get(opinion).type()).isEqualTo("meme-interpretations");
         assertThat(byId.get(opinion).status()).isEqualTo("open");
