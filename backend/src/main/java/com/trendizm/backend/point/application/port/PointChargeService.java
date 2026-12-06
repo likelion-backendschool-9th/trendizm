@@ -1,12 +1,15 @@
 package com.trendizm.backend.point.application.port;
 
 import com.trendizm.backend.point.application.dto.PointChargeResponse;
+import com.trendizm.backend.point.application.dto.RefundableCharge;
+import java.util.List;
 
 /**
  * PG(포트원) 충전 유스케이스 (in 포트). 1원 = 1P.
  * 흐름: 주문 만들기(createCharge) → 화면에서 포트원 결제창 → 결제 확인(confirmCharge) 또는 웹훅(handleWebhook).
  * 포인트는 PG에 직접 조회한 결제가 PAID이고 금액이 주문과 같을 때만, 주문 하나에 한 번 지급한다.
  * 화면의 결제 결과나 웹훅 본문은 믿지 않는다.
+ * 환불: 그 충전에서 받은 포인트 중 쓰고 남은 만큼만 일부 환불한다(무료 포인트를 먼저 쓴 것으로 계산, 무료 포인트는 환불하지 않음).
  */
 public interface PointChargeService {
 
@@ -32,4 +35,30 @@ public interface PointChargeService {
      * 서명이 틀리면 POINT_WEBHOOK_INVALID, PG에 연결하지 못하면 POINT_PG_UNAVAILABLE(포트원이 나중에 다시 보낸다)
      */
     void handleWebhook(byte[] body, String webhookId, String webhookTimestamp, String webhookSignature);
+
+    /** 회원이 지금 직접 환불할 수 있는 충전(결제 확인 후 7일 안, 남은 포인트가 있음). 최근 것부터 */
+    List<RefundableCharge> getRefundableCharges(Long userId);
+
+    /**
+     * 회원이 자기 충전을 환불한다. 그 충전에서 남은 포인트만큼 PG 결제를 일부 취소하고 포인트를 뺀다(REFUND).
+     * 내 충전이 아니거나 없으면 POINT_CHARGE_NOT_FOUND, 결제하지 않았거나 이미 환불했으면 POINT_REFUND_NOT_ALLOWED,
+     * 결제 확인 후 7일이 지났으면 POINT_REFUND_PERIOD_EXPIRED, 남은 포인트가 없으면 POINT_REFUND_NOTHING,
+     * PG가 거절하면 POINT_REFUND_REJECTED(포인트를 되돌리고 REFUND_CANCEL 내역), PG에 연결하지 못하면 POINT_PG_UNAVAILABLE
+     * (취소됐는지 알 수 없어 포인트는 뺀 채로 환불 중으로 두고, 마무리 스케줄러가 PG에 다시 조회해 정한다).
+     * PG가 취소를 접수만 했으면(REQUESTED) 환불 중인 주문(status PAID, refundedAmount 있음)을 돌려주고 스케줄러가 마무리한다
+     */
+    PointChargeResponse refund(Long userId, Long chargeId);
+
+    /** 관리자 환불. 회원 환불과 같지만 기간(7일)을 보지 않는다. 관리자 API(admin)가 부른다 */
+    PointChargeResponse refundByAdmin(Long chargeId);
+
+    /**
+     * 환불 중인 충전 하나를 PG에 다시 조회해 정한다(관리자 확인용). PG의 취소 금액이 환불 금액과 같으면 마무리(REFUNDED),
+     * 취소된 것이 없으면 포인트를 되돌리고(REFUND_CANCEL), 그 밖이면(금액이 다름, 아직 처리 중, 조회 실패) 환불 중으로 둔다.
+     * 환불 중이 아니면 그대로 돌려준다. 없으면 POINT_CHARGE_NOT_FOUND
+     */
+    PointChargeResponse resolvePendingRefund(Long chargeId);
+
+    /** 환불을 시작한 지 1분이 지났는데 아직 환불 중인 충전을 모두 resolvePendingRefund와 같이 정하고, 마무리·되돌린 수를 돌려준다 */
+    int resolvePendingRefunds();
 }

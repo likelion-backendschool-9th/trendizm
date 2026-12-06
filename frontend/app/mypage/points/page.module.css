@@ -272,6 +272,169 @@
   outline-offset: 2px;
 }
 
+.dialogButton:disabled,
+.dialogSecondary:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* 확인 팝업(ConfirmDialog)의 요약: 항목 이름 | 값 */
+.dialogSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--c-r-md);
+  background: var(--c-bg-soft);
+}
+
+.dialogSummary > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dialogSummary dt {
+  color: var(--c-ink-3);
+  font-size: 14px;
+}
+
+.dialogSummary dd {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dialogSummary .dialogStrong {
+  color: var(--c-purple);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.dialogNote {
+  color: var(--c-ink-3);
+  font-size: 13px;
+}
+
+/* 확인 팝업(ConfirmDialog)의 [취소][환불하기] */
+.dialogActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.dialogActions .dialogButton {
+  flex: 1;
+  margin-top: 0;
+}
+
+.dialogSecondary {
+  flex: 1;
+  height: 44px;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--c-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.dialogSecondary:focus-visible {
+  outline: 2px solid var(--c-purple);
+  outline-offset: 2px;
+}
+
+/* ── 환불할 수 있는 충전 (위쪽 두 카드 아래 별도 카드) ── */
+
+/* 보유 포인트·충전 카드 아래의 별도 카드 */
+.refund {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 28px;
+  border-radius: var(--c-r-xl);
+  background: var(--c-bg-soft);
+}
+
+.refundTitle {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.refundList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.refundRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--c-r-md);
+  background: #fff;
+}
+
+.refundWhat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 제목(1,000 P 충전)과 그 오른쪽의 결제일 */
+.refundHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.2;
+}
+
+.refundName {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* 제목과 세로선으로 나눈다 */
+.refundDate {
+  padding-left: 8px;
+  border-left: 1px solid var(--c-line-chip);
+  color: var(--c-ink-4);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.refundMeta {
+  color: var(--c-ink-3);
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.refundButton {
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--c-line-chip);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--c-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.refundButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.refundButton:focus-visible {
+  outline: 2px solid var(--c-purple);
+  outline-offset: 2px;
+}
+
 /* ── 거래 내역 ── */
 
 .history {
@@ -457,6 +620,10 @@
   }
 
   .charge {
+    padding: 20px;
+  }
+
+  .refund {
     padding: 20px;
   }
 

@@ -12,7 +12,9 @@ import {
   type PointBalance,
   type PointCharge,
   type PointHistory,
+  type RefundableCharge,
 } from "@/app/mypage/points/_lib/types";
+import ConfirmDialog from "@/app/mypage/points/_components/ConfirmDialog";
 import NoticeDialog, { type Notice } from "@/app/mypage/points/_components/NoticeDialog";
 import Pagination from "@/components/Pagination";
 import { apiFetch } from "@/lib/api/client";
@@ -41,6 +43,11 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   /** 충전하면 올려서 잔액·내역을 다시 받는다 */
   const [reloadKey, setReloadKey] = useState(0);
+  /** 지금 직접 환불할 수 있는 충전(결제 후 7일 안, 남은 포인트가 있음) */
+  const [refundables, setRefundables] = useState<RefundableCharge[]>([]);
+  /** 환불할지 묻는 중인 충전 */
+  const [refundTarget, setRefundTarget] = useState<RefundableCharge | null>(null);
+  const [refunding, setRefunding] = useState(false);
 
   const [choice, setChoice] = useState<string>(String(DEFAULT_AMOUNT));
   const [customAmount, setCustomAmount] = useState("");
@@ -82,6 +89,51 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
       cancelled = true;
     };
   }, [reloadKey]);
+
+  // 환불할 수 있는 충전도 충전·환불 뒤에만 다시 받는다. 받지 못하면 목록을 숨긴다
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<RefundableCharge[]>("/api/points/charges/refundable")
+      .then((response) => {
+        if (!cancelled) setRefundables(response);
+      })
+      .catch(() => {
+        if (!cancelled) setRefundables([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  /** 남은 포인트만큼 결제를 일부 취소한다. 결과는 팝업으로 알리고 잔액·내역·환불 목록을 다시 받는다 */
+  async function refund(target: RefundableCharge) {
+    setRefunding(true);
+    try {
+      const charge = await apiFetch<PointCharge>(`/api/points/charges/${target.id}/refund`, { method: "POST" });
+      // 결제사가 접수만 했으면 PAID인 채로 온다. 서버가 잠시 뒤 결제사에 다시 확인해 마무리한다
+      setNotice(
+        charge.status === "REFUNDED"
+          ? {
+              tone: "success",
+              title: "환불 완료",
+              text: `${charge.refundedAmount.toLocaleString()}원을 환불했어요. 카드사에 따라 취소가 반영되기까지 며칠 걸릴 수 있어요.`,
+            }
+          : {
+              tone: "info",
+              title: "환불 접수",
+              text: `${charge.refundedAmount.toLocaleString()}원 환불을 접수했어요. 결제사에서 처리되면 완료돼요.`,
+            },
+      );
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) {
+        setNotice({ tone: "danger", title: "환불 실패", text: refundFailText(error) });
+      }
+    } finally {
+      setRefunding(false);
+      setRefundTarget(null);
+      setReloadKey((key) => key + 1);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -301,11 +353,75 @@ export default function PointsView({ payment }: { payment: PaymentConfig }) {
                 : "지금은 결제를 준비 중이라 충전할 수 없어요."}
             </p>
           </form>
+
         </section>
       </div>
 
+      {/* 보유 포인트·충전 카드 아래에 따로 둔다(충전 카드에 넣으면 왼쪽 보유 포인트 카드가 같이 길어진다) */}
+      {refundables.length > 0 && (
+        <section aria-labelledby="points-refund" className={styles.refund}>
+          <h2 id="points-refund" className={styles.refundTitle}>
+            환불할 수 있는 충전
+          </h2>
+          <ul className={styles.refundList}>
+            {refundables.map((item) => (
+              <li key={item.id} className={styles.refundRow}>
+                <span className={styles.refundWhat}>
+                  <span className={styles.refundHead}>
+                    <span className={`num ${styles.refundName}`}>{item.amount.toLocaleString()} P 충전</span>
+                    <span className={`num ${styles.refundDate}`}>{formatDate(item.approvedAt)} 결제</span>
+                  </span>
+                  <span className={`num ${styles.refundMeta}`}>
+                    환불 가능 최대 {item.refundableAmount.toLocaleString()}원 · {formatDate(item.refundableUntil)}까지
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className={styles.refundButton}
+                  onClick={() => setRefundTarget(item)}
+                  disabled={refunding || charging}
+                >
+                  환불
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className={styles.chargeNote}>
+            결제 후 7일 안에 쓰고 남은 충전 포인트만 환불할 수 있어요. 적립 포인트를 먼저 쓴 것으로 계산하고, 적립 포인트는 환불되지 않아요.
+          </p>
+        </section>
+      )}
+
       {/* 충전 결과(완료·확인 중·실패)는 팝업으로 띄우고 확인을 누르면 지운다 */}
       <NoticeDialog notice={notice} onClose={() => setNotice(null)} />
+      <ConfirmDialog
+        open={refundTarget !== null}
+        title="환불할까요?"
+        confirmLabel="환불하기"
+        busy={refunding}
+        onConfirm={() => refundTarget && refund(refundTarget)}
+        onCancel={() => setRefundTarget(null)}
+      >
+        {refundTarget && (
+          <>
+            <dl className={styles.dialogSummary}>
+              <div>
+                <dt>충전</dt>
+                <dd className="num">{refundTarget.amount.toLocaleString()} P</dd>
+              </div>
+              <div>
+                <dt>결제일</dt>
+                <dd className="num">{formatDate(refundTarget.approvedAt)}</dd>
+              </div>
+              <div>
+                <dt>환불 금액</dt>
+                <dd className={`num ${styles.dialogStrong}`}>최대 {refundTarget.refundableAmount.toLocaleString()}원</dd>
+              </div>
+            </dl>
+            <p className={styles.dialogNote}>그사이 쓴 포인트를 빼고 남은 만큼 결제한 수단으로 취소돼요. 되돌릴 수 없어요.</p>
+          </>
+        )}
+      </ConfirmDialog>
 
       <section aria-labelledby="points-history" className={styles.history}>
         <div className={styles.historyHead}>
@@ -405,6 +521,14 @@ function readReturn(
   return orderId
     ? { orderId, code: params.get("code"), pgCode: params.get("pgCode"), message: params.get("message") }
     : null;
+}
+
+/** 환불 실패 문구. 서버가 알려 준 이유(기간 지남, 남은 포인트 없음 등)를 그대로 보여 준다 */
+function refundFailText(error: unknown): string {
+  if (error instanceof ApiError && error.code === "POINT_PG_UNAVAILABLE") {
+    return "결제사 응답을 확인하지 못했어요. 환불이 처리 중일 수 있으니 잠시 뒤 다시 확인하고, 반영되지 않으면 문의해 주세요.";
+  }
+  return error instanceof ApiError ? error.message : "환불하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
 }
 
 /** 쿼리가 비었으면 경로만. URLSearchParams.size는 Safari 17부터라(Next 16은 Safari 16.4부터 지원) toString()으로 본다 */

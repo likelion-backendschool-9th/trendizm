@@ -8,7 +8,7 @@ import com.trendizm.backend.point.application.dto.UnlockPaymentCommand;
 /**
  * 포인트 유스케이스 (in 포트). 다른 도메인은 포인트를 이 인터페이스로만 바꾼다.
  * point는 다른 도메인을 호출하지 않는다 (순환 방지).
- * PG 충전·환불(7.2, 7.4)은 다음 작업에서 메서드를 추가한다.
+ * PG 충전·환불(7.2, 7.4)은 PointChargeService에 있다.
  */
 public interface PointService {
 
@@ -30,4 +30,16 @@ public interface PointService {
      * 호불호 평점(rating)이 후기를 처음 작성할 때 호출한다.
      */
     void rewardForReview(Long userId, Long ratingId, int amount);
+
+    /**
+     * 받은 지 1년이 지난 무료 포인트를 소멸시키고(EXPIRE) 소멸한 포인트 합을 돌려준다. 만료 스케줄러가 부른다.
+     * 회원마다 따로 처리해서 한 회원이 실패해도 나머지는 계속한다.
+     */
+    int expireDuePoints();
+
+    /**
+     * 묶음 테이블이 생기기 전에 받은 잔액을 묶음으로 옮기고 옮긴 회원 수를 돌려준다. 서버가 시작할 때 한 번 부른다.
+     * 이미 묶음이 있는 회원은 건너뛰어서 여러 번 불러도 결과가 같다.
+     */
+    int migrateLegacyBalances();
 }

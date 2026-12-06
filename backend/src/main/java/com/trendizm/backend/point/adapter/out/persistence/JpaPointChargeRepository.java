@@ -16,4 +16,9 @@ public interface JpaPointChargeRepository extends JpaRepository<PointCharge, Lon
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from PointCharge c where c.orderId = :orderId")
     Optional<PointCharge> findByOrderIdForUpdate(@Param("orderId") String orderId);
+
+    @Override
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from PointCharge c where c.id = :id")
+    Optional<PointCharge> findByIdForUpdate(@Param("id") Long id);
 }

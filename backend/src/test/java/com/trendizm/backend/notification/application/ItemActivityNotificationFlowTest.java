@@ -29,7 +29,7 @@ import org.springframework.test.context.jdbc.Sql;
  * 알림은 커밋 뒤 알림 전용 스레드에서 만들어지므로 @Transactional을 붙이지 않고, 테스트가 끝나면 테이블을 비운다.
  */
 @SpringBootTest
-@Sql(statements = {"DELETE FROM notifications", "DELETE FROM item_comments", "DELETE FROM point_histories",
+@Sql(statements = {"DELETE FROM notifications", "DELETE FROM item_comments", "DELETE FROM point_lots", "DELETE FROM point_histories",
         "DELETE FROM point_wallets", "DELETE FROM item_unlocks", "DELETE FROM items", "DELETE FROM item_questions",
         "DELETE FROM users"},
         executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)

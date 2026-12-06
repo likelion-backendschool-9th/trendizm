@@ -100,6 +100,66 @@ class PortOnePaymentGatewayTest {
     }
 
     @Test
+    @DisplayName("결제 취소: 금액·취소 가능 금액·사유·요청자를 보내고, SUCCEEDED·REQUESTED면 성공이다")
+    void 결제_취소() {
+        server.expect(requestTo(BASE_URL + "/payments/point-1/cancel"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "PortOne " + API_SECRET))
+                .andExpect(content().json("""
+                        {"storeId":"store-test","amount":700,"currentCancellableAmount":1000,
+                         "reason":"회원 포인트 환불","requester":"CUSTOMER"}
+                        """, JsonCompareMode.STRICT))
+                .andRespond(withSuccess("""
+                        {"cancellation":{"status":"SUCCEEDED","id":"c1","totalAmount":700}}
+                        """, MediaType.APPLICATION_JSON));
+        assertThat(gateway.cancelPayment("point-1", 700, 1000, "회원 포인트 환불", false)).isTrue();
+
+        PortOnePaymentGateway another = gateway(API_SECRET, WEBHOOK_SECRET);
+        server.expect(requestTo(BASE_URL + "/payments/point-2/cancel"))
+                .andExpect(content().json("{\"requester\":\"ADMIN\"}", JsonCompareMode.LENIENT))
+                .andRespond(withSuccess("{\"cancellation\":{\"status\":\"REQUESTED\"}}", MediaType.APPLICATION_JSON));
+        assertThat(another.cancelPayment("point-2", 1000, 1000, "관리자 포인트 환불", true)).isFalse();
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("결제 취소: 이미 취소됨·취소 가능 금액 불일치면 POINT_REFUND_ALREADY_CANCELLED, 그 밖의 4xx·PG사 오류(502)·FAILED면 거절, 서버 오류면 모름")
+    void 결제_취소_실패() {
+        for (String type : new String[] {"CANCELLABLE_AMOUNT_CONSISTENCY_BROKEN", "PAYMENT_ALREADY_CANCELLED"}) {
+            PortOnePaymentGateway target = gateway(API_SECRET, WEBHOOK_SECRET);
+            server.expect(requestTo(BASE_URL + "/payments/point-1/cancel")).andRespond(withStatus(HttpStatus.CONFLICT)
+                    .contentType(MediaType.APPLICATION_JSON).body("{\"type\":\"" + type + "\"}"));
+            assertCancelError(target, PointErrorCode.POINT_REFUND_ALREADY_CANCELLED);
+        }
+
+        PortOnePaymentGateway rejected = gateway(API_SECRET, WEBHOOK_SECRET);
+        server.expect(requestTo(BASE_URL + "/payments/point-1/cancel")).andRespond(withStatus(HttpStatus.CONFLICT)
+                .contentType(MediaType.APPLICATION_JSON).body("{\"type\":\"MAX_CANCEL_COUNT_REACHED\"}"));
+        assertCancelError(rejected, PointErrorCode.POINT_REFUND_REJECTED);
+
+        PortOnePaymentGateway pgError = gateway(API_SECRET, WEBHOOK_SECRET);
+        server.expect(requestTo(BASE_URL + "/payments/point-1/cancel")).andRespond(withStatus(HttpStatus.BAD_GATEWAY)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"type\":\"PG_PROVIDER\",\"pgCode\":\"E01\",\"pgMessage\":\"카드사 오류\"}"));
+        assertCancelError(pgError, PointErrorCode.POINT_REFUND_REJECTED);
+
+        PortOnePaymentGateway failed = gateway(API_SECRET, WEBHOOK_SECRET);
+        server.expect(requestTo(BASE_URL + "/payments/point-1/cancel"))
+                .andRespond(withSuccess("{\"cancellation\":{\"status\":\"FAILED\"}}", MediaType.APPLICATION_JSON));
+        assertCancelError(failed, PointErrorCode.POINT_REFUND_REJECTED);
+
+        PortOnePaymentGateway down = gateway(API_SECRET, WEBHOOK_SECRET);
+        server.expect(requestTo(BASE_URL + "/payments/point-1/cancel")).andRespond(withServerError());
+        assertCancelError(down, PointErrorCode.POINT_PG_UNAVAILABLE);
+    }
+
+    private static void assertCancelError(PortOnePaymentGateway target, PointErrorCode errorCode) {
+        assertThatThrownBy(() -> target.cancelPayment("point-1", 700, 1000, "회원 포인트 환불", false))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(errorCode);
+    }
+
+    @Test
     @DisplayName("사전 등록: 상점 ID·금액·원화를 PortOne 헤더와 함께 보낸다")
     void 사전_등록() {
         server.expect(requestTo(BASE_URL + "/payments/point-1/pre-register"))
@@ -140,6 +200,18 @@ class PortOnePaymentGatewayTest {
 
         assertThat(gateway.findPayment("point-1")).contains(new PgPayment("point-1", "PAID", 5000, "KRW"));
         server.verify();
+    }
+
+    @Test
+    @DisplayName("결제 조회: 취소된 금액(amount.cancelled)과 접수만 된 취소(REQUESTED)가 있는지 읽는다")
+    void 결제_조회_취소_금액() {
+        server.expect(requestTo(BASE_URL + "/payments/point-1")).andRespond(withSuccess("""
+                {"status":"PARTIAL_CANCELLED","storeId":"store-test","amount":{"total":1000,"cancelled":700},
+                 "currency":"KRW","cancellations":[{"status":"SUCCEEDED","totalAmount":700},{"status":"REQUESTED","totalAmount":300}]}
+                """, MediaType.APPLICATION_JSON));
+
+        assertThat(gateway.findPayment("point-1"))
+                .contains(new PgPayment("point-1", "PARTIAL_CANCELLED", 1000, "KRW", 700, true));
     }
 
     @Test
