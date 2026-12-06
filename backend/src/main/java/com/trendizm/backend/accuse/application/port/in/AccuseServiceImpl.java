@@ -6,6 +6,8 @@ import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
 import com.trendizm.backend.accuse.application.dto.AccuseThresholdReachedEvent;
 import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.ReceivedAccuseResponse;
+import com.trendizm.backend.accuse.application.dto.ReceivedAccuseStats;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.accuse.application.port.out.AccuseReasonCount;
@@ -25,6 +27,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -36,6 +39,7 @@ import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +48,10 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class AccuseServiceImpl implements AccuseService {
+
+    /** 받은 신고 중 관리자가 글에 조치하며 닫은 처리. 어느 처리를 넣을지는 enum의 actioned가 정한다 */
+    private static final List<AccuseCloseAction> ACTIONED = Arrays.stream(AccuseCloseAction.values())
+            .filter(AccuseCloseAction::isActioned).toList();
 
     private final AccuseRepository accuseRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -123,6 +131,26 @@ public class AccuseServiceImpl implements AccuseService {
         }
         return accuseRepository.countOpenGroupByTargetId(target, targetIds).stream()
                 .collect(Collectors.toMap(TargetAccuseCount::targetId, TargetAccuseCount::count));
+    }
+
+    @Override
+    public PageResponse<ReceivedAccuseResponse> getReceivedAccuses(Long memberId, int page, int size) {
+        return PageResponse.from(accuseRepository.findByTargetUserId(memberId,
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"))), ReceivedAccuseResponse::from);
+    }
+
+    @Override
+    public ReceivedAccuseStats getReceivedAccuseStats(Long memberId) {
+        return new ReceivedAccuseStats(
+                accuseRepository.countByTargetUserIdAndClosedAtIsNull(memberId),
+                countClosedTargets(memberId, ACTIONED),
+                countClosedTargets(memberId, List.of(AccuseCloseAction.AD_MARKED)));
+    }
+
+    /** 글 하나를 숨기면 그 글의 처리 대기 신고가 모두 닫히므로, 신고 건수가 아니라 글 수로 센다 */
+    private long countClosedTargets(Long memberId, List<AccuseCloseAction> closeActions) {
+        return accuseRepository.countClosedTargetsOfUserGroupByTarget(memberId, closeActions).stream()
+                .mapToLong(Long::longValue).sum();
     }
 
     @Override

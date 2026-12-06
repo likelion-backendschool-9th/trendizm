@@ -3,6 +3,7 @@ package com.trendizm.backend.admin.adapter.in.web;
 import com.trendizm.backend.admin.adapter.in.web.dto.ReleaseSanctionRequest;
 import com.trendizm.backend.admin.adapter.in.web.dto.SanctionMemberRequest;
 import com.trendizm.backend.admin.application.dto.AdminMemberSummary;
+import com.trendizm.backend.admin.application.dto.AdminReceivedAccuses;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
@@ -26,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 관리자 회원 관리. /api/admin/**은 ADMIN만 쓸 수 있다. 탈퇴한 회원은 나오지 않는다 */
+/** 관리자 회원 관리. /api/admin/**은 ADMIN만 쓸 수 있다. 회원 목록에는 탈퇴한 회원이 나오지 않는다 */
 @RestController
 @RequestMapping("/api/admin/members")
 @RequiredArgsConstructor
@@ -58,6 +59,23 @@ public class AdminMemberController {
     @GetMapping("/stats")
     public MemberAdminStats getStats() {
         return memberService.getStats();
+    }
+
+    /**
+     * 회원이 받은 신고(그 회원의 글이 신고된 것): 요약(전체·처리 대기 신고 건수, 조치된·광고 표시된 글 수)과 최신순 목록.
+     * 예: GET /api/admin/members/3/accuses?page=0&amp;size=10
+     */
+    @GetMapping("/{memberId}/accuses")
+    public AdminReceivedAccuses getReceivedAccuses(
+            @PathVariable Long memberId,
+            // page * size가 int 범위를 넘으면 Spring Data가 예외를 던져 500이 된다
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "page는 0 이상이어야 합니다.")
+            @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
+            @RequestParam(defaultValue = "10")
+            @Min(value = 1, message = "size는 1 이상이어야 합니다.")
+            @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
+        return memberService.getReceivedAccuses(memberId, page, size);
     }
 
     /** 회원의 제재 이력(최근 것부터)과 위반 횟수 */

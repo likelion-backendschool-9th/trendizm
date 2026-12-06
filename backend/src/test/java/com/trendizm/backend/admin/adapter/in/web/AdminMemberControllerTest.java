@@ -86,6 +86,18 @@ class AdminMemberControllerTest {
     }
 
     @Test
+    @DisplayName("받은 신고: page·size가 범위를 벗어나면 400이고 서비스를 부르지 않는다")
+    void 잘못된_받은_신고_요청() throws Exception {
+        String path = "/api/admin/members/3/accuses";
+        mockMvc.perform(get(path).param("page", "-1").with(ADMIN)).andExpect(status().isBadRequest());
+        mockMvc.perform(get(path).param("page", "1000001").with(ADMIN)).andExpect(status().isBadRequest());
+        mockMvc.perform(get(path).param("size", "0").with(ADMIN)).andExpect(status().isBadRequest());
+        mockMvc.perform(get(path).param("size", "101").with(ADMIN)).andExpect(status().isBadRequest());
+
+        verifyNoInteractions(memberService);
+    }
+
+    @Test
     @DisplayName("회원 수를 준다")
     void 회원_수() throws Exception {
         when(memberService.getStats()).thenReturn(new MemberAdminStats(12, 10, 2));
@@ -144,7 +156,7 @@ class AdminMemberControllerTest {
     void 관리자만() throws Exception {
         RequestPostProcessor member = user("member").roles("USER");
         for (String path : new String[] {"/api/admin/members", "/api/admin/members/stats",
-                "/api/admin/members/3/sanctions"}) {
+                "/api/admin/members/3/sanctions", "/api/admin/members/3/accuses"}) {
             mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
             mockMvc.perform(get(path).with(member)).andExpect(status().isForbidden());
         }
