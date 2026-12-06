@@ -3,11 +3,12 @@
 import type { Ref } from "react";
 import { AdminDetail } from "@/app/admin/components/AdminParts";
 import { formatCount } from "@/app/admin/_lib/format";
+import ReceivedAccuses from "@/app/admin/members/_components/ReceivedAccuses";
 import SanctionHistory from "@/app/admin/members/_components/SanctionHistory";
 import type { AdminMember } from "@/app/admin/members/_lib/types";
 import styles from "@/app/admin/members/page.module.css";
 
-// 선택한 회원의 이메일·활동, 계정 상태 선택, 제재 이력. 상태를 바꿨을 때만 저장할 수 있다.
+// 선택한 회원의 이메일·활동, 계정 상태 선택, 제재 이력, 받은 신고. 상태를 바꿨을 때만 저장할 수 있다.
 // 고른 상태는 부르는 쪽(MemberTable)이 들고 있다. 팝업을 취소하면 지금 상태로 되돌려야 하기 때문이다.
 export default function MemberDetail({
   member,
@@ -67,7 +68,9 @@ export default function MemberDetail({
         </select>
         {locked && <span className="field-hint">관리자 계정은 이용을 제한할 수 없어요.</span>}
       </label>
-      <SanctionHistory memberId={member.id} />
+      {/* 상태를 저장하면 sanctionId가 바뀌어 제재 이력만 새로 받는다 */}
+      <SanctionHistory key={member.sanctionId ?? "none"} memberId={member.id} />
+      <ReceivedAccuses memberId={member.id} />
     </AdminDetail>
   );
 }

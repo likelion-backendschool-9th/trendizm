@@ -85,6 +85,17 @@ export function reasonLabel(slug: string): string {
   return REASONS.find((reason) => reason.slug === slug)?.label ?? slug;
 }
 
+/** 신고 대상 종류 이름표. 백엔드 AccuseTargetType의 이름과 같다(신고 내역 응답은 typeLabel을 함께 주지만 받은 신고 응답은 slug만 준다) */
+export const TYPE_LABELS: Record<AccuseType, string> = {
+  memes: "밈 문서",
+  "meme-interpretations": "밈 의견",
+  "meme-comments": "밈 댓글",
+  "item-questions": "질문 글",
+  "item-recommendations": "추천 아이템",
+  "item-comments": "아이템 댓글",
+  "rating-reviews": "평점 후기",
+};
+
 export const CLOSE_ACTION_LABELS: Record<CloseAction, string> = {
   dismissed: "기각",
   hidden: "숨김",
