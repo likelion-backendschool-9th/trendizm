@@ -1,13 +1,16 @@
 package com.trendizm.backend.admin.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.admin.application.dto.AdminItemQuestionSummary;
 import com.trendizm.backend.admin.application.dto.AdminItemStats;
 import com.trendizm.backend.admin.application.port.AdminItemService;
+import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
@@ -119,6 +122,15 @@ class AdminItemServiceTest {
         assertThat(questions.getFirst().openAccuseCount()).isEqualTo(2);
         assertThat(questions.getFirst().authorNickname()).isEqualTo("탈퇴한 회원");
         assertThat(adminItemService.getQuestions("accused", "beauty", KEY, 0, 20).content()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("잘못된 상태 필터는 ITEM_INVALID_STATUS_FILTER이고, 메시지에 관리자 API가 받는 값(accused 포함)이 모두 나온다")
+    void 잘못된_상태_필터() {
+        assertThatThrownBy(() -> adminItemService.getQuestions("deleted", null, KEY, 0, 20))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContainingAll("all", "public", "hidden", "accused")
+                .extracting("errorCode").isEqualTo(ItemErrorCode.ITEM_INVALID_STATUS_FILTER);
     }
 
     @Test
