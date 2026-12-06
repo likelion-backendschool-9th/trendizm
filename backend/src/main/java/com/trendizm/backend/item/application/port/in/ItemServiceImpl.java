@@ -483,4 +483,9 @@ public class ItemServiceImpl implements ItemService {
     private static Map<Long, Long> toMap(List<CountByKey> counts) {
         return counts.stream().collect(Collectors.toMap(CountByKey::key, CountByKey::count));
     }
+
+    @Override
+    public long countComments(Long userId) {
+        return commentRepository.countByUserIdAndDeletedAtIsNull(userId);
+    }
 }

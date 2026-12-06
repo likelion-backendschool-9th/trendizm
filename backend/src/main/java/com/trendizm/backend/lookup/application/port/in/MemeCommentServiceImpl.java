@@ -215,4 +215,9 @@ public class MemeCommentServiceImpl implements MemeCommentService {
     private static String displayName(MemberInfo member) {
         return member == null || member.withdrawn() ? UNKNOWN_AUTHOR : member.nickname();
     }
+
+    @Override
+    public long countComments(Long userId) {
+        return commentRepository.countByUserIdAndDeletedAtIsNull(userId);
+    }
 }
