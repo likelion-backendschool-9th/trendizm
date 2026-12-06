@@ -122,7 +122,7 @@ export default function MemeTable({
       <VisibilityModal
         key={opened}
         target={changing}
-        type="memes"
+        api="/api/admin/moderation/memes"
         noun="문서"
         owner="문서를 만든 회원"
         describe={(meme) => ({ id: meme.id, hidden: meme.status === "hidden", name: meme.word })}
