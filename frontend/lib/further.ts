@@ -1,0 +1,35 @@
+// 사용자화 정보(가입 직후 추가정보, 마이페이지 사용자화 정보 수정)의 응답 타입과 저장해 둔 답 읽기.
+// 가입 화면(app/signup/further)과 마이페이지(app/mypage/further)가 같이 쓴다. API: GET·PUT /api/members/me/further (#142)
+
+export type FurtherOption = { id: number; label: string };
+
+/** 백엔드 FurtherQuestionInfo */
+export type FurtherQuestion = {
+  /** 질문 이름. 예: "ageGroup" */
+  code: string;
+  title: string;
+  /** 질문 아래의 조건 안내. 예: "최소 5개 이상 선택해주세요." */
+  hint: string;
+  /** true면 여러 개, false면 하나만 고른다 */
+  multiple: boolean;
+  /** "다음"으로 넘어가려면 골라야 하는 최소 개수. 건너뛰기는 언제든 할 수 있다 */
+  min: number;
+  options: FurtherOption[];
+};
+
+/** 백엔드 MemberFurtherInfo */
+export type MemberFurther = { questions: FurtherQuestion[]; selectedOptionIds: number[] };
+
+/** 질문 code → 고른 선택지 id들 */
+export type Answers = Record<string, number[]>;
+
+/** 저장해 둔 답(선택지 id 목록)을 질문별로 나눈다 */
+export function toAnswers(further: MemberFurther): Answers {
+  const selected = new Set(further.selectedOptionIds);
+  return Object.fromEntries(
+    further.questions.map((question) => [
+      question.code,
+      question.options.filter((option) => selected.has(option.id)).map((option) => option.id),
+    ]),
+  );
+}

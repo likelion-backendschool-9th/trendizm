@@ -2,14 +2,9 @@
 
 import { useEffect, useState } from "react";
 import styles from "@/app/mypage/further/page.module.css";
-import {
-  toAnswers,
-  type Answers,
-  type FurtherQuestion,
-  type MemberFurther,
-} from "@/app/signup/further/_components/FurtherFlow";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
+import { toAnswers, type Answers, type FurtherQuestion, type MemberFurther } from "@/lib/further";
 
 // 사용자화 정보 수정 폼(/mypage/further). 가입 직후 입력과 같은 질문·선택지(GET /api/members/me/further)를 한 화면에 펼친다.
 // - 고르지 않은 질문은 비워 둘 수 있다(가입 때 건너뛰기와 같다). 하나만 고르는 질문은 "비우기"로 비운다.

@@ -113,14 +113,6 @@ div.setting .settingArrow {
     margin-top: var(--space-10);
   }
 
-  .list {
-    padding-inline: var(--space-4);
-  }
-
-  .activity {
-    padding-block: var(--space-4);
-  }
-
   /* 이름 아래에 설명을 두고, 화살표는 오른쪽 가운데에 둔다 */
   .setting {
     grid-template-columns: minmax(0, 1fr) auto;

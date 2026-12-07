@@ -7,6 +7,7 @@ import styles from "@/app/signup/further/_components/FurtherFlow.module.css";
 import Icon from "@/components/Icon";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
+import { toAnswers, type Answers, type FurtherQuestion, type MemberFurther } from "@/lib/further";
 
 // 가입 직후 추가정보 입력의 화면 동작. 질문을 하나씩 보여 주고 알약으로 답을 받는다.
 // - 다음: 그 질문의 최소 개수(min)를 골라야 누를 수 있다.
@@ -14,40 +15,6 @@ import { ApiError } from "@/lib/api/types";
 // - 이전: 앞 질문으로 돌아간다. 골랐던 답은 남아 있다.
 // - 완료(마지막 질문): 고른 답을 저장하고(PUT /api/members/me/further) 첫 화면으로 간다. 실패하면 이 화면에 남아 다시 누를 수 있다.
 // 질문과 선택지는 백엔드 테이블에 있다(GET /api/members/me/further, #142). 전에 저장한 답이 있으면 골라 둔 채로 시작한다.
-
-// 마이페이지 사용자화 정보 수정(/mypage/further)도 아래 타입과 toAnswers를 같이 쓴다
-export type FurtherOption = { id: number; label: string };
-
-/** 백엔드 FurtherQuestionInfo */
-export type FurtherQuestion = {
-  /** 질문 이름. 예: "ageGroup" */
-  code: string;
-  title: string;
-  /** 질문 아래의 조건 안내. 예: "최소 5개 이상 선택해주세요." */
-  hint: string;
-  /** true면 여러 개, false면 하나만 고른다 */
-  multiple: boolean;
-  /** "다음"으로 넘어가려면 골라야 하는 최소 개수. 건너뛰기는 언제든 할 수 있다 */
-  min: number;
-  options: FurtherOption[];
-};
-
-/** 백엔드 MemberFurtherInfo */
-export type MemberFurther = { questions: FurtherQuestion[]; selectedOptionIds: number[] };
-
-/** 질문 code → 고른 선택지 id들 */
-export type Answers = Record<string, number[]>;
-
-/** 저장해 둔 답(선택지 id 목록)을 질문별로 나눈다 */
-export function toAnswers(further: MemberFurther): Answers {
-  const selected = new Set(further.selectedOptionIds);
-  return Object.fromEntries(
-    further.questions.map((question) => [
-      question.code,
-      question.options.filter((option) => selected.has(option.id)).map((option) => option.id),
-    ]),
-  );
-}
 
 export default function FurtherFlow() {
   const [further, setFurther] = useState<MemberFurther | null>(null);
