@@ -155,7 +155,8 @@ class PointLotFlowTest {
         assertError(() -> chargeService.refund(USER, chargeId), PointErrorCode.POINT_REFUND_PERIOD_EXPIRED);
         assertThat(chargeService.getRefundableCharges(USER)).isEmpty();
 
-        assertThat(chargeService.refundByAdmin(chargeId).refundedAmount()).isEqualTo(1_000);
+        assertThat(chargeService.refundByAdmin(chargeId, 900L, "회원 요청으로 기간 지난 환불").refundedAmount())
+                .isEqualTo(1_000);
         verify(paymentGateway).cancelPayment(anyString(), eq(1_000), eq(1_000), eq("관리자 포인트 환불"), eq(true));
     }
 

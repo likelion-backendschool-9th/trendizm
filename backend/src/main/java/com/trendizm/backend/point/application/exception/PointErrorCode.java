@@ -23,6 +23,8 @@ public enum PointErrorCode implements ErrorCode {
     POINT_WEBHOOK_INVALID(HttpStatus.BAD_REQUEST, "웹훅 서명이 올바르지 않습니다."),
     /** 결제하지 않았거나 이미 환불했거나 환불 중인 충전 */
     POINT_REFUND_NOT_ALLOWED(HttpStatus.CONFLICT, "환불할 수 없는 충전입니다."),
+    /** 관리자 환불 사유가 비었거나 200자를 넘거나 제어 문자가 있는 경우 */
+    POINT_REFUND_REASON_INVALID(HttpStatus.BAD_REQUEST, "환불 사유를 200자 이내로 입력해 주세요."),
     /** 사용자 환불 기간(결제 후 7일)이 지난 경우 */
     POINT_REFUND_PERIOD_EXPIRED(HttpStatus.CONFLICT, "결제 후 7일이 지나 환불할 수 없습니다."),
     /** 그 충전에서 받은 포인트를 모두 써서 환불할 금액이 없는 경우 */
