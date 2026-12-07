@@ -164,10 +164,7 @@ public class RatingServiceImpl implements RatingService {
         getPublicContent(query.contentId());
         List<Long> userIds =
                 ratingRepository.findPublicUserIdsByContentIdAndSentiment(query.contentId(), query.sentiment());
-        List<Long> active = memberService.getMembers(userIds).values().stream()
-                .filter(member -> !member.withdrawn())
-                .map(MemberInfo::id)
-                .toList();
+        List<Long> active = memberService.findActiveMemberIds(userIds);
         boolean enough = active.size() >= AUDIENCE_MIN_PARTICIPANTS;
         Map<String, MemberProfileValueCount> top = !enough ? Map.of()
                 : memberService.countProfileValues(active, AUDIENCE_CODES).stream()

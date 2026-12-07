@@ -5,6 +5,8 @@ import com.trendizm.backend.member.domain.entity.Member;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,6 +18,10 @@ import org.springframework.data.repository.query.Param;
 
 /** MemberRepository(out 포트)의 메서드를 Spring Data가 구현한다. 서비스는 MemberRepository만 알고 이 인터페이스는 모른다. */
 public interface JpaMemberRepository extends JpaRepository<Member, Long>, MemberRepository {
+
+    @Override
+    @Query("select m.id from Member m where m.id in :ids and m.deletedAt is null")
+    List<Long> findActiveIdsByIdIn(@Param("ids") Collection<Long> ids);
 
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
