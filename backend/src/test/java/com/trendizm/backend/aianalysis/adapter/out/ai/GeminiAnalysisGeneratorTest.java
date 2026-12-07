@@ -56,13 +56,13 @@ class GeminiAnalysisGeneratorTest {
     }
 
     @Test
-    @DisplayName("키는 헤더로 보내고, 지시문·문서 글·JSON 응답 형식을 담아 결과를 받는다")
+    @DisplayName("키는 헤더로 보내고, 지시문·<문서>로 감싼 문서 글·JSON 응답 형식을 담아 결과를 받는다")
     void 검토_요청() {
         GeminiAnalysisGenerator generator = generator("test-key", true);
         server.expect(requestTo(URL))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("x-goog-api-key", "test-key"))
-                .andExpect(jsonPath("$.contents[0].parts[0].text").value("단어: 럭키비키"))
+                .andExpect(jsonPath("$.contents[0].parts[0].text").value("<문서>\n단어: 럭키비키\n</문서>"))
                 .andExpect(jsonPath("$.systemInstruction.parts[0].text").value(GeminiAnalysisGenerator.INSTRUCTION))
                 .andExpect(jsonPath("$.generationConfig.responseMimeType").value("application/json"))
                 .andExpect(jsonPath("$.generationConfig.responseSchema.properties.reason.enum[5]").value("none"))
@@ -93,7 +93,7 @@ class GeminiAnalysisGeneratorTest {
     }
 
     @Test
-    @DisplayName("안전 정책으로 막히면 예외가 아니라 표시된 결과다. 이유는 가장 높게 나온 안전 분류로 정한다")
+    @DisplayName("안전 정책으로 막히면 예외가 아니라 표시된 결과다. 이유는 가장 높게 나온 안전 분류(MEDIUM 이상)로 정하고, 낮으면 기타")
     void 막힌_응답() {
         GeminiAnalysisGenerator generator = generator("k", true);
         String promptBlocked = JSON.writeValueAsString(Map.of("promptFeedback", Map.of("blockReason", "SAFETY",
@@ -110,6 +110,12 @@ class GeminiAnalysisGeneratorTest {
         assertThat(byPrompt.reason()).isEqualTo("sexual");
         assertThat(byPrompt.explanation()).contains("안전 기준");
         assertThat(byAnswer.reason()).isEqualTo("hate");
+
+        // 가장 높은 등급도 MEDIUM보다 낮으면 분류를 믿기 어려워 기타로 둔다
+        String lowBlocked = JSON.writeValueAsString(Map.of("promptFeedback", Map.of("blockReason", "OTHER",
+                "safetyRatings", List.of(Map.of("category", "HARM_CATEGORY_HATE_SPEECH", "probability", "NEGLIGIBLE"),
+                        Map.of("category", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "probability", "LOW")))));
+        assertThat(generator.readVerdict(lowBlocked).reason()).isEqualTo("etc");
     }
 
     @Test

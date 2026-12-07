@@ -22,6 +22,7 @@ import com.trendizm.backend.aianalysis.domain.enums.AiAnalysisStatus;
 import com.trendizm.backend.aianalysis.support.InMemoryAnalysisQuotaStore;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.lookup.application.dto.MemeDeletedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
 import com.trendizm.backend.lookup.application.port.MemeTextService;
 import java.util.List;
@@ -215,6 +216,39 @@ class AiAnalysisServiceTest {
         quota.clear();
         assertThat(aiAnalysisService.retryPending()).isEqualTo(2);
         awaitIdle();
+    }
+
+    @Test
+    @DisplayName("숨기거나 지운 문서(글 없음)의 대기·실패 행은 다시 하기 때 지워 앞자리를 막지 않는다. 검토를 마친 행은 남긴다")
+    void 글_없는_대기_행_정리() {
+        for (long id = 1; id <= 4; id++) {
+            texts.put(id, "글" + id);
+        }
+        opinionsChanged(1L, 2L, 3L, 4L);
+        assertThat(result(4L).getStatus()).isEqualTo(AiAnalysisStatus.PENDING);
+
+        texts.remove(1L);
+        texts.remove(4L);
+        quota.clear();
+        aiAnalysisService.retryPending();
+        awaitIdle();
+
+        assertThat(analysisRepository.findByTargetAndTargetId(AiAnalysis.MEMES, 4L)).isEmpty();
+        assertThat(result(1L).getStatus()).isEqualTo(AiAnalysisStatus.DONE);
+    }
+
+    @Test
+    @DisplayName("작성자가 문서를 지우면 그 문서의 검토 결과도 지워 'AI 확인 필요'에 남지 않는다")
+    void 문서_삭제() {
+        texts.put(1L, "표시");
+        flag("표시", "ad", "광고");
+        opinionsChanged(1L);
+        assertThat(aiAnalysisService.countMemesToCheck()).isEqualTo(1);
+
+        transactionTemplate.executeWithoutResult(status -> eventPublisher.publishEvent(new MemeDeletedEvent(1L, null)));
+
+        assertThat(analysisRepository.findByTargetAndTargetId(AiAnalysis.MEMES, 1L)).isEmpty();
+        assertThat(aiAnalysisService.countMemesToCheck()).isZero();
     }
 
     @Test

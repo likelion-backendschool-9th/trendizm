@@ -13,6 +13,7 @@ import com.trendizm.backend.aianalysis.domain.enums.AiAnalysisReason;
 import com.trendizm.backend.aianalysis.domain.enums.AiAnalysisStatus;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.lookup.application.dto.MemeDeletedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
 import com.trendizm.backend.lookup.application.port.MemeTextService;
 import jakarta.annotation.PreDestroy;
@@ -95,7 +96,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
                                  ChatAnswerService chatAnswerService,
                                  TransactionTemplate transactionTemplate,
                                  Clock clock,
-                                 @Value("${trendizm.ai-analysis.daily-limit:50}") int dailyLimit) {
+                                 @Value("${trendizm.ai-analysis.daily-limit:${TRENDIZM_AI_ANALYSIS_DAILY_LIMIT:50}}") int dailyLimit) {
         this.analysisRepository = analysisRepository;
         this.generator = generator;
         this.quotaStore = quotaStore;
@@ -140,6 +141,17 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
             return;
         }
         analyzeLater(event.memeId());
+    }
+
+    /**
+     * 작성자가 문서를 지웠다. 그 문서의 검토 결과를 지운다. 남기면 "AI 확인 필요" 수에는 세지만 목록(지운 문서 제외)에는 나오지 않아
+     * 관리자가 처리할 수 없다(#203 리뷰). 같은 링크로 다시 쓰여 되살아나면 의견 이벤트로 다시 검토한다.
+     * AI 기능이 꺼져 있어도 지운다(켜져 있을 때 남은 결과가 있을 수 있다)
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onMemeDeleted(MemeDeletedEvent event) {
+        findMeme(event.memeId()).ifPresent(analysisRepository::delete);
     }
 
     // ── in 포트 ──
@@ -258,6 +270,11 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
     private void analyze(Long memeId) {
         Optional<String> text = memeTextService.getText(memeId);
         if (text.isEmpty()) {
+            // 숨기거나 지운 문서. 결과가 없는 대기·실패 행은 지운다. 남기면 다시 하기(오래된 순 하루 몫만큼)의 앞자리를 계속 차지해
+            // 진짜 대기 문서가 검토되지 않는다(#203 리뷰). 숨김을 풀거나 되살린 뒤 의견이 바뀌면 다시 만들어진다
+            transactionTemplate.executeWithoutResult(status -> findMeme(memeId)
+                    .filter(analysis -> analysis.getStatus() != AiAnalysisStatus.DONE)
+                    .ifPresent(analysisRepository::delete));
             return;
         }
         String hash = sha256(text.get());

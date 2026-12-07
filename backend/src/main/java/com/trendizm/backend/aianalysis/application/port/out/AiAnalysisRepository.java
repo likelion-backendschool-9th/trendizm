@@ -12,6 +12,8 @@ public interface AiAnalysisRepository {
 
     AiAnalysis save(AiAnalysis analysis);
 
+    void delete(AiAnalysis analysis);
+
     Optional<AiAnalysis> findByTargetAndTargetId(String target, Long targetId);
 
     List<AiAnalysis> findByTargetAndTargetIdIn(String target, Collection<Long> targetIds);
