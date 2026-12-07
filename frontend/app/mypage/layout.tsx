@@ -9,6 +9,13 @@ const MENU: MypageMenuItem[] = [
     href: "/mypage",
     icon: "user",
     description: "내 프로필과 활동 내역을 한곳에서 관리합니다.",
+    subpages: [
+      {
+        label: "최근 본 밈",
+        href: "/mypage/recent",
+        description: "최근에 본 밈 문서를 최신순으로 모아봅니다.",
+      },
+    ],
   },
   {
     label: "저장한 콘텐츠",

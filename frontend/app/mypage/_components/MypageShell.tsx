@@ -58,7 +58,8 @@ export default function MypageShell({ menu, children }: MypageShellProps) {
       <header className={styles.head}>
         <nav aria-label="경로" className="breadcrumb">
           <Link href="/">홈</Link>
-          <Link href={home.href} aria-current={current === home ? "page" : undefined}>
+          {/* 홈의 하위 화면(최근 본 밈)에서는 마지막 항목만 현재 화면이다 */}
+          <Link href={home.href} aria-current={current === home && !subpage ? "page" : undefined}>
             마이페이지
           </Link>
           {current !== home &&

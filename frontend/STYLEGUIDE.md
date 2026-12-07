@@ -501,6 +501,8 @@ b 묶음 화면의 뼈대:
 | `/forgot-password`, `/forgot-password/sent` | 비밀번호 찾기 | 기본 |
 | `/mypage`, `/mypage/saved`, `/mypage/privacy`, `/mypage/clusters` | 마이페이지 | 기본 |
 | `/mypage/withdrawal` | 회원 탈퇴(개인정보 설정에서 들어온다) | 기본 |
+| `/mypage/further` | 사용자화 정보(개인정보 설정에서 들어온다) | 기본 |
+| `/mypage/recent` | 최근 본 밈(내 활동에서 들어온다) | 기본 |
 | `/withdrawn` | 회원 탈퇴 완료(로그아웃된 뒤라 `/mypage` 밖에 둔다) | 기본 |
 | `/mypage/points` | 포인트 내역 | `--c-*` (마이페이지 틀은 기본) |
 | `/admin/…` | 관리자(공통 헤더·사이드바·푸터 없음) | 기본 |
