@@ -52,8 +52,9 @@ public interface JpaMemeInterpretationRepository
 
     @Override
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update MemeInterpretation i set i.status = :status where i.id = :id and i.deletedAt is null")
-    void changeStatus(@Param("id") Long id, @Param("status") MemeInterpretationStatus status);
+    @Query("update MemeInterpretation i set i.status = :status"
+            + " where i.id = :id and i.deletedAt is null and i.status <> :status")
+    int changeStatus(@Param("id") Long id, @Param("status") MemeInterpretationStatus status);
 
     @Override
     @Query("""

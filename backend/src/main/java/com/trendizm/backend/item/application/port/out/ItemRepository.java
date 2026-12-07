@@ -13,9 +13,6 @@ public interface ItemRepository {
 
     Optional<Item> findById(Long id);
 
-    /** 글을 잠그기 전에 있는지만 확인한다. 엔티티를 먼저 올리면 잠근 뒤에도 예전 상태가 남는다 */
-    boolean existsById(Long id);
-
     /** 추천 아이템을 잠가서 읽는다. 관리자 숨김이 겹쳐도 차례로 처리돼 상태 변화를 한 번만 판단한다 */
     Optional<Item> findByIdForUpdate(Long id);
 
