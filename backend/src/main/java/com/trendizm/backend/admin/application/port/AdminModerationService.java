@@ -24,4 +24,11 @@ public interface AdminModerationService {
 
     /** 추천 아이템을 운영자 확인 광고로 표시(marked = true)·표시 해제(false) */
     void changeAdminAd(Long itemId, boolean marked);
+
+    /**
+     * 신고 누적 자동 숨김(#210). target은 대상 테이블 이름(예: "memes")이다.
+     * 그 대상의 처리 대기 신고를 "자동 숨김"으로 닫은 뒤 사유 "신고 누적"으로 숨긴다(작성자에게 기존 숨김 알림이 간다).
+     * 숨김이 있는 대상(밈 문서·밈 의견·질문 글·추천 아이템·평점 후기)만 숨기고, 그 밖(댓글)이면 아무것도 하지 않는다
+     */
+    void autoHide(String target, Long targetId);
 }

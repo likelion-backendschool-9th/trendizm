@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -24,6 +25,8 @@ import com.trendizm.backend.global.response.PageResponse;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
+import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
+import org.springframework.http.MediaType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -126,5 +129,29 @@ class AdminAccuseControllerTest {
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(accuseService);
+    }
+
+    @Test
+    @DisplayName("자동 숨김 설정: 조회와 변경. 기준이 3~100 밖이거나 값이 없으면 400이고 서비스를 부르지 않는다")
+    void 자동_숨김_설정() throws Exception {
+        when(accuseService.getAutoHideSetting()).thenReturn(new AccuseSettingResponse(false, 10, 3, 100));
+        when(accuseService.changeAutoHideSetting(true, 12)).thenReturn(new AccuseSettingResponse(true, 12, 3, 100));
+
+        mockMvc.perform(get("/api/admin/accuses/auto-hide").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.autoHideEnabled").value(false))
+                .andExpect(jsonPath("$.autoHideThreshold").value(10));
+        mockMvc.perform(put("/api/admin/accuses/auto-hide").with(ADMIN).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":true,\"threshold\":12}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.autoHideEnabled").value(true))
+                .andExpect(jsonPath("$.autoHideThreshold").value(12));
+        for (String body : new String[] {"{\"enabled\":true,\"threshold\":2}", "{\"enabled\":true,\"threshold\":101}",
+                "{\"threshold\":10}"}) {
+            mockMvc.perform(put("/api/admin/accuses/auto-hide").with(ADMIN).contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(accuseService, never()).changeAutoHideSetting(true, 2);
     }
 }

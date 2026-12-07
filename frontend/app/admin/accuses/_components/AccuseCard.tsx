@@ -13,6 +13,7 @@ import {
   type AccuseRecommendation,
   type AccuseStatus,
   type AccuseSummary,
+  type ClosedAction,
   type CloseAction,
 } from "@/app/admin/accuses/_lib/types";
 import { AD_DISCLOSURES } from "@/app/item/_lib/adDisclosure";
@@ -193,7 +194,7 @@ function lastClosed(details: AccuseDetail[]) {
 }
 
 /** 처리 결과를 남기기 전에 닫힌 신고는 어떤 처리였는지 모른다(closeAction null) */
-function doneLabel(action: CloseAction | null) {
+function doneLabel(action: ClosedAction | null) {
   return action ? `${CLOSE_ACTION_LABELS[action]} 처리됨` : "처리됨";
 }
 

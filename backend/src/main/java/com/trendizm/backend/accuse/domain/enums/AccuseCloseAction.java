@@ -23,7 +23,12 @@ public enum AccuseCloseAction {
     /** 댓글 삭제 */
     DELETED("삭제", true),
     /** 추천 아이템을 운영자 확인 광고로 표시. 뒷광고를 잡아낸 것이라 조치와 따로 센다(받은 신고 요약의 adMarked) */
-    AD_MARKED("광고 표시", false);
+    AD_MARKED("광고 표시", false),
+    /**
+     * 신고 누적 자동 숨김(#210). 관리자가 판단한 것이 아니라 신고 수로 숨긴 것이라 조치에 넣지 않는다.
+     * 관리자는 처리된 목록에서 보고 잘못 숨겨졌으면 숨김을 푼다
+     */
+    AUTO_HIDDEN("자동 숨김", false);
 
     private final String label;
     private final boolean actioned;

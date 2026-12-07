@@ -3,6 +3,8 @@ package com.trendizm.backend.accuse.application.port.in;
 import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
+import com.trendizm.backend.accuse.application.dto.AccuseAutoHideReachedEvent;
+import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseThresholdReachedEvent;
 import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
@@ -12,11 +14,13 @@ import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.accuse.application.port.out.AccuseReasonCount;
 import com.trendizm.backend.accuse.application.port.out.AccuseRepository;
+import com.trendizm.backend.accuse.application.port.out.AccuseSettingRepository;
 import com.trendizm.backend.accuse.application.port.out.ClosedAccuseAction;
 import com.trendizm.backend.accuse.application.port.out.ClosedAccuseTarget;
 import com.trendizm.backend.accuse.application.port.out.OpenAccuseCount;
 import com.trendizm.backend.accuse.application.port.out.TargetAccuseCount;
 import com.trendizm.backend.accuse.domain.entity.Accuse;
+import com.trendizm.backend.accuse.domain.entity.AccuseSetting;
 import com.trendizm.backend.accuse.domain.enums.AccuseCloseAction;
 import com.trendizm.backend.accuse.domain.enums.AccuseReason;
 import com.trendizm.backend.global.error.BusinessException;
@@ -54,6 +58,7 @@ public class AccuseServiceImpl implements AccuseService {
             .filter(AccuseCloseAction::isActioned).toList();
 
     private final AccuseRepository accuseRepository;
+    private final AccuseSettingRepository settingRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     /** 처리 대기 신고가 이 수에 처음 닿으면 AccuseThresholdReachedEvent를 발행한다. 모든 대상이 같은 값을 쓴다 */
@@ -110,6 +115,37 @@ public class AccuseServiceImpl implements AccuseService {
             eventPublisher.publishEvent(new AccuseThresholdReachedEvent(
                     saved.getTarget(), saved.getTargetId(), saved.getTargetUserId(), open));
         }
+        // 신고 누적 자동 숨김(#210): 켜져 있고 자동 숨김 기준 수에 처음 닿았을 때만. 관리자 알림 기준(3)과 따로 센다
+        AccuseSetting setting = currentSetting();
+        if (setting.isAutoHideEnabled() && open == setting.getAutoHideThreshold()) {
+            eventPublisher.publishEvent(new AccuseAutoHideReachedEvent(saved.getTarget(), saved.getTargetId(), open));
+        }
+    }
+
+    @Override
+    public AccuseSettingResponse getAutoHideSetting() {
+        return AccuseSettingResponse.from(currentSetting());
+    }
+
+    /** 행이 없으면 만들고, 있으면 변경 감지로 저장한다 */
+    @Override
+    @Transactional
+    public AccuseSettingResponse changeAutoHideSetting(boolean enabled, int threshold) {
+        if (threshold < AccuseSetting.MIN_AUTO_HIDE_THRESHOLD || threshold > AccuseSetting.MAX_AUTO_HIDE_THRESHOLD) {
+            throw new BusinessException(AccuseErrorCode.ACCUSE_INVALID_AUTO_HIDE_THRESHOLD);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        AccuseSetting setting = settingRepository.findById(AccuseSetting.SINGLE_ID)
+                .map(found -> {
+                    found.changeAutoHide(enabled, threshold, now);
+                    return found;
+                })
+                .orElseGet(() -> settingRepository.save(AccuseSetting.create(enabled, threshold, now)));
+        return AccuseSettingResponse.from(setting);
+    }
+
+    private AccuseSetting currentSetting() {
+        return settingRepository.findById(AccuseSetting.SINGLE_ID).orElseGet(AccuseSetting::defaults);
     }
 
     /** 변경 감지로 저장한다. 같은 처리에서 닫은 신고는 모두 같은 처리 시각과 처리를 갖는다 */

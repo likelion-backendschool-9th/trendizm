@@ -14,7 +14,9 @@ public enum ModerationReason {
     HATE("혐오·비하"),
     AD("광고"),
     FALSE_INFO("허위 정보"),
-    ETC("기타");
+    ETC("기타"),
+    /** 신고 누적 자동 숨김(#210) 전용. 관리자 숨김 사유(admin의 AdminModerationReason)와 같은 값 */
+    ACCUSE_PILE("신고 누적");
 
     private final String label;
 

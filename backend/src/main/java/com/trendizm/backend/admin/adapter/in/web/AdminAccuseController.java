@@ -1,9 +1,12 @@
 package com.trendizm.backend.admin.adapter.in.web;
 
+import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
+import com.trendizm.backend.admin.adapter.in.web.dto.ChangeAutoHideRequest;
 import com.trendizm.backend.admin.application.dto.AdminAccuseDetail;
 import com.trendizm.backend.admin.application.dto.AdminAccuseSummary;
 import com.trendizm.backend.admin.application.port.AdminAccuseService;
 import com.trendizm.backend.global.response.PageResponse;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.List;
@@ -12,6 +15,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -60,5 +65,20 @@ public class AdminAccuseController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void dismiss(@PathVariable String type, @PathVariable Long targetId) {
         accuseService.dismiss(type, targetId);
+    }
+
+    /** 신고 누적 자동 숨김 설정(#210). 예: GET /api/admin/accuses/auto-hide */
+    @GetMapping("/auto-hide")
+    public AccuseSettingResponse getAutoHideSetting() {
+        return accuseService.getAutoHideSetting();
+    }
+
+    /**
+     * 신고 누적 자동 숨김을 켜고 끄고 기준 수를 바꾼다. 켜 두면 처리 대기 신고가 기준 수에 처음 닿은 글을 자동으로 숨긴다.
+     * 예: PUT /api/admin/accuses/auto-hide { "enabled": true, "threshold": 10 }
+     */
+    @PutMapping("/auto-hide")
+    public AccuseSettingResponse changeAutoHideSetting(@Valid @RequestBody ChangeAutoHideRequest request) {
+        return accuseService.changeAutoHideSetting(request.enabled(), request.threshold());
     }
 }

@@ -1,6 +1,6 @@
 // 관리자 회원 관리 API 응답. 백엔드 AdminMemberSummary, MemberAdminStats, MemberSanctionHistory, AdminReceivedAccuses와 같은 모양이다.
 
-import type { AccuseType, CloseAction } from "@/app/admin/accuses/_lib/types";
+import type { AccuseType, ClosedAction } from "@/app/admin/accuses/_lib/types";
 import type { PageResponse } from "@/lib/api/types";
 
 /** GET /api/admin/members 목록의 회원 하나. 탈퇴한 회원은 나오지 않는다 */
@@ -77,7 +77,7 @@ export type AdminReceivedAccuse = {
   /** 신고 사유 slug(예: hate) */
   reason: string;
   /** open(처리 대기), 처리 결과, 또는 closed(처리 결과를 남기기 전에 닫힌 옛 신고) */
-  status: "open" | "closed" | CloseAction;
+  status: "open" | "closed" | ClosedAction;
   /** 신고 당시 글 앞부분(200자, 넘으면 …). 남기지 않았으면 null */
   contentPreview: string | null;
   createdAt: string;

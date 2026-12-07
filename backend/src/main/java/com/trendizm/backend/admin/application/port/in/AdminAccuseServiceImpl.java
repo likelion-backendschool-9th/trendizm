@@ -1,6 +1,7 @@
 package com.trendizm.backend.admin.application.port.in;
 
 import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
+import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
 import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
 import com.trendizm.backend.accuse.application.port.AccuseService;
@@ -231,5 +232,16 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
             case "closed" -> false;
             default -> throw new BusinessException(AdminErrorCode.ADMIN_INVALID_ACCUSE_STATUS);
         };
+    }
+
+    @Override
+    public AccuseSettingResponse getAutoHideSetting() {
+        return accuseService.getAutoHideSetting();
+    }
+
+    @Override
+    @Transactional
+    public AccuseSettingResponse changeAutoHideSetting(boolean enabled, int threshold) {
+        return accuseService.changeAutoHideSetting(enabled, threshold);
     }
 }

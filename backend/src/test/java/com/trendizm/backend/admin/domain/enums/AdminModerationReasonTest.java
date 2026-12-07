@@ -12,11 +12,13 @@ import org.junit.jupiter.api.Test;
 class AdminModerationReasonTest {
 
     @Test
-    @DisplayName("신고 사유(AccuseReason)·밈 처리 사유(ModerationReason)와 값이 같다 (admin은 다른 도메인 enum을 참조할 수 없어 값을 적어 둔다)")
+    @DisplayName("밈 처리 사유(ModerationReason)와 값이 같고, 신고 사유(AccuseReason)에 자동 숨김 전용 '신고 누적'을 더한 값이다 "
+            + "(admin은 다른 도메인 enum을 참조할 수 없어 값을 적어 둔다)")
     void 같은_값() {
         List<String> slugs = Arrays.stream(AdminModerationReason.values()).map(AdminModerationReason::slug).toList();
 
-        assertThat(slugs).containsExactlyElementsOf(Arrays.stream(AccuseReason.values()).map(AccuseReason::slug).toList());
+        assertThat(slugs.stream().filter(slug -> !slug.equals(AdminModerationReason.ACCUSE_PILE.slug())).toList())
+                .containsExactlyElementsOf(Arrays.stream(AccuseReason.values()).map(AccuseReason::slug).toList());
         assertThat(slugs).containsExactlyElementsOf(
                 Arrays.stream(ModerationReason.values()).map(ModerationReason::slug).toList());
     }

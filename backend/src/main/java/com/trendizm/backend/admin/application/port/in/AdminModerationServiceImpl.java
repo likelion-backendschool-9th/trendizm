@@ -1,18 +1,21 @@
 package com.trendizm.backend.admin.application.port.in;
 
+import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.admin.application.dto.AdminContentModeratedEvent;
 import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
 import com.trendizm.backend.admin.domain.enums.AccuseTargetType;
-import com.trendizm.backend.aianalysis.application.port.AiAnalysisService;
 import com.trendizm.backend.admin.domain.enums.AdminModerationReason;
+import com.trendizm.backend.aianalysis.application.port.AiAnalysisService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.item.application.port.ItemModerationService;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.lookup.application.dto.MemeAccuseTarget;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.rating.application.port.RatingService;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -32,6 +35,12 @@ public class AdminModerationServiceImpl implements AdminModerationService {
     private static final String HIDDEN = "hidden";
     private static final String DELETED = "deleted";
 
+    /** 신고 누적 자동 숨김(#210)으로 숨길 수 있는 대상. 숨김이 없는 댓글은 뺀다 */
+    private static final Set<AccuseTargetType> AUTO_HIDE_TYPES = EnumSet.of(AccuseTargetType.MEME,
+            AccuseTargetType.MEME_INTERPRETATION, AccuseTargetType.ITEM_QUESTION, AccuseTargetType.ITEM_RECOMMENDATION,
+            AccuseTargetType.RATING_REVIEW);
+
+    private final AccuseService accuseService;
     private final MemeModerationService memeModerationService;
     private final AiAnalysisService aiAnalysisService;
     private final ItemService itemService;
@@ -63,6 +72,24 @@ public class AdminModerationServiceImpl implements AdminModerationService {
                     .ifPresent(author -> publishModerated(targetType, targetId, author, HIDDEN, reason));
             default -> throw new BusinessException(AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
         }
+    }
+
+    /**
+     * 대기 신고를 먼저 "자동 숨김"으로 닫는다. 그다음 숨기면 도메인이 대기 신고를 "숨김"으로 닫으려 해도 이미 닫혀 있어,
+     * 신고 내역에서 관리자가 직접 숨긴 것과 구별된다. 닫을 대기 신고가 없으면(이미 처리됨) 숨기지 않는다.
+     * 신고가 커밋된 뒤 부르는 쪽(AccuseAutoHideListener)이 새 트랜잭션을 열어 부른다
+     */
+    @Override
+    @Transactional
+    public void autoHide(String target, Long targetId) {
+        AccuseTargetType targetType = AccuseTargetType.fromTableName(target).orElse(null);
+        if (targetType == null || !AUTO_HIDE_TYPES.contains(targetType)) {
+            return;
+        }
+        if (accuseService.closeOpenAccuses(target, targetId, "auto_hidden") == 0) {
+            return;
+        }
+        changeVisibility(targetType.slug(), targetId, true, AdminModerationReason.ACCUSE_PILE.slug());
     }
 
     /** 경고는 단어 단위라 문서의 단어를 찾아 넘긴다 */
