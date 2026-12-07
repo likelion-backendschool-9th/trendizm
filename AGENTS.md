@@ -33,7 +33,7 @@ Spring Boot 4와 Next.js 16은 이전 버전과 API가 다르다. 이전 버전 
 
 ## 백엔드 구조 (헥사고날)
 
-도메인 패키지(`accuse`, `auth`, `feed`, `item`, `lookup`, `notification`, `ranking`, `rating`)마다 같은 구조를 따른다. `feed`를 예로 들면:
+도메인 패키지(`accuse`, `activity`, `auth`, `feed`, `item`, `lookup`, `notification`, `ranking`, `rating`)마다 같은 구조를 따른다. `feed`를 예로 들면:
 
 ```
 com.trendizm.backend.feed
@@ -78,7 +78,7 @@ com.trendizm.backend.feed
 
 ## 공통 패키지 (global)
 
-`com.trendizm.backend.global`은 도메인이 아닌 공통 패키지다(`error`: 예외·에러 응답, `response`: 공통 응답, `validation`: 요청 글 검증 정규식 `TextPattern`, `web`: 외부 주소 접속 `SafeHttpClient`, 대표 이미지 메타 태그(og:image 등) 읽기 `MetaImageParser`, 이미지 형식 확인 `ImageType`).
+`com.trendizm.backend.global`은 도메인이 아닌 공통 패키지다(`error`: 예외·에러 응답, `response`: 공통 응답, `validation`: 요청 글 검증 정규식 `TextPattern`, `web`: 외부 주소 접속 `SafeHttpClient`, 대표 이미지 메타 태그(og:image 등) 읽기 `MetaImageParser`, 이미지 형식 확인 `ImageType`, 사용자 IP(`X-Real-IP`) 읽기 `ClientIp`).
 
 - `global`의 하위 패키지(`global.error`, `global.response` 등)는 모든 도메인에서 import할 수 있다. `global` 패키지 바로 아래 클래스는 import하지 않는다.
 - 반대로 `global`은 도메인 패키지를 참조하지 않는다.
