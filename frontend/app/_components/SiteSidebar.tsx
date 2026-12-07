@@ -24,13 +24,13 @@ type SidebarLink = {
 };
 
 // 내 공간: 마이페이지·저장한 콘텐츠 + 보관함 항목(저장한 밈, 열어본 아이템, 내 포인트, 최근 본 밈)
-// TODO(mypage): 저장한 밈, 열어본 아이템, 최근 본 밈 화면이 생기면 href를 넣는다.
+// TODO(mypage): 저장한 밈, 열어본 아이템 화면이 생기면 href를 넣는다.
 const MY_LINKS: SidebarLink[] = [
   { label: "마이페이지", icon: "user", href: "/mypage" },
   { label: "저장한 콘텐츠", icon: "bookmark", href: "/mypage/saved" },
   { label: "열어본 아이템", icon: "unlock" },
   { label: "내 포인트", icon: "point", href: "/mypage/points" },
-  { label: "최근 본 밈", icon: "clock" },
+  { label: "최근 본 밈", icon: "clock", href: "/mypage/recent" },
 ];
 
 export default function SiteSidebar() {

@@ -1,11 +1,15 @@
 import Link from "next/link";
 import ActivitySummary from "@/app/mypage/_components/ActivitySummary";
 import ProfileSummary from "@/app/mypage/_components/ProfileSummary";
+import RecentMemes from "@/app/mypage/_components/RecentMemes";
 import styles from "@/app/mypage/page.module.css";
 import Icon from "@/components/Icon";
 
 // 와이어프레임: 마이페이지. 프로필 요약(ProfileSummary)과 활동 요약의 보유 포인트·작성한 댓글 수(ActivitySummary, #189)가 연결됨.
-// 최근 활동과 저장한 콘텐츠는 기능이 정해지지 않아 "준비 중"으로 둔다(#13).
+// 와이어프레임의 "최근 활동" 자리에는 활동 기록으로 최근 본 밈을 보인다(#194). 저장한 콘텐츠는 기능이 정해지지 않아 "준비 중"(#13).
+
+/** 첫 화면에 보이는 최근 본 밈 수. 더 보려면 "전체 보기"(/mypage/recent) */
+const RECENT_SIZE = 3;
 
 const SETTINGS = [
   {
@@ -36,14 +40,12 @@ export default function MypagePage() {
 
       <section className={styles.section}>
         <header className="section-head">
-          <h2 className="section-title">최근 활동</h2>
-          {/* TODO: 최근 활동 전체 화면이 생기면 링크 연결 */}
-          <span className={`section-more ${styles.moreOff}`}>
+          <h2 className="section-title">최근 본 밈</h2>
+          <Link href="/mypage/recent" className="section-more">
             전체 보기 <Icon name="chevron-right" size={14} strokeWidth={2} />
-          </span>
+          </Link>
         </header>
-        {/* 활동 기록 설계(user_activity_logs)가 정해지면 연결한다(#13) */}
-        <p className={`card ${styles.preparing}`}>준비 중이에요. 활동 기록 기능이 생기면 여기에서 보여 드릴게요.</p>
+        <RecentMemes size={RECENT_SIZE} />
       </section>
 
       <section className={styles.section}>
