@@ -140,3 +140,7 @@
     padding: var(--space-3) var(--space-4);
   }
 }
+
+.policy:hover {
+  color: var(--color-text);
+}

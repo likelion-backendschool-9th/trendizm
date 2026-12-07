@@ -28,7 +28,7 @@ export default function WithdrawnPage() {
           <br />
           30일이 지나면 계정 정보가 삭제되고 복구할 수 없습니다.
           <br />
-          작성한 글과 댓글은 삭제되지 않고 작성자가 &lsquo;알 수 없음&rsquo;으로 표시됩니다.
+          작성한 글과 댓글은 삭제되지 않고 작성자가 &lsquo;탈퇴한 회원&rsquo;으로 표시됩니다.
         </p>
       </section>
 

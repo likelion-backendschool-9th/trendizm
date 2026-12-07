@@ -504,6 +504,7 @@ b 묶음 화면의 뼈대:
 | `/mypage/further` | 사용자화 정보(개인정보 설정에서 들어온다) | 기본 |
 | `/mypage/recent` | 최근 본 밈(내 활동에서 들어온다) | 기본 |
 | `/withdrawn` | 회원 탈퇴 완료(로그아웃된 뒤라 `/mypage` 밖에 둔다) | 기본 |
+| `/terms`, `/privacy-policy`, `/policy` | 이용약관, 개인정보 처리방침, 운영정책(내용은 `lib/policies.ts`, 회원가입 "보기" 팝업과 같음) | 기본 |
 | `/mypage/points` | 포인트 내역 | `--c-*` (마이페이지 틀은 기본) |
 | `/admin/…` | 관리자(공통 헤더·사이드바·푸터 없음) | 기본 |
 | 없는 주소 | 404(`app/not-found.tsx`) | 기본 |
