@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "@/app/_components/SiteFooter.module.css";
-import { isAdminPath, SITE_MENU } from "@/app/_components/siteMenu";
+import { isStandalonePath, SITE_MENU } from "@/app/_components/siteMenu";
 import Logo from "@/components/Logo";
 import { POLICY_LINK_LIST } from "@/lib/policyLinks";
 
@@ -26,8 +26,8 @@ const COLUMNS: { title: string; links: { label: string; href?: string }[] }[] = 
   },
   {
     title: "안내",
-    // TODO: 서비스 소개, 공지사항, 문의하기 화면이 생기면 연결
-    links: [{ label: "서비스 소개" }, { label: "공지사항" }, { label: "문의하기" }],
+    // TODO: 공지사항, 문의하기 화면이 생기면 연결
+    links: [{ label: "서비스 소개", href: "/intro" }, { label: "공지사항" }, { label: "문의하기" }],
   },
   {
     title: "정책",
@@ -39,7 +39,7 @@ const COLUMNS: { title: string; links: { label: string; href?: string }[] }[] = 
 export default function SiteFooter() {
   const pathname = usePathname();
 
-  if (isAdminPath(pathname)) {
+  if (isStandalonePath(pathname)) {
     return null;
   }
 

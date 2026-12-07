@@ -1,0 +1,642 @@
+/* 서비스 소개 슬라이드(b 모양). 왼쪽 미니 화면, 오른쪽 설명. 좁으면 위아래로 놓는다.
+   미니 화면의 움직임은 지연 시간(--d)만 다른 몇 가지 애니메이션으로 만든다.
+   기본 상태를 마지막 장면으로 두고 애니메이션은 처음 장면에서 시작해, 움직임 줄이기면 애니메이션만 꺼서 마지막 장면이 보인다. */
+
+.carousel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.slide {
+  display: grid;
+  grid-template-areas:
+    "stage text"
+    "controls controls";
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 20px 32px;
+  align-items: center;
+  padding: 24px;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-3);
+  background: var(--b-bg);
+  touch-action: pan-y pinch-zoom;
+}
+
+.stage {
+  grid-area: stage;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 340px;
+  padding: 24px;
+  overflow: hidden;
+  border-radius: var(--b-r-2);
+  background: var(--b-bg-2);
+}
+
+.text {
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.count {
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-meta);
+  font-weight: 600;
+}
+
+.title {
+  font-size: var(--b-fs-page);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+}
+
+.desc {
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-body);
+  line-height: 1.7;
+  word-break: keep-all;
+}
+
+.cta {
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.controls {
+  grid-area: controls;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.pager {
+  display: flex;
+  gap: 4px;
+}
+
+/* 누르기 쉽게 버튼은 24px, 보이는 점은 8px */
+.dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.dot::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: var(--b-r-pill);
+  background: var(--b-line-2);
+  transition: width 0.2s, background 0.2s;
+}
+
+.dot[aria-current="true"]::before {
+  width: 20px;
+  background: var(--b-purple);
+}
+
+@media (max-width: 899px) {
+  /* 휴대폰: 움직이는 화면과 넘기는 버튼이 한 화면에 같이 보이게 버튼을 화면 바로 아래에 둔다 */
+  .slide {
+    grid-template-areas:
+      "stage"
+      "controls"
+      "text";
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .stage {
+    height: 300px;
+    padding: 12px;
+  }
+
+  .text {
+    padding: 4px 4px 8px;
+  }
+
+  .title {
+    font-size: 22px;
+  }
+}
+
+/* ── 미니 화면 공통 ─────────────────────────────────────── */
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 340px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-2);
+  background: var(--b-bg);
+}
+
+.indent {
+  margin-left: 24px;
+}
+
+.cardTitle {
+  font-size: var(--b-fs-title);
+  font-weight: 700;
+}
+
+.cardSub {
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+}
+
+.label {
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-meta);
+  font-weight: 600;
+}
+
+/* 아래에서 떠오르며 나타남 */
+.in {
+  animation: fade-up 0.45s var(--d, 0ms) both;
+}
+
+/* 작게 시작해 튀어나옴 */
+.pop {
+  animation: pop 0.4s var(--d, 0ms) both;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+/* ── 소개 ─────────────────────────────────────── */
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.logo {
+  color: var(--b-purple);
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.chipCloud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 320px;
+}
+
+/* ── 검색 ─────────────────────────────────────── */
+
+.searchBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--b-purple-line);
+  border-radius: var(--b-r-pill);
+  background: var(--b-bg);
+  color: var(--b-purple);
+  font-size: var(--b-fs-body);
+}
+
+.searchBar > span {
+  color: var(--b-ink);
+}
+
+.caret {
+  display: inline-block;
+  width: 1px;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--b-ink);
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.media {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+/* 썸네일 자리 */
+.thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 36px;
+  border-radius: var(--b-r-1);
+  background: var(--b-bg-3);
+  color: var(--b-ink-3);
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.chipOn {
+  border-color: var(--b-ink);
+  background: var(--b-ink);
+  color: #fff;
+}
+
+/* ── 밈 문서 ─────────────────────────────────────── */
+
+.source {
+  align-self: flex-start;
+}
+
+.mine {
+  border-color: var(--b-purple-line);
+}
+
+.voteRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.vote {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--b-r-pill);
+  background: var(--b-purple-50);
+  color: var(--b-purple);
+  font-size: var(--b-fs-meta);
+  font-weight: 600;
+  animation: press 0.3s 900ms both;
+}
+
+@keyframes press {
+  50% {
+    transform: scale(0.9);
+  }
+}
+
+/* 동의 수 12 → 13. 두 숫자를 겹쳐 두고 바꿔 보인다 */
+.voteCount {
+  display: inline-grid;
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+  font-weight: 600;
+}
+
+.countFrom,
+.countTo {
+  grid-area: 1 / 1;
+}
+
+.countFrom {
+  opacity: 0;
+  animation: hide-later 0.2s var(--d) both;
+}
+
+.countTo {
+  color: var(--b-purple);
+  animation: fade-up 0.3s var(--d) both;
+}
+
+@keyframes hide-later {
+  from {
+    opacity: 1;
+  }
+}
+
+/* ── 순위 ─────────────────────────────────────── */
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.tab {
+  padding: 4px 10px;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-pill);
+  background: var(--b-bg);
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-meta);
+}
+
+.tabOn {
+  border-color: var(--b-ink);
+  background: var(--b-ink);
+  color: #fff;
+}
+
+.rankRow {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  font-size: var(--b-fs-small);
+}
+
+.rankNo,
+.rankTop {
+  font-weight: 700;
+  text-align: center;
+}
+
+.rankNo {
+  color: var(--b-ink-3);
+}
+
+.rankTop {
+  color: var(--b-purple);
+}
+
+
+/* ── 평점 ─────────────────────────────────────── */
+
+.ratio {
+  display: flex;
+  height: 10px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: var(--b-r-pill);
+  background: var(--b-bg-3);
+}
+
+.ratioLike,
+.ratioDislike {
+  display: block;
+  height: 100%;
+  animation: grow 0.8s var(--d, 0ms) both;
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.ratioLike {
+  width: 68%;
+  background: var(--b-purple);
+  transform-origin: left;
+}
+
+.ratioDislike {
+  width: 32%;
+  background: var(--b-neutral-bar);
+  transform-origin: right;
+}
+
+.ratioLabels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-meta);
+}
+
+/* 실제 목록처럼 좋아한 사람들과 싫어한 사람들을 나란히 */
+.reasons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.reasonHead {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--b-fs-meta);
+  font-weight: 600;
+}
+
+.reason {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: var(--b-r-2);
+  font-size: var(--b-fs-small);
+}
+
+.reasonLike {
+  background: var(--b-purple-50);
+  color: var(--b-purple);
+}
+
+.reasonDislike {
+  background: var(--b-bg-3);
+  color: var(--b-ink-2);
+}
+
+/* ── 아이템 ─────────────────────────────────────── */
+
+/* 잠긴 줄과 열린 줄을 겹쳐 두고, 잠긴 줄이 사라지며 열린 줄이 나타난다 */
+.lockSwap {
+  display: grid;
+  font-size: var(--b-fs-small);
+}
+
+.locked,
+.unlocked {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: 6px;
+}
+
+.locked {
+  color: var(--b-ink-2);
+  opacity: 0;
+  animation: hide-later 0.3s var(--d) both;
+}
+
+.unlocked {
+  color: var(--b-ink);
+}
+
+.unlocked :global(.icon) {
+  color: var(--b-mint);
+}
+
+/* ── 챗봇 ─────────────────────────────────────── */
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 340px;
+}
+
+.bubbleMe,
+.bubbleBot {
+  max-width: 85%;
+  padding: 10px 14px;
+  font-size: var(--b-fs-small);
+  line-height: 1.5;
+}
+
+.bubbleMe {
+  align-self: flex-end;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--b-ink);
+  color: #fff;
+}
+
+.bubbleBot {
+  display: grid;
+  align-self: flex-start;
+  border: 1px solid var(--b-line);
+  border-radius: 14px 14px 14px 4px;
+  background: var(--b-bg);
+}
+
+.bubbleBot > * {
+  grid-area: 1 / 1;
+}
+
+/* 답을 쓰는 중 점 세 개. 답이 나오면 사라진다 */
+.typingDots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  animation: typing-dots 1.3s var(--d) both;
+}
+
+.typingDots i {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--b-r-pill);
+  background: var(--b-ink-3);
+}
+
+@keyframes typing-dots {
+  0%,
+  90% {
+    opacity: 1;
+  }
+}
+
+.answer {
+  word-break: keep-all;
+}
+
+.botSource {
+  align-self: flex-start;
+}
+
+/* ── 시작하기 ─────────────────────────────────────── */
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-2);
+  background: var(--b-bg);
+  font-size: var(--b-fs-small);
+  font-weight: 600;
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--b-r-pill);
+  background: var(--b-mint-50);
+  color: var(--b-mint);
+}
+
+/* 고르면 보라로 바뀐다 */
+.pick {
+  border-color: var(--b-purple);
+  background: var(--b-purple-50);
+  color: var(--b-purple);
+  animation: pick 0.3s var(--d, 0ms) both;
+}
+
+@keyframes pick {
+  from {
+    border-color: var(--b-line);
+    background: var(--b-bg);
+    color: var(--b-ink-2);
+  }
+}
+
+/* 움직임 줄이기: 애니메이션을 끄면 기본 상태(마지막 장면)가 보인다 */
+@media (prefers-reduced-motion: reduce) {
+  .in,
+  .pop,
+  .vote,
+  .ratioLike,
+  .ratioDislike,
+  .pick,
+  .countTo,
+  .unlocked,
+  .caret {
+    animation: none;
+  }
+
+  .countFrom,
+  .locked,
+  .typingDots {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+.cardSub :global(.icon) {
+  vertical-align: -2px;
+}
