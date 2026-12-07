@@ -30,7 +30,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   | 모양 | 화면 | 토큰 (`styles/tokens.css`) | 공용 클래스 |
   | --- | --- | --- | --- |
   | 회색 톤, 각진 모서리 | 헤더, 푸터, `/lookup`, `/ranking`, `/feed`, `/mypage`, `/admin`, `/signup/further`, `/forgot-password`, `/withdrawn`, 404 | 앞머리 없음 (`--color-*`, `--gray-*`, `--accent-*`) | `styles/components.css` (`.btn`, `.chip`, `.card` 등) |
-  | 보라 강조, 둥근 모서리 | 사이드바, `/`, `/rating`, `/item`, `/login`, `/signup`(추가정보 제외), 신고 모달 | `--b-*` | `styles/components-b.css` (`.b-btn`, `.b-chip`, `.b-tag` 등) |
+  | 보라 강조, 둥근 모서리 | 사이드바, `/`, `/rating`, `/item`, `/login`, `/signup`(추가정보 제외), `/intro`, 신고 모달 | `--b-*` | `styles/components-b.css` (`.b-btn`, `.b-chip`, `.b-tag` 등) |
   | 보라색 면, 큰 둥근 모서리 | `/mypage/points` | `--c-*` | 없음(그 화면의 CSS Module) |
 
 - 색·글자·간격 값은 `styles/tokens.css`의 토큰으로 쓰고, 그 화면만의 배치는 컴포넌트 옆의 `*.module.css`에 쓴다. 인라인 `style`은 데이터로 계산한 값(막대 폭 등)에만 쓴다.

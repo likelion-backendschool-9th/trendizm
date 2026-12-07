@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import styles from "@/app/_components/SiteHeader.module.css";
 import NotificationBell, { useUnreadCount } from "@/app/_components/NotificationBell";
-import { isAdminPath, isUnder, SITE_MENU } from "@/app/_components/siteMenu";
+import { isStandalonePath, isUnder, SITE_MENU } from "@/app/_components/siteMenu";
 import Icon from "@/components/Icon";
 import Logo from "@/components/Logo";
 import { apiFetch } from "@/lib/api/client";
@@ -86,11 +86,11 @@ function useScrollingDown(): boolean {
 export default function SiteHeader() {
   const pathname = usePathname();
   const member = useLoginMember();
-  // 훅은 아래 return null보다 먼저 불러야 한다. 관리자 화면에서는 헤더가 없으므로 연결하지 않는다
-  const unread = useUnreadCount(Boolean(member) && !isAdminPath(pathname));
+  // 훅은 아래 return null보다 먼저 불러야 한다. 관리자·서비스 소개 화면에서는 헤더가 없으므로 연결하지 않는다
+  const unread = useUnreadCount(Boolean(member) && !isStandalonePath(pathname));
   const scrollingDown = useScrollingDown();
 
-  if (isAdminPath(pathname)) {
+  if (isStandalonePath(pathname)) {
     return null;
   }
 

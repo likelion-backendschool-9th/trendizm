@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import styles from "@/app/_components/SiteSidebar.module.css";
-import { isAdminPath, isAuthPath, isUnder, SITE_MENU } from "@/app/_components/siteMenu";
+import { isAuthPath, isStandalonePath, isUnder, SITE_MENU } from "@/app/_components/siteMenu";
 import Icon, { type IconName } from "@/components/Icon";
 import { apiFetch } from "@/lib/api/client";
 import { lookupHref } from "@/lib/lookupLinks";
@@ -36,7 +36,7 @@ const MY_LINKS: SidebarLink[] = [
 export default function SiteSidebar() {
   const pathname = usePathname();
 
-  if (isAdminPath(pathname) || isAuthPath(pathname)) {
+  if (isStandalonePath(pathname) || isAuthPath(pathname)) {
     return null;
   }
 
