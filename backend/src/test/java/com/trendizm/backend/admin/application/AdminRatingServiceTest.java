@@ -130,6 +130,15 @@ class AdminRatingServiceTest {
     }
 
     @Test
+    @DisplayName("검색어 앞뒤의 줄바꿈 없는 공백(NBSP)·폭 없는 공백·BOM은 지우고 찾는다(복사해 붙인 제목)")
+    void 검색어_앞뒤_보이지_않는_글자() {
+        String pasted = "\u00A0\uFEFF" + KEY + " 조용한\u200B\u3000";
+
+        assertThat(adminRatingService.getContents("all", null, pasted, 0, 20).content())
+                .extracting(AdminRatingContentSummary::id).containsExactly(quietId);
+    }
+
+    @Test
     @DisplayName("참여도 순위에도 처리 대기 신고 수를 붙인다")
     void 순위() {
         List<AdminRatingContentSummary> ranking = adminRatingService.getRanking();

@@ -103,6 +103,17 @@ class AdminItemServiceTest {
     }
 
     @Test
+    @DisplayName("검색어 앞뒤의 줄바꿈 없는 공백(NBSP)·폭 없는 공백·BOM은 지우고 찾는다(복사해 붙인 제목). 신고 접수 필터도 같다")
+    void 검색어_앞뒤_보이지_않는_글자() {
+        String pasted = "\u00A0\uFEFF" + KEY + " 조용한\u200B\u3000";
+
+        assertThat(adminItemService.getQuestions("all", null, pasted, 0, 20).content())
+                .extracting(AdminItemQuestionSummary::id).containsExactly(quiet);
+        assertThat(adminItemService.getQuestions("accused", null, "\u00A0" + KEY + "\u00A0", 0, 20).content())
+                .extracting(AdminItemQuestionSummary::id).containsExactly(accused);
+    }
+
+    @Test
     @DisplayName("현황의 accused는 처리 대기 신고가 있는 질문 글 수다(신고 수가 아니라 글 수)")
     void 현황() {
         AdminItemStats after = adminItemService.getStats();

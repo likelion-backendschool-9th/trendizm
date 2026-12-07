@@ -44,6 +44,7 @@ public class AdminItemServiceImpl implements AdminItemService {
                                                                int page, int size) {
         PageResponse<ItemQuestionAdminSummary> questions;
         Map<Long, Long> accuses;
+        keyword = AdminSearchKeyword.strip(keyword);
         if (ACCUSED.equalsIgnoreCase(status == null ? null : status.strip())) {
             accuses = accuseService.countAllOpenAccuses(QUESTION);
             questions = itemAdminService.getQuestionsIn(accuses.keySet(), category, keyword, page, size);
