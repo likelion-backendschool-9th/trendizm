@@ -221,6 +221,23 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
                 Math.max(0, dailyLimit - quotaStore.used(userId, today())));
     }
 
+    /** Redis만 쓴다. 날짜는 챗봇과 같이 태평양 시간이다(Gemini 하루 한도가 그때 초기화된다) */
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public boolean reserveServiceCalls(int calls) {
+        return quotaStore.useGlobal(globalToday(), globalDailyLimit, calls);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void refundServiceCalls(int calls) {
+        quotaStore.refundGlobal(globalToday(), calls);
+    }
+
+    private LocalDate globalToday() {
+        return LocalDate.ofInstant(clock.instant(), GLOBAL_QUOTA_ZONE);
+    }
+
     private LocalDate today() {
         return LocalDate.ofInstant(clock.instant(), QUOTA_ZONE);
     }

@@ -156,6 +156,30 @@ POST /api/admin/lookup/embeddings/backfill?afterId=0&limit=50   (관리자 로�
 
 끄려면 `TRENDIZM_AI_ENABLED=false`로 바꾸고 같은 방법으로 백엔드를 다시 띄운다. 저장된 임베딩은 남는다.
 
+### AI 판단 보조 켜기 (#60 4번)
+
+밈 문서의 의견이 바뀌면 AI(Flash Lite)가 부적절한지 검토해 관리자 밈 등록 관리의 "AI 확인 필요"에 표시한다. AI는 표시만 하고 경고·숨김은 관리자가 정한다.
+위의 `TRENDIZM_AI_ENABLED`와 함께 검토 스위치도 켜야 한다. 기본은 꺼져 있어서, AI 기능을 켠 서버에 배포해도 이 스위치를 켜기 전에는 검토하지 않는다.
+
+```bash
+# 1. 서버 .env에 추가한다(TRENDIZM_AI_ENABLED=true, GEMINI_API_KEY도 있어야 한다)
+TRENDIZM_AI_ANALYSIS_ENABLED=true
+TRENDIZM_AI_ANALYSIS_DAILY_LIMIT=50   # 하루 검토 수. 없으면 50
+# 2. 백엔드만 다시 띄운다
+docker compose -f compose.prod.yaml up -d backend
+```
+
+- 하루 검토 수(기본 50번)는 **챗봇과 같은 서버 전체 하루 400번(`TRENDIZM_CHAT_GLOBAL_DAILY_LIMIT`)을 나눠 쓴다.** 검토를 50번 쓰면 그날 챗봇이 쓸 수 있는 호출은 그만큼 줄어든다. 날짜는 챗봇과 같이 태평양 시간으로 센다.
+- 하루 몫을 다 쓰면 남은 문서는 대기로 두고, 매일 17:10(한국 시간)에 스케줄러가 이어서 검토한다.
+- 켜기 전에 있던 밈은 관리자 API로 검토 대기열에 넣는다. 한 번에 최대 100개를 넣고(이미 검토한 문서는 뺀다), 실제 검토는 하루 몫 안에서 한다. 응답의 `nextAfterId`가 `null`이 될 때까지 그 값을 `afterId`로 넘겨 다시 부른다.
+
+```
+POST /api/admin/memes/ai-backfill?afterId=0&limit=100   (관리자 로그인 필요)
+→ { "queued": 100, "nextAfterId": 123 }
+```
+
+끄려면 `TRENDIZM_AI_ANALYSIS_ENABLED=false`로 바꾸고 백엔드를 다시 띄운다. 이미 남은 검토 결과는 그대로 보인다.
+
 ### 인증 메일 설정
 
 회원가입은 이메일 인증번호를 확인해야 할 수 있다. 서버 `.env`의 `MAIL_HOST`가 비어 있으면 메일을 보내지 않고 인증번호를 백엔드 로그에만 남기므로 **운영에서는 아무도 가입할 수 없다**. 이 기능이 배포되기 전에 아래를 먼저 해 둔다.

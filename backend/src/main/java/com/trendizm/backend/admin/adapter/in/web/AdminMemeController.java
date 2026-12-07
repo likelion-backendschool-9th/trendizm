@@ -3,21 +3,29 @@ package com.trendizm.backend.admin.adapter.in.web;
 import com.trendizm.backend.admin.application.port.AdminMemeService;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
-import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
-import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
+import com.trendizm.backend.admin.application.dto.AdminMemeStats;
+import com.trendizm.backend.admin.application.dto.AdminMemeSummary;
+import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 관리자 밈 등록 관리의 조회. /api/admin/**은 ADMIN만 쓸 수 있다.
- * 숨기기·숨김 해제는 PUT /api/admin/moderation/memes/{id}/visibility (AdminModerationController)
+ * 관리자 밈 등록 관리의 조회와 AI 판단 보조(#60 4번). /api/admin/**은 ADMIN만 쓸 수 있다.
+ * 숨기기·숨김 해제는 PUT /api/admin/moderation/memes/{id}/visibility (AdminModerationController).
+ * 숨기거나 단어에 경고를 걸면 그 문서의 AI 표시는 확인한 것으로 처리된다
  */
 @RestController
 @RequestMapping("/api/admin/memes")
@@ -27,11 +35,12 @@ public class AdminMemeController {
     private final AdminMemeService memeService;
 
     /**
-     * 문서 목록(최신순, 숨긴 문서 포함). status는 all(기본), visible(공개 중, 경고 문서 포함), hidden(숨김).
+     * 문서 목록(최신순, 숨긴 문서 포함). status는 all(기본), visible(공개 중, 경고 문서 포함), hidden(숨김),
+     * ai(AI 확인 필요: AI가 표시했고 아직 확인하지 않은 문서). 문서마다 AI 표시(ai, 없으면 null)가 붙는다.
      * q는 단어나 원문 URL에서 찾을 글자. 예: GET /api/admin/memes?status=hidden&amp;q=억까&amp;page=0&amp;size=20
      */
     @GetMapping
-    public PageResponse<MemeAdminSummary> getMemes(
+    public PageResponse<AdminMemeSummary> getMemes(
             @RequestParam(defaultValue = "all") String status,
             @RequestParam(required = false)
             @Size(max = 500, message = "검색어는 500자 이하여야 합니다.")
@@ -46,9 +55,30 @@ public class AdminMemeController {
         return memeService.getMemes(status, q, page, size);
     }
 
-    /** 문서 수: 전체, 공개 중(경고 문서 포함), 숨김 */
+    /** 문서 수: 전체, 공개 중(경고 문서 포함), 숨김, AI 확인 필요 */
     @GetMapping("/stats")
-    public MemeAdminStats getStats() {
+    public AdminMemeStats getStats() {
         return memeService.getStats();
+    }
+
+    /** "AI 표시 지우기": AI가 표시했지만 문제가 없다고 확인한다. 예: PUT /api/admin/memes/3/ai-check */
+    @PutMapping("/{memeId}/ai-check")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void checkAi(@PathVariable Long memeId, @AuthenticationPrincipal(expression = "id") Long adminId) {
+        memeService.checkAi(memeId, adminId);
+    }
+
+    /**
+     * 기존 문서 AI 검토 채우기. afterId보다 큰 공개 문서를 limit개(1~100)씩 검토 대기열에 넣는다(이미 검토한 문서는 뺀다).
+     * 실제 검토는 하루 몫(기본 50번) 안에서 하고 남으면 새벽에 이어서 한다. 응답의 nextAfterId로 다시 부르면 이어서 넣는다.
+     * 예: POST /api/admin/memes/ai-backfill?afterId=0&amp;limit=100
+     */
+    @PostMapping("/ai-backfill")
+    public AiAnalysisBackfillResult backfillAi(
+            @RequestParam(required = false) @Min(value = 0, message = "afterId는 0 이상이어야 합니다.") Long afterId,
+            @RequestParam(defaultValue = "100")
+            @Min(value = 1, message = "limit은 1 이상이어야 합니다.")
+            @Max(value = 100, message = "limit은 100 이하여야 합니다.") int limit) {
+        return memeService.backfillAi(afterId, limit);
     }
 }

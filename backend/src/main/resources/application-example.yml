@@ -37,6 +37,10 @@ trendizm:
   ai:
     # AI(Gemini) 호출 스위치. true이고 GEMINI_API_KEY도 있을 때만 호출한다 (유료)
     enabled: ${TRENDIZM_AI_ENABLED:false}
+  ai-analysis:
+    # AI 판단 보조(#60 4번). ai.enabled와 이 스위치가 모두 켜져야 Gemini로 밈 문서를 검토한다 (유료, 하루 최대 daily-limit번)
+    enabled: ${TRENDIZM_AI_ANALYSIS_ENABLED:false}
+    daily-limit: ${TRENDIZM_AI_ANALYSIS_DAILY_LIMIT:50}
   mail:
     # 회원가입 인증 메일. host를 비워 두면 메일을 보내지 않고 인증번호를 서버 로그에 남긴다(로컬은 이대로 쓰면 된다)
     # 실제로 보내 보려면 루트 .env에 MAIL_HOST·MAIL_USERNAME·MAIL_PASSWORD(Gmail 앱 비밀번호)를 넣는다

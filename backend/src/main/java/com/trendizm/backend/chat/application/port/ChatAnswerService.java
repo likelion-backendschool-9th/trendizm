@@ -24,4 +24,13 @@ public interface ChatAnswerService {
 
     /** AI를 쓸 수 있는지와 오늘 남은 질문 수. 한국 시간 자정에 다시 채워진다 */
     ChatQuotaResult getQuota(Long userId);
+
+    /**
+     * 다른 기능(AI 판단 보조)이 답변 모델(Flash Lite)을 부르기 전에 서버 전체 하루 호출 수를 calls만큼 미리 쓴다.
+     * 챗봇과 같은 상한(trendizm.chat.global-daily-limit)을 함께 써서 Gemini 하루 한도를 넘지 않게 한다. 다 썼으면 쓰지 않고 false
+     */
+    boolean reserveServiceCalls(int calls);
+
+    /** 미리 썼지만 부르지 않은 호출 수를 돌려준다. 0 아래로는 내려가지 않는다 */
+    void refundServiceCalls(int calls);
 }

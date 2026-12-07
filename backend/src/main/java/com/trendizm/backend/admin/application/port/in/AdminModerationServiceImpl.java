@@ -4,6 +4,7 @@ import com.trendizm.backend.admin.application.dto.AdminContentModeratedEvent;
 import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
 import com.trendizm.backend.admin.domain.enums.AccuseTargetType;
+import com.trendizm.backend.aianalysis.application.port.AiAnalysisService;
 import com.trendizm.backend.admin.domain.enums.AdminModerationReason;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.item.application.port.ItemModerationService;
@@ -32,6 +33,7 @@ public class AdminModerationServiceImpl implements AdminModerationService {
     private static final String DELETED = "deleted";
 
     private final MemeModerationService memeModerationService;
+    private final AiAnalysisService aiAnalysisService;
     private final ItemService itemService;
     private final ItemModerationService itemModerationService;
     private final RatingService ratingService;
@@ -45,7 +47,13 @@ public class AdminModerationServiceImpl implements AdminModerationService {
             requireReason(reason);
         }
         switch (targetType) {
-            case MEME -> memeModerationService.changeMemeVisibility(targetId, hidden, reason);
+            case MEME -> {
+                memeModerationService.changeMemeVisibility(targetId, hidden, reason);
+                // 숨기면 AI가 표시한 문서는 관리자가 확인한 것으로 본다("AI 확인 필요"에서 빠진다)
+                if (hidden) {
+                    aiAnalysisService.checkMemeByModeration(targetId);
+                }
+            }
             case MEME_INTERPRETATION -> memeModerationService.changeInterpretationVisibility(targetId, hidden, reason);
             case ITEM_QUESTION -> itemService.changeQuestionVisibility(targetId, !hidden)
                     .ifPresent(author -> publishModerated(targetType, targetId, author, HIDDEN, reason));
@@ -66,6 +74,10 @@ public class AdminModerationServiceImpl implements AdminModerationService {
             throw new BusinessException(AdminErrorCode.ADMIN_TARGET_NOT_FOUND);
         }
         memeModerationService.changeWordStatus(memes.getFirst().word(), warned ? "warned" : "public");
+        // 경고를 걸면 그 문서의 AI 표시는 확인한 것으로 본다(경고는 단어 단위지만 확인은 조치한 문서만)
+        if (warned) {
+            aiAnalysisService.checkMemeByModeration(memeId);
+        }
     }
 
     @Override

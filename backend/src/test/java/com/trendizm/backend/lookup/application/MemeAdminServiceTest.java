@@ -13,6 +13,7 @@ import com.trendizm.backend.lookup.application.port.out.MemeInterpretationReposi
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -153,5 +154,26 @@ class MemeAdminServiceTest {
     @DisplayName("문서 수: 경고 문서는 공개 중에 넣어 센다")
     void 문서_수() {
         assertThat(memeAdminService.getStats()).isEqualTo(new MemeAdminStats(3, 2, 1));
+    }
+
+    @Test
+    @DisplayName("id로 고른 목록(AI 확인 필요): 숨긴 문서까지 최신순으로 주고, 지운 문서·없는 id는 빼며, 검색어와 페이지를 적용한다")
+    void id로_고른_목록() {
+        Meme deleted = memeRepository.save(Meme.create("지운말", WRITER, "https://example.com/post/003", null));
+        deleted.markDeleted(LocalDateTime.now());
+        List<Long> chosen = List.of(open.getId(), hidden.getId(), deleted.getId(), 9_999L);
+
+        PageResponse<MemeAdminSummary> all = memeAdminService.getMemesIn(chosen, null, 0, 20);
+        PageResponse<MemeAdminSummary> second = memeAdminService.getMemesIn(chosen, null, 1, 1);
+
+        assertThat(all.content()).extracting(MemeAdminSummary::id).containsExactly(hidden.getId(), open.getId());
+        assertThat(all.totalElements()).isEqualTo(2);
+        assertThat(second.content()).extracting(MemeAdminSummary::id).containsExactly(open.getId());
+        assertThat(second.hasNext()).isFalse();
+        assertThat(memeAdminService.getMemesIn(chosen, " tm ", 0, 20).content()).extracting(MemeAdminSummary::id)
+                .containsExactly(open.getId());
+        assertThat(memeAdminService.getMemesIn(chosen, "youtu.be/abcdef", 0, 20).content()).extracting(MemeAdminSummary::id)
+                .containsExactly(open.getId());
+        assertThat(memeAdminService.getMemesIn(List.of(), null, 0, 20).content()).isEmpty();
     }
 }
