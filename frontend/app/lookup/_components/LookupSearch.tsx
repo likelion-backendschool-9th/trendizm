@@ -50,8 +50,10 @@ function ManualSearch() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const word = String(form.get("word") ?? "").trim();
+    const url = String(form.get("url") ?? "").trim();
     if (word) {
-      router.push(lookupHref(word, { url: String(form.get("url") ?? "").trim() }));
+      // 사이트 주소 없이 단어만 넣은 검색만 인기 검색어에 센다(from=search)
+      router.push(lookupHref(word, url ? { url } : { from: "search" }));
     }
   }
 

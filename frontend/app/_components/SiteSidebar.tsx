@@ -2,12 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import styles from "@/app/_components/SiteSidebar.module.css";
 import { isAdminPath, isAuthPath, isUnder, SITE_MENU } from "@/app/_components/siteMenu";
 import Icon, { type IconName } from "@/components/Icon";
+import { apiFetch } from "@/lib/api/client";
+import { lookupHref } from "@/lib/lookupLinks";
+import { POPULAR_SEARCHES_PATH, type PopularSearch } from "@/lib/popularSearches";
 
 // 공통 사이드바. 데스크톱(1024px 이상)에서 헤더 아래 왼쪽에 붙어 따라온다.
-// 구성: 서비스 메뉴 → 지금 많이 찾는 단어 → 내 공간(마이페이지, 저장한 콘텐츠와 보관함 항목들).
+// 구성: 서비스 메뉴 → 지금 많이 찾는 단어(인기 검색어 API, lib/popularSearches.ts) → 내 공간(마이페이지, 저장한 콘텐츠와 보관함 항목들).
 // 폭·여백·항목 높이·글자 크기는 SiteSidebar.module.css 머리말에 적혀 있다.
 // 관리자 화면과 로그인·회원가입·비밀번호 찾기·탈퇴 완료 화면에서는 보이지 않는다. 1023px 이하에서는 CSS가 숨기고,
 // 그때는 하단 고정 내비(SiteHeader.tsx)가 같은 메뉴를 보여 준다.
@@ -27,21 +31,6 @@ const MY_LINKS: SidebarLink[] = [
   { label: "열어본 아이템", icon: "unlock" },
   { label: "내 포인트", icon: "point", href: "/mypage/points" },
   { label: "최근 본 밈", icon: "clock" },
-];
-
-type HotWord = {
-  word: string;
-  /** 순위 변화. 양수는 오른 칸 수, 음수는 내린 칸 수, 0은 그대로 */
-  change: number;
-};
-
-// TODO(lookup): 인기 검색어 API가 생기면 이 예시 데이터 대신 응답을 쓴다.
-const HOT_WORDS: HotWord[] = [
-  { word: "럭키비키", change: 2 },
-  { word: "두쫀쿠", change: 5 },
-  { word: "킹받네", change: -1 },
-  { word: "알잘딱깔센", change: 0 },
-  { word: "폼 미쳤다", change: 3 },
 ];
 
 export default function SiteSidebar() {
@@ -83,17 +72,7 @@ export default function SiteSidebar() {
               지금 많이 찾는 단어
             </h2>
           </div>
-          <ol className={styles.hotList}>
-            {HOT_WORDS.map((hot, index) => (
-              <li key={hot.word}>
-                <Link href={`/lookup/${encodeURIComponent(hot.word)}`} className={styles.hot}>
-                  <span className={`num ${styles.hotRank}`}>{index + 1}</span>
-                  <span className={`truncate ${styles.hotWord}`}>{hot.word}</span>
-                  <HotChange change={hot.change} />
-                </Link>
-              </li>
-            ))}
-          </ol>
+          <HotWords />
         </section>
 
         <nav className={styles.section} aria-labelledby="sidebar-my">
@@ -133,8 +112,58 @@ export default function SiteSidebar() {
   );
 }
 
-/** 순위 변화. 색만으로 알리지 않게 기호와 숫자를 같이 쓰고, 스크린 리더에는 말로 읽어 준다 */
-function HotChange({ change }: { change: number }) {
+/**
+ * 지금 많이 찾는 단어. 사이드바는 화면을 옮겨도 다시 그려지지 않아서 처음 그릴 때 한 번만 받는다(백엔드도 5분 동안 같은 결과를 준다).
+ * 받는 동안은 비워 두고, 실패하거나 아직 집계가 없으면 안내 한 줄을 보인다.
+ * 로그인 없이 부르는 공개 API지만 만료된 토큰이 붙으면 401이 오므로, 그때 로그인 화면으로 보내지 않는다(redirectOnUnauthorized: false)
+ */
+function HotWords() {
+  const [popular, setPopular] = useState<PopularSearch[] | "error" | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch<PopularSearch[]>(POPULAR_SEARCHES_PATH, { redirectOnUnauthorized: false })
+      .then((result) => active && setPopular(result))
+      .catch(() => active && setPopular("error"));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // 불러오는 동안 목록(5줄) 높이의 빈 자리를 둔다. 비워 두면 응답이 왔을 때 아래 "내 공간"이 한꺼번에 밀려 잘못 누를 수 있다
+  if (popular === null) {
+    return <div className={styles.hotLoading} aria-hidden="true" />;
+  }
+  if (popular === "error" || popular.length === 0) {
+    return (
+      <p className={styles.hotEmpty}>{popular === "error" ? "지금은 불러오지 못했어요" : "아직 집계된 검색어가 없어요"}</p>
+    );
+  }
+  return (
+    <ol className={styles.hotList}>
+      {popular.map((hot) => (
+        <li key={hot.keyword}>
+          <Link href={lookupHref(hot.keyword)} className={styles.hot}>
+            <span className={`num ${styles.hotRank}`}>{hot.rank}</span>
+            <span className={`truncate ${styles.hotWord}`}>{hot.keyword}</span>
+            <HotChange change={hot.change} newEntry={hot.newEntry} />
+          </Link>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** 순위 변화. 색만으로 알리지 않게 기호와 숫자를 같이 쓰고, 스크린 리더에는 말로 읽어 준다. 새로 오른 단어는 NEW */
+function HotChange({ change, newEntry }: { change: number; newEntry: boolean }) {
+  if (newEntry) {
+    return (
+      <span className={`num ${styles.hotChange}`} data-direction="new">
+        <span aria-hidden="true">NEW</span>
+        <span className="sr-only">새로 오름</span>
+      </span>
+    );
+  }
   if (change === 0) {
     return (
       <span className={styles.hotChange}>

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import HomeItems, { HomeItemsSkeleton } from "@/app/_home/HomeItems";
+import HomePopular from "@/app/_home/HomePopular";
 import HomeRanking, { HomeRankingSkeleton } from "@/app/_home/HomeRanking";
 import HomeRatings, { HomeRatingsSkeleton } from "@/app/_home/HomeRatings";
 import HomeSearch from "@/app/_home/HomeSearch";
-import { LONG_VIDEOS, POPULAR_WORDS, SHORT_VIDEOS, TODAY, type HomeVideo } from "@/app/_home/sample";
+import { LONG_VIDEOS, SHORT_VIDEOS, TODAY, type HomeVideo } from "@/app/_home/sample";
 import styles from "@/app/page.module.css";
 import Icon from "@/components/Icon";
 
@@ -13,8 +14,8 @@ import Icon from "@/components/Icon";
 //   2. 플랫폼별 트렌드 순위(세 플랫폼의 TOP 3)
 //   3. 트렌드 아이템(질문 줄) / 호·불호 평점(비율 막대 줄)
 //   4. 피드(롱폼 2 + 숏폼 2)
-// 순위·아이템·평점은 백엔드에서 불러온다(<Suspense> 안. 한 블록이 실패해도 그 블록만 안내로 바뀐다).
-// 오늘의 소식·많이 찾는 밈·피드는 API가 생길 때까지 예시 데이터를 쓴다(app/_home/sample.ts).
+// 많이 찾는 밈·순위·아이템·평점은 백엔드에서 불러온다(<Suspense> 안. 한 블록이 실패해도 그 블록만 안내로 바뀐다).
+// 오늘의 소식·피드는 API가 생길 때까지 예시 데이터를 쓴다(app/_home/sample.ts).
 // 모양은 공용 클래스(styles/components-b.css의 b-*)가 정하고, 배치는 page.module.css에 있다.
 
 export default function HomePage() {
@@ -31,11 +32,9 @@ export default function HomePage() {
             <HomeSearch />
             <div className={styles.popular}>
               <span className="b-mut">많이 찾는 밈</span>
-              {POPULAR_WORDS.map((word) => (
-                <Link key={word} href={`/lookup/${encodeURIComponent(word)}`} className="b-chip">
-                  {word}
-                </Link>
-              ))}
+              <Suspense fallback={null}>
+                <HomePopular />
+              </Suspense>
             </div>
           </div>
           <aside className={styles.today} aria-label="오늘의 소식">
