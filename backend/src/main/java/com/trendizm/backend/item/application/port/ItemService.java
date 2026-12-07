@@ -50,6 +50,12 @@ public interface ItemService {
      */
     Optional<Long> changeRecommendationVisibility(Long recommendationId, boolean visible);
 
+    /**
+     * 회원이 등록한 추천 아이템에 복사해 둔 연령대·성별을 비운다(숨긴 아이템 포함). 탈퇴 30일 뒤 익명화할 때 member가 사용자화 정보를
+     * 지우므로, 복사한 값도 남기지 않는다(MemberAnonymizedEvent)
+     */
+    void clearRecommenderProfile(Long userId);
+
     /** 댓글 목록 (최신순). 댓글마다 대댓글을 오래된 순으로 함께 담는다. page·size는 댓글(대댓글 제외) 기준 */
     default PageResponse<ItemCommentResponse> getComments(Long questionId, Long viewerId, int page, int size) {
         return getComments(questionId, viewerId, ItemCommentSort.LATEST, page, size);

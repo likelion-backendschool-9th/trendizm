@@ -333,6 +333,12 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     @Transactional
+    public void clearRecommenderProfile(Long userId) {
+        itemRepository.findByUserId(userId).forEach(Item::clearTargetProfile);
+    }
+
+    @Override
+    @Transactional
     public ItemResponse createRecommendation(CreateItemCommand command) {
         ItemQuestion question = getPublicQuestion(command.questionId());
         if (!ItemAdDisclosure.isValidSelection(command.adDisclosures())) {

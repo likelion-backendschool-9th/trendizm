@@ -154,6 +154,12 @@ public class Item extends BaseTimeEntity {
         return adDisclosures == null ? List.of(ItemAdDisclosure.NONE) : List.copyOf(adDisclosures);
     }
 
+    /** 복사해 둔 등록자 연령대·성별을 비운다(탈퇴 회원 익명화) */
+    public void clearTargetProfile() {
+        this.targetAgeGroup = null;
+        this.targetGender = null;
+    }
+
     /** 관리자가 광고로 표시했는지 */
     public boolean isAdminAd() {
         return getAdDisclosures().contains(ItemAdDisclosure.ADMIN_MARKED);

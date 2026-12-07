@@ -11,6 +11,7 @@ import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.member.application.dto.FurtherQuestionInfo;
+import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberFurtherService;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +38,8 @@ class ItemTargetProfileTest {
     @Autowired private ItemService itemService;
     @Autowired private MemberService memberService;
     @Autowired private MemberFurtherService furtherService;
+    @Autowired private ApplicationEventPublisher eventPublisher;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     private final Map<List<String>, Long> options = new HashMap<>();
     private int sequence;
@@ -113,5 +118,34 @@ class ItemTargetProfileTest {
                 .filter(item -> item.id().equals(itemId))
                 .findFirst().orElseThrow()
                 .targetAgeGroup()).isEqualTo("20대 초반");
+    }
+
+    @Test
+    @DisplayName("탈퇴 회원을 익명화하면(MemberAnonymizedEvent) 그 회원 추천 아이템의 연령대·성별을 비운다. 숨긴 아이템도 비우고, 다른 회원 것은 그대로다")
+    void 익명화() {
+        Long leaver = member();
+        Long other = member();
+        answer(leaver, "ageGroup:20대 초반", "gender:여성");
+        answer(other, "ageGroup:30대", "gender:남성");
+        Long shown = recommend(leaver).id();
+        Long hidden = recommend(leaver).id();
+        itemService.changeRecommendationVisibility(hidden, false);
+        Long kept = recommend(other).id();
+
+        eventPublisher.publishEvent(new MemberAnonymizedEvent(leaver));
+
+        List<ItemResponse> items = itemService.getRecommendations(questionId, asker);
+        ItemResponse leaverItem = items.stream().filter(item -> item.id().equals(shown)).findFirst().orElseThrow();
+        assertThat(leaverItem.targetAgeGroup()).isNull();
+        assertThat(leaverItem.targetGender()).isNull();
+        ItemResponse otherItem = items.stream().filter(item -> item.id().equals(kept)).findFirst().orElseThrow();
+        assertThat(otherItem.targetAgeGroup()).isEqualTo("30대");
+        assertThat(otherItem.targetGender()).isEqualTo("남성");
+        assertThat(hiddenTarget(hidden)).isNull();
+    }
+
+    /** 숨긴 아이템은 목록에 없어서 칼럼을 직접 읽는다 */
+    private String hiddenTarget(Long itemId) {
+        return jdbcTemplate.queryForObject("SELECT target_age_group FROM items WHERE id = ?", String.class, itemId);
     }
 }
