@@ -37,6 +37,10 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.trendizm.backend.admin.application.dto.AdminContentModeratedEvent;
+import com.trendizm.backend.lookup.application.dto.MemeContentModeratedEvent;
+import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -48,6 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Transactional
+@RecordApplicationEvents
 class AdminModerationServiceTest {
 
     @Autowired private AdminModerationService moderationService;
@@ -60,6 +65,7 @@ class AdminModerationServiceTest {
     @Autowired private RatingService ratingService;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private EntityManager entityManager;
+    @Autowired private ApplicationEvents events;
 
     private Long writer;
     private Long reporter;
@@ -217,5 +223,38 @@ class AdminModerationServiceTest {
 
         assertThat(closeAction(Item.TABLE_NAME, itemId)).isEqualTo("AD_MARKED");
         assertThat(itemService.getRecommendations(questionId, reporter).get(0).adDisclosures()).contains("admin-marked");
+    }
+
+    @Test
+    @DisplayName("신고 누적 자동 숨김: 대기 신고를 '자동 숨김'으로 닫고 사유 '신고 누적'으로 숨긴다(작성자 알림 이벤트에 그 사유가 담긴다)")
+    void 자동_숨김() {
+        accuse("memes", meme.getId());
+        accuse("item_questions", questionId);
+        accuse("ratings", reviewId);
+
+        moderationService.autoHide("memes", meme.getId());
+        moderationService.autoHide("item_questions", questionId);
+        moderationService.autoHide("ratings", reviewId);
+
+        assertThat(status("memes", meme.getId())).isEqualTo("HIDDEN");
+        assertThat(List.of(closeAction("memes", meme.getId()), closeAction("item_questions", questionId),
+                closeAction("ratings", reviewId))).containsOnly("AUTO_HIDDEN");
+        assertThat(events.stream(MemeContentModeratedEvent.class))
+                .extracting(MemeContentModeratedEvent::reasonLabel).containsExactly("신고 누적");
+        assertThat(events.stream(AdminContentModeratedEvent.class))
+                .extracting(AdminContentModeratedEvent::reasonLabel).containsExactly("신고 누적", "신고 누적");
+    }
+
+    @Test
+    @DisplayName("신고 누적 자동 숨김: 숨김이 없는 댓글이나 대기 신고가 없는 대상(이미 처리됨)은 건드리지 않는다")
+    void 자동_숨김_안_하는_대상() {
+        accuse("meme_comments", memeComment.getId());
+
+        moderationService.autoHide("meme_comments", memeComment.getId());
+        moderationService.autoHide("memes", meme.getId());
+
+        assertThat(closeAction("meme_comments", memeComment.getId())).isNull();
+        assertThat(status("memes", meme.getId())).isEqualTo("PUBLIC");
+        assertThat(events.stream(MemeContentModeratedEvent.class)).isEmpty();
     }
 }

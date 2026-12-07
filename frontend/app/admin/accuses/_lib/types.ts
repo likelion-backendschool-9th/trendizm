@@ -17,6 +17,11 @@ export type AccuseStatus = "open" | "closed";
 
 /** 신고를 닫은 처리 (백엔드 AccuseCloseAction slug) */
 export type CloseAction = "dismissed" | "hidden" | "warned" | "deleted" | "ad_marked";
+/**
+ * 닫힌 신고에 남는 처리. 관리자가 고르는 처리(CloseAction)에 신고 누적 자동 숨김(auto_hidden, #210)이 더해진다.
+ * 자동 숨김은 관리자가 고르는 처리가 아니라서 처리 버튼(actions.ts)에는 없다
+ */
+export type ClosedAction = CloseAction | "auto_hidden";
 
 /** GET /api/admin/accuses 목록의 대상 하나. 대상을 찾을 수 없으면 신고 정보 말고는 null이다 */
 export type AccuseSummary = {
@@ -29,7 +34,7 @@ export type AccuseSummary = {
   reasonCounts: Record<string, number>;
   /** 처리 대기면 마지막 신고 시각, 처리됨이면 마지막 처리 시각 */
   lastAt: string;
-  closeAction: CloseAction | null;
+  closeAction: ClosedAction | null;
   authorId: number | null;
   authorNickname: string | null;
   title: string | null;
@@ -69,7 +74,7 @@ export type AccuseDetail = {
   reporterNickname: string;
   createdAt: string;
   closedAt: string | null;
-  closeAction: CloseAction | null;
+  closeAction: ClosedAction | null;
 };
 
 /** 신고·처리 사유. 백엔드 AccuseReason, AdminModerationReason과 같은 값이다 */
@@ -96,12 +101,13 @@ export const TYPE_LABELS: Record<AccuseType, string> = {
   "rating-reviews": "평점 후기",
 };
 
-export const CLOSE_ACTION_LABELS: Record<CloseAction, string> = {
+export const CLOSE_ACTION_LABELS: Record<ClosedAction, string> = {
   dismissed: "기각",
   hidden: "숨김",
   warned: "경고",
   deleted: "삭제",
   ad_marked: "광고 표시",
+  auto_hidden: "자동 숨김",
 };
 
 /** 공개(public)는 따로 보이지 않는다 */

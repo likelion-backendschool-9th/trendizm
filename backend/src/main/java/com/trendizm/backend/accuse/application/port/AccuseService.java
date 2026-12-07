@@ -2,6 +2,7 @@ package com.trendizm.backend.accuse.application.port;
 
 import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseResponse;
+import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
 import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
@@ -26,7 +27,8 @@ public interface AccuseService {
      * 내용이 500자를 넘으면 ACCUSE_DESCRIPTION_TOO_LONG, 같은 사람이 같은 대상을 이미 신고했으면(처리된 신고 포함)
      * ACCUSE_ALREADY_EXISTS. target이 비었거나 30자를 넘으면 호출한 쪽의 잘못이라 IllegalArgumentException.
      * 저장한 뒤 그 대상의 처리 대기 신고 수가 기준 수(trendizm.accuse.threshold, 기본 3)와 같아지면
-     * AccuseThresholdReachedEvent를 발행한다
+     * AccuseThresholdReachedEvent를 발행한다. 신고 누적 자동 숨김이 켜져 있고 자동 숨김 기준 수 이상이면
+     * AccuseAutoHideReachedEvent도 발행한다(#210)
      */
     AccuseResponse accuse(CreateAccuseCommand command);
 
@@ -85,6 +87,12 @@ public interface AccuseService {
 
     /** 관리자용. target에서 처리 대기 신고가 하나라도 있는 대상 수 */
     long countOpenTargets(String target);
+
+    /** 신고 누적 자동 숨김 설정(#210). 저장된 적이 없으면 기본값(꺼짐, 기준 10) */
+    AccuseSettingResponse getAutoHideSetting();
+
+    /** 자동 숨김을 켜고 끄고 기준 수를 바꾼다. 기준 수가 3~100 밖이면 ACCUSE_INVALID_AUTO_HIDE_THRESHOLD */
+    AccuseSettingResponse changeAutoHideSetting(boolean enabled, int threshold);
 
     /** 대상들(target의 targetIds) 중 신고된 적이 있는 것이 하나라도 있는지(처리된 신고 포함). 다른 도메인이 글을 지워도 되는지 볼 때 쓴다 */
     boolean hasAccuses(String target, Collection<Long> targetIds);

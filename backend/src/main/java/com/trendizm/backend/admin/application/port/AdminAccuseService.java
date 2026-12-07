@@ -1,5 +1,6 @@
 package com.trendizm.backend.admin.application.port;
 
+import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
 import com.trendizm.backend.admin.application.dto.AdminAccuseDetail;
 import com.trendizm.backend.admin.application.dto.AdminAccuseSummary;
 import com.trendizm.backend.global.response.PageResponse;
@@ -28,4 +29,10 @@ public interface AdminAccuseService {
      * 대기 신고가 없으면 ADMIN_ACCUSE_NOT_FOUND
      */
     void dismiss(String type, Long targetId);
+
+    /** 신고 누적 자동 숨김 설정(#210). AccuseService.getAutoHideSetting과 같다 */
+    AccuseSettingResponse getAutoHideSetting();
+
+    /** 자동 숨김을 켜고 끄고 기준 수(3~100)를 바꾼다. AccuseService.changeAutoHideSetting과 같다 */
+    AccuseSettingResponse changeAutoHideSetting(boolean enabled, int threshold);
 }
