@@ -45,7 +45,16 @@ export default function RecentMemes({ size }: { size: number }) {
     return <p className={`card ${styles.state}`}>최근 본 밈을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>;
   }
   if (memes === null) {
-    return <p className={`card ${styles.state}`}>불러오는 중…</p>;
+    // 불러오는 동안 목록과 같은 높이의 자리를 둔다. 응답이 왔을 때 아래 구역(계정 설정 등)이 밀리지 않게
+    return (
+      <ul className={`card list-divided ${styles.list}`} aria-busy="true" aria-label="최근 본 밈을 불러오는 중">
+        {Array.from({ length: Math.min(size, 3) }, (_, index) => (
+          <li key={index} className={styles.row} aria-hidden="true">
+            <span className={`thumb ratio-16x9 skeleton ${styles.thumb}`} />
+          </li>
+        ))}
+      </ul>
+    );
   }
   if (memes.length === 0) {
     return (
@@ -70,7 +79,7 @@ export default function RecentMemes({ size }: { size: number }) {
                   alt=""
                   fill
                   unoptimized
-                  className={meme.warned ? "b-blur" : undefined}
+                  className={meme.warned ? styles.blurred : undefined}
                 />
               ) : (
                 <Icon name="image" size={20} />

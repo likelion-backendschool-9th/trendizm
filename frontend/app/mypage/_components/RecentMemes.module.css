@@ -27,6 +27,12 @@
   border-radius: var(--radius-sm);
 }
 
+/* 경고 문서 썸네일. 흐린 가장자리에 회색 바탕이 비치지 않게 조금 키운다(.thumb가 넘친 부분을 자른다) */
+.blurred {
+  filter: blur(5px);
+  transform: scale(1.1);
+}
+
 .text {
   display: flex;
   flex: 1;
