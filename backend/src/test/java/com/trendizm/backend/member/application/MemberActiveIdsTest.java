@@ -47,11 +47,12 @@ class MemberActiveIdsTest {
     @DisplayName("익명화한 회원도 탈퇴 회원이라 뺀다")
     void 익명화_회원_제외() {
         Long stay = member();
-        Long leave = member();
-        memberService.withdraw(leave, "encoded", Instant.now().minusSeconds(31L * 24 * 60 * 60));
-        memberService.anonymizeExpiredWithdrawals(Instant.now());
+        Member leave = memberRepository.findById(member()).orElseThrow();
+        leave.withdraw(Instant.now().minus(Member.RESTORE_PERIOD).minusSeconds(1));
+        leave.anonymize(Instant.now());
 
-        assertThat(memberService.findActiveMemberIds(List.of(stay, leave))).containsExactly(stay);
+        assertThat(memberService.findActiveMemberIds(List.of(stay, leave.getId()))).containsExactly(stay);
+        assertThat(memberRepository.findById(leave.getId()).orElseThrow().isAnonymized()).isTrue();
     }
 
     @Test
