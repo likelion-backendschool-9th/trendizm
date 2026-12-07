@@ -26,11 +26,11 @@ public interface AccuseRepository {
     List<Accuse> findByTargetAndTargetIdAndClosedAtIsNull(String target, Long targetId);
 
     /**
-     * 대상의 처리 대기 신고를 한 번에 닫고, 바뀐 행 수를 돌려준다.
-     * 조건은 target, targetId, closed_at이 null인 행이다. 이미 다른 처리가 닫은 신고는 바꾸지 않는다.
-     * 구현은 flush만 하고 영속성 컨텍스트는 비우지 않는다. 같은 트랜잭션에서 먼저 바꾼 다른 엔티티가 사라지지 않게 하기 위해서다
+     * 대상의 처리 대기 신고를 잠가서(SELECT ... FOR UPDATE) 읽는다. 신고를 닫을 때 쓴다.
+     * 다른 처리가 같은 신고를 먼저 잠갔으면 커밋될 때까지 기다린 뒤 closed_at이 null인지 다시 확인하므로,
+     * 그사이 닫힌 신고는 빠진다(동시 처리에서 먼저 남긴 처리 결과를 덮지 않는다, #218)
      */
-    int closeOpen(String target, Long targetId, AccuseCloseAction action, LocalDateTime closedAt);
+    List<Accuse> findOpenForUpdate(String target, Long targetId);
 
     /** 대상의 처리 대기 신고 수. 신고를 저장한 뒤 기준 수에 닿았는지 볼 때 쓴다 */
     long countByTargetAndTargetIdAndClosedAtIsNull(String target, Long targetId);

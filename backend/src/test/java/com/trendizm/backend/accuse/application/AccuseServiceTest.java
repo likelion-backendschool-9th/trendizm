@@ -252,6 +252,22 @@ class AccuseServiceTest {
     }
 
     @Test
+    @DisplayName("신고를 읽어 둔 뒤 같은 트랜잭션에서 닫고 다시 조회하면 닫힌 값이 보인다")
+    void 닫은_뒤_다시_조회() {
+        accuseService.accuse(command(USER, "hate", null));
+        assertThat(accuseService.getOpenAccuses(TARGET, MEME_ID)).hasSize(1);
+
+        accuseService.closeOpenAccuses(TARGET, MEME_ID, "hidden");
+
+        assertThat(accuseService.getOpenAccuses(TARGET, MEME_ID)).isEmpty();
+        assertThat(accuseService.getClosedAccuses(TARGET, MEME_ID)).singleElement()
+                .satisfies(detail -> {
+                    assertThat(detail.closeAction()).isEqualTo("hidden");
+                    assertThat(detail.closedAt()).isNotNull();
+                });
+    }
+
+    @Test
     @DisplayName("같은 트랜잭션에서 밈을 숨긴 뒤 신고를 닫아도 그 숨김이 저장된다")
     void 같은_트랜잭션_밈_숨김() {
         Meme meme = Meme.create("close-open-218", OWNER, "https://youtu.be/close218", "닫기");

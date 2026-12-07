@@ -36,8 +36,9 @@ public interface AccuseService {
      * 대상의 처리 대기 중인 신고를 모두 닫는다(closed_at과 close_action을 채운다. 행은 지우지 않는다).
      * 관리자가 대상을 처리(숨김·삭제·기각 등)할 때 부른다. action은 처리 slug다:
      * dismissed(기각), hidden(숨김), warned(경고), deleted(삭제), ad_marked(광고 표시).
-     * 닫은 신고 수를 돌려주고, 대기 중인 신고가 없으면 0. 이미 다른 처리가 닫은 신고는 건드리지 않는다(동시 처리).
-     * 처음 처리한 시각과 처리를 그대로 둔다. action이 그 밖의 값이면 부른 쪽의 잘못이라 IllegalArgumentException
+     * 닫은 신고 수를 돌려주고, 대기 중인 신고가 없으면 0. 이미 닫힌 신고는 처음 처리한 시각과 처리를 그대로 둔다.
+     * 대기 신고를 잠가서 닫으므로, 다른 처리가 거의 동시에 먼저 닫은 신고는 건드리지 않고 세지 않는다(#218).
+     * action이 그 밖의 값이면 부른 쪽의 잘못이라 IllegalArgumentException
      */
     int closeOpenAccuses(String target, Long targetId, String action);
 

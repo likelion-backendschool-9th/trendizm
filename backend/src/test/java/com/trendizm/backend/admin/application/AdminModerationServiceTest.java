@@ -279,5 +279,6 @@ class AdminModerationServiceTest {
         assertThat(closeAction("memes", meme.getId())).isEqualTo("HIDDEN");
         assertThat(events.stream(MemeContentModeratedEvent.class)).isEmpty();
         assertThat(events.stream(AdminContentModeratedEvent.class)).isEmpty();
+        assertThat(events.stream(AdminAutoHiddenEvent.class)).isEmpty();
     }
 }
