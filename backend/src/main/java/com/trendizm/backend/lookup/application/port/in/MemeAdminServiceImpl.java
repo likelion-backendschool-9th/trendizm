@@ -16,6 +16,7 @@ import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,6 +24,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -45,12 +47,31 @@ public class MemeAdminServiceImpl implements MemeAdminService {
     /** 문서를 한 페이지 가져온 뒤 그 문서들의 의견 수를 한 번에 센다(쿼리 3번: 목록, 전체 수, 의견 수) */
     @Override
     public PageResponse<MemeAdminSummary> getMemes(String status, String keyword, int page, int size) {
-        Page<Meme> memes = findMemes(parseStatuses(status), keyword, PageRequest.of(page, size, LATEST_FIRST));
+        return toSummaries(findMemes(parseStatuses(status), keyword, PageRequest.of(page, size, LATEST_FIRST)));
+    }
+
+    private PageResponse<MemeAdminSummary> toSummaries(Page<Meme> memes) {
         Map<Long, Long> counts = memes.isEmpty() ? Map.of()
                 : toMap(interpretationRepository.countPublicGroupByMemeId(memes.map(Meme::getId).getContent()));
         return PageResponse.from(memes, meme -> new MemeAdminSummary(meme.getId(), meme.getWord(), meme.getTitle(),
                 meme.getSourceUrl(), meme.getStatus().name().toLowerCase(Locale.ROOT),
                 counts.getOrDefault(meme.getId(), 0L), meme.getCreatedAt()));
+    }
+
+    @Override
+    public PageResponse<MemeAdminSummary> getMemesIn(Collection<Long> ids, String keyword, int page, int size) {
+        String word = keyword == null ? "" : Meme.normalizeWord(keyword);
+        String urlKeyword = word.isEmpty() ? "" : sourceUrlKeyword(word).toLowerCase(Locale.ROOT);
+        List<Meme> matched = ids.isEmpty() ? List.of() : memeRepository.findByIdIn(ids).stream()
+                .filter(meme -> !meme.isDeleted())
+                .filter(meme -> word.isEmpty() || meme.getWord().contains(word)
+                        || meme.getSourceUrl().toLowerCase(Locale.ROOT).contains(urlKeyword))
+                .sorted(Comparator.comparing(Meme::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(Meme::getId, Comparator.reverseOrder()))
+                .toList();
+        int from = (int) Math.min((long) page * size, matched.size());
+        List<Meme> content = matched.subList(from, Math.min(from + size, matched.size()));
+        return toSummaries(new PageImpl<>(content, PageRequest.of(page, size, LATEST_FIRST), matched.size()));
     }
 
     @Override

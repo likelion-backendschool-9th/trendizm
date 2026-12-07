@@ -454,6 +454,20 @@ class ChatAnswerServiceTest {
     }
 
     @Test
+    @DisplayName("다른 기능(AI 판단 보조)도 서버 전체 하루 호출 수를 함께 쓴다: 한도 안에서만 미리 쓰고, 돌려주면 다시 쓸 수 있다")
+    void 다른_기능과_전체_호출_수_공유() {
+        quota().useGlobal(LocalDate.now(ZoneId.of("America/Los_Angeles")), 25, 24);
+
+        assertThat(chatAnswerService.reserveServiceCalls(1)).isTrue();
+        assertThat(chatAnswerService.reserveServiceCalls(1)).isFalse();
+        assertThat(usedGlobalToday()).isEqualTo(25);
+
+        chatAnswerService.refundServiceCalls(1);
+        assertThat(usedGlobalToday()).isEqualTo(24);
+        assertThat(chatAnswerService.reserveServiceCalls(1)).isTrue();
+    }
+
+    @Test
     @DisplayName("질문 임베딩이 실패해도 화면에는 CHAT_* 코드로 알린다: 429는 CHAT_RATE_LIMITED, 나머지는 CHAT_ANSWER_FAILED")
     void 임베딩_오류() throws Exception {
         doThrow(new BusinessException(EmbeddingErrorCode.EMBEDDING_RATE_LIMITED))

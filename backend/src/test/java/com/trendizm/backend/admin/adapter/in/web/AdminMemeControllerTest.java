@@ -1,23 +1,29 @@
 package com.trendizm.backend.admin.adapter.in.web;
 
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.trendizm.backend.admin.application.port.AdminMemeService;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
-import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
+import com.trendizm.backend.admin.application.dto.AdminMemeStats;
+import com.trendizm.backend.admin.application.dto.AdminMemeSummary;
+import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
+import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -28,6 +34,9 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 class AdminMemeControllerTest {
 
     private static final RequestPostProcessor ADMIN = SecurityMockMvcRequestPostProcessors.user("admin").roles("ADMIN");
+    /** id가 필요한 요청(AI 표시 지우기)용 관리자 */
+    private static final RequestPostProcessor ADMIN_7 = SecurityMockMvcRequestPostProcessors.user(
+            new CustomUserDetails(7L, "admin@test.com", "encoded", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
 
     @Autowired
     private MockMvc mockMvc;
@@ -36,17 +45,24 @@ class AdminMemeControllerTest {
     private AdminMemeService memeService;
 
     @Test
-    @DisplayName("문서 목록: status·page·size 기본값은 all, 0, 20이고 q는 없어도 된다")
+    @DisplayName("문서 목록: status·page·size 기본값은 all, 0, 20이고 q는 없어도 된다. AI 표시가 있으면 ai로 준다")
     void 목록() throws Exception {
-        MemeAdminSummary meme = new MemeAdminSummary(3L, "억까", null, "https://example.com/post/001", "hidden", 2, null);
-        when(memeService.getMemes("all", null, 0, 20)).thenReturn(new PageResponse<>(List.of(meme), 0, 20, 1, 1, false));
+        AdminMemeSummary meme = new AdminMemeSummary(3L, "억까", null, "https://example.com/post/001", "hidden", 2, null,
+                new AdminMemeSummary.AiFlag("hate", "혐오·비하", "특정 집단을 비하하는 설명"));
+        AdminMemeSummary plain = new AdminMemeSummary(4L, "럭키비키", null, "https://example.com/post/002", "public", 1,
+                null, null);
+        when(memeService.getMemes("all", null, 0, 20))
+                .thenReturn(new PageResponse<>(List.of(meme, plain), 0, 20, 2, 1, false));
 
         mockMvc.perform(get("/api/admin/memes").with(ADMIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].word").value("억까"))
                 .andExpect(jsonPath("$.content[0].status").value("hidden"))
                 .andExpect(jsonPath("$.content[0].interpretationCount").value(2))
-                .andExpect(jsonPath("$.totalElements").value(1));
+                .andExpect(jsonPath("$.content[0].ai.reason").value("hate"))
+                .andExpect(jsonPath("$.content[0].ai.reasonLabel").value("혐오·비하"))
+                .andExpect(jsonPath("$.content[1].ai").doesNotExist())
+                .andExpect(jsonPath("$.totalElements").value(2));
     }
 
     @Test
@@ -64,13 +80,38 @@ class AdminMemeControllerTest {
     @Test
     @DisplayName("문서 수를 준다")
     void 문서_수() throws Exception {
-        when(memeService.getStats()).thenReturn(new MemeAdminStats(412, 405, 7));
+        when(memeService.getStats()).thenReturn(new AdminMemeStats(412, 405, 7, 3));
 
         mockMvc.perform(get("/api/admin/memes/stats").with(ADMIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(412))
                 .andExpect(jsonPath("$.visible").value(405))
-                .andExpect(jsonPath("$.hidden").value(7));
+                .andExpect(jsonPath("$.hidden").value(7))
+                .andExpect(jsonPath("$.aiToCheck").value(3));
+    }
+
+    @Test
+    @DisplayName("AI 표시 지우기는 로그인한 관리자 id와 함께 넘기고 204")
+    void AI_표시_지우기() throws Exception {
+        mockMvc.perform(put("/api/admin/memes/3/ai-check").with(ADMIN_7))
+                .andExpect(status().isNoContent());
+
+        verify(memeService).checkAi(3L, 7L);
+    }
+
+    @Test
+    @DisplayName("AI 검토 채우기: limit 기본 100, 1~100 밖이면 400")
+    void AI_채우기() throws Exception {
+        when(memeService.backfillAi(10L, 100)).thenReturn(new AiAnalysisBackfillResult(42, 152L));
+
+        mockMvc.perform(post("/api/admin/memes/ai-backfill").param("afterId", "10").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.queued").value(42))
+                .andExpect(jsonPath("$.nextAfterId").value(152));
+        mockMvc.perform(post("/api/admin/memes/ai-backfill").param("limit", "101").with(ADMIN))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/admin/memes/ai-backfill").param("limit", "0").with(ADMIN))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
