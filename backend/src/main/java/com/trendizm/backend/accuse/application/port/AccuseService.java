@@ -27,7 +27,7 @@ public interface AccuseService {
      * 내용이 500자를 넘으면 ACCUSE_DESCRIPTION_TOO_LONG, 같은 사람이 같은 대상을 이미 신고했으면(처리된 신고 포함)
      * ACCUSE_ALREADY_EXISTS. target이 비었거나 30자를 넘으면 호출한 쪽의 잘못이라 IllegalArgumentException.
      * 저장한 뒤 그 대상의 처리 대기 신고 수가 기준 수(trendizm.accuse.threshold, 기본 3)와 같아지면
-     * AccuseThresholdReachedEvent를 발행한다. 신고 누적 자동 숨김이 켜져 있고 자동 숨김 기준 수와 같아지면
+     * AccuseThresholdReachedEvent를 발행한다. 신고 누적 자동 숨김이 켜져 있고 자동 숨김 기준 수 이상이면
      * AccuseAutoHideReachedEvent도 발행한다(#210)
      */
     AccuseResponse accuse(CreateAccuseCommand command);

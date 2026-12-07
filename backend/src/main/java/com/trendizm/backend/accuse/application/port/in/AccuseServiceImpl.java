@@ -105,9 +105,11 @@ public class AccuseServiceImpl implements AccuseService {
     }
 
     /**
-     * 방금 저장한 신고까지 세어 기준 수와 정확히 같을 때만 발행한다(그 뒤 신고로는 다시 발행하지 않는다).
-     * 같은 대상에 신고가 거의 동시에 들어오면 서로의 신고가 아직 커밋 전이라 둘 다 기준 수를 볼 수 있다(두 번 발행, 허용).
-     * 둘 다 못 보는 경우는 없다. 늦게 센 쪽은 먼저 커밋된 신고까지 본다
+     * 방금 저장한 신고까지 센다. 센 수는 커밋된 신고와 이 신고뿐이라, 같은 대상에 신고가 거의 동시에 들어오면
+     * 서로의 신고를 못 보고 둘 다 기준보다 적게 셀 수 있다.
+     * - 관리자 알림: 기준 수와 정확히 같을 때만 발행한다(신고마다 알림이 가지 않게). 동시 신고로 건너뛰면 그 대상의 알림은 가지 않는다(허용)
+     * - 자동 숨김: 기준 수 이상이면 발행한다. 동시 신고로 건너뛰었거나, 켜기 전·기준을 낮추기 전에 이미 넘었거나, 숨기다 실패했어도
+     *   다음 신고 때 다시 발행된다. 숨기면 대기 신고가 모두 닫혀 다시 0부터 세므로 같은 대상에 계속 발행되지 않는다
      */
     private void publishIfThresholdReached(Accuse saved) {
         long open = accuseRepository.countByTargetAndTargetIdAndClosedAtIsNull(saved.getTarget(), saved.getTargetId());
@@ -115,9 +117,9 @@ public class AccuseServiceImpl implements AccuseService {
             eventPublisher.publishEvent(new AccuseThresholdReachedEvent(
                     saved.getTarget(), saved.getTargetId(), saved.getTargetUserId(), open));
         }
-        // 신고 누적 자동 숨김(#210): 켜져 있고 자동 숨김 기준 수에 처음 닿았을 때만. 관리자 알림 기준(3)과 따로 센다
+        // 신고 누적 자동 숨김(#210): 켜져 있고 자동 숨김 기준 수 이상일 때. 관리자 알림 기준(3)과 따로 센다
         AccuseSetting setting = currentSetting();
-        if (setting.isAutoHideEnabled() && open == setting.getAutoHideThreshold()) {
+        if (setting.isAutoHideEnabled() && open >= setting.getAutoHideThreshold()) {
             eventPublisher.publishEvent(new AccuseAutoHideReachedEvent(saved.getTarget(), saved.getTargetId(), open));
         }
     }

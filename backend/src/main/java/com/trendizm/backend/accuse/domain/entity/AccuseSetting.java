@@ -34,7 +34,7 @@ public class AccuseSetting {
     @Column(name = "auto_hide_enabled", nullable = false)
     private boolean autoHideEnabled;
 
-    /** 처리 대기 신고가 이 수에 처음 닿으면 자동으로 숨긴다 */
+    /** 신고를 저장한 뒤 처리 대기 신고가 이 수 이상이면 자동으로 숨긴다 */
     @Column(name = "auto_hide_threshold", nullable = false)
     private int autoHideThreshold;
 

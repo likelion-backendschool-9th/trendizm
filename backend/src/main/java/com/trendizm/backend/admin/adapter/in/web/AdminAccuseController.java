@@ -74,7 +74,7 @@ public class AdminAccuseController {
     }
 
     /**
-     * 신고 누적 자동 숨김을 켜고 끄고 기준 수를 바꾼다. 켜 두면 처리 대기 신고가 기준 수에 처음 닿은 글을 자동으로 숨긴다.
+     * 신고 누적 자동 숨김을 켜고 끄고 기준 수를 바꾼다. 켜 두면 처리 대기 신고가 기준 수 이상인 글을 신고가 들어올 때 자동으로 숨긴다.
      * 예: PUT /api/admin/accuses/auto-hide { "enabled": true, "threshold": 10 }
      */
     @PutMapping("/auto-hide")

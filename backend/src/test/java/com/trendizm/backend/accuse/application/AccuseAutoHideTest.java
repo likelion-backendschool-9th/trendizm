@@ -60,7 +60,7 @@ class AccuseAutoHideTest {
     }
 
     @Test
-    @DisplayName("켜져 있으면 대기 신고가 자동 숨김 기준 수에 처음 닿을 때 한 번만 이벤트를 낸다. 꺼져 있으면 내지 않는다")
+    @DisplayName("켜져 있으면 대기 신고가 자동 숨김 기준 수 이상일 때마다 이벤트를 낸다(숨기면 대기 신고가 닫혀 멈춘다). 꺼져 있으면 내지 않는다")
     void 이벤트() {
         for (long user = 1; user <= 4; user++) {
             accuse(10L, user);
@@ -74,6 +74,31 @@ class AccuseAutoHideTest {
         assertThat(reached()).isEmpty();
         accuse(11L, 4L);
         accuse(11L, 5L);
-        assertThat(reached()).containsExactly(new AccuseAutoHideReachedEvent(TARGET, 11L, 4));
+        assertThat(reached()).containsExactly(
+                new AccuseAutoHideReachedEvent(TARGET, 11L, 4), new AccuseAutoHideReachedEvent(TARGET, 11L, 5));
+    }
+
+    @Test
+    @DisplayName("켜기 전에 기준을 넘은 글도, 기준을 낮춰 이미 넘은 글도 다음 신고 때 이벤트가 나간다")
+    void 이미_넘은_글() {
+        for (long user = 1; user <= 6; user++) {
+            accuse(20L, user);
+        }
+        for (long user = 1; user <= 4; user++) {
+            accuse(21L, user);
+        }
+        accuseService.changeAutoHideSetting(true, 5);
+        accuse(20L, 7L);
+        accuse(21L, 5L);
+        assertThat(reached()).containsExactly(
+                new AccuseAutoHideReachedEvent(TARGET, 20L, 7), new AccuseAutoHideReachedEvent(TARGET, 21L, 5));
+
+        // 기준을 10으로 올렸다가 3으로 낮추면, 대기 신고 7건인 20번 글은 다음 신고 때 나간다
+        accuseService.changeAutoHideSetting(true, 10);
+        accuse(20L, 8L);
+        assertThat(reached()).hasSize(2);
+        accuseService.changeAutoHideSetting(true, 3);
+        accuse(20L, 9L);
+        assertThat(reached()).last().isEqualTo(new AccuseAutoHideReachedEvent(TARGET, 20L, 9));
     }
 }
