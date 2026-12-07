@@ -172,7 +172,7 @@ function AudienceTraits({ audience, sentiment }: { audience: RatingAudience | nu
   if (!audience.enough) {
     return (
       <p className="b-mut b-fs-meta">
-        {SENTIMENT_NAME[sentiment]} 후기가 {audience.minParticipants}명 이상 모이면 공통 특성을 보여 드려요
+        {SENTIMENT_NAME[sentiment]} 후기를 남긴 사람이 {audience.minParticipants}명 이상 모이면 공통 특성을 보여 드려요
       </p>
     );
   }
