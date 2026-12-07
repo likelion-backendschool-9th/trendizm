@@ -3,6 +3,8 @@ package com.trendizm.backend.rating.application.port.in;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.rating.application.dto.RatingAudience;
+import com.trendizm.backend.rating.application.dto.RatingAudienceQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentResponse;
 import com.trendizm.backend.rating.application.dto.RatingContentSummaryResponse;
@@ -14,6 +16,7 @@ import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.dto.SentimentStats;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberProfileValueCount;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.point.application.port.PointService;
 import com.trendizm.backend.rating.application.port.RatingContentSort;
@@ -26,6 +29,7 @@ import com.trendizm.backend.rating.application.port.out.RatingRepository;
 import com.trendizm.backend.rating.application.port.out.SentimentCount;
 import com.trendizm.backend.rating.domain.entity.Rating;
 import com.trendizm.backend.rating.domain.entity.RatingContent;
+import com.trendizm.backend.rating.domain.enums.AudienceTrait;
 import com.trendizm.backend.rating.domain.enums.RatingContentExtraKey;
 import com.trendizm.backend.rating.domain.enums.RatingContentStatus;
 import com.trendizm.backend.rating.domain.enums.RatingContentSubcategory;
@@ -33,6 +37,7 @@ import com.trendizm.backend.rating.domain.enums.RatingContentVisibility;
 import com.trendizm.backend.rating.domain.enums.RatingStatus;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -67,6 +72,20 @@ public class RatingServiceImpl implements RatingService {
     static final String UNKNOWN_AUTHOR = "탈퇴한 회원";
 
     private static final RatingContentVisibility PUBLIC = RatingContentVisibility.PUBLIC;
+
+    /** 공통 특성을 보여 주는 최소 회원 수. 이보다 적으면 특성으로 회원이 짐작될 수 있어 값을 숨긴다 */
+    static final int AUDIENCE_MIN_PARTICIPANTS = 5;
+
+    /** 공통 특성으로 보여 줄 값을 고른 최소 회원 수. 한 명만 고른 값은 공통이라고 보기 어려워 숨긴다 */
+    static final int AUDIENCE_MIN_SHARED = 2;
+
+    private static final List<String> AUDIENCE_CODES =
+            Arrays.stream(AudienceTrait.values()).map(AudienceTrait::code).toList();
+
+    /** 회원 수가 많은 값부터, 같으면 값 이름순(결과가 매번 같도록). 관리자 평점 관리의 특성과 같은 기준 */
+    private static final Comparator<MemberProfileValueCount> MOST_CHOSEN =
+            Comparator.comparingLong(MemberProfileValueCount::count).reversed()
+                    .thenComparing(MemberProfileValueCount::value);
 
     private final RatingContentRepository contentRepository;
     private final RatingRepository ratingRepository;
@@ -134,6 +153,34 @@ public class RatingServiceImpl implements RatingService {
             accuseService.closeOpenAccuses(Rating.TABLE_NAME, reviewId, "hidden");
         }
         return changed && !visible ? Optional.of(authorId) : Optional.empty();
+    }
+
+    /**
+     * 공개 후기를 남긴 회원 중 탈퇴하지 않은 회원만 센다(countProfileValues도 탈퇴 회원은 세지 않는다).
+     * 사용자화 정보는 후기를 쓸 때가 아니라 지금 값으로 센다(회원이 마이페이지에서 바꾸면 바로 반영)
+     */
+    @Override
+    public RatingAudience getAudience(RatingAudienceQuery query) {
+        getPublicContent(query.contentId());
+        List<Long> userIds =
+                ratingRepository.findPublicUserIdsByContentIdAndSentiment(query.contentId(), query.sentiment());
+        List<Long> active = memberService.getMembers(userIds).values().stream()
+                .filter(member -> !member.withdrawn())
+                .map(MemberInfo::id)
+                .toList();
+        boolean enough = active.size() >= AUDIENCE_MIN_PARTICIPANTS;
+        Map<String, MemberProfileValueCount> top = !enough ? Map.of()
+                : memberService.countProfileValues(active, AUDIENCE_CODES).stream()
+                        .filter(count -> count.count() >= AUDIENCE_MIN_SHARED)
+                        .collect(Collectors.toMap(MemberProfileValueCount::attribute, count -> count,
+                                (a, b) -> MOST_CHOSEN.compare(a, b) <= 0 ? a : b));
+        List<RatingAudience.Trait> traits = Arrays.stream(AudienceTrait.values())
+                .map(trait -> {
+                    MemberProfileValueCount count = top.get(trait.code());
+                    return new RatingAudience.Trait(trait.code(), trait.label(), count == null ? null : count.value());
+                })
+                .toList();
+        return new RatingAudience(active.size(), AUDIENCE_MIN_PARTICIPANTS, enough, traits);
     }
 
     @Override
