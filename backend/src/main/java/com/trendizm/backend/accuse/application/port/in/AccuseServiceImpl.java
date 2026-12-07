@@ -176,7 +176,8 @@ public class AccuseServiceImpl implements AccuseService {
     public int closeOpenAccuses(String target, Long targetId, String action) {
         AccuseCloseAction closeAction = AccuseCloseAction.fromSlug(action)
                 .orElseThrow(() -> new IllegalArgumentException("신고 처리 값이 잘못됐습니다: " + action));
-        List<Accuse> open = accuseRepository.findByTargetAndTargetIdAndClosedAtIsNull(target, targetId);
+        // 잠가서 읽는다. 다른 처리(관리자 숨김, 신고 누적 자동 숨김 등)가 먼저 닫았으면 기다린 뒤 빠져 0건이 된다(#218)
+        List<Accuse> open = accuseRepository.findOpenForUpdate(target, targetId);
         LocalDateTime now = LocalDateTime.now();
         open.forEach(accuse -> accuse.close(now, closeAction));
         return open.size();

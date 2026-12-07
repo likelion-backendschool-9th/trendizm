@@ -8,11 +8,13 @@ import com.trendizm.backend.accuse.application.port.out.OpenAccuseCount;
 import com.trendizm.backend.accuse.application.port.out.TargetAccuseCount;
 import com.trendizm.backend.accuse.domain.entity.Accuse;
 import com.trendizm.backend.accuse.domain.enums.AccuseCloseAction;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -133,4 +135,9 @@ public interface JpaAccuseRepository extends JpaRepository<Accuse, Long>, Accuse
             """)
     List<Long> countClosedTargetsOfUserGroupByTarget(@Param("targetUserId") Long targetUserId,
                                                      @Param("closeActions") Collection<AccuseCloseAction> closeActions);
+
+    @Override
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Accuse a where a.target = :target and a.targetId = :targetId and a.closedAt is null")
+    List<Accuse> findOpenForUpdate(@Param("target") String target, @Param("targetId") Long targetId);
 }

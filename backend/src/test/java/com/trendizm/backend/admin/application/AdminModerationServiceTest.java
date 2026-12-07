@@ -266,4 +266,19 @@ class AdminModerationServiceTest {
         assertThat(events.stream(MemeContentModeratedEvent.class)).isEmpty();
         assertThat(events.stream(AdminAutoHiddenEvent.class)).isEmpty();
     }
+
+    @Test
+    @DisplayName("신고 누적 자동 숨김: 관리자가 먼저 닫았으면 숨기지 않고 이벤트도 내지 않는다")
+    void 자동_숨김_이미_처리됨() {
+        accuse("memes", meme.getId());
+        assertThat(accuseService.closeOpenAccuses(Meme.TABLE_NAME, meme.getId(), "hidden")).isEqualTo(1);
+
+        moderationService.autoHide("memes", meme.getId());
+
+        assertThat(status("memes", meme.getId())).isEqualTo("PUBLIC");
+        assertThat(closeAction("memes", meme.getId())).isEqualTo("HIDDEN");
+        assertThat(events.stream(MemeContentModeratedEvent.class)).isEmpty();
+        assertThat(events.stream(AdminContentModeratedEvent.class)).isEmpty();
+        assertThat(events.stream(AdminAutoHiddenEvent.class)).isEmpty();
+    }
 }

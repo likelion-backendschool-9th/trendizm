@@ -10,6 +10,7 @@ import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
+import com.trendizm.backend.lookup.domain.entity.Meme;
 import jakarta.persistence.EntityManager;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
@@ -202,6 +203,87 @@ class AccuseServiceTest {
                     Boolean.class, id)).isTrue();
         }
         assertThat(accuseService.closeOpenAccuses("ratings", 999L, "dismissed")).isZero();
+    }
+
+    @Test
+    @DisplayName("대기 신고 3건을 닫으면 3을 돌려주고, 3건 모두 처리 시각과 처리가 채워진다")
+    void 대기_신고_세_건() {
+        Long first = accuseService.accuse(command(USER, "hate", null)).id();
+        Long second = accuseService.accuse(command(OTHER_USER, "ad", null)).id();
+        Long third = accuseService.accuse(command(3L, "sexual", null)).id();
+
+        assertThat(accuseService.closeOpenAccuses(TARGET, MEME_ID, "hidden")).isEqualTo(3);
+
+        entityManager.flush();
+        for (Long id : new Long[] {first, second, third}) {
+            assertThat(jdbcTemplate.queryForObject("SELECT closed_at IS NOT NULL FROM accuses WHERE id = ?",
+                    Boolean.class, id)).isTrue();
+            assertThat(jdbcTemplate.queryForObject("SELECT close_action FROM accuses WHERE id = ?", String.class, id))
+                    .isEqualTo("HIDDEN");
+        }
+    }
+
+    @Test
+    @DisplayName("이미 숨김으로 닫힌 신고와 대기 신고가 섞여 있으면 대기 신고만 닫고, 닫힌 신고의 처리와 시각은 그대로다")
+    void 이미_닫힌_신고_유지() {
+        Long closed = accuseService.accuse(command(USER, "hate", null)).id();
+        jdbcTemplate.update("""
+                UPDATE accuses SET closed_at = TIMESTAMP '2026-11-01 00:00:00', close_action = 'HIDDEN' WHERE id = ?
+                """, closed);
+        Long open = accuseService.accuse(command(OTHER_USER, "ad", null)).id();
+
+        assertThat(accuseService.closeOpenAccuses(TARGET, MEME_ID, "dismissed")).isEqualTo(1);
+
+        entityManager.flush();
+        assertThat(jdbcTemplate.queryForObject("SELECT close_action FROM accuses WHERE id = ?", String.class, closed))
+                .isEqualTo("HIDDEN");
+        assertThat(jdbcTemplate.queryForObject("SELECT CAST(closed_at AS DATE) FROM accuses WHERE id = ?",
+                String.class, closed)).isEqualTo("2026-11-01");
+        assertThat(jdbcTemplate.queryForObject("SELECT close_action FROM accuses WHERE id = ?", String.class, open))
+                .isEqualTo("DISMISSED");
+        assertThat(jdbcTemplate.queryForObject("SELECT closed_at IS NOT NULL FROM accuses WHERE id = ?",
+                Boolean.class, open)).isTrue();
+    }
+
+    @Test
+    @DisplayName("대기 신고가 없으면 0을 돌려준다")
+    void 대기_신고_없음() {
+        assertThat(accuseService.closeOpenAccuses(TARGET, MEME_ID, "hidden")).isZero();
+    }
+
+    @Test
+    @DisplayName("신고를 읽어 둔 뒤 같은 트랜잭션에서 닫고 다시 조회하면 닫힌 값이 보인다")
+    void 닫은_뒤_다시_조회() {
+        accuseService.accuse(command(USER, "hate", null));
+        assertThat(accuseService.getOpenAccuses(TARGET, MEME_ID)).hasSize(1);
+
+        accuseService.closeOpenAccuses(TARGET, MEME_ID, "hidden");
+
+        assertThat(accuseService.getOpenAccuses(TARGET, MEME_ID)).isEmpty();
+        assertThat(accuseService.getClosedAccuses(TARGET, MEME_ID)).singleElement()
+                .satisfies(detail -> {
+                    assertThat(detail.closeAction()).isEqualTo("hidden");
+                    assertThat(detail.closedAt()).isNotNull();
+                });
+    }
+
+    @Test
+    @DisplayName("같은 트랜잭션에서 밈을 숨긴 뒤 신고를 닫아도 그 숨김이 저장된다")
+    void 같은_트랜잭션_밈_숨김() {
+        Meme meme = Meme.create("close-open-218", OWNER, "https://youtu.be/close218", "닫기");
+        entityManager.persist(meme);
+        entityManager.flush();
+        accuseService.accuse(new CreateAccuseCommand(TARGET, meme.getId(), OWNER, USER, "hate", null));
+
+        meme.hide();
+        assertThat(accuseService.closeOpenAccuses(TARGET, meme.getId(), "auto_hidden")).isEqualTo(1);
+
+        entityManager.flush();
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM memes WHERE id = ?", String.class, meme.getId()))
+                .isEqualTo("HIDDEN");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT close_action FROM accuses WHERE target = ? AND target_id = ?",
+                String.class, TARGET, meme.getId())).isEqualTo("AUTO_HIDDEN");
     }
 
     @Test
