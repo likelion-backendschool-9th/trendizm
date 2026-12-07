@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.accuse.application.dto.AccuseAutoHideReachedEvent;
+import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
+import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,6 +30,7 @@ class AccuseAutoHideTest {
 
     @Autowired private AccuseService accuseService;
     @Autowired private ApplicationEvents events;
+    @Autowired private EntityManager entityManager;
 
     private void accuse(Long targetId, Long userId) {
         accuseService.accuse(new CreateAccuseCommand(TARGET, targetId, 99L, userId, "hate", null));
@@ -100,5 +103,58 @@ class AccuseAutoHideTest {
         accuseService.changeAutoHideSetting(true, 3);
         accuse(20L, 9L);
         assertThat(reached()).last().isEqualTo(new AccuseAutoHideReachedEvent(TARGET, 20L, 9));
+    }
+
+    @Test
+    @DisplayName("확정은 자동 숨김만 숨김으로 바꾸고 처리 시각은 그대로다. 조치 수에 들어가고, 없으면 0이다")
+    void 확정() {
+        accuse(30L, 1L);
+        accuse(30L, 2L);
+        accuse(31L, 1L);
+        accuseService.closeOpenAccuses(TARGET, 30L, "auto_hidden");
+        accuseService.closeOpenAccuses(TARGET, 31L, "dismissed");
+        List<AccuseDetailResponse> before = accuseService.getClosedAccuses(TARGET, 30L);
+        assertThat(before).extracting(AccuseDetailResponse::closeAction).containsOnly("auto_hidden");
+        assertThat(accuseService.getReceivedAccuseStats(99L).actioned()).isZero();
+
+        assertThat(accuseService.confirmAutoHide(TARGET, 30L)).isEqualTo(2);
+
+        List<AccuseDetailResponse> after = accuseService.getClosedAccuses(TARGET, 30L);
+        assertThat(after).extracting(AccuseDetailResponse::closeAction).containsOnly("hidden");
+        assertThat(after).extracting(AccuseDetailResponse::closedAt)
+                .containsExactlyElementsOf(before.stream().map(AccuseDetailResponse::closedAt).toList());
+        assertThat(accuseService.getReceivedAccuseStats(99L).actioned()).isEqualTo(1);
+        assertThat(accuseService.getClosedAccuses(TARGET, 31L))
+                .extracting(AccuseDetailResponse::closeAction).containsExactly("dismissed");
+        assertThat(accuseService.confirmAutoHide(TARGET, 30L)).isZero();
+        assertThat(accuseService.confirmAutoHide(TARGET, 99L)).isZero();
+        assertThat(reached()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("확정은 가장 최근 자동 숨김 묶음만 바꾼다. 앞선 자동 숨김(관리자가 숨김을 푼 것)의 신고는 자동 숨김 그대로다")
+    void 확정_최근_묶음만() {
+        accuse(40L, 1L);
+        accuse(40L, 2L);
+        accuseService.closeOpenAccuses(TARGET, 40L, "auto_hidden");
+        // 1차 자동 숨김을 하루 전으로 옮겨 2차와 처리 시각을 확실히 나눈다(관리자가 그사이 숨김을 풀었다고 본다)
+        entityManager.flush();
+        entityManager.createNativeQuery(
+                "UPDATE accuses SET closed_at = closed_at - INTERVAL '1' DAY WHERE target = 'memes' AND target_id = 40")
+                .executeUpdate();
+        entityManager.clear();
+        accuse(40L, 3L);
+        accuse(40L, 4L);
+        accuse(40L, 5L);
+        accuseService.closeOpenAccuses(TARGET, 40L, "auto_hidden");
+
+        assertThat(accuseService.confirmAutoHide(TARGET, 40L)).isEqualTo(3);
+
+        assertThat(accuseService.getClosedAccuses(TARGET, 40L)).extracting(AccuseDetailResponse::closeAction)
+                .containsExactlyInAnyOrder("hidden", "hidden", "hidden", "auto_hidden", "auto_hidden");
+        // 다시 확정해도(다른 관리자가 겹쳐 누름) 가장 최근 묶음이 이미 숨김이라 앞선 자동 숨김은 바뀌지 않는다
+        assertThat(accuseService.confirmAutoHide(TARGET, 40L)).isZero();
+        assertThat(accuseService.getClosedAccuses(TARGET, 40L)).extracting(AccuseDetailResponse::closeAction)
+                .containsExactlyInAnyOrder("hidden", "hidden", "hidden", "auto_hidden", "auto_hidden");
     }
 }

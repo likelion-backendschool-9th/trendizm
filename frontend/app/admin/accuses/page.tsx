@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import AdminPage from "@/app/admin/components/AdminPage";
 import AccuseList from "@/app/admin/accuses/_components/AccuseList";
+import AutoHideSetting from "@/app/admin/accuses/_components/AutoHideSetting";
 import styles from "@/app/admin/accuses/_components/Accuses.module.css";
 import { PERIODS, TABS, type AccuseStatus } from "@/app/admin/accuses/_lib/types";
 import { toApiPage } from "@/lib/api/types";
@@ -57,6 +58,8 @@ async function AccuseSection({ searchParams }: Pick<Props, "searchParams">) {
 
   return (
     <>
+      <AutoHideSetting />
+
       <nav aria-label="신고 대상" className="tabs">
         {TABS.map((option) => (
           <Link

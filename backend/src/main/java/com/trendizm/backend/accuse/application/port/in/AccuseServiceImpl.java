@@ -155,6 +155,26 @@ public class AccuseServiceImpl implements AccuseService {
         return AccuseSettingResponse.from(setting);
     }
 
+    /** 변경 감지로 저장한다. 자동 숨김으로 닫힌 신고만 처리 값이 바뀐다 */
+    @Override
+    @Transactional
+    public int confirmAutoHide(String target, Long targetId) {
+        // 가장 최근에 닫힌 묶음이 자동 숨김일 때만 그 묶음을 바꾼다. 한 번의 처리는 같은 처리 시각으로 닫힌다(closeOpenAccuses).
+        // - 앞선 자동 숨김을 관리자가 문제없다고 보고 숨김을 풀었다면, 그 신고까지 위반 확정으로 남기지 않는다
+        // - 이미 확정했으면 가장 최근 묶음이 숨김이라 0이다(두 관리자가 겹쳐 눌러도 앞선 묶음을 확정하지 않는다)
+        List<Accuse> closed = accuseRepository.findByTargetAndTargetIdAndClosedAtIsNotNull(target, targetId);
+        List<Accuse> latest = closed.stream()
+                .map(Accuse::getClosedAt)
+                .max(Comparator.naturalOrder())
+                .map(last -> closed.stream().filter(accuse -> last.equals(accuse.getClosedAt())).toList())
+                .orElse(List.of());
+        List<Accuse> autoHidden = latest.stream()
+                .filter(accuse -> accuse.getCloseAction() == AccuseCloseAction.AUTO_HIDDEN)
+                .toList();
+        autoHidden.forEach(Accuse::confirmAutoHide);
+        return autoHidden.size();
+    }
+
     private AccuseSetting currentSetting() {
         return settingRepository.findById(AccuseSetting.SINGLE_ID).orElseGet(AccuseSetting::defaults);
     }

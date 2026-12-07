@@ -127,6 +127,9 @@ class AdminAccuseControllerTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/admin/accuses/{type}/{id}/dismiss", "memes", 3L).with(user("member").roles("USER")))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/admin/accuses/{type}/{id}/confirm-auto-hide", "memes", 3L)
+                        .with(user("member").roles("USER")))
+                .andExpect(status().isForbidden());
 
         verifyNoInteractions(accuseService);
     }
@@ -153,5 +156,19 @@ class AdminAccuseControllerTest {
                     .andExpect(status().isBadRequest());
         }
         verify(accuseService, never()).changeAutoHideSetting(true, 2);
+    }
+
+    @Test
+    @DisplayName("자동 숨김 확정은 204, 자동 숨김 신고가 없으면 404 ADMIN_ACCUSE_NOT_AUTO_HIDDEN")
+    void 자동_숨김_확정() throws Exception {
+        mockMvc.perform(post("/api/admin/accuses/{type}/{id}/confirm-auto-hide", "memes", 3L).with(ADMIN))
+                .andExpect(status().isNoContent());
+        verify(accuseService).confirmAutoHide("memes", 3L);
+
+        doThrow(new BusinessException(AdminErrorCode.ADMIN_ACCUSE_NOT_AUTO_HIDDEN))
+                .when(accuseService).confirmAutoHide("memes", 4L);
+        mockMvc.perform(post("/api/admin/accuses/{type}/{id}/confirm-auto-hide", "memes", 4L).with(ADMIN))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ADMIN_ACCUSE_NOT_AUTO_HIDDEN"));
     }
 }

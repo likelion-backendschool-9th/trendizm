@@ -24,7 +24,7 @@ type NotificationItem = {
    * "meme-hidden"·"interpretation-hidden"·"comment-deleted"(관리자가 내 글을 숨김·삭제),
    * "item-question-hidden"·"item-recommendation-hidden"·"rating-review-hidden"(관리자가 아이템·평점 글을 숨김),
    * "item-recommendation"·"item-comment"·"item-reply"·"item-unlocked"(내 질문·댓글·추천에 일어난 일),
-   * "accuse-reached"(관리자에게: 신고가 쌓임)
+   * "accuse-reached"(관리자에게: 신고가 쌓임), "accuse-auto-hidden"(관리자에게: 신고 누적으로 자동 숨김)
    */
   type: string;
   /** 신고 알림은 null */
@@ -59,6 +59,7 @@ const ITEM_ACTIVITY_TYPES = new Set(["item-recommendation", "item-comment", "ite
  * - 관리자 조치 알림(숨김·삭제)은 글을 볼 수 없으므로 이동하지 않는다.
  * - 아이템 활동 알림(추천·댓글·답글·잠금 해제)은 그 질문 글(/item/[id])로 간다. targetId가 질문 글 id다.
  * - 신고 알림은 신고 내역 화면(/admin/accuses)의 그 대상이 있는 탭·필터로 간다(ACCUSE_TABS).
+ *   자동 숨김 알림은 신고가 "자동 숨김"으로 닫혀 있으므로 처리됨(status=closed) 목록으로 간다.
  *   알림 id(notification)도 주소에 넣는다. 이미 같은 탭·필터를 보고 있어도 주소가 달라져 목록을 다시 불러온다.
  */
 function notificationHref(item: NotificationItem): string | null {
@@ -68,9 +69,12 @@ function notificationHref(item: NotificationItem): string | null {
   if (ITEM_ACTIVITY_TYPES.has(item.type) && item.targetId !== null) {
     return `/item/${item.targetId}`;
   }
-  if (item.type === "accuse-reached") {
-    const tab = ACCUSE_TABS[item.subject];
-    return `/admin/accuses?${new URLSearchParams({ ...tab, notification: String(item.id) })}`;
+  if (item.type === "accuse-reached" || item.type === "accuse-auto-hidden") {
+    const params = new URLSearchParams({ ...ACCUSE_TABS[item.subject], notification: String(item.id) });
+    if (item.type === "accuse-auto-hidden") {
+      params.set("status", "closed");
+    }
+    return `/admin/accuses?${params}`;
   }
   return null;
 }
