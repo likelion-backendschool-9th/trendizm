@@ -76,12 +76,15 @@ public class MemeModerationServiceImpl implements MemeModerationService {
                 .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
         boolean changed = interpretation.isHidden() != hidden;
+        if (hidden) {
+            // 신고를 먼저 닫는다(잠금 순서: 신고 → 대상, 자동 숨김과 같음)
+            accuseService.closeOpenAccuses(MemeInterpretation.TABLE_NAME, interpretation.getId(), "hidden");
+        }
         if (changed) {
             interpretationRepository.changeStatus(interpretationId,
                     hidden ? MemeInterpretationStatus.HIDDEN : MemeInterpretationStatus.PUBLIC);
         }
         if (hidden) {
-            accuseService.closeOpenAccuses(MemeInterpretation.TABLE_NAME, interpretation.getId(), "hidden");
             if (changed) {
                 publishModerated(MemeInterpretation.TABLE_NAME, interpretation.getId(), interpretation.getUserId(),
                         interpretation.getMemeId(), "hidden", moderationReason);
@@ -129,8 +132,9 @@ public class MemeModerationServiceImpl implements MemeModerationService {
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
         boolean changed = meme.isHidden() != hidden;
         if (hidden) {
-            meme.hide();
+            // 신고를 먼저 닫는다(잠금 순서: 신고 → 대상, 자동 숨김과 같음)
             accuseService.closeOpenAccuses(Meme.TABLE_NAME, meme.getId(), "hidden");
+            meme.hide();
             if (changed) {
                 publishModerated(Meme.TABLE_NAME, meme.getId(), meme.getUserId(), meme.getId(), "hidden",
                         moderationReason);
