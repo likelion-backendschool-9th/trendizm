@@ -218,6 +218,17 @@ function AdTagRow({ values }: { values: ItemRecommendation["adDisclosures"] }) {
   ) : null;
 }
 
+/** 추천한 사람의 연령대·성별(등록할 때 복사한 값). 답하지 않았으면 그 알약은 없다 */
+function TargetTags({ item }: { item: ItemRecommendation }) {
+  return [item.targetAgeGroup, item.targetGender]
+    .filter((label): label is string => Boolean(label))
+    .map((label) => (
+      <span key={label} className="b-tag">
+        {label}
+      </span>
+    ));
+}
+
 function LockedCard({
   item,
   unlocking,
@@ -234,8 +245,11 @@ function LockedCard({
       </span>
       <div className={styles.info}>
         <AdTagRow values={item.adDisclosures} />
-        <p className="b-mut b-fs-meta">
-          {item.authorNickname}님의 추천 · 추천해요 <span className="num">{item.likeCount}</span>
+        <p className={`b-mut b-fs-meta ${styles.by}`}>
+          <span>
+            {item.authorNickname}님의 추천 · 추천해요 <span className="num">{item.likeCount}</span>
+          </span>
+          <TargetTags item={item} />
         </p>
         <b className={styles.name}>이름·가격·판매처가 가려져 있어요</b>
         {/* 가려진 추천 이유 자리. 흐린 글자로 두되, 실제 내용이 아니라서 스크린 리더에서는 뺀다 */}
@@ -282,6 +296,7 @@ function OpenCard({
             {item.authorNickname}님의 추천
             {item.seller && ` · ${item.seller}`}
           </span>
+          <TargetTags item={item} />
           {item.mine && <span className="b-tag b-tag-p">내 추천</span>}
         </p>
         <h3 className={styles.name}>{item.title}</h3>

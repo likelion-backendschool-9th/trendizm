@@ -21,6 +21,9 @@ public interface ItemRepository {
     /** 관리자 신고 목록에 붙일 추천 아이템 */
     List<Item> findByIdIn(Collection<Long> ids);
 
+    /** 회원이 등록한 추천 아이템 전부(숨긴 것 포함). 탈퇴 회원 익명화 때 복사해 둔 연령대·성별을 비운다 */
+    List<Item> findByUserId(Long userId);
+
     /**
      * 여러 질문 글의 공개 추천 아이템 미리보기. 질문마다 "추천해요" 많은 순(같으면 먼저 등록한 순) 상위 limit개만,
      * 미리보기에 쓰는 칼럼만 DB에서 골라 온다. 결과는 질문 id, 순위 순서다
