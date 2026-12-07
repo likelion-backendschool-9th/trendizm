@@ -1,6 +1,12 @@
 package com.trendizm.backend.feed.application.port.out;
 
 import com.trendizm.backend.feed.domain.entity.Feed;
+import com.trendizm.backend.feed.domain.enums.FeedFormat;
+import com.trendizm.backend.feed.domain.enums.FeedPlatform;
+import com.trendizm.backend.feed.domain.enums.FeedStatus;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,6 +17,12 @@ import org.springframework.data.domain.Pageable;
  */
 public interface FeedRepository {
 
+    /** 게시일이 없는 피드를 정렬할 때 쓰는 게시일. 가장 뒤로 간다 */
+    LocalDateTime OLDEST = LocalDateTime.of(1970, 1, 1, 0, 0);
+
+    /** 커서가 없을 때(처음부터) 넘기는 게시일. 모든 피드가 이보다 이르다 */
+    LocalDateTime FIRST_PAGE_PUBLISHED_AT = LocalDateTime.of(9999, 12, 31, 23, 59, 59);
+
     Feed save(Feed feed);
 
     Optional<Feed> findById(Long id);
@@ -18,4 +30,42 @@ public interface FeedRepository {
     Page<Feed> findAll(Pageable pageable);
 
     void delete(Feed feed);
+
+    /** 같은 플랫폼의 같은 영상이 이미 있으면 true */
+    boolean existsByPlatformAndExternalId(FeedPlatform platform, String externalId);
+
+    /** 그 플랫폼에서 영상 ID가 externalIds 중 하나인 피드. 피드 수집이 이미 저장한 영상을 대상에서 뺄 때 쓴다 */
+    List<Feed> findByPlatformAndExternalIdIn(FeedPlatform platform, Collection<String> externalIds);
+
+    /** 모든 피드(숨긴 피드 포함)의 썸네일 파일명. 없는(null) 값은 뺀다. 구현은 JpaFeedRepository의 @Query */
+    List<String> findAllThumbnails();
+
+    /** id가 ids 중 하나이고 상태가 status인 피드. 순서는 정하지 않는다 */
+    List<Feed> findByIdInAndStatus(Collection<Long> ids, FeedStatus status);
+
+    // 아래 두 목록은 피드 ↔ 클러스터(feed_clusters)를 거쳐 걸러서 메서드 이름으로 쓸 수 없다. 구현은 JpaFeedRepository의 @Query.
+    // 커서(keyset) 방식이다. after* 값으로 받은 피드 바로 다음부터 pageable 크기만큼 준다(pageable은 첫 페이지만 쓴다).
+    // 처음부터 볼 때는 afterScore Long.MAX_VALUE, afterPublishedAt FIRST_PAGE_PUBLISHED_AT, afterId Long.MAX_VALUE를 넘긴다.
+    // 게시일이 없는 피드는 OLDEST로 보고 정렬한다(oldest에 OLDEST를 넘긴다).
+    // 형식이 formats(비어 있으면 안 된다) 중 하나인 피드만 준다. 모두 보려면 FeedFormat 전부를 넘긴다.
+
+    /**
+     * 개인화 목록: 상태가 status이고 userId 회원의 클러스터(user_clusters)에 이어진 피드.
+     * 점수(맞는 클러스터마다 회원 연관도 × 피드 연관도의 합) 높은 순, 같으면 게시일 최신순, 같으면 id 내림차순
+     */
+    List<FeedScore> findPersonalFeedScores(Long userId, FeedStatus status, Collection<FeedFormat> formats,
+                                           long afterScore, LocalDateTime afterPublishedAt, Long afterId,
+                                           LocalDateTime oldest, Pageable pageable);
+
+    /**
+     * 공개 목록: 상태가 status이고 clusterIds(비어 있으면 안 된다) 중 하나에 이어진 피드. 단 excludeUserId 회원의 클러스터에
+     * 이어진 피드(개인화 목록에 나오는 피드)는 뺀다. 빼지 않으려면 없는 회원 id(NO_USER)를 넘긴다.
+     * 게시일 최신순, 같으면 id 내림차순. 맞는 클러스터가 여러 개여도 피드는 한 번만 나온다
+     */
+    List<Feed> findOpenFeeds(Collection<Long> clusterIds, Long excludeUserId, FeedStatus status,
+                             Collection<FeedFormat> formats, LocalDateTime afterPublishedAt, Long afterId,
+                             LocalDateTime oldest, Pageable pageable);
+
+    /** findOpenFeeds에서 아무 피드도 빼지 않을 때 넘기는 회원 id. 회원 id는 1부터다 */
+    Long NO_USER = 0L;
 }

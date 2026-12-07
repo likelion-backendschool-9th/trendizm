@@ -68,8 +68,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/withdraw").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
                         // 공개 경로는 조회만 허용한다. 메서드를 빼면 비로그인 쓰기·삭제까지 열린다
+                        // 피드는 목록(/api/feeds)만 연다. 아래 경로(/api/feeds/clusters 등)는 회원 전용이라 로그인이 필요하다
                         .requestMatchers(HttpMethod.GET,
-                                "/api/feeds/**", "/api/items/**", "/api/lookup/**",
+                                "/api/feeds", "/api/items/**", "/api/lookup/**",
                                 "/api/rankings/**", "/api/ratings/**", "/api/activity/popular-searches/**").permitAll()
                         // 쓰기 공개의 유일한 예외: 포트원 서버가 부르는 결제 웹훅. 로그인 대신 서명을 확인한다(PortOnePaymentGateway)
                         .requestMatchers(HttpMethod.POST, "/api/points/webhook").permitAll()

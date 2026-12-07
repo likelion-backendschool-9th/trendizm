@@ -26,9 +26,9 @@ import org.springframework.mock.env.MockEnvironment;
 /**
  * 가짜 파이프라인(src/test/resources/pipelines/ranking/{instagram,youtube}/{플랫폼}_ranking_links_snapshots.py)을 실제 python3로 실행한다.
  * src/test/resources/pipelines가 Python 폴더(trendizm.python.pipeline.dir) 자리다. 이름을 python으로 하지 않는 것은
- * 루트 .gitignore의 python/이 어느 깊이의 python 폴더든 빼서 커밋되지 않기 때문이다.
+ * 예전 .gitignore 규칙(python/)이 어느 깊이의 python 폴더든 빼서 커밋되지 않았기 때문이다(지금은 루트 /python만 뺀다).
  * 폴더는 실제 파이프라인 폴더(python/ranking)처럼 플랫폼 slug 아래에 파일을 둔다.
- * 수집 서비스에는 접속하지 않는다. 가짜 파이프라인은 첫 주소에 따라 동작이 바뀐다(파일 설명 참고).
+ * 외부 API에는 접속하지 않는다. 가짜 파이프라인은 첫 주소에 따라 동작이 바뀐다(파일 설명 참고).
  * python3가 없으면 Python을 실행하는 테스트는 건너뛴다. CI는 .github/scripts/backend-test.sh에서 python3를 설치한다.
  */
 class PythonLinkThumbnailPipelineTest {
@@ -115,7 +115,7 @@ class PythonLinkThumbnailPipelineTest {
 
     @Test
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Windows의 destroy()는 신호 없이 바로 끝낸다")
-    @DisplayName("시간 제한을 넘기면 SIGTERM을 먼저 보내 Python이 정리(수집 서비스 실행 중단)할 수 있게 하고 예외")
+    @DisplayName("시간 제한을 넘기면 SIGTERM을 먼저 보내 Python이 정리(외부 API로 시작한 실행 중단)할 수 있게 하고 예외")
     void 시간_초과() {
         requirePython();
         Path marker = tempDir.resolve("terminated");

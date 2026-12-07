@@ -1,0 +1,36 @@
+package com.trendizm.backend.feed.application.port.out;
+
+import com.trendizm.backend.feed.domain.entity.Cluster;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+/** 구현체는 adapter/out/persistence/JpaClusterRepository (Spring Data가 자동 구현) */
+public interface ClusterRepository {
+
+    Cluster save(Cluster cluster);
+
+    /** 이름이 글자 그대로 같은 클러스터 */
+    Optional<Cluster> findByName(String name);
+
+    /** 클러스터 전부. 최근에 만든 것부터(id 내림차순) */
+    List<Cluster> findAllByOrderByIdDesc();
+
+    /** id가 ids 중 하나인 클러스터. 없는 id는 빠진다 */
+    List<Cluster> findByIdIn(Collection<Long> ids);
+
+    /** 이름이 names 중 하나와 글자 그대로 같은 클러스터. 없는 이름은 빠진다 */
+    List<Cluster> findByNameIn(Collection<String> names);
+
+    /** 공개 클러스터 전부 */
+    List<Cluster> findByIsPublicTrue();
+
+    /** 이름에 name이 들어간 클러스터(대소문자 무시, %·_는 글자 그대로). 최근에 만든 것부터 */
+    Page<Cluster> findByNameContainingIgnoreCaseOrderByIdDesc(String name, Pageable pageable);
+
+    /** 공개 여부가 isPublic이고 이름에 name이 들어간 클러스터. 최근에 만든 것부터 */
+    Page<Cluster> findByIsPublicAndNameContainingIgnoreCaseOrderByIdDesc(boolean isPublic, String name,
+                                                                        Pageable pageable);
+}

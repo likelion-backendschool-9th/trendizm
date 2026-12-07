@@ -230,7 +230,7 @@ sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER"
 | Instagram | `instagram_ranking_links_snapshots.py` | `RANKING_PLATFORM_KEY` |
 | TikTok | `tiktok_ranking_links_snapshots.py` (Instagram과 같은 키) | `RANKING_PLATFORM_KEY` |
 
-Python 폴더는 저장소 루트의 `python/`과 같은 구조이고, 저장소와 이미지에는 넣지 않는다(`.gitignore`의 `python/`). 팀에서 따로 받아 서버 `/home/trendizm/python`에 두면 백엔드 컨테이너의 `/data/python`으로 읽기 전용 연결된다(`compose.prod.yaml`의 `TRENDIZM_PYTHON_PIPELINE_DIR`).
+Python 폴더는 저장소 루트의 `python/`과 같은 구조이고, 순위 파이프라인과 수집 결과는 저장소와 이미지에 넣지 않는다(`.gitignore`의 `/python/*`. 저장소에는 피드 수집 파이프라인 `python/feed/feed_pipeline.py`만 있다). 팀에서 따로 받아 서버 `/home/trendizm/python`에 두면 백엔드 컨테이너의 `/data/python`으로 읽기 전용 연결된다(`compose.prod.yaml`의 `TRENDIZM_PYTHON_PIPELINE_DIR`).
 
 | 서버 경로 | 쓰는 곳 |
 | --- | --- |
@@ -256,6 +256,83 @@ RANKING_PLATFORM_KEY=<기타 플랫폼 서비스 키>
 sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml up -d backend
 ```
 
+### 피드 수집 파이프라인 (#12)
+
+관리자 API `POST /api/admin/feeds`는 순위 링크 중 아직 피드에 없는 영상을 모아 피드(`feeds`)와 클러스터(`clusters`, `feed_clusters`)로 저장한다. 백엔드가 `python/feed/feed_pipeline.py`를 실행하고, 파이프라인이 영상 정보를 모은 뒤 Gemini로 영상을 분석해 결과 폴더(`/home/trendizm/python/cache/feeds_{YYYYMMDD}_{HHmmss}`)에 `feed.csv`와 썸네일을 남기면, 백엔드가 그것을 저장하고 썸네일을 `/home/trendizm/images/feeds`(주소 `/images/feeds/**`)로 복사한다. 몇 시간 걸릴 수 있어서 요청은 시작 직후 202로 끝나고, 진행 상황은 `GET /api/admin/feeds/status`로 본다. 관리자 화면 버튼은 아직 없다.
+
+| 플랫폼 | 영상 정보 | 키 설정 | 요금(영상 1,000건, 2026-12-06 확인) |
+| --- | --- | --- | --- |
+| YouTube | YouTube Data API `videos.list` (영상은 받지 않고 Gemini가 주소로 본다) | `PLATFORM_YOUTUBE_DATA_API_KEY` | 무료 할당량(50건에 1단위) |
+| Instagram | Instagram·TikTok 호출 코드(`python/feed/other_sources.py`, 저장소에 없음) | `RANKING_PLATFORM_KEY` | 약 $0.28 |
+| TikTok | Instagram·TikTok 호출 코드(위와 같음) | `RANKING_PLATFORM_KEY` | 약 $1.29 |
+| X | X API `GET /2/tweets` | `PLATFORM_X_BEARER_TOKEN` | $5.00 |
+| (분석) | Gemini `gemini-3.5-flash-lite` | `GEMINI_API_KEY` (`TRENDIZM_GEMINI_API_KEY`) | 영상 1초에 입력 약 90토큰. 10분 넘는 영상은 앞 3분만 넘겨 1건에 약 1.6만 토큰 |
+
+10분 넘는 영상은 전체를 보지 않는다. 앞 3분 안에 영상 속 미리보기 구간("미리보기", "영상 요약" 같은 안내나 본편 장면을 짧게 이어 붙인 구간)이 있으면 그 구간까지만 보고, 없으면 게시물 제목·설명만 보고 판단한다. 무엇을 근거로 했는지는 결과 폴더 `analysis.json`의 `basis`(`video`·`preview`·`description`)에 남고, 미리보기로 봤으면 그 근거(`preview_evidence`)와 끝 시각(`preview_end`)도 남는다. 판단은 Gemini가 해서 가끔 틀린다(연출한 도입부나 제목 화면을 미리보기로 보는 등).
+
+실제로 든 토큰·요금은 결과 폴더의 `summary.json`에 남는다. 처리하지 못한 영상(비공개·삭제·사진 게시물 등)은 `errors.json`에 이유가 있고, 다음 수집 때 다시 시도한다. Gemini 분석 결과는 `cache/feed_analysis_cache.json`에 따로 남아서, 중간에 멈춰 다시 실행해도 이미 분석한 영상은 다시 분석하지 않는다. `TRENDIZM_AI_ENABLED` 스위치와 관계없이 Gemini 키만 있으면 돈다.
+
+첫 배포 전에 운영 DB의 `feeds`가 비어 있는지 확인한다. 이번 배포에서 `feeds`에 NOT NULL 칼럼이 생기는데, `ddl-auto: update`는 행이 있는 테이블에 NOT NULL 칼럼을 추가하지 못한다(로그에 오류만 남고 앱은 뜬다).
+
+```bash
+# 0이어야 한다. 테이블이 아직 없다는 오류(relation "feeds" does not exist)도 괜찮다
+sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tc "SELECT count(*) FROM feeds"'
+```
+
+```bash
+# 1. 파이프라인 파일을 둔다. feed_pipeline.py는 저장소에 있고, Instagram·TikTok 호출 코드(other_sources.py)는 저장소에 없다.
+#    other_sources.py가 없으면 Instagram·TikTok 영상만 처리하지 못한 영상(errors.json)으로 남고 나머지는 그대로 돈다
+sudo -u trendizm mkdir -p /home/trendizm/python/feed /home/trendizm/python/cache
+sudo -u trendizm cp python/feed/feed_pipeline.py /home/trendizm/python/feed/
+sudo -u trendizm cp <other_sources.py 경로> /home/trendizm/python/feed/
+# 2. cache는 백엔드 컨테이너(uid 100)가 결과를 쓴다. compose.prod.yaml이 이 폴더만 쓰기 가능으로 다시 연결한다.
+#    d:u:trendizm은 컨테이너가 만든 결과 폴더를 trendizm 계정도 정리할 수 있게 한다
+sudo setfacl -m u:100:rwx,d:u:100:rwx,d:u:trendizm:rwx /home/trendizm/python/cache
+# 3. 서버 .env에 추가한다 (RANKING_PLATFORM_KEY, PLATFORM_YOUTUBE_DATA_API_KEY, GEMINI_API_KEY는 이미 있다)
+PLATFORM_X_BEARER_TOKEN=<X API Bearer 토큰>
+# 4. 백엔드만 다시 띄운다
+sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml up -d backend
+# 5. 클러스터 초기값(회원 취향 선택지 이름)을 넣는다. 위 "사용자화 정보 질문"을 넣은 뒤, 첫 수집 전에 한 번 실행한다.
+#    다시 실행해도 중복되지 않는다. 확인: SELECT count(*) FROM clusters 가 0보다 크면 된다
+sudo -u trendizm sh -c "docker exec trendizm-backend-1 unzip -p /app/app.jar BOOT-INF/classes/db/feed-clusters.sql \
+  | docker exec -i trendizm-postgres-1 sh -c 'psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\"'"
+```
+
+클러스터 초기값은 로그인 회원의 피드 목록에 회원이 고른 취향과 이름이 같은 클러스터의 피드를 함께 보여 주는 데 쓴다. 새 클러스터는 모두 비공개라서, 모든 사람의 피드 목록에 보이려면 관리자가 공개로 바꿔야 한다. 공개 클러스터가 하나도 없으면 피드 목록은 503 `FEED_NOT_OPEN`이다.
+
+피드 수집은 영상마다 Gemini가 고른 요소(클러스터) 3~15개에 연관도(1~100)를 매기고, 연관도가 높은 10개까지 저장한다(`feed_clusters.relevance`). 수집 때 Gemini에 기존 클러스터 이름을 최근 것부터 넘겨, 뜻이 같은 요소에는 같은 이름을 쓰게 한다.
+
+실행은 관리자 계정으로 로그인한 브라우저의 개발자 도구 콘솔에서 한다(Next 서버가 로그인 쿠키를 토큰으로 바꿔 백엔드에 넘긴다).
+
+```js
+await (await fetch('/api/admin/feeds', { method: 'POST' })).json()        // 시작. 이미 돌고 있으면 409 FEED_COLLECT_RUNNING
+await (await fetch('/api/admin/feeds/status')).json()                     // 진행 상황
+// 클러스터 공개·비공개. 없는 id가 있으면 400 FEED_CLUSTER_NOT_FOUND이고 아무것도 바꾸지 않는다
+const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+await (await post('/api/admin/feeds/clusters/open', { clusterIds: [1, 2] })).json()
+await (await post('/api/admin/feeds/clusters/close', { clusterIds: [2] })).json()
+```
+
+클러스터 id는 클러스터 목록에서 찾는다(관리자 화면은 아직 없다). 한 페이지에 50개씩 id가 큰 것부터 나오고, 클러스터마다 공개 피드 수(`feedCount`)가 붙는다.
+
+```js
+// public: true(공개만)·false(비공개만)·생략(전체), query: 이름 일부(대소문자 무시), page: 0부터
+await (await fetch('/api/admin/feeds/clusters?public=false&query=' + encodeURIComponent('회') + '&page=0')).json()
+```
+
+로그인 회원이 피드를 누르면 Redis에 모았다가(같은 피드를 2초 안에 다시 누른 것은 세지 않는다), 5분 동안 누르지 않으면 피드 페이지를 떠났다고 보고 DB(`feed_clicks`)에 옮긴 뒤 그 회원의 관심 클러스터(`user_clusters`)를 다시 계산한다. 1분마다 확인하고, 회원이 피드 목록 첫 페이지를 다시 열 때도 바로 반영한다. Redis는 AOF로 저장하므로 백엔드나 Redis를 다시 띄워도 반영 전 클릭이 남는다.
+
+- 파이프라인이 기다리는 시간은 `trendizm.feed.pipeline.timeout`(기본 6시간)이다. 넘기면 Python에 SIGTERM을 보내 Instagram·TikTok 호출 코드가 시작한 실행을 중단하고 실패로 남긴다.
+- 백엔드를 다시 띄우면 진행 중이던 수집은 멈춘다(상태는 IDLE로 돌아간다). 그때까지 분석한 결과는 `feed_analysis_cache.json`에 남아 있다.
+- 결과 폴더는 지우지 않는다. 영상 파일은 분석이 끝나면 지우고, 썸네일과 CSV만 남는다.
+
+피드 썸네일 폴더(`/home/trendizm/images/feeds`)에는 `feeds.thumbnail`에 없는 파일이 남을 수 있다(썸네일을 복사한 뒤 피드 저장이 실패한 경우 등). `/api/admin/feeds/thumbnails/cleanup`을 GET으로 부르면 폴더에 파일은 있는데 `feeds.thumbnail`에는 없는 파일을 알려 주고(지우지 않는다), POST로 부르면 그 파일을 지운다. 숨긴 피드의 썸네일은 지우지 않는다. 피드 수집 중에는 둘 다 409 `FEED_COLLECT_RUNNING`이다.
+
+```js
+await (await fetch('/api/admin/feeds/thumbnails/cleanup')).json()                     // 테이블에 없는 파일 → { fileCount, orphanCount, files }
+await (await fetch('/api/admin/feeds/thumbnails/cleanup', { method: 'POST' })).json()  // 지우기(되돌릴 수 없다) → { fileCount, deletedCount, deleted, failed }
+```
+
 ## 업로드 폴더
 
 사용자가 올린 이미지·파일은 컨테이너 밖의 서버 폴더에 두고, compose의 proxy(nginx)가 직접 내보낸다. 다시 배포해도 파일이 남는다. 저장 규칙은 루트 `AGENTS.md`의 "업로드 파일"을 따른다.
@@ -265,7 +342,7 @@ sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml up 
 | `/images/**` | `/home/trendizm/images` | `/data/images` | `/srv/images` |
 | `/files/**` | `/home/trendizm/files` | `/data/files` | `/srv/files` |
 
-밈 문서 썸네일은 이미지 폴더 아래 `thumbs`(`/home/trendizm/images/thumbs`, 주소 `/images/thumbs/**`)에 저장한다.
+밈 문서 썸네일은 이미지 폴더 아래 `thumbs`(`/home/trendizm/images/thumbs`, 주소 `/images/thumbs/**`)에 저장한다. 피드 썸네일은 따로 `feeds`(`/home/trendizm/images/feeds`, 주소 `/images/feeds/**`)에 저장한다. 둘 다 이미지 폴더의 하위 폴더라 볼륨·nginx 설정을 따로 두지 않는다.
 
 backend 컨테이너 안 경로는 `compose.prod.yaml` backend의 `volumes`로 연결하고, `environment`의 `TRENDIZM_UPLOAD_IMAGE_DIR`, `TRENDIZM_UPLOAD_FILE_DIR`로 백엔드에 알려 준다. proxy 컨테이너 안 경로는 proxy의 `volumes`에 읽기 전용(`:ro`)으로 연결하고 `nginx/proxy.conf`의 `alias`로 쓴다.
 

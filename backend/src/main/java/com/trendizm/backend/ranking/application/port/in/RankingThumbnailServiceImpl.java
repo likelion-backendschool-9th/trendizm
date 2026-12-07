@@ -65,8 +65,8 @@ public class RankingThumbnailServiceImpl implements RankingThumbnailService {
 
     /**
      * 서버를 끌 때 작업 스레드가 멈추기를 기다리는 최대 시간. 파이프라인 실행 중이면 Python이 SIGTERM을 받고
-     * 수집 서비스의 실행을 중단할 시간(PythonLinkThumbnailPipeline.TERMINATE_GRACE)을 준다. 기다리지 않으면 JVM이 먼저 끝나
-     * Python이 강제 종료되고 수집 서비스의 실행은 계속 돈다
+     * 외부 API로 시작한 실행을 중단할 시간(PythonLinkThumbnailPipeline.TERMINATE_GRACE)을 준다. 기다리지 않으면 JVM이 먼저 끝나
+     * Python이 강제 종료되고 외부 API로 시작한 실행은 계속 돈다
      */
     static final Duration SHUTDOWN_WAIT = Duration.ofSeconds(8);
 

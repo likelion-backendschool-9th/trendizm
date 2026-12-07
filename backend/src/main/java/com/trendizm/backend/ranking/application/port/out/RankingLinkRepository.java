@@ -16,6 +16,9 @@ public interface RankingLinkRepository {
 
     Optional<TrendRankingLink> findById(Long id);
 
+    /** 링크 전부. 최근에 저장한 링크부터(id 내림차순) */
+    List<TrendRankingLink> findAllByOrderByIdDesc();
+
     /** id로 여러 링크를 가져온다. 없는 id는 결과에 빠진다 */
     List<TrendRankingLink> findByIdIn(Collection<Long> ids);
 

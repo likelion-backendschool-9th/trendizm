@@ -211,6 +211,18 @@ public class MemberServiceImpl implements MemberService {
         return result;
     }
 
+    /** 탈퇴한 회원은 값이 남아 있어도(익명화 전 30일) 빈 목록이다. 여러 항목에서 같은 이름을 골랐으면(예: 취미·관심사의 게임) 한 번만 */
+    @Override
+    public List<String> findProfileValues(Long memberId, Collection<String> attributes) {
+        if (attributes.isEmpty()) {
+            return List.of();
+        }
+        return profileValueRepository.findActiveProfileValues(List.of(memberId), attributes).stream()
+                .map(ProfileValueRow::value)
+                .distinct()
+                .toList();
+    }
+
     @Override
     @Transactional
     public Long register(RegisterMemberCommand command) {
