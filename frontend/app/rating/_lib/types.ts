@@ -81,6 +81,18 @@ export type RatingReviewSaveResult = {
 
 export type Sentiment = "like" | "dislike";
 
+/**
+ * GET /api/ratings/{id}/audience?sentiment= 좋아한(싫어한) 사람들의 공통 특성 TOP5.
+ * participants가 minParticipants보다 적으면 enough: false이고 value가 모두 null이다.
+ * traits는 항상 다섯 줄(연령대·성별·MBTI·직업·취미). 두 명 이상 고른 값이 없으면 그 줄의 value는 null
+ */
+export type RatingAudience = {
+  participants: number;
+  minParticipants: number;
+  enough: boolean;
+  traits: { code: string; label: string; value: string | null }[];
+};
+
 /** 후기 정렬 (백엔드 ReviewSort slug) */
 export const REVIEW_SORTS = [
   { slug: "latest", name: "최신순" },

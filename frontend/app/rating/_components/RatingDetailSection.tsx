@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import RatingDetail from "@/app/rating/_components/RatingDetail";
-import type { RatingContentDetail, RatingReviewItem, Sentiment } from "@/app/rating/_lib/types";
+import type { RatingAudience, RatingContentDetail, RatingReviewItem, Sentiment } from "@/app/rating/_lib/types";
 import RefreshAfterReissue from "@/components/RefreshAfterReissue";
 import { serverFetch } from "@/lib/api/server";
 import { ApiError, type PageResponse } from "@/lib/api/types";
@@ -33,12 +33,14 @@ export default async function RatingDetailSection({ params, sentiment }: RatingD
     throw error;
   }
 
-  const [reviews, asGuest, myReview] = await Promise.all([
+  const [reviews, asGuest, myReview, audience] = await Promise.all([
     fetchAsViewer<PageResponse<RatingReviewItem>>(
       `/api/ratings/${id}/reviews?sentiment=${sentiment}&sort=latest&page=0&size=${REVIEW_PAGE_SIZE}`,
     ),
     renderedAsGuest(),
     fetchMine<RatingReviewItem>(`/api/ratings/${id}/reviews/me`),
+    // 공통 특성은 부가 정보라, 받지 못해도 상세 화면은 그대로 보여 준다
+    serverFetch<RatingAudience>(`/api/ratings/${id}/audience?sentiment=${sentiment}`).catch(() => null),
   ]);
 
   return (
@@ -51,6 +53,7 @@ export default async function RatingDetailSection({ params, sentiment }: RatingD
         reviews={reviews}
         myReview={myReview}
         asGuest={asGuest}
+        audience={audience}
       />
     </>
   );

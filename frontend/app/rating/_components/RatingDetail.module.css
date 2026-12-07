@@ -147,6 +147,27 @@
   font-weight: 700;
 }
 
+/* 공통 특성 알약: 항목 이름은 흐리게, 값은 굵게 */
+.traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trait {
+  height: 24px;
+  padding: 0 9px;
+  font-weight: 700;
+}
+
+.traitLabel {
+  font-weight: 400;
+  opacity: 0.75;
+}
+
 .average {
   text-align: right;
 }
@@ -166,6 +187,22 @@
 @media (max-width: 900px) {
   .statline {
     flex-direction: column;
+  }
+
+  /* 좁은 화면: 공통 특성 아래에 선을 긋고, 평균 별점을 한 줄(이름 왼쪽, 별점 오른쪽)로 둔다.
+     넓은 화면처럼 오른쪽 정렬 블록이 줄바꿈되면 왼쪽에 어중간하게 붙어 보여서다 */
+  .audience {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .average {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px dashed var(--b-line);
+    text-align: left;
   }
 
   .statline > div + div {

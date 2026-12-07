@@ -6,7 +6,7 @@ import ReviewArea from "@/app/rating/_components/ReviewArea";
 import Stars from "@/app/rating/_components/Stars";
 import { PROGRESS_SUBCATEGORIES } from "@/app/rating/_lib/categories";
 import { extraLabels, formatDate, formatScore } from "@/app/rating/_lib/format";
-import type { RatingContentDetail, RatingReviewItem, Sentiment } from "@/app/rating/_lib/types";
+import type { RatingAudience, RatingContentDetail, RatingReviewItem, Sentiment } from "@/app/rating/_lib/types";
 import Icon from "@/components/Icon";
 import type { PageResponse } from "@/lib/api/types";
 
@@ -18,6 +18,8 @@ type RatingDetailProps = {
   myReview: RatingReviewItem | null;
   /** 액세스 토큰 없이(로그인하지 않은 사람 기준으로) 그렸는지. 재발급 뒤 값이 바뀌면 후기 영역을 새로 그린다 */
   asGuest: boolean;
+  /** 고른 쪽(좋아요·싫어요) 사람들의 공통 특성. 받지 못했으면 null */
+  audience: RatingAudience | null;
 };
 
 const SENTIMENT_NAME: Record<Sentiment, string> = { like: "좋아요", dislike: "싫어요" };
@@ -28,9 +30,16 @@ const SENTIMENT_DID: Record<Sentiment, string> = { like: "좋아했어요", disl
 // 와이어프레임: 컨텐츠 별 호/불호 평점 - 상세 (rating/[id]/like, rating/[id]/dislike)
 // 콘텐츠 정보, 좋아요·싫어요 탭, 고른 쪽의 집계와 후기 목록·작성 폼을 보여 준다.
 // 배치: 포스터 + 정보 머리(숫자 3칸, 비율 막대) → 좋아한/싫어한 사람들 두 칸 탭 → 사용자군·평균 별점 줄 → 후기.
-// 와이어프레임의 사용자군 분석(연령·MBTI 등 TOP5)은 회원 프로필 조회(findProfiles)가 생기면 붙인다.
+// 사용자군 줄에는 고른 쪽에 후기를 남긴 회원들의 공통 특성(연령대·성별·MBTI·직업·취미 중 가장 많이 고른 값)을 보인다.
 // 와이어프레임의 상세 댓글 작성은 ERD에서 빠져서 넣지 않는다.
-export default function RatingDetail({ content, sentiment, reviews, myReview, asGuest }: RatingDetailProps) {
+export default function RatingDetail({
+  content,
+  sentiment,
+  reviews,
+  myReview,
+  asGuest,
+  audience,
+}: RatingDetailProps) {
   const extras = extraLabels(content.extra);
   const count = sentiment === "like" ? content.stats.likeCount : content.stats.dislikeCount;
   const average =
@@ -119,9 +128,7 @@ export default function RatingDetail({ content, sentiment, reviews, myReview, as
         <section aria-label={`${SENTIMENT_NAME[sentiment]}한 사람들`} className={`b-toolbar ${styles.audience}`}>
           <div className={styles.audienceText}>
             <h2 className={styles.audienceTitle}>주로 이런 사람들이 {SENTIMENT_DID[sentiment]}</h2>
-            <p className="b-mut b-fs-meta">
-              어떤 사람들이 {SENTIMENT_NAME[sentiment]}했는지(연령대 등) 분석은 준비 중이에요
-            </p>
+            <AudienceTraits audience={audience} sentiment={sentiment} />
           </div>
           <div className={styles.average}>
             <p className="b-mut b-fs-meta">
@@ -151,5 +158,36 @@ export default function RatingDetail({ content, sentiment, reviews, myReview, as
         </Link>
       </div>
     </main>
+  );
+}
+
+/**
+ * 공통 특성 알약. 값이 있는 항목만 보인다. 회원이 적으면(백엔드가 값을 숨김) 몇 명이 더 필요한지 안내한다.
+ * 회원 수는 보여 주지 않는다(참여자가 적을 때 누가 남겼는지 짐작되지 않도록 백엔드가 기준을 정한다)
+ */
+function AudienceTraits({ audience, sentiment }: { audience: RatingAudience | null; sentiment: Sentiment }) {
+  if (audience === null) {
+    return <p className="b-mut b-fs-meta">공통 특성을 불러오지 못했어요</p>;
+  }
+  if (!audience.enough) {
+    return (
+      <p className="b-mut b-fs-meta">
+        {SENTIMENT_NAME[sentiment]} 후기가 {audience.minParticipants}명 이상 모이면 공통 특성을 보여 드려요
+      </p>
+    );
+  }
+  const shown = audience.traits.filter((trait) => trait.value !== null);
+  if (shown.length === 0) {
+    return <p className="b-mut b-fs-meta">아직 뚜렷한 공통 특성이 없어요</p>;
+  }
+  return (
+    <ul className={styles.traits} aria-label="공통 특성">
+      {shown.map((trait) => (
+        <li key={trait.code} className={`b-tag b-tag-p ${styles.trait}`}>
+          <span className={styles.traitLabel}>{trait.label}</span>
+          {trait.value}
+        </li>
+      ))}
+    </ul>
   );
 }
