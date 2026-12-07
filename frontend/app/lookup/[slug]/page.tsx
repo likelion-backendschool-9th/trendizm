@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import styles from "@/app/lookup/[slug]/page.module.css";
+import ClearSearchMark from "@/app/lookup/_components/ClearSearchMark";
 import OpinionCard from "@/app/lookup/_components/OpinionCard";
 import OtherSources from "@/app/lookup/_components/OtherSources";
 import SourceCard from "@/app/lookup/_components/SourceCard";
@@ -26,7 +27,8 @@ import { lookupHref, newOpinionHref, opinionHref, withHttps, type OpinionSort } 
 // 고른 뒤의 링크(정렬, 페이지 번호, 의견 상세의 "목록으로")에는 문서 id를 붙인다. 그사이 의견 수가 바뀌어도 같은 문서를 본다.
 //
 // 검색창에서 온 검색(?from=search)이면 문서 목록 요청에 from=search와 사용자 IP를 함께 보내 인기 검색어에 센다(#194).
-// 백엔드는 결과가 1건 이상일 때만 센다. 고른 뒤의 링크에는 from을 붙이지 않는다. 새로고침으로 다시 보내도 같은 방문자는 한 번만 센다.
+// 백엔드는 결과가 1건 이상일 때만 센다. 고른 뒤의 링크에는 from을 붙이지 않고, 화면을 그린 뒤 주소에서도 지운다(ClearSearchMark).
+// 그래서 재발급 뒤 다시 그리기·새로고침·공유 링크는 다시 세지 않는다.
 
 const OPINION_PAGE_SIZE = 10;
 /** 한 번에 불러오는 같은 단어의 문서 수 */
@@ -35,6 +37,8 @@ const MEME_SIZE = 20;
 export default function LookupResultPage({ params, searchParams }: PageProps<"/lookup/[slug]">) {
   return (
     <Suspense fallback={<p className="empty">불러오는 중...</p>}>
+      {/* 센 뒤 주소에서 from=search를 지운다. 문서가 없을 때(일찍 끝나는 화면)에도 지우도록 결과 바깥에 둔다 */}
+      <ClearSearchMark />
       <LookupResult params={params} searchParams={searchParams} />
     </Suspense>
   );

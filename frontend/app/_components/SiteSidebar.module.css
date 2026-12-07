@@ -67,7 +67,8 @@
 /* 구역 제목 바로 아래 목록 */
 .sectionHead + .menuList,
 .sectionHead + .hotList,
-.sectionHead + .hotEmpty {
+.sectionHead + .hotEmpty,
+.sectionHead + .hotLoading {
   margin-top: 3px;
 }
 
@@ -158,6 +159,11 @@ a.menu:hover {
 .hotWord {
   flex: 1;
   min-width: 0;
+}
+
+/* 불러오는 동안의 빈 자리. 단어 5줄 높이(36px × 5 + 줄 간격 3px × 4) */
+.hotLoading {
+  height: 192px;
 }
 
 /* 아직 집계가 없거나 불러오지 못했을 때. 단어 줄과 같은 왼쪽 여백 */

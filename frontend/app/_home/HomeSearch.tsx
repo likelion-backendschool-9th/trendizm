@@ -40,8 +40,11 @@ export default function HomeSearch() {
     }
     // 링크로 검색은 단어를 따로 받는다(단어가 필수라서). 링크는 그 출처의 문서를 먼저 보여 주는 데 쓴다
     const word = mode === "link" ? String(form.get("word") ?? "").trim() : query;
-    // 링크와 함께 찾는 검색은 인기 검색어에 세지 않는다(백엔드도 세지 않는다). 단어만 넣은 검색에 from=search를 붙인다
-    router.push(word ? lookupHref(word, mode === "link" ? { url: query } : { from: "search" }) : "/lookup?mode=manual");
+    // 링크와 함께 찾는 검색은 인기 검색어에 세지 않는다(백엔드도 세지 않는다). 단어만 넣은 검색에 from=search를 붙인다.
+    // 링크로 검색에서 링크를 비웠으면 단어만 넣은 검색과 같다(밈 검색 화면의 직접 검색과 같은 동작)
+    router.push(
+      word ? lookupHref(word, mode === "link" && query ? { url: query } : { from: "search" }) : "/lookup?mode=manual",
+    );
   }
 
   return (

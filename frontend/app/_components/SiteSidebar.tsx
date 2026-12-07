@@ -130,8 +130,9 @@ function HotWords() {
     };
   }, []);
 
+  // 불러오는 동안 목록(5줄) 높이의 빈 자리를 둔다. 비워 두면 응답이 왔을 때 아래 "내 공간"이 한꺼번에 밀려 잘못 누를 수 있다
   if (popular === null) {
-    return null;
+    return <div className={styles.hotLoading} aria-hidden="true" />;
   }
   if (popular === "error" || popular.length === 0) {
     return (
