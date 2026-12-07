@@ -248,7 +248,14 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
     @Override
     @Transactional
     public void confirmAutoHide(String type, Long targetId) {
-        if (accuseService.confirmAutoHide(parseType(type).tableName(), targetId) == 0) {
+        AccuseTargetType targetType = parseType(type);
+        // 화면은 숨김일 때만 버튼을 보이지만, 그사이 다른 관리자가 숨김을 풀었을 수 있다. 공개 중인 글을 조치 수에 넣지 않는다
+        Key key = new Key(targetType, targetId);
+        TargetInfo target = loadTargets(List.of(new Row(key, 0, Map.of(), null, null, null))).get(key);
+        if (target == null || !"hidden".equals(target.status())) {
+            throw new BusinessException(AdminErrorCode.ADMIN_AUTO_HIDE_TARGET_NOT_HIDDEN);
+        }
+        if (accuseService.confirmAutoHide(targetType.tableName(), targetId) == 0) {
             throw new BusinessException(AdminErrorCode.ADMIN_ACCUSE_NOT_AUTO_HIDDEN);
         }
     }

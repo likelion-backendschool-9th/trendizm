@@ -135,7 +135,7 @@ export default function AutoHideSetting() {
       </div>
       <p id={hintId} className="field-hint">
         {setting
-          ? `처리 대기 신고가 기준 수(${setting.minThreshold}~${setting.maxThreshold}) 이상이면 그 글을 숨깁니다. 댓글은 자동으로 숨기지 않습니다.`
+          ? `켜 두면 신고가 들어올 때 처리 대기 신고가 기준 수(${setting.minThreshold}~${setting.maxThreshold}) 이상인 글을 숨깁니다. 켜기 전에 기준을 넘은 글은 다음 신고 때 숨겨집니다. 댓글은 자동으로 숨기지 않습니다.`
           : "불러오는 중..."}
       </p>
       {error && (

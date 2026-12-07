@@ -20,6 +20,9 @@ public enum AdminErrorCode implements ErrorCode {
     /** 자동 숨김 확정: 그 대상에 AUTO_HIDDEN으로 닫힌 신고가 없음 (없거나 이미 확정함) */
     ADMIN_ACCUSE_NOT_AUTO_HIDDEN(HttpStatus.NOT_FOUND, "자동 숨김으로 처리된 신고가 없습니다."),
 
+    /** 자동 숨김 확정: 그 글이 지금 숨김 상태가 아님 (다른 관리자가 숨김을 풀었거나 글이 지워짐) */
+    ADMIN_AUTO_HIDE_TARGET_NOT_HIDDEN(HttpStatus.CONFLICT, "숨김 상태가 아닌 글은 확정할 수 없습니다. 목록을 새로고침해 주세요."),
+
     /** 숨기거나 지울 때 사유가 없거나 정해진 값이 아님 */
     ADMIN_INVALID_MODERATION_REASON(HttpStatus.BAD_REQUEST, "사유는 sexual, hate, ad, false_info, etc 중 하나여야 합니다."),
 
