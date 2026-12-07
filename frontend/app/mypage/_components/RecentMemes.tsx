@@ -90,7 +90,8 @@ export default function RecentMemes({ size }: { size: number }) {
                 <b className={`truncate ${styles.word}`}>{meme.word}</b>
                 {meme.warned && <span className="badge badge-danger">주의</span>}
               </span>
-              {meme.title && <span className={`truncate ${styles.title}`}>{meme.title}</span>}
+              {/* 경고 문서는 출처 제목에 문제 표현이 있을 수 있어 뺀다. 밈 검색처럼 문서를 열 때 경고 확인을 거친다 */}
+              {meme.title && !meme.warned && <span className={`truncate ${styles.title}`}>{meme.title}</span>}
             </span>
             <Icon name="chevron-right" size={16} />
           </Link>
