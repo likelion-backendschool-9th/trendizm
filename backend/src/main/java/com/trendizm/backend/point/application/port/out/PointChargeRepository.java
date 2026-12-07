@@ -49,7 +49,10 @@ public interface PointChargeRepository {
     /** approvedAt이 [from, to)인 충전 금액 합. 결제 대기(approvedAt 없음)는 빠진다. 없으면 null */
     Long sumAmountApprovedBetween(LocalDateTime from, LocalDateTime to);
 
-    /** refundedAt이 [from, to)인 환불 금액 합. 환불 중(refundedAt 없음)은 빠진다. 없으면 null */
+    /**
+     * refundedAt이 [from, to)인 환불 금액 합. 지급한 포인트를 환불한 충전(REFUNDED)만 센다.
+     * 금액 불일치 결제 취소는 충전 금액(approvedAt 기준)에 없으니 빼서 두 숫자의 기준을 맞춘다. 환불 중은 빠진다. 없으면 null
+     */
     Long sumRefundedBetween(LocalDateTime from, LocalDateTime to);
 
     /** 환불 중(환불 금액이 있고 마친 시각이 없음) 건수 */

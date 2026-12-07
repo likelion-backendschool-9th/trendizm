@@ -59,7 +59,7 @@ public interface MemberService {
 
     /**
      * 닉네임이나 이메일에 keyword가 들어간 회원 id. 탈퇴 회원도 포함한다. 대소문자는 구분하지 않는다.
-     * 최대 limit개까지 주고, limit가 100을 넘으면 100개만 준다. keyword가 비었으면 빈 목록.
+     * 최근 가입한 회원(id가 큰 회원)부터 최대 limit개까지 주고, limit가 100을 넘으면 100개만 준다. keyword가 비었으면 빈 목록.
      * 예: 관리자 충전 목록에서 회원 검색으로 충전을 찾을 때
      */
     List<Long> findIdsByNicknameOrEmail(String keyword, int limit);

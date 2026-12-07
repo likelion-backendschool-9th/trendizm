@@ -166,7 +166,7 @@ public class MemberServiceImpl implements MemberService {
         }
         int capped = Math.min(Math.max(limit, 1), MAX_KEYWORD_MATCHES);
         return memberRepository.findIdsByNicknameOrEmail(keyword,
-                PageRequest.of(0, capped, Sort.by("id")));
+                PageRequest.of(0, capped, Sort.by(Sort.Direction.DESC, "id")));
     }
 
     /** 회원 id를 PROFILE_COUNT_CHUNK개씩 나눠 조회한다(countProfileValues와 같은 이유: 쿼리 하나의 파라미터 수 제한) */

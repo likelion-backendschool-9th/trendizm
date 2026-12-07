@@ -2,9 +2,8 @@ package com.trendizm.backend.admin.adapter.in.web;
 
 import com.trendizm.backend.admin.adapter.in.web.dto.RefundPointChargeRequest;
 import com.trendizm.backend.admin.application.dto.AdminPointChargeDetail;
-import com.trendizm.backend.admin.application.dto.AdminPointChargeSummary;
+import com.trendizm.backend.admin.application.dto.AdminPointChargePage;
 import com.trendizm.backend.admin.application.port.AdminPointService;
-import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.point.application.dto.PointChargeAdminStats;
 import jakarta.validation.Valid;
@@ -36,7 +35,7 @@ public class AdminPointController {
      * 예: GET /api/admin/points/charges?filter=refunding&amp;q=point-&amp;page=0&amp;size=20
      */
     @GetMapping("/charges")
-    public PageResponse<AdminPointChargeSummary> getCharges(
+    public AdminPointChargePage getCharges(
             @RequestParam(defaultValue = "all") String filter,
             @RequestParam(required = false)
             @Size(max = 100, message = "검색어는 100자 이하여야 합니다.")

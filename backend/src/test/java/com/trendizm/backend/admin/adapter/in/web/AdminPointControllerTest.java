@@ -14,6 +14,7 @@ import com.trendizm.backend.admin.application.dto.AdminPointChargeSummary;
 import com.trendizm.backend.admin.application.port.AdminPointService;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
+import com.trendizm.backend.admin.application.dto.AdminPointChargePage;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.point.application.dto.PointChargeAdminStats;
 import java.time.LocalDateTime;
@@ -50,14 +51,15 @@ class AdminPointControllerTest {
         AdminPointChargeSummary row = new AdminPointChargeSummary(
                 3L, "point-3", "김밈", 5_000, APPROVED_AT, "PAID", "GRANTED", false);
         when(pointService.getCharges("all", null, 0, 20))
-                .thenReturn(new PageResponse<>(List.of(row), 0, 20, 1, 1, false));
+                .thenReturn(new AdminPointChargePage(new PageResponse<>(List.of(row), 0, 20, 1, 1, false), true));
 
         mockMvc.perform(get("/api/admin/points/charges").with(ADMIN))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].orderId").value("point-3"))
-                .andExpect(jsonPath("$.content[0].nickname").value("김밈"))
-                .andExpect(jsonPath("$.content[0].grantStatus").value("GRANTED"))
-                .andExpect(jsonPath("$.totalElements").value(1));
+                .andExpect(jsonPath("$.charges.content[0].orderId").value("point-3"))
+                .andExpect(jsonPath("$.charges.content[0].nickname").value("김밈"))
+                .andExpect(jsonPath("$.charges.content[0].grantStatus").value("GRANTED"))
+                .andExpect(jsonPath("$.charges.totalElements").value(1))
+                .andExpect(jsonPath("$.memberSearchTruncated").value(true));
     }
 
     @Test

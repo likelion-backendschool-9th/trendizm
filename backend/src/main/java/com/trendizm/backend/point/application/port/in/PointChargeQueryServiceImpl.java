@@ -10,6 +10,7 @@ import com.trendizm.backend.point.application.port.PointChargeQueryService;
 import com.trendizm.backend.point.application.port.out.PaymentGateway;
 import com.trendizm.backend.point.application.port.out.PointChargeRepository;
 import com.trendizm.backend.point.application.port.out.PointLotRepository;
+import com.trendizm.backend.point.application.port.out.PointWalletRepository;
 import com.trendizm.backend.point.domain.enums.GrantStatus;
 import com.trendizm.backend.point.domain.enums.PaymentStatus;
 import java.time.Clock;
@@ -39,6 +40,7 @@ public class PointChargeQueryServiceImpl implements PointChargeQueryService {
 
     private final PointChargeRepository chargeRepository;
     private final PointLotRepository lotRepository;
+    private final PointWalletRepository walletRepository;
     private final PaymentGateway paymentGateway;
     private final Clock clock;
 
@@ -72,10 +74,16 @@ public class PointChargeQueryServiceImpl implements PointChargeQueryService {
         return PointChargeAdminDetail.of(item, refundable(item));
     }
 
-    /** 지급됐으면 묶음에 남은 포인트, 금액 불일치면 PG 결제 금액, 그 밖은 0. PG에 연결하지 못하면 null */
+    /**
+     * 실제 처리(refundByAdmin)와 같은 기준이다.
+     * 지급됐으면 min(그 충전에서 남은 포인트, 지갑 잔액), 금액 불일치면 PG에서 아직 하나도 취소되지 않은 결제 금액, 그 밖은 0.
+     * PG에 연결하지 못했을 때만 null(다시 열면 바뀔 수 있음). 0은 "환불·취소할 돈이 없음"이다
+     */
     private Integer refundable(PointChargeAdminItem item) {
         if (GrantStatus.GRANTED.name().equals(item.grantStatus())) {
-            return lotRepository.findByChargeId(item.id()).map(lot -> lot.getRemaining()).orElse(0);
+            int remaining = lotRepository.findByChargeId(item.id()).map(lot -> lot.getRemaining()).orElse(0);
+            int balance = walletRepository.findByUserId(item.userId()).map(wallet -> wallet.getBalance()).orElse(0);
+            return Math.min(remaining, balance);
         }
         if (!GrantStatus.NOT_GRANTED.name().equals(item.grantStatus())) {
             return 0;
@@ -87,11 +95,13 @@ public class PointChargeQueryServiceImpl implements PointChargeQueryService {
             return 0;
         }
         // PG가 응답하지 않아도 상세(주문번호·회원 등)는 보여 준다. 취소할 때는 refundByAdmin이 PG에 다시 확인한다
+        // 결제 취소(processVoid)는 결제 완료이고 아직 하나도 취소되지 않은 결제만 취소한다. 포트원에 없거나 이미 취소됐으면 0
         try {
             return paymentGateway.findPayment(item.orderId())
-                    .filter(payment -> payment.totalAmount() > 0 && payment.totalAmount() <= Integer.MAX_VALUE)
-                    .map(payment -> (int) payment.totalAmount())
-                    .orElse(null);
+                    .map(payment -> payment.isPaid() && payment.cancelledAmount() == 0
+                            && payment.totalAmount() > 0 && payment.totalAmount() <= Integer.MAX_VALUE
+                            ? (int) payment.totalAmount() : 0)
+                    .orElse(0);
         } catch (BusinessException e) {
             return null;
         }

@@ -1,6 +1,7 @@
 package com.trendizm.backend.admin.application.port.in;
 
 import com.trendizm.backend.admin.application.dto.AdminPointChargeDetail;
+import com.trendizm.backend.admin.application.dto.AdminPointChargePage;
 import com.trendizm.backend.admin.application.dto.AdminPointChargeSummary;
 import com.trendizm.backend.admin.application.port.AdminPointService;
 import com.trendizm.backend.global.response.PageResponse;
@@ -31,7 +32,7 @@ public class AdminPointServiceImpl implements AdminPointService {
     private final MemberService memberService;
 
     @Override
-    public PageResponse<AdminPointChargeSummary> getCharges(String filter, String keyword, int page, int size) {
+    public AdminPointChargePage getCharges(String filter, String keyword, int page, int size) {
         String query = searchKeyword(keyword);
         List<Long> userIds = query == null ? List.of() : memberService.findIdsByNicknameOrEmail(query, MEMBER_MATCH_LIMIT);
         PageResponse<PointChargeAdminItem> found = chargeQueryService.search(filter, query, userIds, page, size);
@@ -40,7 +41,9 @@ public class AdminPointServiceImpl implements AdminPointService {
         List<AdminPointChargeSummary> rows = found.content().stream()
                 .map(item -> AdminPointChargeSummary.of(item, members.get(item.userId())))
                 .toList();
-        return new PageResponse<>(rows, found.page(), found.size(), found.totalElements(), found.totalPages(), found.hasNext());
+        return new AdminPointChargePage(
+                new PageResponse<>(rows, found.page(), found.size(), found.totalElements(), found.totalPages(), found.hasNext()),
+                userIds.size() >= MEMBER_MATCH_LIMIT);
     }
 
     @Override

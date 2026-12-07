@@ -77,6 +77,7 @@ public interface JpaPointChargeRepository extends JpaRepository<PointCharge, Lon
     @Query("""
             select sum(c.refundedAmount) from PointCharge c
             where c.refundedAt >= :from and c.refundedAt < :to
+              and c.grantStatus = com.trendizm.backend.point.domain.enums.GrantStatus.REFUNDED
             """)
     Long sumRefundedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 

@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 
+import com.trendizm.backend.admin.application.dto.AdminPointChargePage;
 import com.trendizm.backend.admin.application.port.AdminPointService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
@@ -25,6 +26,7 @@ import com.trendizm.backend.point.domain.entity.PointLot;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -129,14 +131,16 @@ class PointChargeAdminQueryTest {
         paid(mail.getId(), "p220-order-mail", 1_000, monthStart);
         Long byOrder = paid(NOBODY, "p220-order-key", 1_000, monthStart).getId();
 
-        assertThat(adminPointService.getCharges("all", "order-key", 0, 20).content())
+        assertThat(adminPointService.getCharges("all", "order-key", 0, 20).charges().content())
                 .extracting(row -> row.id()).containsExactly(byOrder);
-        assertThat(adminPointService.getCharges("all", "\u00A0order-key\u200B", 0, 20).content())
+        assertThat(adminPointService.getCharges("all", "\u00A0order-key\u200B", 0, 20).charges().content())
                 .extracting(row -> row.id()).containsExactly(byOrder);
-        assertThat(adminPointService.getCharges("all", "포인트검", 0, 20).content())
+        assertThat(adminPointService.getCharges("all", "포인트검", 0, 20).charges().content())
                 .extracting(row -> row.nickname()).containsExactly("포인트검색");
-        assertThat(adminPointService.getCharges("all", "p220-mail", 0, 20).content())
+        assertThat(adminPointService.getCharges("all", "p220-mail", 0, 20).charges().content())
                 .extracting(row -> row.nickname()).containsExactly("메일회원");
+
+        assertThat(adminPointService.getCharges("all", "p220-mail", 0, 20).memberSearchTruncated()).isFalse();
 
         assertThatThrownBy(() -> adminPointService.getCharges("ready", null, 0, 20))
                 .isInstanceOf(BusinessException.class)
@@ -152,6 +156,10 @@ class PointChargeAdminQueryTest {
         refunded(NOBODY, "p220-stat-refunded", 3_000, monthStart, monthStart);
         refunding(NOBODY, "p220-stat-refunding", 500, monthStart.minusSeconds(1));
         mismatched(NOBODY, "p220-stat-mismatch", 1_000);
+        // 금액 불일치 결제 취소는 이번 달에 끝났어도 환불 금액에 넣지 않는다(충전 금액에도 없으므로)
+        PointCharge voided = voiding(NOBODY, "p220-stat-voided", 1_000, 1_000);
+        jdbcTemplate.update("UPDATE point_charges SET refunded_at = ?, payment_status = 'CANCELLED' WHERE id = ?",
+                monthStart.plusSeconds(1), voided.getId());
         voiding(NOBODY, "p220-stat-voiding", 1_000, 400);
         chargeRepository.save(PointCharge.create(NOBODY, "p220-stat-ready", 1_000));
 
@@ -164,18 +172,30 @@ class PointChargeAdminQueryTest {
     }
 
     @Test
-    @DisplayName("환불할 수 있는 금액은 지급됐으면 남은 포인트, 지급 안 됨이면 실제 결제 금액이다")
+    @DisplayName("환불할 수 있는 금액은 지급됐으면 min(남은 포인트, 지갑 잔액), 지급 안 됨이면 아직 취소되지 않은 결제 금액이다")
     void 환불_가능_금액() {
         PointCharge spent = paid(NOBODY, "p220-spent", 1_000, monthStart);
         PointLot lot = PointLot.paid(NOBODY, 1_000, spent.getId());
         lot.use(300);
         lotRepository.save(lot);
+        wallet(NOBODY, 2_000);
         PointCharge mismatched = mismatched(NOBODY, "p220-paid-real", 1_000);
         given(paymentGateway.findPayment("p220-paid-real"))
                 .willReturn(Optional.of(new PgPayment("p220-paid-real", "PAID", 500, "KRW")));
 
         assertThat(queryService.getCharge(spent.getId()).refundableAmount()).isEqualTo(700);
         assertThat(queryService.getCharge(mismatched.getId()).refundableAmount()).isEqualTo(500);
+
+        // 실제 환불처럼 지갑 잔액이 더 적으면 잔액까지만
+        jdbcTemplate.update("UPDATE point_wallets SET balance = 400 WHERE user_id = ?", NOBODY);
+        assertThat(queryService.getCharge(spent.getId()).refundableAmount()).isEqualTo(400);
+
+        // 포트원에서 이미 (일부라도) 취소됐거나 결제가 없으면 취소할 돈이 없어 0(다시 열어도 같다)
+        given(paymentGateway.findPayment("p220-paid-real"))
+                .willReturn(Optional.of(new PgPayment("p220-paid-real", "PARTIAL_CANCELLED", 500, "KRW", 200, false)));
+        assertThat(queryService.getCharge(mismatched.getId()).refundableAmount()).isZero();
+        given(paymentGateway.findPayment("p220-paid-real")).willReturn(Optional.empty());
+        assertThat(queryService.getCharge(mismatched.getId()).refundableAmount()).isZero();
 
         // PG에 연결하지 못해도 상세는 주고, 환불할 수 있는 금액만 비운다
         given(paymentGateway.findPayment("p220-paid-real"))
@@ -204,6 +224,27 @@ class PointChargeAdminQueryTest {
                 .containsEntry("REFUNDED_BY", admin.getId())
                 .containsEntry("REFUND_REASON", "중복 결제 문의")
                 .containsEntry("GRANT_STATUS", "REFUNDED");
+    }
+
+    @Test
+    @DisplayName("닉네임·이메일에 걸린 회원이 100명 이상이면 최근 가입한 100명만 찾고 잘렸다고 알린다")
+    void 회원_검색_상한() {
+        List<Member> saved = new ArrayList<>();
+        for (int i = 0; i < 101; i++) {
+            saved.add(memberRepository.save(Member.create("p220-many" + i + "@test.com", "encoded", "p220많은" + i, false)));
+        }
+        Long newestCharge = paid(saved.getLast().getId(), "p220-many-newest", 1_000, monthStart).getId();
+        Long oldestCharge = paid(saved.getFirst().getId(), "p220-many-oldest", 1_000, monthStart).getId();
+
+        AdminPointChargePage found = adminPointService.getCharges("all", "p220많은", 0, 20);
+
+        assertThat(found.memberSearchTruncated()).isTrue();
+        assertThat(found.charges().content()).extracting(row -> row.id()).contains(newestCharge).doesNotContain(oldestCharge);
+    }
+
+    private void wallet(long userId, int balance) {
+        jdbcTemplate.update("INSERT INTO point_wallets (user_id, balance, version, created_at, updated_at)"
+                + " VALUES (?, ?, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)", userId, balance);
     }
 
     private Set<Long> ids(String filter) {

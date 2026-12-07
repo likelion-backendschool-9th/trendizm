@@ -61,16 +61,20 @@ async function PointSection({ searchParams }: Pick<Props, "searchParams">) {
   });
 
   let stats: AdminPointStats;
-  let charges: PageResponse<AdminPointCharge>;
+  let found: { charges: PageResponse<AdminPointCharge>; memberSearchTruncated: boolean };
   try {
-    [stats, charges] = await Promise.all([
+    [stats, found] = await Promise.all([
       serverFetch<AdminPointStats>("/api/admin/points/stats", { withAuth: true }),
-      serverFetch<PageResponse<AdminPointCharge>>(`/api/admin/points/charges?${query}`, { withAuth: true }),
+      serverFetch<{ charges: PageResponse<AdminPointCharge>; memberSearchTruncated: boolean }>(
+        `/api/admin/points/charges?${query}`,
+        { withAuth: true },
+      ),
     ]);
   } catch (error) {
     return adminLoadError(error, PATH);
   }
 
+  const { charges } = found;
   const filterHref = (slug: string) =>
     `${PATH}?${new URLSearchParams({ filter: slug, ...(keyword && { q: keyword }) })}`;
 
@@ -102,6 +106,12 @@ async function PointSection({ searchParams }: Pick<Props, "searchParams">) {
           maxLength={MAX_KEYWORD_LENGTH}
         />
       </AdminToolbar>
+      {/* 회원 검색은 최근 가입한 100명까지만 찾는다. 넘치면 목록 건수만으로는 잘린 줄 몰라서 알린다 */}
+      {found.memberSearchTruncated && (
+        <p role="status" className="field-hint">
+          닉네임·이메일에 걸린 회원이 100명 이상이라 최근 가입한 100명의 충전만 보여요. 검색어를 더 구체적으로 적어 주세요.
+        </p>
+      )}
       <ChargeTable
         key={query.toString()}
         charges={charges}
