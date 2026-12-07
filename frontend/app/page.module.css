@@ -491,6 +491,11 @@ span.rankSkeleton {
     min-height: 36px;
   }
 
+  /* 세 칸이 세로로 쌓였을 때의 높이(한 칸 168.6px × 3 + 테두리). 순위가 들어올 때 아래 블록이 밀리지 않게 한다 */
+  span.rankSkeleton {
+    height: 510px;
+  }
+
   .duo {
     grid-template-columns: minmax(0, 1fr);
   }
