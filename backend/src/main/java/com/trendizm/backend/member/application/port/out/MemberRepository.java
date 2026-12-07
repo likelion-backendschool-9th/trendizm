@@ -49,8 +49,8 @@ public interface MemberRepository {
 
     List<Member> findAllById(Iterable<Long> ids);
 
-    /** ids 중 탈퇴하지 않은 회원의 id만. 없는 id는 빠진다. 회원 정보 전체 대신 id만 읽는다 */
-    List<Long> findActiveIdsByIdIn(Collection<Long> ids);
+    /** ids 중 탈퇴하지 않은 회원의 id만(이용 제한된 회원 포함). 없는 id는 빠진다. 회원 정보 전체 대신 id만 읽는다 */
+    List<Long> findNotWithdrawnIdsByIdIn(Collection<Long> ids);
 
     /** email은 Member.normalizeEmail로 바꾼 값을 넘긴다 */
     Optional<Member> findByEmail(String email);

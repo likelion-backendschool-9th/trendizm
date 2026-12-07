@@ -21,7 +21,7 @@ public interface JpaMemberRepository extends JpaRepository<Member, Long>, Member
 
     @Override
     @Query("select m.id from Member m where m.id in :ids and m.deletedAt is null")
-    List<Long> findActiveIdsByIdIn(@Param("ids") Collection<Long> ids);
+    List<Long> findNotWithdrawnIdsByIdIn(@Param("ids") Collection<Long> ids);
 
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)

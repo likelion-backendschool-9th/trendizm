@@ -50,11 +50,11 @@ public interface MemberService {
     Map<Long, MemberInfo> getMembers(Collection<Long> memberIds);
 
     /**
-     * memberIds 중 탈퇴하지 않은 회원의 id만 돌려준다. 없는 id는 빠지고, 같은 id는 한 번만 담는다. 순서는 보장하지 않는다.
+     * memberIds 중 탈퇴하지 않은 회원의 id만 돌려준다. 이용 제한(정지)된 회원은 포함한다(MemberStatus·관리자 목록의 active와 다르다). 없는 id는 빠지고, 같은 id는 한 번만 담는다. 순서는 보장하지 않는다.
      * 회원 정보 전체가 필요 없고 탈퇴 회원만 거를 때 쓴다(getMembers보다 가볍다). id가 많아도 나눠 조회한다
      * 예: 평점 상세의 공통 특성 TOP5에서 후기 작성자 중 탈퇴 회원 빼기
      */
-    List<Long> findActiveMemberIds(Collection<Long> memberIds);
+    List<Long> findNotWithdrawnMemberIds(Collection<Long> memberIds);
 
     /**
      * 회원들의 사용자화 정보(연령대·성별·MBTI, #142). 요청한 id마다 하나씩 돌려준다.

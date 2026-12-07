@@ -2,6 +2,8 @@ package com.trendizm.backend.member.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
+import com.trendizm.backend.member.application.port.MemberAdminService;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
@@ -17,9 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 /** 탈퇴하지 않은 회원 id만 고르기 (평점 공통 특성 TOP5에서 후기 작성자 중 탈퇴 회원 빼기, #11) */
 @SpringBootTest
 @Transactional
-class MemberActiveIdsTest {
+class MemberNotWithdrawnIdsTest {
 
     @Autowired private MemberService memberService;
+    @Autowired private MemberAdminService memberAdminService;
     @Autowired private MemberRepository memberRepository;
 
     private int sequence;
@@ -38,9 +41,20 @@ class MemberActiveIdsTest {
         Long leave = member();
         memberService.withdraw(leave, "encoded", Instant.now());
 
-        List<Long> active = memberService.findActiveMemberIds(List.of(stay, leave, other, stay, Long.MAX_VALUE));
+        List<Long> result = memberService.findNotWithdrawnMemberIds(List.of(stay, leave, other, stay, Long.MAX_VALUE));
 
-        assertThat(active).containsExactlyInAnyOrder(stay, other);
+        assertThat(result).containsExactlyInAnyOrder(stay, other);
+    }
+
+    @Test
+    @DisplayName("이용 제한(정지)된 회원은 탈퇴한 것이 아니라서 포함한다")
+    void 이용_제한_회원_포함() {
+        Long admin = member();
+        Long suspended = member();
+        memberAdminService.sanction(new SanctionMemberCommand(suspended, admin, "7d", "abuse", null));
+
+        assertThat(memberService.findSuspension(suspended)).isPresent();
+        assertThat(memberService.findNotWithdrawnMemberIds(List.of(suspended))).containsExactly(suspended);
     }
 
     @Test
@@ -51,7 +65,7 @@ class MemberActiveIdsTest {
         leave.withdraw(Instant.now().minus(Member.RESTORE_PERIOD).minusSeconds(1));
         leave.anonymize(Instant.now());
 
-        assertThat(memberService.findActiveMemberIds(List.of(stay, leave.getId()))).containsExactly(stay);
+        assertThat(memberService.findNotWithdrawnMemberIds(List.of(stay, leave.getId()))).containsExactly(stay);
         assertThat(memberRepository.findById(leave.getId()).orElseThrow().isAnonymized()).isTrue();
     }
 
@@ -63,12 +77,12 @@ class MemberActiveIdsTest {
             ids.add(member());
         }
 
-        assertThat(memberService.findActiveMemberIds(ids)).containsExactlyInAnyOrderElementsOf(ids);
+        assertThat(memberService.findNotWithdrawnMemberIds(ids)).containsExactlyInAnyOrderElementsOf(ids);
     }
 
     @Test
     @DisplayName("빈 목록이면 조회하지 않고 빈 목록")
     void 빈_요청() {
-        assertThat(memberService.findActiveMemberIds(List.of())).isEmpty();
+        assertThat(memberService.findNotWithdrawnMemberIds(List.of())).isEmpty();
     }
 }
