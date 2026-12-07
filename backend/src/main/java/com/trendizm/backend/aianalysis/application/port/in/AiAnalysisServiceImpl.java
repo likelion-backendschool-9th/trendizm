@@ -164,11 +164,6 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
     }
 
     @Override
-    public long countMemesToCheck() {
-        return analysisRepository.countByTargetAndFlaggedTrueAndCheckedAtIsNull(AiAnalysis.MEMES);
-    }
-
-    @Override
     public Map<Long, AiAnalysisResponse> getMemeResults(Collection<Long> memeIds) {
         if (memeIds.isEmpty()) {
             return Map.of();

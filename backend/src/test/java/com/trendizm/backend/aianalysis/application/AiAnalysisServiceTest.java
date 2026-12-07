@@ -130,7 +130,7 @@ class AiAnalysisServiceTest {
         assertThat(flagged.getModel()).isEqualTo("flash-lite");
         assertThat(result(2L).isFlagged()).isFalse();
         assertThat(aiAnalysisService.getMemeIdsToCheck()).containsExactly(1L);
-        assertThat(aiAnalysisService.countMemesToCheck()).isEqualTo(1);
+        assertThat(aiAnalysisService.getMemeIdsToCheck()).hasSize(1);
         assertThat(aiAnalysisService.getMemeResults(List.of(1L, 2L, 3L))).containsOnlyKeys(1L, 2L)
                 .hasEntrySatisfying(1L, response -> {
                     assertThat(response.needsCheck()).isTrue();
@@ -243,12 +243,12 @@ class AiAnalysisServiceTest {
         texts.put(1L, "표시");
         flag("표시", "ad", "광고");
         opinionsChanged(1L);
-        assertThat(aiAnalysisService.countMemesToCheck()).isEqualTo(1);
+        assertThat(aiAnalysisService.getMemeIdsToCheck()).hasSize(1);
 
         transactionTemplate.executeWithoutResult(status -> eventPublisher.publishEvent(new MemeDeletedEvent(1L, null)));
 
         assertThat(analysisRepository.findByTargetAndTargetId(AiAnalysis.MEMES, 1L)).isEmpty();
-        assertThat(aiAnalysisService.countMemesToCheck()).isZero();
+        assertThat(aiAnalysisService.getMemeIdsToCheck()).isEmpty();
     }
 
     @Test
@@ -270,7 +270,7 @@ class AiAnalysisServiceTest {
         aiAnalysisService.checkMemeByModeration(1L);
         assertThat(result(1L).getCheckedAt()).isNotNull();
         assertThat(result(1L).getCheckedBy()).isNull();
-        assertThat(aiAnalysisService.countMemesToCheck()).isZero();
+        assertThat(aiAnalysisService.getMemeIdsToCheck()).isEmpty();
     }
 
     @Test

@@ -21,8 +21,6 @@ public interface AiAnalysisRepository {
     /** AI가 표시했고 관리자가 아직 확인하지 않은 결과("AI 확인 필요"). 하루 검토 수가 적어 많지 않다 */
     List<AiAnalysis> findByTargetAndFlaggedTrueAndCheckedAtIsNull(String target);
 
-    long countByTargetAndFlaggedTrueAndCheckedAtIsNull(String target);
-
     /** 다시 검토할 결과(대기·실패)를 오래된 순으로 */
     List<AiAnalysis> findByStatusInOrderByUpdatedAtAscIdAsc(Collection<AiAnalysisStatus> statuses, Pageable pageable);
 }

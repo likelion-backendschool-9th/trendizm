@@ -42,9 +42,14 @@ public class AdminMemeServiceImpl implements AdminMemeService {
                 memes.hasNext());
     }
 
+    /**
+     * "AI 확인 필요" 수는 목록과 같은 기준(getMemesIn: 지운 문서 제외)으로 센다. 그래야 탭의 수와 목록 행 수가 늘 같다(#203 리뷰).
+     * 표시된 미확인 문서는 하루 검토 수만큼만 생겨 많지 않다
+     */
     @Override
     public AdminMemeStats getStats() {
-        return AdminMemeStats.of(memeAdminService.getStats(), aiAnalysisService.countMemesToCheck());
+        long aiToCheck = memeAdminService.getMemesIn(aiAnalysisService.getMemeIdsToCheck(), null, 0, 1).totalElements();
+        return AdminMemeStats.of(memeAdminService.getStats(), aiToCheck);
     }
 
     @Override

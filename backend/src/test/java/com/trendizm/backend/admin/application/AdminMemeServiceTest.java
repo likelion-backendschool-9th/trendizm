@@ -73,6 +73,15 @@ class AdminMemeServiceTest {
     }
 
     @Test
+    @DisplayName("AI 확인 필요 수는 목록과 같은 기준으로 센다: 지운 문서는 결과가 남아 있어도 세지 않는다")
+    void 수와_목록_같은_기준() {
+        hate.markDeleted(LocalDateTime.now());
+
+        assertThat(aiTab()).containsExactly(ad.getId());
+        assertThat(adminMemeService.getStats().aiToCheck()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("AI 표시 지우기·숨김·경고를 하면 AI 확인 필요에서 빠진다")
     void 확인_처리() {
         adminMemeService.checkAi(ad.getId(), 7L);

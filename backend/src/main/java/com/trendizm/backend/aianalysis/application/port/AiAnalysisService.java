@@ -15,9 +15,6 @@ public interface AiAnalysisService {
     /** AI가 표시했고 관리자가 아직 확인하지 않은 밈 문서 id("AI 확인 필요") */
     List<Long> getMemeIdsToCheck();
 
-    /** "AI 확인 필요" 밈 문서 수 */
-    long countMemesToCheck();
-
     /** 밈 문서별 검토 결과. 검토한 적 없는 문서는 결과에 없다 */
     Map<Long, AiAnalysisResponse> getMemeResults(Collection<Long> memeIds);
 
