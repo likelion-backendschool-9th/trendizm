@@ -39,6 +39,7 @@ import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemQuestionStatus;
 import com.trendizm.backend.item.domain.enums.ItemStatus;
 import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberProfile;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.point.application.dto.UnlockPaymentCommand;
 import com.trendizm.backend.point.application.port.PointService;
@@ -337,11 +338,12 @@ public class ItemServiceImpl implements ItemService {
         if (!ItemAdDisclosure.isValidSelection(command.adDisclosures())) {
             throw new BusinessException(ItemErrorCode.ITEM_AD_DISCLOSURE_CONFLICT);
         }
-        // TODO(item): 회원 사용자화 정보(3.5)가 생기면 MemberService.findProfiles(memberIds)로
-        //  등록자 연령대·성별을 받아 targetAgeGroup, targetGender에 복사한다 (입력하지 않은 회원은 null)
+        // 등록자 연령대·성별을 등록할 때 복사해 둔다(잠긴 카드·캐러셀에 보인다). 답하지 않았거나 "선택 안 함"이면 null
+        MemberProfile profile = memberService.findProfiles(List.of(command.userId()))
+                .getOrDefault(command.userId(), MemberProfile.EMPTY);
         Item item = itemRepository.save(Item.create(command.questionId(), command.userId(), command.title(),
                 command.seller(), command.price(), command.tags(), command.description(),
-                command.imageUrl(), command.linkUrl(), command.adDisclosures()));
+                command.imageUrl(), command.linkUrl(), command.adDisclosures(), profile.ageGroup(), profile.gender()));
         eventPublisher.publishEvent(new ItemRecommendationAddedEvent(question.getId(), question.getTitle(),
                 question.getUserId(), item.getId(), command.userId()));
         return toResponse(item, nickname(command.userId()), command.userId(), false);

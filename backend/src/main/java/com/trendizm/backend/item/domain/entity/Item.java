@@ -47,6 +47,9 @@ public class Item extends BaseTimeEntity {
     /** 열람 가격 기본값 (ERD items.unlock_price default 100) */
     public static final int DEFAULT_UNLOCK_PRICE = 100;
 
+    /** 등록자 연령대·성별 칼럼 길이 */
+    public static final int TARGET_LENGTH = 10;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -83,12 +86,12 @@ public class Item extends BaseTimeEntity {
     @Column(length = 500)
     private String linkUrl;
 
-    /** 등록자 프로필에서 복사 (예: 20대). 프로필을 입력하지 않았으면 null. 회원 사용자화 정보(3.5)가 생기면 채운다 */
-    @Column(length = 10)
+    /** 등록할 때 등록자 사용자화 정보에서 복사한 연령대 (예: 20대 초반). 답하지 않았으면 null. 나중에 회원이 바꿔도 그대로다 */
+    @Column(length = TARGET_LENGTH)
     private String targetAgeGroup;
 
-    /** 등록자 프로필에서 복사. 프로필을 입력하지 않았으면 null */
-    @Column(length = 10)
+    /** 등록할 때 등록자 사용자화 정보에서 복사한 성별. 답하지 않았으면 null */
+    @Column(length = TARGET_LENGTH)
     private String targetGender;
 
     @Column(nullable = false)
@@ -110,7 +113,7 @@ public class Item extends BaseTimeEntity {
 
     private Item(Long questionId, Long userId, String title, String seller, Integer price, List<String> tags,
                  String description, String imageUrl, String linkUrl,
-                 List<ItemAdDisclosure> adDisclosures) {
+                 List<ItemAdDisclosure> adDisclosures, String targetAgeGroup, String targetGender) {
         this.questionId = Objects.requireNonNull(questionId, "questionId");
         this.userId = Objects.requireNonNull(userId, "userId");
         this.title = Objects.requireNonNull(title, "title");
@@ -120,6 +123,8 @@ public class Item extends BaseTimeEntity {
         this.description = Objects.requireNonNull(description, "description");
         this.imageUrl = imageUrl;
         this.linkUrl = linkUrl;
+        this.targetAgeGroup = fitTarget(targetAgeGroup);
+        this.targetGender = fitTarget(targetGender);
         if (!ItemAdDisclosure.isValidSelection(adDisclosures)) {
             throw new IllegalArgumentException("함께 고를 수 없는 광고 표시입니다. adDisclosures=" + adDisclosures);
         }
@@ -131,8 +136,17 @@ public class Item extends BaseTimeEntity {
     /** 광고 표시가 비었거나 함께 고를 수 없는 조합이면 IllegalArgumentException (ItemAdDisclosure.isValidSelection) */
     public static Item create(Long questionId, Long userId, String title, String seller, Integer price,
                               List<String> tags, String description, String imageUrl, String linkUrl,
-                              List<ItemAdDisclosure> adDisclosures) {
-        return new Item(questionId, userId, title, seller, price, tags, description, imageUrl, linkUrl, adDisclosures);
+                              List<ItemAdDisclosure> adDisclosures, String targetAgeGroup, String targetGender) {
+        return new Item(questionId, userId, title, seller, price, tags, description, imageUrl, linkUrl, adDisclosures,
+                targetAgeGroup, targetGender);
+    }
+
+    /**
+     * 칼럼 길이를 넘는 값은 저장하지 않는다(null). 선택지 이름은 질문 SQL에서 10자 이하로 정하지만,
+     * 문구가 바뀌어 길어져도 추천 아이템 등록이 실패하지 않게 한다
+     */
+    private static String fitTarget(String value) {
+        return value == null || value.length() > TARGET_LENGTH ? null : value;
     }
 
     /** 이 칸이 생기기 전에 등록한 아이템은 해당 없음으로 본다 */
