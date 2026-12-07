@@ -49,3 +49,10 @@ span.available {
   gap: 6px;
   margin-top: 8px;
 }
+
+/* 약관 "보기" 팝업 본문. 팝업 제목과 버튼은 그대로 두고 본문만 스크롤한다 */
+.termBody {
+  max-height: min(60dvh, 520px);
+  overflow-y: auto;
+  padding-right: 4px;
+}

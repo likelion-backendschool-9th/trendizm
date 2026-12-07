@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import styles from "@/app/_components/SiteFooter.module.css";
 import { isAdminPath, SITE_MENU } from "@/app/_components/siteMenu";
 import Logo from "@/components/Logo";
+import { POLICY_LINK_LIST } from "@/lib/policyLinks";
 
 // 와이어프레임: 공통 · 푸터 (footer)
 // 관리자 화면인지 알아야 해서 클라이언트 컴포넌트로 둔다.
@@ -30,8 +31,8 @@ const COLUMNS: { title: string; links: { label: string; href?: string }[] }[] = 
   },
   {
     title: "정책",
-    // TODO: 정책 문서가 정해지면 연결
-    links: [{ label: "이용약관" }, { label: "개인정보처리방침" }, { label: "운영정책" }],
+    // 정책 화면(#213). 이름과 주소는 lib/policyLinks.ts에서 가져온다
+    links: POLICY_LINK_LIST.map((link) => ({ label: link.title, href: link.href })),
   },
 ];
 

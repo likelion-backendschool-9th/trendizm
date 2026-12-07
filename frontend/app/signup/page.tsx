@@ -3,15 +3,19 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from "react";
 import styles from "@/app/signup/page.module.css";
+import BModal from "@/components/BModal";
+import PolicyBody from "@/components/PolicyBody";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type LoginMember } from "@/lib/api/types";
 import { isValidNicknameFormat, NICKNAME_FORMAT_MESSAGE } from "@/lib/nickname";
+import { MARKETING_CONSENT, PRIVACY_POLICY, TERMS as TERMS_OF_SERVICE, type PolicyDocument } from "@/lib/policies";
 
 // 와이어프레임: 회원가입. 가운데 좁은 폼이다(styles/components-b.css의 b-authw·b-authbox).
 // 오류는 해당 입력칸 아래에, 입력칸과 관계없는 오류는 폼 위에 표시한다.
 // 이메일·닉네임은 칸을 벗어날 때 이미 쓰이는지 확인하고, 쓸 수 있으면 칸 아래에 민트색으로 알린다.
 // 이메일 인증: [인증번호 받기] → 메일로 받은 6자리 입력 → [확인]. 인증을 마친 이메일만 가입할 수 있다(백엔드도 다시 확인한다).
 // 인증한 뒤 이메일을 고치면 인증을 다시 해야 한다.
+// 약관마다 "보기"를 누르면 그 자리에서 팝업으로 내용을 보인다(#213, lib/policies.ts). 입력한 값은 그대로 남고, 팝업의 [동의]로 체크할 수 있다.
 // 가입하면 바로 로그인 상태가 되고 추가 정보 입력(/signup/further)으로 간다.
 
 type FieldName = "email" | "nickname" | "password" | "passwordConfirm";
@@ -50,17 +54,19 @@ const FIELDS: { name: FieldName; type: string; label: string; placeholder: strin
   },
 ];
 
-const TERMS: { name: TermName; label: string; required: boolean }[] = [
-  { name: "agreeTerms", label: "[필수] 이용약관 동의", required: true },
+const TERMS: { name: TermName; label: string; required: boolean; document: PolicyDocument }[] = [
+  { name: "agreeTerms", label: "[필수] 이용약관 동의", required: true, document: TERMS_OF_SERVICE },
   {
     name: "agreePrivacy",
     label: "[필수] 개인정보 처리방침 동의",
     required: true,
+    document: PRIVACY_POLICY,
   },
   {
     name: "agreeMarketing",
     label: "[선택] 마케팅 정보 수신 동의",
     required: false,
+    document: MARKETING_CONSENT,
   },
 ];
 
@@ -148,6 +154,9 @@ export default function SignupPage() {
     agreeMarketing: false,
   });
   const [submitting, setSubmitting] = useState(false);
+  /** "보기"로 내용을 보고 있는 약관 */
+  const [viewing, setViewing] = useState<TermName | null>(null);
+  const viewingTerm = TERMS.find((term) => term.name === viewing);
   const formRef = useRef<HTMLFormElement>(null);
   const [verification, setVerification] = useState<Verification>({ step: "idle" });
   const [code, setCode] = useState("");
@@ -552,8 +561,13 @@ export default function SignupPage() {
                       />
                       {term.label}
                     </label>
-                    {/* TODO: 약관 내용 보기 연결 */}
-                    <button type="button" className="b-mut b-fs-meta">
+                    <button
+                      type="button"
+                      className="b-mut b-fs-meta"
+                      aria-haspopup="dialog"
+                      aria-label={`${term.document.title} 내용 보기`}
+                      onClick={() => setViewing(term.name)}
+                    >
                       보기
                     </button>
                   </div>
@@ -575,6 +589,43 @@ export default function SignupPage() {
         <p className="b-auth-alt">
           이미 계정이 있나요? <Link href="/login">로그인</Link>
         </p>
+
+        <BModal
+          open={viewingTerm !== undefined}
+          onClose={() => setViewing(null)}
+          title={viewingTerm?.document.title ?? ""}
+          wide
+          actions={
+            <>
+              <button type="button" className="b-btn b-btn-sec" onClick={() => setViewing(null)}>
+                닫기
+              </button>
+              <button
+                type="button"
+                className="b-btn b-btn-pri"
+                onClick={() => {
+                  if (viewingTerm) {
+                    toggleTerm(viewingTerm.name, true);
+                  }
+                  setViewing(null);
+                }}
+              >
+                동의
+              </button>
+            </>
+          }
+        >
+          {viewingTerm && (
+            <div
+              className={styles.termBody}
+              tabIndex={0}
+              role="region"
+              aria-label={`${viewingTerm.document.title} 내용`}
+            >
+              <PolicyBody document={viewingTerm.document} variant="b" headingLevel={3} />
+            </div>
+          )}
+        </BModal>
       </div>
     </main>
   );
