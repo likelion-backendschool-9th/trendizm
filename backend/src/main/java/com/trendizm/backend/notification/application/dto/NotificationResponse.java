@@ -13,12 +13,13 @@ import java.time.LocalDateTime;
  *             "item-question-hidden"·"item-recommendation-hidden"·"rating-review-hidden"(관리자가 아이템·평점 글을 숨김),
  *             "item-recommendation"(내 질문에 추천 아이템), "item-comment"(내 질문에 댓글), "item-reply"(내 댓글에 답글),
  *             "item-unlocked"(내 추천이 열려 포인트를 받음),
- *             "accuse-reached"(관리자에게: 신고가 기준 수만큼 쌓임)
+ *             "accuse-reached"(관리자에게: 신고가 기준 수만큼 쌓임),
+ *             "accuse-auto-hidden"(관리자에게: 신고 누적으로 글이 자동으로 숨겨짐)
  * @param memeId 신고 알림은 null
  * @param interpretationId 해석 관련 알림이 아니면 null
  * @param targetId 관리자 조치·신고의 대상 id(문서·해석·댓글), 아이템 활동 알림은 질문 글 id. 밈 알림은 null
  * @param subject 밈 알림은 밈 단어, 관리자 조치 알림은 사유 이름, 신고 알림은 대상 이름, 아이템 활동 알림은 질문 제목
- * @param count meme-vote면 그 해석의 동의 수, accuse-reached면 신고 수, item-unlocked면 받은 포인트, 나머지는 1
+ * @param count meme-vote면 그 해석의 동의 수, accuse-reached면 신고 수, accuse-auto-hidden이면 닫은 신고 수, item-unlocked면 받은 포인트, 나머지는 1
  * @param occurredAt 알림이 생기거나 묶인 마지막 시각. 목록은 이 값의 최신순이다
  */
 public record NotificationResponse(
@@ -88,6 +89,9 @@ public record NotificationResponse(
         }
         if (type == NotificationType.ACCUSE_REACHED) {
             return "%s 신고가 %d건 쌓였어요. 확인해 주세요.".formatted(subject, notification.getEventCount());
+        }
+        if (type == NotificationType.ACCUSE_AUTO_HIDDEN) {
+            return "%s 신고가 %d건 쌓여 자동으로 숨겼어요. 확인해 주세요.".formatted(subject, notification.getEventCount());
         }
         return "‘%s’에 새 해석이 달렸어요.".formatted(subject);
     }
