@@ -37,6 +37,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -144,7 +145,9 @@ public class MemeServiceImpl implements MemeService {
                 .withViewer(meme.getUserId().equals(viewerId), accused.contains(meme.getId()));
     }
 
+    /** 이벤트만 낸다. DB를 쓰지 않으므로 트랜잭션(DB 연결)을 잡지 않는다. 리스너는 트랜잭션이 없어도 받는다(fallbackExecution) */
     @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void recordSearch(String word, Long viewerId, String clientIp) {
         String normalized = Meme.normalizeWord(word);
         if (!normalized.isEmpty()) {

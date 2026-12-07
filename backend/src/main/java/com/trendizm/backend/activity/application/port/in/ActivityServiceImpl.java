@@ -26,6 +26,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -80,6 +81,8 @@ public class ActivityServiceImpl implements ActivityService {
 
     /** 인기 검색어 결과와 다시 쓸 수 있는 시각. 서버 한 대라 메모리에 둔다 */
     private volatile CachedPopular cachedPopular;
+    /** 인기 검색어를 다시 계산하는 요청을 하나로 묶는다 */
+    private final ReentrantLock refreshLock = new ReentrantLock();
 
     private record CachedPopular(List<PopularSearch> result, Instant until) {
     }
@@ -123,25 +126,43 @@ public class ActivityServiceImpl implements ActivityService {
         view(memeId, userId);
     }
 
+    /**
+     * 트랜잭션을 걸지 않는다(NOT_SUPPORTED). 캐시를 돌려줄 때도, Redis를 여러 번 읽는 동안에도 DB 연결을 쥐지 않는다.
+     * 공개 문서가 있는 단어 확인은 lookup in 포트가 자기 짧은 트랜잭션으로 한다.
+     * 다시 계산은 한 요청만 한다(tryLock). 그동안 다른 요청은 기다리지 않고 직전 결과(없으면 빈 목록)를 받는다
+     */
     @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public List<PopularSearch> getPopularSearches() {
-        Instant now = clock.instant();
         CachedPopular cached = cachedPopular;
-        if (cached != null && now.isBefore(cached.until())) {
+        if (cached != null && clock.instant().isBefore(cached.until())) {
             return cached.result();
         }
-        List<PopularSearch> result;
-        try {
-            result = popularSearches(now);
-        } catch (RuntimeException e) {
-            // Redis·DB를 읽지 못했다. 빈 결과를 5분 동안 보이지 않게, 직전 결과를 잠깐 다시 쓰고 곧 다시 읽어 본다
-            log.warn("인기 검색어 집계 조회 실패: {}", e.getMessage());
-            List<PopularSearch> previous = cached == null ? List.of() : cached.result();
-            cachedPopular = new CachedPopular(previous, now.plus(POPULAR_RETRY));
-            return previous;
+        if (!refreshLock.tryLock()) {
+            return cached == null ? List.of() : cached.result();
         }
-        cachedPopular = new CachedPopular(result, now.plus(POPULAR_CACHE));
-        return result;
+        try {
+            // 락을 기다리는 사이 다른 요청이 이미 다시 계산했으면 그 결과를 쓴다
+            cached = cachedPopular;
+            Instant now = clock.instant();
+            if (cached != null && now.isBefore(cached.until())) {
+                return cached.result();
+            }
+            List<PopularSearch> result;
+            try {
+                result = popularSearches(now);
+            } catch (RuntimeException e) {
+                // Redis·DB를 읽지 못했다. 빈 결과를 5분 동안 보이지 않게, 직전 결과를 잠깐 다시 쓰고 곧 다시 읽어 본다
+                log.warn("인기 검색어 집계 조회 실패: {}", e.getMessage());
+                List<PopularSearch> previous = cached == null ? List.of() : cached.result();
+                cachedPopular = new CachedPopular(previous, now.plus(POPULAR_RETRY));
+                return previous;
+            }
+            cachedPopular = new CachedPopular(result, now.plus(POPULAR_CACHE));
+            return result;
+        } finally {
+            refreshLock.unlock();
+        }
     }
 
     private List<PopularSearch> popularSearches(Instant now) {

@@ -24,10 +24,17 @@ public class InMemorySearchCounter implements SearchCounter {
 
     /** true면 조회가 Redis 장애처럼 예외를 던진다 */
     private volatile boolean failReads;
+    /** 조회할 때마다 먼저 부른다. 테스트가 조회 중인 상태를 만들 때 쓴다(예: 다시 계산하는 중에 다른 요청 보내기) */
+    private volatile Runnable beforeRead = () -> { };
 
     public void clear() {
         visitors.clear();
         failReads = false;
+        beforeRead = () -> { };
+    }
+
+    public void beforeRead(Runnable hook) {
+        beforeRead = hook;
     }
 
     public void failReads(boolean fail) {
@@ -35,6 +42,7 @@ public class InMemorySearchCounter implements SearchCounter {
     }
 
     private void checkReadable() {
+        beforeRead.run();
         if (failReads) {
             throw new RedisConnectionFailureException("테스트: 조회 실패");
         }

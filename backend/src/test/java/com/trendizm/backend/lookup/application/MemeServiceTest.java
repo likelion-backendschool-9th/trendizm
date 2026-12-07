@@ -22,6 +22,7 @@ import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -280,5 +281,22 @@ class MemeServiceTest {
             assertThat(page.page()).isEqualTo(1);
             assertThat(page.hasNext()).isFalse();
         }
+    }
+
+    @Test
+    @DisplayName("인기 검색어용: 공개 문서가 있는 단어만 준다. 숨긴 문서만 있는 단어, 경고 단어, 지운 문서만 있는 단어는 뺀다")
+    void 공개_문서가_있는_단어() {
+        Meme warned = Meme.create("경고말", 1L, "https://example.com/warned", null);
+        warned.warn();
+        memeRepository.save(warned);
+        Meme onlyHidden = Meme.create("숨긴말", 1L, "https://example.com/only-hidden", null);
+        onlyHidden.hide();
+        memeRepository.save(onlyHidden);
+        Meme deleted = Meme.create("지운말", 1L, "https://example.com/deleted", null);
+        deleted.markDeleted(LocalDateTime.now());
+        memeRepository.save(deleted);
+
+        assertThat(memeService.findWordsWithPublicMemes(List.of("tmi", "중꺾마", "경고말", "숨긴말", "지운말", "없는말")))
+                .containsExactlyInAnyOrder("tmi", "중꺾마");
     }
 }
