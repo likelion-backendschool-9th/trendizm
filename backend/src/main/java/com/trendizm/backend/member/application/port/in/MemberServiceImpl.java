@@ -51,7 +51,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Transactional(readOnly = true)
 public class MemberServiceImpl implements MemberService {
 
-    /** countProfileValues가 쿼리 하나에 넘기는 회원 id 수 */
+    /** countProfileValues·findNotWithdrawnMemberIds가 쿼리 하나에 넘기는 회원 id 수 */
     static final int PROFILE_COUNT_CHUNK = 1_000;
 
     /** 다른 도메인에 넘기는 사용자화 정보 질문 (findProfiles) */
@@ -141,6 +141,21 @@ public class MemberServiceImpl implements MemberService {
         return memberRepository.findAllById(memberIds).stream()
                 .map(MemberInfo::from)
                 .collect(Collectors.toMap(MemberInfo::id, Function.identity()));
+    }
+
+    /** 회원 id를 PROFILE_COUNT_CHUNK개씩 나눠 조회한다(countProfileValues와 같은 이유: 쿼리 하나의 파라미터 수 제한) */
+    @Override
+    public List<Long> findNotWithdrawnMemberIds(Collection<Long> memberIds) {
+        if (memberIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = memberIds.stream().distinct().toList();
+        List<Long> notWithdrawn = new ArrayList<>();
+        for (int from = 0; from < ids.size(); from += PROFILE_COUNT_CHUNK) {
+            notWithdrawn.addAll(memberRepository.findNotWithdrawnIdsByIdIn(
+                    ids.subList(from, Math.min(from + PROFILE_COUNT_CHUNK, ids.size()))));
+        }
+        return notWithdrawn;
     }
 
     @Override

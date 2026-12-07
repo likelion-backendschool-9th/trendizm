@@ -164,13 +164,10 @@ public class RatingServiceImpl implements RatingService {
         getPublicContent(query.contentId());
         List<Long> userIds =
                 ratingRepository.findPublicUserIdsByContentIdAndSentiment(query.contentId(), query.sentiment());
-        List<Long> active = memberService.getMembers(userIds).values().stream()
-                .filter(member -> !member.withdrawn())
-                .map(MemberInfo::id)
-                .toList();
-        boolean enough = active.size() >= AUDIENCE_MIN_PARTICIPANTS;
+        List<Long> reviewers = memberService.findNotWithdrawnMemberIds(userIds);
+        boolean enough = reviewers.size() >= AUDIENCE_MIN_PARTICIPANTS;
         Map<String, MemberProfileValueCount> top = !enough ? Map.of()
-                : memberService.countProfileValues(active, AUDIENCE_CODES).stream()
+                : memberService.countProfileValues(reviewers, AUDIENCE_CODES).stream()
                         .filter(count -> count.count() >= AUDIENCE_MIN_SHARED)
                         .collect(Collectors.toMap(MemberProfileValueCount::attribute, count -> count,
                                 (a, b) -> MOST_CHOSEN.compare(a, b) <= 0 ? a : b));
@@ -180,7 +177,7 @@ public class RatingServiceImpl implements RatingService {
                     return new RatingAudience.Trait(trait.code(), trait.label(), count == null ? null : count.value());
                 })
                 .toList();
-        return new RatingAudience(active.size(), AUDIENCE_MIN_PARTICIPANTS, enough, traits);
+        return new RatingAudience(reviewers.size(), AUDIENCE_MIN_PARTICIPANTS, enough, traits);
     }
 
     @Override

@@ -4,6 +4,7 @@ import com.trendizm.backend.member.domain.entity.Member;
 import com.trendizm.backend.member.domain.enums.Role;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -47,6 +48,9 @@ public interface MemberRepository {
     int withdrawIfUnchanged(Long id, String verifiedPassword, LocalDateTime deletedAt, Instant changedAt);
 
     List<Member> findAllById(Iterable<Long> ids);
+
+    /** ids 중 탈퇴하지 않은 회원의 id만(이용 제한된 회원 포함). 없는 id는 빠진다. 회원 정보 전체 대신 id만 읽는다 */
+    List<Long> findNotWithdrawnIdsByIdIn(Collection<Long> ids);
 
     /** email은 Member.normalizeEmail로 바꾼 값을 넘긴다 */
     Optional<Member> findByEmail(String email);
