@@ -62,7 +62,7 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
                 ? map(accuseService.getOpenAccuseSummaries(tables, page, size), AdminAccuseServiceImpl::toRow)
                 : map(accuseService.getClosedAccuseSummaries(tables, LocalDateTime.now().minusDays(days), page, size),
                         AdminAccuseServiceImpl::toRow);
-        Map<Key, TargetInfo> targets = loadTargets(rows.content());
+        Map<Key, TargetInfo> targets = loadTargets(rows.content().stream().map(Row::key).toList());
         Map<Long, MemberInfo> authors = members(targets.values().stream().map(TargetInfo::authorId).toList());
         return map(rows, row -> toSummary(row, targets.get(row.key()), authors));
     }
@@ -122,10 +122,9 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
     }
 
     /** 대상 종류마다 한 번씩 묶음 조회한다(한 페이지에 종류 수만큼, 종류마다 도메인 쿼리 1~3번) */
-    private Map<Key, TargetInfo> loadTargets(List<Row> rows) {
-        Map<AccuseTargetType, List<Long>> idsByType = rows.stream()
-                .collect(Collectors.groupingBy(row -> row.key().type(),
-                        Collectors.mapping(row -> row.key().targetId(), Collectors.toList())));
+    private Map<Key, TargetInfo> loadTargets(Collection<Key> keys) {
+        Map<AccuseTargetType, List<Long>> idsByType = keys.stream()
+                .collect(Collectors.groupingBy(Key::type, Collectors.mapping(Key::targetId, Collectors.toList())));
         Map<Key, TargetInfo> targets = new HashMap<>();
         idsByType.forEach((type, ids) -> {
             switch (type) {
@@ -243,5 +242,20 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
     @Transactional
     public AccuseSettingResponse changeAutoHideSetting(boolean enabled, int threshold) {
         return accuseService.changeAutoHideSetting(enabled, threshold);
+    }
+
+    @Override
+    @Transactional
+    public void confirmAutoHide(String type, Long targetId) {
+        AccuseTargetType targetType = parseType(type);
+        // 화면은 숨김일 때만 버튼을 보이지만, 그사이 다른 관리자가 숨김을 풀었을 수 있다. 공개 중인 글을 조치 수에 넣지 않는다
+        Key key = new Key(targetType, targetId);
+        TargetInfo target = loadTargets(List.of(key)).get(key);
+        if (target == null || !"hidden".equals(target.status())) {
+            throw new BusinessException(AdminErrorCode.ADMIN_AUTO_HIDE_TARGET_NOT_HIDDEN);
+        }
+        if (accuseService.confirmAutoHide(targetType.tableName(), targetId) == 0) {
+            throw new BusinessException(AdminErrorCode.ADMIN_ACCUSE_NOT_AUTO_HIDDEN);
+        }
     }
 }

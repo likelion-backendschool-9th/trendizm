@@ -1,8 +1,11 @@
 import { REASONS, type AccuseSummary, type AccuseType, type CloseAction } from "@/app/admin/accuses/_lib/types";
 import { apiFetch } from "@/lib/api/client";
 
-/** 관리자가 카드에서 할 수 있는 처리. 앞의 다섯은 대기 신고를 닫고, 뒤의 셋은 처리를 되돌린다(신고는 그대로) */
-export type AccuseAction = CloseAction | "unhide" | "unwarn" | "unmark_ad";
+/**
+ * 관리자가 카드에서 할 수 있는 처리. 앞의 다섯은 대기 신고를 닫고, 뒤의 셋은 처리를 되돌린다(신고는 그대로).
+ * confirm_auto_hide는 자동 숨김을 위반으로 확정한다(처리 값만 숨김으로 바꾼다)
+ */
+export type AccuseAction = CloseAction | "unhide" | "unwarn" | "unmark_ad" | "confirm_auto_hide";
 
 type ActionInfo = {
   label: string;
@@ -75,6 +78,13 @@ const ACTIONS: Record<AccuseAction, ActionInfo> = {
     description: () => "‘운영자 확인 광고’ 표시가 사라져요. 처리한 신고는 그대로 닫혀 있어요.",
     confirm: "표시 해제",
     done: "광고 표시를 해제했어요",
+  },
+  confirm_auto_hide: {
+    label: "확정",
+    title: "자동 숨김을 위반으로 확정할까요?",
+    description: () => "이 신고가 조치 수에 들어가요. 글은 그대로 숨겨 두고, 작성자에게 알림을 다시 보내지 않아요.",
+    confirm: "확정하기",
+    done: "자동 숨김을 위반으로 확정했어요",
   },
 };
 
@@ -162,5 +172,7 @@ export function runAction(action: AccuseAction, { type, targetId }: AccuseSummar
     case "ad_marked":
     case "unmark_ad":
       return apiFetch(`${target}/ad`, { method: "PUT", body: { marked: action === "ad_marked" } });
+    case "confirm_auto_hide":
+      return apiFetch(`/api/admin/accuses/${type}/${targetId}/confirm-auto-hide`, { method: "POST" });
   }
 }

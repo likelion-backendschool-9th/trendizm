@@ -398,6 +398,42 @@ class AdminAccuseServiceTest {
     }
 
     @Test
+    @DisplayName("자동 숨김 확정은 숨긴 글의 AUTO_HIDDEN을 HIDDEN으로 바꾼다. 글 상태는 그대로고, 없으면 ADMIN_ACCUSE_NOT_AUTO_HIDDEN")
+    void 자동_숨김_확정() {
+        accuse(Meme.TABLE_NAME, meme.getId(), reporter1, "hate");
+        accuse(Meme.TABLE_NAME, meme.getId(), reporter2, "ad");
+        accuseService.closeOpenAccuses(Meme.TABLE_NAME, meme.getId(), "auto_hidden");
+        meme.hide();
+        entityManager.flush();
+
+        adminAccuseService.confirmAutoHide("memes", meme.getId());
+
+        List<AdminAccuseDetail> closed = adminAccuseService.getAccuseDetails("memes", meme.getId(), "closed");
+        assertThat(closed).extracting(AdminAccuseDetail::closeAction).containsExactly("hidden", "hidden");
+        AdminAccuseSummary card = adminAccuseService.getAccuses(List.of("memes"), "closed", 90, 0, 20).content().get(0);
+        assertThat(card.closeAction()).isEqualTo("hidden");
+        assertThat(card.status()).isEqualTo("hidden");
+        assertError(() -> adminAccuseService.confirmAutoHide("memes", meme.getId()),
+                AdminErrorCode.ADMIN_ACCUSE_NOT_AUTO_HIDDEN);
+        assertError(() -> adminAccuseService.confirmAutoHide("nope", meme.getId()),
+                AdminErrorCode.ADMIN_INVALID_ACCUSE_TYPE);
+    }
+
+    @Test
+    @DisplayName("자동 숨김 확정: 그사이 숨김을 풀었거나 글이 없으면 ADMIN_AUTO_HIDE_TARGET_NOT_HIDDEN이고 신고는 그대로다")
+    void 자동_숨김_확정_숨김_아님() {
+        accuse(Meme.TABLE_NAME, meme.getId(), reporter1, "hate");
+        accuseService.closeOpenAccuses(Meme.TABLE_NAME, meme.getId(), "auto_hidden");
+
+        assertError(() -> adminAccuseService.confirmAutoHide("memes", meme.getId()),
+                AdminErrorCode.ADMIN_AUTO_HIDE_TARGET_NOT_HIDDEN);
+        assertError(() -> adminAccuseService.confirmAutoHide("memes", -1L),
+                AdminErrorCode.ADMIN_AUTO_HIDE_TARGET_NOT_HIDDEN);
+        assertThat(adminAccuseService.getAccuseDetails("memes", meme.getId(), "closed"))
+                .extracting(AdminAccuseDetail::closeAction).containsExactly("auto_hidden");
+    }
+
+    @Test
     @DisplayName("대상 행을 찾지 못하면 신고 정보만 채우고 대상 내용은 null이다")
     void 대상_없음() {
         accuse(Meme.TABLE_NAME, -1L, reporter1, "hate");

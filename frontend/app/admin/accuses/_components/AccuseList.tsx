@@ -85,6 +85,10 @@ export default function AccuseList({ types, status, days, page, firstPageHref }:
 
   function afterAction(action: AccuseAction, accuse: AccuseSummary) {
     setNotice(actionInfo(action, accuse).done);
+    if (action === "confirm_auto_hide") {
+      setDone((current) => ({ ...current, [keyOf(accuse)]: "hidden" }));
+      return;
+    }
     if (action === "unhide" || action === "unwarn" || action === "unmark_ad") {
       void load();
       return;

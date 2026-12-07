@@ -37,6 +37,7 @@ export default function AccuseCard({ accuse, view, done, onAction }: AccuseCardP
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const undo = undoAction(accuse);
+  const shown = done ?? accuse.closeAction;
   const statusLabel = accuse.status ? STATUS_LABELS[accuse.status] : null;
 
   /** 처음 펼칠 때만 받는다. 실패했으면 다시 펼칠 때 또 시도한다 */
@@ -114,7 +115,16 @@ export default function AccuseCard({ accuse, view, done, onAction }: AccuseCardP
             </button>
           ))
         ) : (
-          <span className="badge badge-ink">{doneLabel(done ?? accuse.closeAction)}</span>
+          <span className="badge badge-ink">{doneLabel(shown)}</span>
+        )}
+        {view === "closed" && shown === "auto_hidden" && accuse.status === "hidden" && (
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary"
+            onClick={() => onAction("confirm_auto_hide")}
+          >
+            {actionInfo("confirm_auto_hide", accuse).label}
+          </button>
         )}
         {view === "closed" && undo && (
           <button type="button" className="btn btn-sm btn-secondary" onClick={() => onAction(undo)}>

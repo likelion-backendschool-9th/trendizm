@@ -35,4 +35,11 @@ public interface AdminAccuseService {
 
     /** 자동 숨김을 켜고 끄고 기준 수(3~100)를 바꾼다. AccuseService.changeAutoHideSetting과 같다 */
     AccuseSettingResponse changeAutoHideSetting(boolean enabled, int threshold);
+
+    /**
+     * 자동 숨김을 위반으로 확정한다. 그 대상의 AUTO_HIDDEN 신고를 HIDDEN으로 바꿔 조치 수에 넣는다.
+     * 글은 다시 숨기지 않고 작성자에게 알림을 또 보내지 않는다. 글이 지금 숨김이 아니면(그사이 숨김을 풀었거나 지워짐)
+     * ADMIN_AUTO_HIDE_TARGET_NOT_HIDDEN, 자동 숨김 신고가 없으면 ADMIN_ACCUSE_NOT_AUTO_HIDDEN
+     */
+    void confirmAutoHide(String type, Long targetId);
 }
