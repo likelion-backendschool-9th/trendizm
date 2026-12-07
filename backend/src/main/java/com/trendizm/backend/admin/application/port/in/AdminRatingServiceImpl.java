@@ -48,7 +48,7 @@ public class AdminRatingServiceImpl implements AdminRatingService {
     public PageResponse<AdminRatingContentSummary> getContents(String visibility, String category, String keyword,
                                                                int page, int size) {
         PageResponse<RatingContentAdminSummary> contents =
-                ratingAdminService.getContents(visibility, category, keyword, page, size);
+                ratingAdminService.getContents(visibility, category, AdminSearchKeyword.strip(keyword), page, size);
         List<AdminRatingContentSummary> content = withOpenAccuses(contents.content());
         return new PageResponse<>(content, contents.page(), contents.size(), contents.totalElements(),
                 contents.totalPages(), contents.hasNext());
