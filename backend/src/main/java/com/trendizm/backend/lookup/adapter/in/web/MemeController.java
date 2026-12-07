@@ -2,6 +2,7 @@ package com.trendizm.backend.lookup.adapter.in.web;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.global.web.ClientIp;
 import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.lookup.application.dto.MemeListQuery;
 import com.trendizm.backend.lookup.application.dto.MemeResponse;
@@ -34,9 +35,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/lookup/memes")
 @RequiredArgsConstructor
 public class MemeController {
-
-    /** Next가 넘겨주는 익명 방문자 id 헤더 */
-    static final String VISITOR_HEADER = "X-Visitor-Id";
 
     /** 비로그인 요청이면 principal이 문자열 "anonymousUser"라서 null로 바꾼다 */
     private static final String OPTIONAL_USER_ID = "#this == 'anonymousUser' ? null : id";
@@ -71,8 +69,9 @@ public class MemeController {
      * 단어가 정확히 같은 문서 목록(출처별, 의견 많은 순). 예: GET /api/lookup/memes?q=알잘딱깔센
      * sourceUrl을 주면 그 출처의 문서만(0개 또는 1개). 예: ?q=알잘딱깔센&amp;sourceUrl=https%3A%2F%2Fyoutu.be%2Fabc
      * 값은 URL 인코딩해서 보낸다. 출처 주소의 ?·&amp;를 인코딩하지 않으면 다른 파라미터로 잘린다.
-     * from=search는 검색창에서 입력한 검색이라는 표시다. 그때만(출처 주소 없이 찾을 때) 인기 검색어에 센다(#194).
-     * X-Visitor-Id는 Next가 넘겨주는 익명 방문자 id다. 비로그인 방문자를 구별해 같은 사람의 검색을 한 번만 센다
+     * from=search는 검색창에서 입력한 검색이라는 표시다. 그때만(출처 주소 없이 찾고, 결과가 1건 이상일 때) 인기 검색어에 센다(#194).
+     * 결과가 없는 검색어는 세지 않는다. 아무 말이나 검색해 집계 키를 늘리지 못하게 하기 위해서다.
+     * 비로그인 방문자는 사용자 IP(X-Real-IP, global.web.ClientIp)로 구별해 같은 사람의 검색을 한 번만 센다
      */
     @GetMapping(params = "q")
     public PageResponse<MemeResponse> getMemesByWord(
@@ -90,10 +89,10 @@ public class MemeController {
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size,
             @RequestParam(required = false) String from,
-            @RequestHeader(value = VISITOR_HEADER, required = false) String visitorId) {
+            @RequestHeader(value = ClientIp.HEADER, required = false) String clientIp) {
         PageResponse<MemeResponse> memes = memeService.getMemesByWord(q, sourceUrl, viewerId, page, size);
-        if ("search".equals(from) && (sourceUrl == null || sourceUrl.isBlank()) && page == 0) {
-            memeService.recordSearch(q, viewerId, visitorId);
+        if ("search".equals(from) && (sourceUrl == null || sourceUrl.isBlank()) && page == 0 && !memes.content().isEmpty()) {
+            memeService.recordSearch(q, viewerId, clientIp);
         }
         return memes;
     }

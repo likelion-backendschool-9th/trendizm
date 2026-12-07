@@ -1,6 +1,7 @@
 package com.trendizm.backend.activity.adapter.out.redis;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
@@ -69,7 +70,7 @@ class RedisSearchCounterTest {
     }
 
     @Test
-    @DisplayName("Redis에 연결하지 못하면 예외 없이 세지 않고, 조회는 빈 결과를 준다")
+    @DisplayName("Redis에 연결하지 못하면 add는 예외 없이 세지 않고, 조회는 예외를 그대로 던진다(빈 결과와 구별)")
     void 레디스_장애() {
         given(hll.add(anyString(), any(String[].class))).willThrow(new RedisConnectionFailureException("연결 실패"));
         given(zset.rangeWithScores(anyString(), any(Long.class), any(Long.class)))
@@ -77,6 +78,6 @@ class RedisSearchCounterTest {
 
         counter.add("h1", "럭키비키", "v:a");
         verify(zset, never()).incrementScore(anyString(), anyString(), any(Double.class));
-        assertThat(counter.candidates(List.of("h1"), 10)).isEmpty();
+        assertThatThrownBy(() -> counter.candidates(List.of("h1"), 10)).isInstanceOf(RedisConnectionFailureException.class);
     }
 }

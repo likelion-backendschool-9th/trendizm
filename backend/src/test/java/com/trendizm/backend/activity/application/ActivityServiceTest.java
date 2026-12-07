@@ -11,6 +11,7 @@ import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationComma
 import com.trendizm.backend.lookup.application.dto.MemeCardResponse;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
+import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.time.Duration;
@@ -18,7 +19,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -53,6 +55,10 @@ class ActivityServiceTest {
     @Autowired private MemeInterpretationService interpretationService;
     @Autowired private MemeModerationService moderationService;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private ApplicationEventPublisher eventPublisher;
+
+    /** 비로그인 방문자 IP를 겹치지 않게 만든다 */
+    private final AtomicInteger nextIp = new AtomicInteger();
 
     private Long writer;
     private Long viewer;
@@ -73,9 +79,12 @@ class ActivityServiceTest {
                 .memeId();
     }
 
-    /** 비로그인 방문자 count명이 검색 */
+    /** 비로그인 방문자 count명(서로 다른 IP)이 검색 */
     private void searchByVisitors(String keyword, int count) {
-        IntStream.range(0, count).forEach(i -> activityService.recordSearch(keyword, null, UUID.randomUUID().toString()));
+        IntStream.range(0, count).forEach(i -> {
+            int n = nextIp.incrementAndGet();
+            activityService.recordSearch(keyword, null, "198.51." + (n / 250) + "." + (n % 250 + 1));
+        });
     }
 
     private long logs(String action) {
@@ -84,22 +93,29 @@ class ActivityServiceTest {
     }
 
     @Test
-    @DisplayName("인기 검색어: 고유 방문자 수 순. 같은 방문자의 반복·형식이 틀린 방문자 id는 한 번도 더 세지 않고, 공개 문서가 없거나 방문자가 3명 미만이면 뺀다")
+    @DisplayName("인기 검색어: 고유 방문자 수 순. 같은 IP·같은 IPv6 /64 대역은 한 명, IP가 아니거나 없으면 세지 않고, "
+            + "공개 문서가 없거나(숨김·경고 단어 포함) 방문자가 3명 미만이면 뺀다")
     void 인기_검색어() {
         meme("럭키비키", "a1");
         meme("킹받네", "a2");
         meme("적은말", "a3");
         Long hidden = meme("숨긴말", "a4");
         moderationService.changeMemeVisibility(hidden, true, "hate");
+        meme("경고말", "a5");
+        moderationService.changeWordStatus("경고말", "warned");
 
         searchByVisitors("럭키비키", 4);
-        String same = UUID.randomUUID().toString();
-        IntStream.range(0, 5).forEach(i -> activityService.recordSearch("킹받네", null, same));
+        // 킹받네: 같은 IP 5번(1명) + 회원 둘 + 같은 /64 대역의 IPv6 두 주소(1명) = 4명. 대역을 따로 세면 5명이 되어 1위가 된다
+        IntStream.range(0, 5).forEach(i -> activityService.recordSearch("킹받네", null, "203.0.113.9"));
         activityService.recordSearch("킹받네", viewer, null);
         activityService.recordSearch("킹받네", writer, null);
-        IntStream.range(0, 5).forEach(i -> activityService.recordSearch("킹받네", null, "not-a-uuid"));
+        activityService.recordSearch("킹받네", null, "2001:db8:1:2::a");
+        activityService.recordSearch("킹받네", null, "2001:db8:1:2:ffff::1");
+        List.of("not-an-ip", "1.2.3", "localhost", "").forEach(ip -> activityService.recordSearch("킹받네", null, ip));
+        IntStream.range(0, 5).forEach(i -> activityService.recordSearch("킹받네", null, null));
         searchByVisitors("적은말", 2);
         searchByVisitors("숨긴말", 5);
+        searchByVisitors("경고말", 5);
         searchByVisitors("문서없는말", 5);
 
         assertThat(activityService.getPopularSearches()).containsExactly(
@@ -133,21 +149,38 @@ class ActivityServiceTest {
     }
 
     @Test
-    @DisplayName("활동 기록: 로그인 회원의 같은 검색·같은 문서 보기는 10분 안에 한 번만 남고, 비로그인은 남기지 않는다")
+    @DisplayName("활동 기록: 로그인 회원의 같은 문서 보기는 10분 안에 한 번만 남는다. 검색어는 남기지 않는다")
     void 활동_기록_중복() {
         Long memeId = meme("럭키비키", "c1");
 
         activityService.recordSearch("럭키비키", viewer, null);
-        activityService.recordSearch("럭키비키", viewer, null);
-        activityService.recordSearch("럭키비키", null, UUID.randomUUID().toString());
         activityService.recordMemeView(memeId, viewer);
         activityService.recordMemeView(memeId, viewer);
-        assertThat(List.of(logs("SEARCH"), logs("VIEW"))).containsExactly(1L, 1L);
+        assertThat(List.of(logs("SEARCH"), logs("VIEW"))).containsExactly(0L, 1L);
 
         clock.advance(Duration.ofMinutes(11));
-        activityService.recordSearch("럭키비키", viewer, null);
         activityService.recordMemeView(memeId, viewer);
-        assertThat(List.of(logs("SEARCH"), logs("VIEW"))).containsExactly(2L, 2L);
+        assertThat(logs("VIEW")).isEqualTo(2L);
+    }
+
+    @Test
+    @DisplayName("인기 검색어: 집계를 읽지 못하면 직전 결과를 주고(빈 결과를 5분 동안 보이지 않는다) 30초 뒤 다시 읽는다")
+    void 집계_조회_실패() {
+        meme("럭키비키", "f1");
+        meme("킹받네", "f2");
+        searchByVisitors("럭키비키", 3);
+        assertThat(activityService.getPopularSearches()).extracting(PopularSearch::keyword).containsExactly("럭키비키");
+
+        clock.advance(Duration.ofMinutes(6));
+        searchCounter.failReads(true);
+        assertThat(activityService.getPopularSearches()).extracting(PopularSearch::keyword).containsExactly("럭키비키");
+        // 복구돼도 30초까지는 직전 결과를 쓰고, 그 뒤에 새로 읽는다
+        searchCounter.failReads(false);
+        searchByVisitors("킹받네", 5);
+        clock.advance(Duration.ofSeconds(20));
+        assertThat(activityService.getPopularSearches()).extracting(PopularSearch::keyword).containsExactly("럭키비키");
+        clock.advance(Duration.ofSeconds(11));
+        assertThat(activityService.getPopularSearches()).extracting(PopularSearch::keyword).containsExactly("킹받네", "럭키비키");
     }
 
     @Test
@@ -171,7 +204,7 @@ class ActivityServiceTest {
     }
 
     @Test
-    @DisplayName("보관: 90일이 지난 기록만 지우고, 회원의 기록은 익명화 때 모두 지운다")
+    @DisplayName("보관: 90일이 지난 기록만 지우고, 회원의 기록은 익명화 때(같은 트랜잭션) 모두 지운다")
     void 보관과_삭제() {
         Long memeId = meme("럭키비키", "e1");
         activityService.recordMemeView(memeId, viewer);
@@ -185,7 +218,8 @@ class ActivityServiceTest {
         assertThat(activityService.deleteExpiredRecords()).isEqualTo(1);
         assertThat(logs("VIEW")).isEqualTo(1);
 
-        activityService.deleteRecordsOf(viewer);
+        // 익명화 이벤트는 익명화와 같은 트랜잭션에서 바로 처리된다(커밋을 기다리지 않는다)
+        eventPublisher.publishEvent(new MemberAnonymizedEvent(viewer));
         assertThat(logs("VIEW")).isZero();
     }
 }

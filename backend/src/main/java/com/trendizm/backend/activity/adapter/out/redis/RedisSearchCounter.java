@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
  * - search:keywords:{시간} (정렬 집합): 검색어별로 그 시간에 새로 센 방문자 수. 후보를 고를 때 쓴다
  *   HyperLogLog에 새 방문자가 들어갔을 때만 1 올려서, 한 사람이 반복 검색해도 후보 점수가 오르지 않는다
  * 키는 이틀(49시간)이 지나면 저절로 지워진다(지금 24시간 + 그 전 24시간 비교). 후보 집합은 시간마다 점수 상위 1,000개만 남긴다.
- * Redis에 문제가 있으면 세지 않고 빈 결과를 준다
+ * Redis에 문제가 있으면 add는 세지 않고 넘어가고, 조회는 예외(DataAccessException)를 그대로 던진다
  */
 @Slf4j
 @Component
@@ -61,43 +61,33 @@ public class RedisSearchCounter implements SearchCounter {
     /** 시간마다의 점수를 더해 큰 순으로 고른다. 시간 키가 24개라 각각 읽어 메모리에서 더한다 */
     @Override
     public List<String> candidates(List<String> hours, int limit) {
-        try {
-            Map<String, Double> scores = new HashMap<>();
-            for (String hour : hours) {
-                Set<TypedTuple<String>> tuples = redisTemplate.opsForZSet().rangeWithScores(keywordsKey(hour), 0, -1);
-                if (tuples == null) {
-                    continue;
-                }
-                for (TypedTuple<String> tuple : tuples) {
-                    if (tuple.getValue() != null && tuple.getScore() != null) {
-                        scores.merge(tuple.getValue(), tuple.getScore(), Double::sum);
-                    }
+        Map<String, Double> scores = new HashMap<>();
+        for (String hour : hours) {
+            Set<TypedTuple<String>> tuples = redisTemplate.opsForZSet().rangeWithScores(keywordsKey(hour), 0, -1);
+            if (tuples == null) {
+                continue;
+            }
+            for (TypedTuple<String> tuple : tuples) {
+                if (tuple.getValue() != null && tuple.getScore() != null) {
+                    scores.merge(tuple.getValue(), tuple.getScore(), Double::sum);
                 }
             }
-            return scores.entrySet().stream()
-                    .sorted(Map.Entry.<String, Double>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
-                    .limit(limit)
-                    .map(Map.Entry::getKey)
-                    .toList();
-        } catch (DataAccessException e) {
-            log.warn("인기 검색어 후보 조회 실패: {}", e.getMessage());
-            return List.of();
         }
+        return scores.entrySet().stream()
+                .sorted(Map.Entry.<String, Double>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .limit(limit)
+                .map(Map.Entry::getKey)
+                .toList();
     }
 
     /** 검색어마다 그 시간들의 HyperLogLog를 합쳐 센다(PFCOUNT 여러 키 = 합집합 크기) */
     @Override
     public Map<String, Long> countVisitors(List<String> hours, List<String> keywords) {
         Map<String, Long> counts = new HashMap<>();
-        try {
-            for (String keyword : keywords) {
-                String[] keys = hours.stream().map(hour -> visitorsKey(hour, keyword)).toArray(String[]::new);
-                Long count = redisTemplate.opsForHyperLogLog().size(keys);
-                counts.put(keyword, count == null ? 0L : count);
-            }
-        } catch (DataAccessException e) {
-            log.warn("인기 검색어 방문자 수 조회 실패: {}", e.getMessage());
-            return Map.of();
+        for (String keyword : keywords) {
+            String[] keys = hours.stream().map(hour -> visitorsKey(hour, keyword)).toArray(String[]::new);
+            Long count = redisTemplate.opsForHyperLogLog().size(keys);
+            counts.put(keyword, count == null ? 0L : count);
         }
         return counts;
     }

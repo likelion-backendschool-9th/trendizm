@@ -18,6 +18,7 @@ import com.trendizm.backend.lookup.application.port.out.MemeInterpretationReposi
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -144,19 +145,19 @@ public class MemeServiceImpl implements MemeService {
     }
 
     @Override
-    public void recordSearch(String word, Long viewerId, String visitorId) {
+    public void recordSearch(String word, Long viewerId, String clientIp) {
         String normalized = Meme.normalizeWord(word);
         if (!normalized.isEmpty()) {
-            eventPublisher.publishEvent(new MemeSearchedEvent(normalized, viewerId, visitorId));
+            eventPublisher.publishEvent(new MemeSearchedEvent(normalized, viewerId, clientIp));
         }
     }
 
     @Override
-    public Set<String> findWordsWithVisibleMemes(Collection<String> words) {
+    public Set<String> findWordsWithPublicMemes(Collection<String> words) {
         if (words.isEmpty()) {
             return Set.of();
         }
-        return new HashSet<>(memeRepository.findWordsWithMemes(words, Meme.VISIBLE_STATUSES));
+        return new HashSet<>(memeRepository.findWordsWithMemes(words, List.of(MemeStatus.PUBLIC)));
     }
 
     /** 한 번에 읽고 ids 순서로 돌려준다. 숨겼거나 지운 문서는 뺀다 */

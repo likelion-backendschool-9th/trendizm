@@ -3,6 +3,7 @@ package com.trendizm.backend.lookup.adapter.in.web;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -194,13 +195,16 @@ class MemeControllerTest {
     }
 
     @Test
-    @DisplayName("검색창 검색(from=search)이고 출처 주소 없이 첫 페이지를 찾을 때만 인기 검색어에 넘긴다(익명 방문자 id 포함)")
+    @DisplayName("검색창 검색(from=search)이고 출처 주소 없이 첫 페이지를 찾았고 결과가 있을 때만 인기 검색어에 넘긴다(사용자 IP 포함)")
     void 검색창_검색만_집계() throws Exception {
         given(memeService.getMemesByWord(anyString(), any(), any(), anyInt(), anyInt()))
                 .willReturn(new PageResponse<>(List.of(MEME), 0, 20, 1, 1, false));
+        given(memeService.getMemesByWord(eq("없는말"), any(), any(), anyInt(), anyInt()))
+                .willReturn(new PageResponse<>(List.of(), 0, 20, 0, 0, false));
 
         mockMvc.perform(get("/api/lookup/memes").param("q", "알잘딱깔센").param("from", "search")
-                .header("X-Visitor-Id", "a1b2c3d4-0000-4000-8000-000000000001")).andExpect(status().isOk());
+                .header("X-Real-IP", "203.0.113.7")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/lookup/memes").param("q", "없는말").param("from", "search")).andExpect(status().isOk());
         mockMvc.perform(get("/api/lookup/memes").param("q", "알잘딱깔센")).andExpect(status().isOk());
         mockMvc.perform(get("/api/lookup/memes").param("q", "알잘딱깔센").param("from", "search")
                 .param("sourceUrl", "https://youtu.be/abc")).andExpect(status().isOk());
@@ -208,6 +212,6 @@ class MemeControllerTest {
                 .andExpect(status().isOk());
 
         verify(memeService, times(1)).recordSearch(anyString(), any(), any());
-        verify(memeService).recordSearch("알잘딱깔센", null, "a1b2c3d4-0000-4000-8000-000000000001");
+        verify(memeService).recordSearch("알잘딱깔센", null, "203.0.113.7");
     }
 }

@@ -34,12 +34,12 @@ public interface MemeService {
 
     /**
      * 검색창에서 검색했다고 알린다(MemeSearchedEvent, #194). 인기 검색어 집계와 로그인 회원의 활동 기록이 받는다.
-     * 단어는 문서와 같은 정규화를 거쳐 낸다. visitorId는 비로그인 방문자를 구별하는 값(검사는 받는 쪽이 한다)
+     * 단어는 문서와 같은 정규화를 거쳐 낸다. clientIp는 비로그인 방문자를 구별하는 사용자 IP(X-Real-IP 원래 값, 검사는 받는 쪽이 한다)
      */
-    void recordSearch(String word, Long viewerId, String visitorId);
+    void recordSearch(String word, Long viewerId, String clientIp);
 
-    /** words 중 공개(경고 포함) 문서가 있는 단어. words는 이미 정규화한 값이다 */
-    Set<String> findWordsWithVisibleMemes(Collection<String> words);
+    /** words 중 공개 문서가 있는 단어(경고 걸린 단어는 뺀다, 인기 검색어). words는 이미 정규화한 값이다 */
+    Set<String> findWordsWithPublicMemes(Collection<String> words);
 
     /** ids 순서대로, 공개(경고 포함)이고 지우지 않은 문서만 */
     List<MemeCardResponse> getVisibleMemes(List<Long> ids);

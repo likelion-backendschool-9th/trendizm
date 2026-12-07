@@ -5,10 +5,8 @@ import com.trendizm.backend.auth.application.port.EmailVerificationService;
 import com.trendizm.backend.auth.application.port.out.EmailVerificationStore;
 import com.trendizm.backend.auth.application.port.out.VerificationMailSender;
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.web.ClientIp;
 import com.trendizm.backend.member.application.port.MemberService;
-import java.net.Inet6Address;
-import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -20,7 +18,6 @@ import java.time.ZoneId;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.regex.Pattern;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -59,9 +56,6 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
      * 가입하는 경우를 생각해 넉넉하게 두되, 한 IP가 서버 전체 상한(400)을 다 쓰지 못하게 그보다 한참 작게 둔다
      */
     static final int DAILY_MAIL_REQUESTS_PER_IP = 50;
-    /** 각 칸 0~255인 IPv4. "1.2.3"처럼 칸이 모자란 값은 InetAddress가 다른 주소로 바꿔 읽어서 받지 않는다 */
-    private static final Pattern IPV4 =
-            Pattern.compile("((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)");
     /** IP가 없다는 경고를 남겼는지(서버를 켠 뒤 한 번만 남긴다) */
     private static final AtomicBoolean IP_MISSING_WARNED = new AtomicBoolean();
     static final int MAX_ATTEMPTS = 5;
@@ -180,35 +174,9 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         log.info("메일 요청 IP별 하루 한도({}번)에 막힘: {}", DAILY_MAIL_REQUESTS_PER_IP, ip);
     }
 
-    /**
-     * IP별 제한에 쓸 값. IPv4는 주소 그대로, IPv6는 앞 64비트(/64 대역)다. IPv4가 들어간 IPv6(::ffff:a.b.c.d)는 IPv4로 본다.
-     * 비었거나 IP가 아니면 null이다. 이름을 DNS로 찾지 않게, InetAddress에는 IP 글자만 넘긴다:
-     * IPv4는 점 네 칸(각 0~255)만, IPv6는 콜론이 있는 값만(콜론이 있으면 InetAddress가 IPv6 글자로만 읽고 이름으로 찾지 않는다).
-     * proxy가 넘긴 값만 오지만(백엔드는 바깥에 열려 있지 않다), 로컬 실행에서는 브라우저가 보낸 값이 그대로 온다
-     */
+    /** IP별 제한에 쓸 값. 규칙은 global.web.ClientIp(IPv4는 그대로, IPv6는 /64, IP가 아니면 null)와 같다 */
     static String validIp(String clientIp) {
-        if (clientIp == null) {
-            return null;
-        }
-        String ip = clientIp.strip();
-        if (ip.isEmpty() || ip.length() > 45) {
-            return null;
-        }
-        if (ip.indexOf(':') < 0) {
-            return IPV4.matcher(ip).matches() ? ip : null;
-        }
-        if (!ip.matches("[0-9A-Fa-f.:]+")) {
-            return null;
-        }
-        try {
-            InetAddress address = InetAddress.getByName(ip);
-            if (address instanceof Inet6Address) {
-                return HexFormat.of().formatHex(address.getAddress(), 0, 8) + "::/64";
-            }
-            return address.getHostAddress();
-        } catch (UnknownHostException e) {
-            return null;
-        }
+        return ClientIp.normalize(clientIp);
     }
 
     private void undoIp(String ip, String today) {

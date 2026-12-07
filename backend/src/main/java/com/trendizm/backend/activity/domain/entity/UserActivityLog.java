@@ -19,7 +19,8 @@ import lombok.NoArgsConstructor;
 
 /**
  * user_activity_logs 테이블. 로그인 회원의 개인 활동 기록(최근 본 밈 등, #194). 한 번의 활동 = 행 하나이고 고치지 않는다.
- * 같은 기록(회원·행동·대상·검색어)은 10분 안에 한 번만 남긴다(ActivityServiceImpl). 90일 지나면 지우고, 탈퇴 회원 익명화 때 바로 지운다.
+ * 같은 기록(회원·행동·대상)은 10분 안에 한 번만 남긴다(ActivityServiceImpl). 90일 지나면 지우고, 탈퇴 회원 익명화 때 바로 지운다.
+ * 지금은 문서 보기(VIEW·MEME)만 남긴다. 검색(SEARCH, keyword)은 쓰는 기능이 생길 때 남긴다.
  * 인기 검색어는 이 테이블이 아니라 Redis 집계다(비로그인 포함, 개인 기록 없음).
  */
 @Entity
@@ -65,7 +66,7 @@ public class UserActivityLog extends BaseCreatedEntity {
         this.keyword = keyword;
     }
 
-    /** 보통은 view·search를 쓴다. SEARCH면 keyword가, 그 밖이면 targetId가 있어야 한다 */
+    /** 보통은 view를 쓴다. SEARCH면 keyword가, 그 밖이면 targetId가 있어야 한다 */
     public static UserActivityLog create(Long userId, ActivityAction action, ActivityTargetType targetType, Long targetId,
                                          String keyword) {
         if (action == ActivityAction.SEARCH) {
@@ -79,8 +80,4 @@ public class UserActivityLog extends BaseCreatedEntity {
         return create(userId, ActivityAction.VIEW, targetType, targetId, null);
     }
 
-    /** 검색했다. 검색어는 정규화한 값이고 100자를 넘지 않는다(서비스가 넘는 것은 남기지 않는다) */
-    public static UserActivityLog search(Long userId, ActivityTargetType targetType, String keyword) {
-        return create(userId, ActivityAction.SEARCH, targetType, null, keyword);
-    }
 }

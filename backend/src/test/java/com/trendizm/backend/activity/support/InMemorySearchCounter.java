@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.context.annotation.Primary;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,8 +22,22 @@ public class InMemorySearchCounter implements SearchCounter {
     /** 시간 → 검색어 → 방문자 */
     private final Map<String, Map<String, Set<String>>> visitors = new ConcurrentHashMap<>();
 
+    /** true면 조회가 Redis 장애처럼 예외를 던진다 */
+    private volatile boolean failReads;
+
     public void clear() {
         visitors.clear();
+        failReads = false;
+    }
+
+    public void failReads(boolean fail) {
+        failReads = fail;
+    }
+
+    private void checkReadable() {
+        if (failReads) {
+            throw new RedisConnectionFailureException("테스트: 조회 실패");
+        }
     }
 
     @Override
@@ -34,6 +49,7 @@ public class InMemorySearchCounter implements SearchCounter {
 
     @Override
     public List<String> candidates(List<String> hours, int limit) {
+        checkReadable();
         Map<String, Integer> scores = new HashMap<>();
         for (String hour : hours) {
             visitors.getOrDefault(hour, Map.of()).forEach((keyword, set) -> scores.merge(keyword, set.size(), Integer::sum));
@@ -47,6 +63,7 @@ public class InMemorySearchCounter implements SearchCounter {
 
     @Override
     public Map<String, Long> countVisitors(List<String> hours, List<String> keywords) {
+        checkReadable();
         Map<String, Long> counts = new HashMap<>();
         for (String keyword : keywords) {
             Set<String> union = new HashSet<>();
