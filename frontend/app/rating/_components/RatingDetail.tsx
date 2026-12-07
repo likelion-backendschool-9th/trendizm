@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
+import { Suspense } from "react";
 import styles from "@/app/rating/_components/RatingDetail.module.css";
 import RatingImage from "@/app/rating/_components/RatingImage";
 import { AgeBadge, RatioBar } from "@/app/rating/_components/RatingList";
@@ -8,6 +10,7 @@ import { PROGRESS_SUBCATEGORIES } from "@/app/rating/_lib/categories";
 import { extraLabels, formatDate, formatScore } from "@/app/rating/_lib/format";
 import type { RatingAudience, RatingContentDetail, RatingReviewItem, Sentiment } from "@/app/rating/_lib/types";
 import Icon from "@/components/Icon";
+import { serverFetch } from "@/lib/api/server";
 import type { PageResponse } from "@/lib/api/types";
 
 type RatingDetailProps = {
@@ -18,8 +21,6 @@ type RatingDetailProps = {
   myReview: RatingReviewItem | null;
   /** 액세스 토큰 없이(로그인하지 않은 사람 기준으로) 그렸는지. 재발급 뒤 값이 바뀌면 후기 영역을 새로 그린다 */
   asGuest: boolean;
-  /** 고른 쪽(좋아요·싫어요) 사람들의 공통 특성. 받지 못했으면 null */
-  audience: RatingAudience | null;
 };
 
 const SENTIMENT_NAME: Record<Sentiment, string> = { like: "좋아요", dislike: "싫어요" };
@@ -38,7 +39,6 @@ export default function RatingDetail({
   reviews,
   myReview,
   asGuest,
-  audience,
 }: RatingDetailProps) {
   const extras = extraLabels(content.extra);
   const count = sentiment === "like" ? content.stats.likeCount : content.stats.dislikeCount;
@@ -117,7 +117,7 @@ export default function RatingDetail({
               // 탭의 폭을 실제 비율만큼 나눈다(75% : 25%). 평가가 없으면 반반이다. 글자가 잘리지 않는 최소 폭은 CSS가 지킨다
               style={{ flexBasis: `${ratios[option] ?? 50}%` }}
             >
-              {SENTIMENT_PEOPLE[option]}
+              <span className={styles.sentName}>{SENTIMENT_PEOPLE[option]}</span>
               <span className={`num ${styles.sentNum}`}>
                 {ratios[option] === null ? "-" : `${ratios[option]}%`}
               </span>
@@ -128,7 +128,10 @@ export default function RatingDetail({
         <section aria-label={`${SENTIMENT_NAME[sentiment]}한 사람들`} className={`b-toolbar ${styles.audience}`}>
           <div className={styles.audienceText}>
             <h2 className={styles.audienceTitle}>주로 이런 사람들이 {SENTIMENT_DID[sentiment]}</h2>
-            <AudienceTraits audience={audience} sentiment={sentiment} />
+            {/* 공통 특성은 가장 무거운 조회라, 기다리는 동안 나머지 화면을 먼저 보여 준다 */}
+            <Suspense fallback={<p className="b-mut b-fs-meta">공통 특성을 불러오는 중이에요</p>}>
+              <AudienceTraits contentId={content.id} sentiment={sentiment} />
+            </Suspense>
           </div>
           <div className={styles.average}>
             <p className="b-mut b-fs-meta">
@@ -162,11 +165,16 @@ export default function RatingDetail({
 }
 
 /**
- * 공통 특성 알약. 값이 있는 항목만 보인다. 회원이 적으면(백엔드가 값을 숨김) 몇 명이 더 필요한지 안내한다.
+ * 공통 특성 알약(테두리만 있는 칩). 값이 있는 항목만 보이고, 항목 이름은 화면 읽기 프로그램에만 읽힌다. 회원이 적으면(백엔드가 값을 숨김) 몇 명이 더 필요한지 안내한다.
  * 회원 수는 보여 주지 않는다(참여자가 적을 때 누가 남겼는지 짐작되지 않도록 백엔드가 기준을 정한다)
  */
-function AudienceTraits({ audience, sentiment }: { audience: RatingAudience | null; sentiment: Sentiment }) {
-  if (audience === null) {
+async function AudienceTraits({ contentId, sentiment }: { contentId: number; sentiment: Sentiment }) {
+  let audience: RatingAudience;
+  try {
+    audience = await serverFetch<RatingAudience>(`/api/ratings/${contentId}/audience?sentiment=${sentiment}`);
+  } catch (error) {
+    // 부가 정보라 받지 못해도 안내만 한다. 미리 그리기 중단 같은 Next 내부 신호는 다시 던진다(HomeRatings와 같다)
+    unstable_rethrow(error);
     return <p className="b-mut b-fs-meta">공통 특성을 불러오지 못했어요</p>;
   }
   if (!audience.enough) {
@@ -181,10 +189,10 @@ function AudienceTraits({ audience, sentiment }: { audience: RatingAudience | nu
     return <p className="b-mut b-fs-meta">아직 뚜렷한 공통 특성이 없어요</p>;
   }
   return (
-    <ul className={styles.traits} aria-label="공통 특성">
+    <ul className={`b-chips ${styles.traits}`} aria-label="공통 특성">
       {shown.map((trait) => (
-        <li key={trait.code} className={`b-tag b-tag-p ${styles.trait}`}>
-          <span className={styles.traitLabel}>{trait.label}</span>
+        <li key={trait.code} className="b-chip">
+          <span className="sr-only">{trait.label} </span>
           {trait.value}
         </li>
       ))}
