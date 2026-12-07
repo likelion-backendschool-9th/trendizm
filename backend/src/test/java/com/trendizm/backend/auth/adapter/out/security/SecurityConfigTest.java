@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
+import com.trendizm.backend.activity.application.port.ActivityService;
 import com.trendizm.backend.admin.application.port.AdminAccuseService;
 import com.trendizm.backend.admin.application.port.AdminItemService;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
@@ -67,6 +68,8 @@ class SecurityConfigTest {
     /** 컨트롤러 @RequestMapping 경로 → 로그인 없이 허용하면 true */
     private static final Map<String, Boolean> ACCESS = Map.ofEntries(
             Map.entry("/api/auth", true),
+            Map.entry("/api/activity/popular-searches", true),
+            Map.entry("/api/activity/me", false),
             Map.entry("/api/feeds", true),
             Map.entry("/api/items", true),
             Map.entry("/api/lookup/comments", true),
@@ -132,6 +135,7 @@ class SecurityConfigTest {
     @MockitoBean private MemberFurtherService memberFurtherService;
     @MockitoBean private MemberService memberService;
     @MockitoBean private MypageService mypageService;
+    @MockitoBean private ActivityService activityService;
 
     @Test
     @DisplayName("모든 API 경로의 공개 여부가 정해져 있다")

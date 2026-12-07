@@ -86,4 +86,7 @@ public interface MemeRepository {
 
     /** 여러 개를 한 번에(상태 무관). 관리자 신고 목록에서 대상 정보를 붙일 때 쓴다 */
     List<Meme> findByIdIn(Collection<Long> ids);
+
+    /** words 중 statuses 상태이고 지우지 않은 문서가 있는 단어(인기 검색어에 보일 검색어 고르기) */
+    List<String> findWordsWithMemes(Collection<String> words, Collection<MemeStatus> statuses);
 }

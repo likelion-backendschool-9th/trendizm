@@ -147,6 +147,13 @@
   font-weight: 700;
 }
 
+/* 공통 특성 칩: 목록 기본 여백만 없앤다(모양은 공용 .b-chips·.b-chip) */
+.traits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .average {
   text-align: right;
 }
@@ -163,21 +170,77 @@
   align-self: center;
 }
 
+/* 좁은 화면: 포스터를 작게(96px) 줄이고 옆에는 제목·상태만 둔다.
+   설명·숫자 3칸·비율 막대는 포스터 아래에 화면 폭 전체로 펼친다(.info의 자식을 .head 격자에 바로 놓는다).
+   숫자 3칸은 세로로 쌓지 않고 가로 한 줄을 유지해 높이를 줄인다 */
 @media (max-width: 900px) {
-  .statline {
-    flex-direction: column;
-  }
-
-  .statline > div + div {
-    border-top: 1px solid var(--b-line);
-    border-left: 0;
-  }
-}
-
-/* 좁은 화면에서는 포스터를 줄여 정보 칸을 넓힌다 */
-@media (max-width: 600px) {
   .head {
     grid-template-columns: 96px minmax(0, 1fr);
-    gap: 16px;
+    column-gap: 16px;
+    row-gap: 12px;
+  }
+
+  .head > :first-child {
+    grid-row: span 2;
+  }
+
+  .info {
+    display: contents;
+  }
+
+  .info > :not(.titleRow):not(.meta) {
+    grid-column: 1 / -1;
+  }
+
+  .titleRow {
+    align-self: end;
+  }
+
+  .meta {
+    align-self: start;
+  }
+
+  .statline > div {
+    padding: 10px 12px;
+  }
+
+  /* 좋아한/싫어한 사람들 탭: 이름 위·숫자 아래로 쌓아 탭의 최소 폭을 줄인다.
+     가로로 두면 글자 폭 때문에 89% : 11%도 반반에 가깝게 보여서, 폭이 비율을 더 가깝게 따르게 한다.
+     그래도 작은 쪽은 글자가 들어갈 만큼(약 90px)은 남는다. 정확한 비율은 위 비율 막대가 보여 준다 */
+  .sent a {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    padding: 10px 12px;
+  }
+
+  .sentName {
+    font-size: var(--b-fs-meta);
+    white-space: nowrap;
+  }
+
+  .sentNum {
+    font-size: 20px;
+  }
+
+  .statline dd {
+    font-size: 18px;
+  }
+
+  /* 공통 특성 아래에 선을 긋고, 평균 별점을 한 줄(이름 왼쪽, 별점 오른쪽)로 둔다.
+     넓은 화면처럼 오른쪽 정렬 블록이 줄바꿈되면 왼쪽에 어중간하게 붙어 보여서다 */
+  .audience {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .average {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px dashed var(--b-line);
+    text-align: left;
   }
 }

@@ -4,6 +4,8 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.CommonErrorCode;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.rating.adapter.in.web.dto.SaveRatingReviewRequest;
+import com.trendizm.backend.rating.application.dto.RatingAudience;
+import com.trendizm.backend.rating.application.dto.RatingAudienceQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentResponse;
 import com.trendizm.backend.rating.application.dto.RatingContentSummaryResponse;
@@ -88,6 +90,18 @@ public class RatingController {
     @GetMapping("/{ratingId}")
     public RatingContentResponse getContent(@PathVariable Long ratingId) {
         return ratingService.getContent(ratingId);
+    }
+
+    /**
+     * 좋아한(싫어한) 사람들의 공통 특성 TOP5. sentiment(like·dislike)는 꼭 보낸다. 없거나 틀린 값이면 RATING_INVALID_SENTIMENT
+     */
+    @GetMapping("/{ratingId}/audience")
+    public RatingAudience getAudience(@PathVariable Long ratingId, @RequestParam(required = false) String sentiment) {
+        Sentiment parsed = isBlank(sentiment) ? null : Sentiment.fromSlug(sentiment.strip()).orElse(null);
+        if (parsed == null) {
+            throw new BusinessException(RatingErrorCode.RATING_INVALID_SENTIMENT);
+        }
+        return ratingService.getAudience(new RatingAudienceQuery(ratingId, parsed));
     }
 
     /**

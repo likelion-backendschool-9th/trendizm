@@ -1,9 +1,13 @@
 package com.trendizm.backend.lookup.application.port;
 
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeCardResponse;
 import com.trendizm.backend.lookup.application.dto.MemeListQuery;
 import com.trendizm.backend.lookup.application.dto.MemeResponse;
 import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse;
+import java.util.Set;
+import java.util.List;
+import java.util.Collection;
 
 /**
  * 밈 문서 조회. 숨김 문서는 어디에서도 보이지 않는다.
@@ -27,4 +31,16 @@ public interface MemeService {
 
     /** 문서 하나. 없거나 숨김이면 MEME_NOT_FOUND. viewerId는 로그인한 사용자 id이고 비로그인이면 null */
     MemeResponse getMeme(Long memeId, Long viewerId);
+
+    /**
+     * 검색창에서 검색했다고 알린다(MemeSearchedEvent, #194). 인기 검색어 집계와 로그인 회원의 활동 기록이 받는다.
+     * 단어는 문서와 같은 정규화를 거쳐 낸다. clientIp는 비로그인 방문자를 구별하는 사용자 IP(X-Real-IP 원래 값, 검사는 받는 쪽이 한다)
+     */
+    void recordSearch(String word, Long viewerId, String clientIp);
+
+    /** words 중 공개 문서가 있는 단어(경고 걸린 단어는 뺀다, 인기 검색어). words는 이미 정규화한 값이다 */
+    Set<String> findWordsWithPublicMemes(Collection<String> words);
+
+    /** ids 순서대로, 공개(경고 포함)이고 지우지 않은 문서만 */
+    List<MemeCardResponse> getVisibleMemes(List<Long> ids);
 }

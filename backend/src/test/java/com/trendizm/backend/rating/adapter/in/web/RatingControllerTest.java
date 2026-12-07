@@ -15,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.rating.application.dto.RatingAudience;
+import com.trendizm.backend.rating.application.dto.RatingAudienceQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentResponse;
 import com.trendizm.backend.rating.application.dto.RatingReviewQuery;
@@ -72,6 +74,27 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.status.slug").value("ongoing"))
                 .andExpect(jsonPath("$.status.label").value("방영중"))
                 .andExpect(jsonPath("$.stats.likeCount").value(0));
+    }
+
+    @Test
+    @DisplayName("로그인하지 않아도 공통 특성을 볼 수 있고, sentiment가 없거나 틀리면 400")
+    void 공통_특성() throws Exception {
+        given(ratingService.getAudience(new RatingAudienceQuery(1L, Sentiment.DISLIKE))).willReturn(new RatingAudience(6, 5, true,
+                List.of(new RatingAudience.Trait("ageGroup", "연령대", "20대 초반"),
+                        new RatingAudience.Trait("gender", "성별", null))));
+
+        mockMvc.perform(get("/api/ratings/1/audience").param("sentiment", "dislike"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.participants").value(6))
+                .andExpect(jsonPath("$.enough").value(true))
+                .andExpect(jsonPath("$.traits[0].value").value("20대 초반"))
+                .andExpect(jsonPath("$.traits[1].value").doesNotExist());
+        mockMvc.perform(get("/api/ratings/1/audience"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RATING_INVALID_SENTIMENT"));
+        mockMvc.perform(get("/api/ratings/1/audience").param("sentiment", "love"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RATING_INVALID_SENTIMENT"));
     }
 
     @Test

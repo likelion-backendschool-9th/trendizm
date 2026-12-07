@@ -1,6 +1,8 @@
 package com.trendizm.backend.rating.application.port;
 
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.rating.application.dto.RatingAudience;
+import com.trendizm.backend.rating.application.dto.RatingAudienceQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentResponse;
 import com.trendizm.backend.rating.application.dto.RatingContentSummaryResponse;
@@ -44,6 +46,12 @@ public interface RatingService {
      * 이번 호출로 공개 → 숨김이 됐으면 작성자 id를 돌려준다(관리자 조치 알림용). 이미 그 상태였거나 숨김 해제면 비어 있다
      */
     Optional<Long> changeReviewVisibility(Long reviewId, boolean visible);
+
+    /**
+     * 공개 콘텐츠를 좋아한(싫어한) 사람들의 공통 특성 TOP5. 공개 후기를 남긴 회원(탈퇴 회원 제외)의 현재 사용자화 정보로 센다.
+     * 회원이 적으면 값을 숨긴다(RatingAudience 참고). 없거나 숨긴 콘텐츠면 RATING_CONTENT_NOT_FOUND
+     */
+    RatingAudience getAudience(RatingAudienceQuery query);
 
     /** 공개 콘텐츠의 공개 후기 목록. 호/불호로 거르고 정렬한다. 후기마다 공감 수와 보는 사람이 공감했는지를 담는다 */
     PageResponse<RatingReviewResponse> getReviews(RatingReviewQuery query);

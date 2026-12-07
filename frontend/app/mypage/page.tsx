@@ -1,64 +1,11 @@
 import Link from "next/link";
+import ActivitySummary from "@/app/mypage/_components/ActivitySummary";
 import ProfileSummary from "@/app/mypage/_components/ProfileSummary";
-import SavedContentCard, {
-  type SavedContent,
-} from "@/app/mypage/_components/SavedContentCard";
 import styles from "@/app/mypage/page.module.css";
 import Icon from "@/components/Icon";
 
-// 와이어프레임: 마이페이지. 프로필 요약(ProfileSummary)만 연결됨
-
-const SUMMARY = [
-  { label: "보유 포인트", value: "1,200 P" },
-  { label: "저장한 콘텐츠", value: "12개" },
-  { label: "작성한 댓글", value: "8개" },
-];
-
-const RECENT_ACTIVITIES = [
-  {
-    id: 1,
-    title: "저장한 트렌드",
-    body: "최근 관심 콘텐츠를 저장했습니다.",
-    date: "2026.11.14",
-  },
-  {
-    id: 2,
-    title: "작성한 댓글",
-    body: "콘텐츠에 새 의견을 남겼습니다.",
-    date: "2026.11.12",
-  },
-  {
-    id: 3,
-    title: "포인트 적립",
-    body: "활동 참여로 포인트를 받았습니다.",
-    date: "2026.11.10",
-  },
-];
-
-const SAVED_CONTENTS: SavedContent[] = [
-  {
-    type: "trend",
-    id: 1,
-    category: "양말",
-    title: "양말 추천해주세요ㅠㅠ",
-    summary:
-      "세련된 스타일의 화이트 계열 양말을 찾고 있어요. 따뜻하고 폭신한 소재를 선호합니다.",
-    commentCount: 2,
-    recommendedItem: {
-      image: "/assets/item/socks.jpg",
-      name: "하얀색 양말",
-      price: "10,000원",
-    },
-  },
-  {
-    type: "rating",
-    id: 1,
-    title: "컨텐츠 제목",
-    meta: "2026.10.28 · 방영중 · 시즌 2",
-    likeRatio: 72,
-    dislikeRatio: 28,
-  },
-];
+// 와이어프레임: 마이페이지. 프로필 요약(ProfileSummary)과 활동 요약의 보유 포인트·작성한 댓글 수(ActivitySummary, #189)가 연결됨.
+// 최근 활동과 저장한 콘텐츠는 기능이 정해지지 않아 "준비 중"으로 둔다(#13).
 
 const SETTINGS = [
   {
@@ -67,6 +14,7 @@ const SETTINGS = [
     href: "/mypage/privacy",
   },
   { name: "알림 설정", value: "서비스 알림 관리", href: "/mypage/privacy" },
+  { name: "사용자화 정보", value: "연령대 · 관심사 · 취미", href: "/mypage/further" },
   // TODO: 고객 지원 화면이 생기면 링크 연결
   { name: "고객 지원", value: "문의 및 도움말" },
 ];
@@ -83,14 +31,7 @@ export default function MypagePage() {
       </section>
 
       <section aria-label="활동 요약" className={styles.summary}>
-        <dl className={styles.stats}>
-          {SUMMARY.map((item) => (
-            <div key={item.label} className={`stat ${styles.stat}`}>
-              <dt className="stat-label">{item.label}</dt>
-              <dd className="stat-value">{item.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <ActivitySummary />
       </section>
 
       <section className={styles.section}>
@@ -101,34 +42,19 @@ export default function MypagePage() {
             전체 보기 <Icon name="chevron-right" size={14} strokeWidth={2} />
           </span>
         </header>
-        <ul className={`card list-divided ${styles.list}`}>
-          {RECENT_ACTIVITIES.map((activity) => (
-            <li key={activity.id} className={styles.activity}>
-              <div className={styles.activityText}>
-                <p className={styles.activityTitle}>{activity.title}</p>
-                <p className={styles.activityBody}>{activity.body}</p>
-              </div>
-              <time className={`num ${styles.activityDate}`}>{activity.date}</time>
-            </li>
-          ))}
-        </ul>
+        {/* 활동 기록 설계(user_activity_logs)가 정해지면 연결한다(#13) */}
+        <p className={`card ${styles.preparing}`}>준비 중이에요. 활동 기록 기능이 생기면 여기에서 보여 드릴게요.</p>
       </section>
 
       <section className={styles.section}>
         <header className="section-head">
           <h2 className="section-title">저장한 콘텐츠</h2>
-          <Link href="/mypage/saved" className="section-more">
+          {/* TODO: 저장 기능이 생기면 링크 연결(#13) */}
+          <span className={`section-more ${styles.moreOff}`}>
             전체 보기 <Icon name="chevron-right" size={14} strokeWidth={2} />
-          </Link>
+          </span>
         </header>
-        <div className={`card list-divided ${styles.list}`}>
-          {SAVED_CONTENTS.map((content) => (
-            <SavedContentCard
-              key={`${content.type}-${content.id}`}
-              content={content}
-            />
-          ))}
-        </div>
+        <p className={`card ${styles.preparing}`}>준비 중이에요. 저장 기능이 생기면 여기에서 보여 드릴게요.</p>
       </section>
 
       <section className={styles.section}>
