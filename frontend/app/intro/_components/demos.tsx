@@ -229,7 +229,7 @@ export function ChatDemo() {
       <div className={`${styles.bubbleMe} ${styles.in}`} style={delay(100)}>
         엄청 난리 났을 때 쓰는 말 뭐더라?
       </div>
-      <div className={styles.bubbleBot}>
+      <div className={`${styles.bubbleBot} ${styles.in}`} style={delay(700)}>
         <span className={styles.typingDots} style={delay(700)}>
           <i />
           <i />

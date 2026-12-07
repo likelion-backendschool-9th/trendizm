@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import styles from "@/app/intro/_components/IntroSlides.module.css";
 import {
   ChatDemo,
@@ -98,15 +98,23 @@ export default function IntroSlides() {
     setIndex(Math.min(last, Math.max(0, next)));
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === "ArrowRight") {
-      event.preventDefault();
-      go(index + 1);
-    } else if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      go(index - 1);
+  // ←→ 키는 창 전체에서 받는다. 섹션에 걸면 초점이 슬라이드 안에 있을 때만 동작하고,
+  // Safari는 버튼을 눌러도 초점을 주지 않아 키가 먹지 않는다. /intro에는 입력칸이 없어 창 전체에 걸어도 된다.
+  // 보조키(Alt·Cmd·Ctrl·Shift)와 함께 누르면 브라우저의 뒤로 가기 같은 단축키라 건드리지 않는다
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        setIndex((current) => Math.min(last, current + 1));
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        setIndex((current) => Math.max(0, current - 1));
+      }
     }
-  }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [last]);
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType !== "mouse") {
@@ -131,7 +139,6 @@ export default function IntroSlides() {
       className={styles.carousel}
       aria-roledescription="carousel"
       aria-label="서비스 사용법"
-      onKeyDown={onKeyDown}
     >
       <div
         className={styles.slide}

@@ -119,8 +119,10 @@
     padding: 12px;
   }
 
+  /* 기본 높이는 300px로 두고, 좁은 휴대폰(320px 등)에서 글이 더 접혀 넘치면 그 장만 칸을 늘린다 */
   .stage {
-    height: 300px;
+    height: auto;
+    min-height: 300px;
     padding: 12px;
   }
 

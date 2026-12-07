@@ -1,25 +1,10 @@
-/* 서비스 소개 화면 틀. 공통 헤더·사이드바·푸터 없이 화면 전체를 쓴다: 위에 로고 줄, 가운데 소개 */
+/* 서비스 소개 화면 틀. 공통 헤더·사이드바·푸터와 따로 된 머리글 없이 화면 전체를 쓰고, 소개를 가운데에 놓는다 */
 
 .screen {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
   background: var(--b-bg);
-}
-
-.top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  height: var(--header-height);
-  padding-inline: var(--header-gutter);
-  border-bottom: 1px solid var(--b-line);
-}
-
-.logo {
-  display: inline-flex;
-  align-items: center;
 }
 
 /* 사이드바가 없으니 b-page의 왼쪽 여백(사이드바 옆 간격)을 좌우 같게 맞추고, 가운데에 놓는다 */
