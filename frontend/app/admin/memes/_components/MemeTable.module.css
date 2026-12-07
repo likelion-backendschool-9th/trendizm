@@ -1,0 +1,6 @@
+/* 상태 칸. 표의 칸에는 .truncate가 붙어 넘친 배지를 통째로 "…"로 바꾸므로, 좁으면 AI 배지를 다음 줄로 내린다 */
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
