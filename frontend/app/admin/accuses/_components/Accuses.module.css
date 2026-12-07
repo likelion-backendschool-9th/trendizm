@@ -1,5 +1,44 @@
 /* 관리자 신고 내역의 배치. 버튼·배지·탭·알약 모양은 공용 클래스(styles/components.css)가 정한다. */
 
+/* 자동 숨김 켜기·기준 수. 목록 필터와 따로 둔다 */
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-muted);
+}
+
+.settingMain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.thresholdLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.setting .threshold {
+  width: 5rem;
+  height: 32px;
+  padding: 0 var(--space-2);
+}
+
 /* 종류 필터는 왼쪽, 처리 대기·처리됨은 오른쪽. 좁으면 줄을 바꾼다 */
 .toolbar {
   display: flex;

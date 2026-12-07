@@ -25,6 +25,9 @@ public interface AccuseRepository {
     /** 대상의 처리 대기 중인(closed_at이 null) 신고. INDEX(target, closed_at, target_id)를 탄다 */
     List<Accuse> findByTargetAndTargetIdAndClosedAtIsNull(String target, Long targetId);
 
+    /** 대상에서 그 처리로 닫힌 신고. 자동 숨김 확정처럼 이미 닫힌 신고의 처리만 바꿀 때 쓴다 */
+    List<Accuse> findByTargetAndTargetIdAndCloseAction(String target, Long targetId, AccuseCloseAction closeAction);
+
     /** 대상의 처리 대기 신고 수. 신고를 저장한 뒤 기준 수에 닿았는지 볼 때 쓴다 */
     long countByTargetAndTargetIdAndClosedAtIsNull(String target, Long targetId);
 

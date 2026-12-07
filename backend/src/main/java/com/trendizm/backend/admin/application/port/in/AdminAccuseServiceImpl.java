@@ -244,4 +244,12 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
     public AccuseSettingResponse changeAutoHideSetting(boolean enabled, int threshold) {
         return accuseService.changeAutoHideSetting(enabled, threshold);
     }
+
+    @Override
+    @Transactional
+    public void confirmAutoHide(String type, Long targetId) {
+        if (accuseService.confirmAutoHide(parseType(type).tableName(), targetId) == 0) {
+            throw new BusinessException(AdminErrorCode.ADMIN_ACCUSE_NOT_AUTO_HIDDEN);
+        }
+    }
 }

@@ -40,6 +40,25 @@ class AccuseTest {
     }
 
     @Test
+    @DisplayName("자동 숨김만 위반 확정으로 숨김이 되고, 처리 시각은 그대로다. 다른 처리는 바뀌지 않는다")
+    void 자동_숨김_확정() {
+        Accuse autoHidden = Accuse.create("memes", 1L, 3L, 2L, AccuseReason.HATE, null, null);
+        LocalDateTime hiddenAt = LocalDateTime.of(2026, 12, 7, 9, 0);
+        autoHidden.close(hiddenAt, AccuseCloseAction.AUTO_HIDDEN);
+
+        assertThat(autoHidden.confirmAutoHide()).isTrue();
+
+        assertThat(autoHidden.getCloseAction()).isEqualTo(AccuseCloseAction.HIDDEN);
+        assertThat(autoHidden.getClosedAt()).isEqualTo(hiddenAt);
+        assertThat(autoHidden.confirmAutoHide()).isFalse();
+
+        Accuse dismissed = Accuse.create("memes", 1L, 3L, 4L, AccuseReason.AD, null, null);
+        dismissed.close(hiddenAt, AccuseCloseAction.DISMISSED);
+        assertThat(dismissed.confirmAutoHide()).isFalse();
+        assertThat(dismissed.getCloseAction()).isEqualTo(AccuseCloseAction.DISMISSED);
+    }
+
+    @Test
     @DisplayName("신고 내용은 앞뒤 공백을 지우고, 보이는 글자가 없으면 null로 저장한다")
     void 내용_정리() {
         assertThat(Accuse.create("memes", 1L, 3L, 2L, AccuseReason.ETC, "  광고 링크  ", null).getDescription())

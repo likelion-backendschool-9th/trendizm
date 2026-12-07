@@ -81,4 +81,14 @@ public class AdminAccuseController {
     public AccuseSettingResponse changeAutoHideSetting(@Valid @RequestBody ChangeAutoHideRequest request) {
         return accuseService.changeAutoHideSetting(request.enabled(), request.threshold());
     }
+
+    /**
+     * 자동 숨김을 위반으로 확정한다. 그 대상의 자동 숨김 신고를 숨김으로 바꿔 조치 수에 넣는다.
+     * 글은 다시 숨기지 않는다. 예: POST /api/admin/accuses/memes/3/confirm-auto-hide
+     */
+    @PostMapping("/{type}/{targetId}/confirm-auto-hide")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmAutoHide(@PathVariable String type, @PathVariable Long targetId) {
+        accuseService.confirmAutoHide(type, targetId);
+    }
 }

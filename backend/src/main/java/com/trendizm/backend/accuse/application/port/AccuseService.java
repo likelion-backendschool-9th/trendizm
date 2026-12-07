@@ -94,6 +94,12 @@ public interface AccuseService {
     /** 자동 숨김을 켜고 끄고 기준 수를 바꾼다. 기준 수가 3~100 밖이면 ACCUSE_INVALID_AUTO_HIDE_THRESHOLD */
     AccuseSettingResponse changeAutoHideSetting(boolean enabled, int threshold);
 
+    /**
+     * 대상의 자동 숨김(AUTO_HIDDEN) 신고를 위반 확정(HIDDEN)으로 바꾼다. 처리 시각은 그대로 두고, 글을 다시 숨기거나
+     * 알림을 내지 않는다. 바꾼 신고 수를 돌려주고, 자동 숨김 신고가 없으면 0. 다른 처리(기각·숨김 등)는 그대로 둔다
+     */
+    int confirmAutoHide(String target, Long targetId);
+
     /** 대상들(target의 targetIds) 중 신고된 적이 있는 것이 하나라도 있는지(처리된 신고 포함). 다른 도메인이 글을 지워도 되는지 볼 때 쓴다 */
     boolean hasAccuses(String target, Collection<Long> targetIds);
 }

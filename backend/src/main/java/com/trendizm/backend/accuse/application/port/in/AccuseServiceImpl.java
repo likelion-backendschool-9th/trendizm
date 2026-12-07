@@ -146,6 +146,16 @@ public class AccuseServiceImpl implements AccuseService {
         return AccuseSettingResponse.from(setting);
     }
 
+    /** 변경 감지로 저장한다. 자동 숨김으로 닫힌 신고만 처리 값이 바뀐다 */
+    @Override
+    @Transactional
+    public int confirmAutoHide(String target, Long targetId) {
+        List<Accuse> autoHidden = accuseRepository.findByTargetAndTargetIdAndCloseAction(
+                target, targetId, AccuseCloseAction.AUTO_HIDDEN);
+        autoHidden.forEach(Accuse::confirmAutoHide);
+        return autoHidden.size();
+    }
+
     private AccuseSetting currentSetting() {
         return settingRepository.findById(AccuseSetting.SINGLE_ID).orElseGet(AccuseSetting::defaults);
     }

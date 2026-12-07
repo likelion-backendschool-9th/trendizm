@@ -398,6 +398,26 @@ class AdminAccuseServiceTest {
     }
 
     @Test
+    @DisplayName("자동 숨김 확정은 AUTO_HIDDEN을 HIDDEN으로 바꾼다. 글은 숨기지 않고, 없으면 ADMIN_ACCUSE_NOT_AUTO_HIDDEN")
+    void 자동_숨김_확정() {
+        accuse(Meme.TABLE_NAME, meme.getId(), reporter1, "hate");
+        accuse(Meme.TABLE_NAME, meme.getId(), reporter2, "ad");
+        accuseService.closeOpenAccuses(Meme.TABLE_NAME, meme.getId(), "auto_hidden");
+
+        adminAccuseService.confirmAutoHide("memes", meme.getId());
+
+        List<AdminAccuseDetail> closed = adminAccuseService.getAccuseDetails("memes", meme.getId(), "closed");
+        assertThat(closed).extracting(AdminAccuseDetail::closeAction).containsExactly("hidden", "hidden");
+        AdminAccuseSummary card = adminAccuseService.getAccuses(List.of("memes"), "closed", 90, 0, 20).content().get(0);
+        assertThat(card.closeAction()).isEqualTo("hidden");
+        assertThat(card.status()).isEqualTo("public");
+        assertError(() -> adminAccuseService.confirmAutoHide("memes", meme.getId()),
+                AdminErrorCode.ADMIN_ACCUSE_NOT_AUTO_HIDDEN);
+        assertError(() -> adminAccuseService.confirmAutoHide("nope", meme.getId()),
+                AdminErrorCode.ADMIN_INVALID_ACCUSE_TYPE);
+    }
+
+    @Test
     @DisplayName("대상 행을 찾지 못하면 신고 정보만 채우고 대상 내용은 null이다")
     void 대상_없음() {
         accuse(Meme.TABLE_NAME, -1L, reporter1, "hate");

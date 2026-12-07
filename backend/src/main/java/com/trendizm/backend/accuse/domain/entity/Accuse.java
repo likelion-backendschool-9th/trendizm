@@ -138,4 +138,16 @@ public class Accuse extends BaseCreatedEntity {
             this.closeAction = action;
         }
     }
+
+    /**
+     * 자동 숨김을 위반으로 확정한다. 처리 시각은 자동으로 숨긴 시각을 그대로 둔다.
+     * 자동 숨김이 아니면 바꾸지 않고 false를 돌려준다.
+     */
+    public boolean confirmAutoHide() {
+        if (closeAction != AccuseCloseAction.AUTO_HIDDEN) {
+            return false;
+        }
+        this.closeAction = AccuseCloseAction.HIDDEN;
+        return true;
+    }
 }

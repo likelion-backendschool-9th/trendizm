@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.accuse.application.dto.AccuseAutoHideReachedEvent;
+import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
@@ -100,5 +101,31 @@ class AccuseAutoHideTest {
         accuseService.changeAutoHideSetting(true, 3);
         accuse(20L, 9L);
         assertThat(reached()).last().isEqualTo(new AccuseAutoHideReachedEvent(TARGET, 20L, 9));
+    }
+
+    @Test
+    @DisplayName("확정은 자동 숨김만 숨김으로 바꾸고 처리 시각은 그대로다. 조치 수에 들어가고, 없으면 0이다")
+    void 확정() {
+        accuse(30L, 1L);
+        accuse(30L, 2L);
+        accuse(31L, 1L);
+        accuseService.closeOpenAccuses(TARGET, 30L, "auto_hidden");
+        accuseService.closeOpenAccuses(TARGET, 31L, "dismissed");
+        List<AccuseDetailResponse> before = accuseService.getClosedAccuses(TARGET, 30L);
+        assertThat(before).extracting(AccuseDetailResponse::closeAction).containsOnly("auto_hidden");
+        assertThat(accuseService.getReceivedAccuseStats(99L).actioned()).isZero();
+
+        assertThat(accuseService.confirmAutoHide(TARGET, 30L)).isEqualTo(2);
+
+        List<AccuseDetailResponse> after = accuseService.getClosedAccuses(TARGET, 30L);
+        assertThat(after).extracting(AccuseDetailResponse::closeAction).containsOnly("hidden");
+        assertThat(after).extracting(AccuseDetailResponse::closedAt)
+                .containsExactlyElementsOf(before.stream().map(AccuseDetailResponse::closedAt).toList());
+        assertThat(accuseService.getReceivedAccuseStats(99L).actioned()).isEqualTo(1);
+        assertThat(accuseService.getClosedAccuses(TARGET, 31L))
+                .extracting(AccuseDetailResponse::closeAction).containsExactly("dismissed");
+        assertThat(accuseService.confirmAutoHide(TARGET, 30L)).isZero();
+        assertThat(accuseService.confirmAutoHide(TARGET, 99L)).isZero();
+        assertThat(reached()).isEmpty();
     }
 }

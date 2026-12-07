@@ -17,6 +17,9 @@ public enum AdminErrorCode implements ErrorCode {
     /** 기각: 그 대상에 처리 대기 중인 신고가 없음 (이미 처리됐거나 신고가 없는 대상) */
     ADMIN_ACCUSE_NOT_FOUND(HttpStatus.NOT_FOUND, "처리 대기 중인 신고가 없습니다."),
 
+    /** 자동 숨김 확정: 그 대상에 AUTO_HIDDEN으로 닫힌 신고가 없음 (없거나 이미 확정함) */
+    ADMIN_ACCUSE_NOT_AUTO_HIDDEN(HttpStatus.NOT_FOUND, "자동 숨김으로 처리된 신고가 없습니다."),
+
     /** 숨기거나 지울 때 사유가 없거나 정해진 값이 아님 */
     ADMIN_INVALID_MODERATION_REASON(HttpStatus.BAD_REQUEST, "사유는 sexual, hate, ad, false_info, etc 중 하나여야 합니다."),
 
