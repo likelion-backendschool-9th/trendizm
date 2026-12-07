@@ -12,6 +12,7 @@ import Icon from "@/components/Icon";
 import Pagination from "@/components/Pagination";
 import { toUiPage, type PageResponse } from "@/lib/api/types";
 import { lookupHref } from "@/lib/lookupLinks";
+import styles from "./MemeTable.module.css";
 
 /** 경고 문서도 사용자에게 보이는 문서라 공개 중에 경고를 덧붙인다. 경고를 걸고 푸는 것은 신고 내역에서 한다 */
 const STATUS_LABELS: Record<AdminMeme["status"], string> = {
@@ -40,8 +41,8 @@ export default function MemeTable({
   // 닫을 때 새로 만들면 열린 <dialog>가 close() 없이 빠져서, 브라우저가 초점을 숨김 버튼으로 돌려주지 못한다
   const [opened, setOpened] = useState(0);
   const [notice, setNotice] = useState("");
-  /** "AI 표시 지우기"를 보내는 중 */
-  const [clearingAi, setClearingAi] = useState(false);
+  /** "AI 표시 지우기"를 보내는 중인 문서 id. 요청 중에 다른 문서를 골라도 그 문서 버튼은 "지우는 중"으로 보이지 않게 id로 둔다 */
+  const [clearingAiId, setClearingAiId] = useState<number | null>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   // 처음이거나, 고른 문서가 목록에서 빠지면(공개 중만 보다가 숨긴 경우) 첫 번째 문서를 보인다
   const selected = memes.content.find((meme) => meme.id === selectedId) ?? memes.content.at(0);
@@ -59,15 +60,19 @@ export default function MemeTable({
   }
 
   async function clearAi(meme: AdminMeme) {
-    setClearingAi(true);
+    setClearingAiId(meme.id);
     try {
       await apiFetch(`/api/admin/memes/${meme.id}/ai-check`, { method: "PUT" });
       setNotice(`‘${meme.word}’ 문서의 AI 표시를 지웠어요`);
       startRefresh(() => router.refresh());
     } catch (error) {
       setNotice(error instanceof ApiError ? error.message : "AI 표시를 지우지 못했어요. 잠시 후 다시 시도해 주세요.");
+      // 404: 그사이 다시 검토해 표시가 풀렸거나 작성자가 문서를 지웠다. 다시 받아 남은 배지·"AI 판단"·현황 숫자를 맞춘다
+      if (error instanceof ApiError && error.status === 404) {
+        startRefresh(() => router.refresh());
+      }
     } finally {
-      setClearingAi(false);
+      setClearingAiId(null);
     }
   }
 
@@ -98,14 +103,9 @@ export default function MemeTable({
             meme.sourceUrl,
             meme.interpretationCount,
             formatDate(meme.createdAt),
-            <span key="status">
+            <span key="status" className={styles.status}>
               <AdminStatus status={STATUS_LABELS[meme.status]} />
-              {meme.ai && (
-                <>
-                  {" "}
-                  <span className="badge badge-ai">AI · {meme.ai.reasonLabel}</span>
-                </>
-              )}
+              {meme.ai && <span className="badge badge-ai">AI · {meme.ai.reasonLabel}</span>}
             </span>,
           ],
         }))}
@@ -160,8 +160,8 @@ export default function MemeTable({
             ...(selected.ai
               ? [
                   {
-                    label: clearingAi ? "지우는 중..." : "AI 표시 지우기",
-                    disabled: refreshing || clearingAi,
+                    label: clearingAiId === selected.id ? "지우는 중..." : "AI 표시 지우기",
+                    disabled: refreshing || clearingAiId !== null,
                     onClick: () => void clearAi(selected),
                   },
                 ]
