@@ -1,5 +1,6 @@
 package com.trendizm.backend.member.application.port;
 
+import com.trendizm.backend.member.application.dto.MemberContact;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.MemberProfile;
@@ -48,6 +49,20 @@ public interface MemberService {
      *     members.get(comment.getUserId())
      */
     Map<Long, MemberInfo> getMembers(Collection<Long> memberIds);
+
+    /**
+     * 관리자 화면에 닉네임·이메일을 붙일 때 쓴다. getMembers는 이메일을 담지 않는다.
+     * 회원 id → 닉네임·이메일. 없는 id는 결과에서 빠지고, 탈퇴 회원도 포함한다.
+     * 예: memberService.getMemberContacts(userIds).get(chargeUserId)
+     */
+    Map<Long, MemberContact> getMemberContacts(Collection<Long> memberIds);
+
+    /**
+     * 닉네임이나 이메일에 keyword가 들어간 회원 id. 탈퇴 회원도 포함한다. 대소문자는 구분하지 않는다.
+     * 최대 limit개까지 주고, limit가 100을 넘으면 100개만 준다. keyword가 비었으면 빈 목록.
+     * 예: 관리자 충전 목록에서 회원 검색으로 충전을 찾을 때
+     */
+    List<Long> findIdsByNicknameOrEmail(String keyword, int limit);
 
     /**
      * memberIds 중 탈퇴하지 않은 회원의 id만 돌려준다. 이용 제한(정지)된 회원은 포함한다(MemberStatus·관리자 목록의 active와 다르다). 없는 id는 빠지고, 같은 id는 한 번만 담는다. 순서는 보장하지 않는다.

@@ -233,6 +233,8 @@ export function AdminTable({
 const STATUS_BADGE: Record<string, string> = {
   숨김: "badge badge-outline",
   "이용 제한": "badge badge-danger",
+  "취소 필요": "badge badge-danger",
+  "환불 중": "badge badge-outline",
 };
 
 // 상태 값을 배지로 보인다. 표의 상태 칸과 '선택한 항목' 카드에 쓴다.

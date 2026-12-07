@@ -1,0 +1,194 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/components/AdminParts";
+import { formatCount, formatDateTime } from "@/app/admin/_lib/format";
+import ReasonModal from "@/app/admin/points/_components/ReasonModal";
+import { chargeAction, chargeStatusLabel, type AdminPointCharge, type AdminPointChargeDetail } from "@/app/admin/points/_lib/types";
+import Pagination from "@/components/Pagination";
+import { apiFetch } from "@/lib/api/client";
+import { ApiError, toUiPage, type PageResponse } from "@/lib/api/types";
+
+const WON = (amount: number) => `${formatCount(amount)}원`;
+
+// 충전 목록과 아래 "선택한 충전". "보기"로 고르고, 환불·취소·다시 확인이 끝나면 목록과 현황을 다시 받는다.
+export default function ChargeTable({
+  charges,
+  empty,
+}: {
+  charges: PageResponse<AdminPointCharge>;
+  empty: ReactNode;
+}) {
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [detail, setDetail] = useState<AdminPointChargeDetail | null>(null);
+  const [detailError, setDetailError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [mode, setMode] = useState<"refund" | "void" | null>(null);
+  const [opened, setOpened] = useState(0);
+  const [version, setVersion] = useState(0);
+  const resolving = useRef(false);
+  const [resolvingUi, setResolvingUi] = useState(false);
+  const detailRef = useRef<HTMLDivElement>(null);
+  const selected = charges.content.find((charge) => charge.id === selectedId) ?? charges.content.at(0);
+
+  useEffect(() => {
+    if (selectedId !== null) {
+      detailRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (!selected) {
+      return;
+    }
+    let ignore = false;
+    apiFetch<AdminPointChargeDetail>(`/api/admin/points/charges/${selected.id}`).then(
+      (loaded) => {
+        if (!ignore) {
+          setDetail(loaded);
+          setDetailError("");
+        }
+      },
+      (error: unknown) => {
+        if (!ignore) {
+          setDetail(null);
+          setDetailError(error instanceof ApiError ? error.message : "충전 정보를 불러오지 못했습니다.");
+        }
+      },
+    );
+    return () => {
+      ignore = true;
+    };
+  }, [selected, version]);
+
+  function afterChange(message: string) {
+    setNotice(message);
+    setVersion((current) => current + 1);
+    startRefresh(() => router.refresh());
+  }
+
+  async function resolve(charge: AdminPointChargeDetail) {
+    if (resolving.current) {
+      return;
+    }
+    resolving.current = true;
+    setResolvingUi(true);
+    setDetailError("");
+    try {
+      await apiFetch(`/api/admin/points/charges/${charge.id}/resolve`, { method: "POST" });
+      afterChange(`‘${charge.orderId}’ 주문을 포트원에서 다시 확인했습니다.`);
+    } catch (error) {
+      setDetailError(error instanceof ApiError ? error.message : "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      resolving.current = false;
+      setResolvingUi(false);
+    }
+  }
+
+  if (!selected) {
+    return (
+      <div>
+        <AdminNotice>{notice}</AdminNotice>
+        {empty}
+      </div>
+    );
+  }
+
+  const current = detail?.id === selected.id ? detail : null;
+  const action = current ? chargeAction(current) : chargeAction(selected);
+  const busy = refreshing || resolvingUi || (detail !== null && detail.id !== selected.id);
+
+  return (
+    <>
+      <AdminTable
+        columns={[
+          { label: "주문번호", width: 24 },
+          { label: "회원", width: 16 },
+          { label: "금액", width: 14 },
+          { label: "결제일", width: 18 },
+          { label: "상태", width: 14 },
+        ]}
+        rows={charges.content.map((charge) => ({
+          id: charge.id,
+          cells: [
+            charge.orderId,
+            charge.nickname,
+            WON(charge.amount),
+            charge.approvedAt ? formatDateTime(charge.approvedAt) : "-",
+            <AdminStatus key="status" status={chargeStatusLabel(charge)} />,
+          ],
+        }))}
+        selectedId={selected.id}
+        onSelect={setSelectedId}
+      />
+      <Pagination currentPage={toUiPage(charges.page)} totalPages={charges.totalPages} />
+      <div ref={detailRef}>
+        <AdminNotice>{notice}</AdminNotice>
+        {detailError && (
+          <p role="alert" className="field-error">
+            {detailError}
+          </p>
+        )}
+        {current || detailError ? (
+          <AdminDetail
+            title="선택한 충전"
+            rows={
+              current
+                ? [
+                    { label: "주문번호", value: current.orderId },
+                    { label: "회원", value: `${current.nickname} (${current.email || "이메일 없음"})` },
+                    { label: "금액", value: WON(current.amount) },
+                    { label: "결제 상태", value: current.paymentStatus },
+                    { label: "지급 상태", value: <AdminStatus status={chargeStatusLabel(current)} /> },
+                    { label: "결제일", value: current.approvedAt ? formatDateTime(current.approvedAt) : "-" },
+                    { label: "환불 금액", value: WON(current.refundedAmount) },
+                    { label: "환불일", value: current.refundedAt ? formatDateTime(current.refundedAt) : "-" },
+                    { label: "환불 사유", value: current.refundReason || "-" },
+                    { label: "처리한 관리자", value: current.refundedByNickname || "-" },
+                    { label: "환불할 수 있는 금액", value: WON(current.refundableAmount) },
+                  ]
+                : [
+                    { label: "주문번호", value: selected.orderId },
+                    { label: "회원", value: selected.nickname },
+                    { label: "금액", value: WON(selected.amount) },
+                    { label: "결제 상태", value: selected.paymentStatus },
+                    { label: "지급 상태", value: <AdminStatus status={chargeStatusLabel(selected)} /> },
+                    { label: "결제일", value: selected.approvedAt ? formatDateTime(selected.approvedAt) : "-" },
+                    { label: "환불할 수 있는 금액", value: detailError },
+                  ]
+            }
+            actions={[
+              {
+                label: action.label,
+                variant: "primary",
+                disabled: action.kind === "none" || busy || (action.kind === "resolve" && !current),
+                onClick: () => {
+                  if (action.kind === "resolve" && current) {
+                    resolve(current);
+                    return;
+                  }
+                  if (action.kind === "refund" || action.kind === "void") {
+                    setMode(action.kind);
+                    setOpened((count) => count + 1);
+                  }
+                },
+              },
+            ]}
+          />
+        ) : (
+          <p className="empty">불러오는 중...</p>
+        )}
+      </div>
+      <ReasonModal
+        key={opened}
+        mode={mode}
+        chargeId={current?.id ?? selected.id}
+        onClose={() => setMode(null)}
+        onDone={() => afterChange(`‘${selected.orderId}’ 주문을 ${mode === "void" ? "결제 취소" : "환불"}했습니다.`)}
+      />
+    </>
+  );
+}

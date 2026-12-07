@@ -63,6 +63,12 @@ public interface MemberRepository {
     /** 탈퇴 회원 포함 */
     List<Member> findByRole(Role role);
 
+    /**
+     * 닉네임이나 이메일에 keyword가 들어간 회원 id. 탈퇴 회원도 포함한다. 대소문자는 구분하지 않고, %·_는 글자 그대로 찾는다.
+     * pageable로 개수를 제한한다
+     */
+    List<Long> findIdsByNicknameOrEmail(String keyword, Pageable pageable);
+
     /** cutoff보다 먼저 탈퇴했고 아직 익명화하지 않은 회원. 익명화 스케줄러가 쓴다 */
     List<Member> findByDeletedAtBeforeAndAnonymizedAtIsNull(LocalDateTime cutoff);
 

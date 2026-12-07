@@ -12,6 +12,7 @@ import com.trendizm.backend.admin.application.port.AdminItemService;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
 import com.trendizm.backend.admin.application.port.AdminMemeService;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
+import com.trendizm.backend.admin.application.port.AdminPointService;
 import com.trendizm.backend.admin.application.port.AdminRatingService;
 import com.trendizm.backend.auth.application.port.AuthService;
 import com.trendizm.backend.auth.application.port.EmailVerificationService;
@@ -86,6 +87,7 @@ class SecurityConfigTest {
             Map.entry("/api/admin/items", false),
             Map.entry("/api/admin/lookup", false),
             Map.entry("/api/admin/members", false),
+            Map.entry("/api/admin/points", false),
             Map.entry("/api/admin/memes", false),
             Map.entry("/api/admin/moderation", false),
             Map.entry("/api/admin/ratings", false),
@@ -108,6 +110,7 @@ class SecurityConfigTest {
     @MockitoBean private AdminMemberService adminMemberService;
     @MockitoBean private AdminMemeService adminMemeService;
     @MockitoBean private AdminModerationService adminModerationService;
+    @MockitoBean private AdminPointService adminPointService;
     @MockitoBean private AdminRatingService adminRatingService;
     @MockitoBean private AuthService authService;
     @MockitoBean private EmailVerificationService emailVerificationService;
