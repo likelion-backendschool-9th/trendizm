@@ -7,7 +7,13 @@ import styles from "@/app/signup/further/_components/FurtherFlow.module.css";
 import Icon from "@/components/Icon";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { toAnswers, type Answers, type FurtherQuestion, type MemberFurther } from "@/lib/further";
+import {
+  FURTHER_USAGE_NOTICE,
+  toAnswers,
+  type Answers,
+  type FurtherQuestion,
+  type MemberFurther,
+} from "@/lib/further";
 
 // 가입 직후 추가정보 입력의 화면 동작. 질문을 하나씩 보여 주고 알약으로 답을 받는다.
 // - 다음: 그 질문의 최소 개수(min)를 골라야 누를 수 있다.
@@ -146,6 +152,8 @@ function FurtherSteps({ questions, initialAnswers }: { questions: FurtherQuestio
         >
           <span className={styles.progressFill} style={{ width: `${((step + 1) / total) * 100}%` }} />
         </div>
+        {/* 어디에 쓰이고 어디에 그대로 보이는지 알린다(#204). 모든 질문에서 같은 자리에 보인다 */}
+        <p className={styles.notice}>{FURTHER_USAGE_NOTICE}</p>
       </header>
 
       {/* 질문이 바뀌면 fieldset을 새로 그려 스크린 리더가 새 질문을 읽게 한다 */}

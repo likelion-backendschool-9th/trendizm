@@ -52,6 +52,13 @@
   transition: width var(--duration) var(--ease);
 }
 
+/* 진행 막대 아래, 사용자화 정보가 쓰이는 곳 안내 */
+.notice {
+  margin-top: var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
 /* ── 가운데: 질문 ── */
 
 /* 질문·조건 안내·알약을 모두 가운데에 놓는다 */
