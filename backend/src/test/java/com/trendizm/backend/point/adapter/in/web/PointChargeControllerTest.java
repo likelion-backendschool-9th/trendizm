@@ -46,7 +46,7 @@ class PointChargeControllerTest {
     @DisplayName("충전 주문을 만들면 201과 결제창에 넘길 주문 번호·이름·금액을 준다")
     void 주문_만들기() throws Exception {
         given(chargeService.createCharge(7L, 5000)).willReturn(new PointChargeResponse(
-                1L, "point-abc", "트렌디즘 포인트 5,000P", 5000, "READY", LocalDateTime.now(), null, 0, null));
+                1L, "point-abc", "트렌디즘 포인트 5,000P", 5000, "READY", "READY", "PENDING", LocalDateTime.now(), null, 0, null));
 
         mockMvc.perform(post("/api/points/charges").with(user(LOGIN_USER))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\":5000}"))
