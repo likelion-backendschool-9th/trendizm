@@ -9,7 +9,7 @@ import com.trendizm.backend.point.application.dto.PointChargeAdminStats;
 public interface AdminPointService {
 
     /**
-     * 충전 목록(20건 기본, 최신순). filter는 all·granted·refunding·refunded·not_granted. 그 밖이면 ADMIN_INVALID_POINT_FILTER.
+     * 충전 목록(20건 기본, 최신순). filter는 all·granted·refunding·refunded·not_granted. 그 밖이면 point가 POINT_CHARGE_FILTER_INVALID를 던진다.
      * q는 주문번호 일부 또는 회원 닉네임·이메일. 앞뒤의 보이지 않는 글자는 지운다. 비었으면 거르지 않는다
      */
     PageResponse<AdminPointChargeSummary> getCharges(String filter, String keyword, int page, int size);

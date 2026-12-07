@@ -8,7 +8,6 @@ import com.trendizm.backend.point.application.dto.PointChargeAdminStats;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
 import com.trendizm.backend.point.application.port.PointChargeQueryService;
 import com.trendizm.backend.point.application.port.out.PaymentGateway;
-import com.trendizm.backend.point.application.port.out.PgPayment;
 import com.trendizm.backend.point.application.port.out.PointChargeRepository;
 import com.trendizm.backend.point.application.port.out.PointLotRepository;
 import com.trendizm.backend.point.domain.enums.GrantStatus;
@@ -73,8 +72,8 @@ public class PointChargeQueryServiceImpl implements PointChargeQueryService {
         return PointChargeAdminDetail.of(item, refundable(item));
     }
 
-    /** 지급됐으면 묶음에 남은 포인트, 금액 불일치면 PG 결제 금액, 그 밖은 0 */
-    private int refundable(PointChargeAdminItem item) {
+    /** 지급됐으면 묶음에 남은 포인트, 금액 불일치면 PG 결제 금액, 그 밖은 0. PG에 연결하지 못하면 null */
+    private Integer refundable(PointChargeAdminItem item) {
         if (GrantStatus.GRANTED.name().equals(item.grantStatus())) {
             return lotRepository.findByChargeId(item.id()).map(lot -> lot.getRemaining()).orElse(0);
         }
@@ -87,12 +86,15 @@ public class PointChargeQueryServiceImpl implements PointChargeQueryService {
         if (!PaymentStatus.PAID.name().equals(item.paymentStatus())) {
             return 0;
         }
-        PgPayment payment = paymentGateway.findPayment(item.orderId())
-                .orElseThrow(() -> new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE));
-        if (payment.totalAmount() <= 0 || payment.totalAmount() > Integer.MAX_VALUE) {
-            throw new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE);
+        // PG가 응답하지 않아도 상세(주문번호·회원 등)는 보여 준다. 취소할 때는 refundByAdmin이 PG에 다시 확인한다
+        try {
+            return paymentGateway.findPayment(item.orderId())
+                    .filter(payment -> payment.totalAmount() > 0 && payment.totalAmount() <= Integer.MAX_VALUE)
+                    .map(payment -> (int) payment.totalAmount())
+                    .orElse(null);
+        } catch (BusinessException e) {
+            return null;
         }
-        return (int) payment.totalAmount();
     }
 
     private static String requireFilter(String filter) {

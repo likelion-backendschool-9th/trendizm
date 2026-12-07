@@ -15,10 +15,12 @@ type ReasonModalProps = {
   onClose: () => void;
   /** 처리에 성공하면 불린다. 모달은 스스로 닫는다 */
   onDone: () => void;
+  /** 처리에 실패하면 불린다. 모달은 오류를 보이며 열어 둔다 */
+  onFailed: () => void;
 };
 
 // 환불·결제 취소 사유. 비었거나 200자를 넘기면 보내지 않는다. 처리 중에는 한 번만 보낸다.
-export default function ReasonModal({ mode, chargeId, onClose, onDone }: ReasonModalProps) {
+export default function ReasonModal({ mode, chargeId, onClose, onDone, onFailed }: ReasonModalProps) {
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +45,7 @@ export default function ReasonModal({ mode, chargeId, onClose, onDone }: ReasonM
       onClose();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      onFailed();
     } finally {
       sending.current = false;
       setSubmitting(false);

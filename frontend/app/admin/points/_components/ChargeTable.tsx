@@ -5,7 +5,13 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/components/AdminParts";
 import { formatCount, formatDateTime } from "@/app/admin/_lib/format";
 import ReasonModal from "@/app/admin/points/_components/ReasonModal";
-import { chargeAction, chargeStatusLabel, type AdminPointCharge, type AdminPointChargeDetail } from "@/app/admin/points/_lib/types";
+import {
+  chargeAction,
+  chargeStatusLabel,
+  paymentStatusLabel,
+  type AdminPointCharge,
+  type AdminPointChargeDetail,
+} from "@/app/admin/points/_lib/types";
 import Pagination from "@/components/Pagination";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, toUiPage, type PageResponse } from "@/lib/api/types";
@@ -141,20 +147,27 @@ export default function ChargeTable({
                     { label: "주문번호", value: current.orderId },
                     { label: "회원", value: `${current.nickname} (${current.email || "이메일 없음"})` },
                     { label: "금액", value: WON(current.amount) },
-                    { label: "결제 상태", value: current.paymentStatus },
+                    { label: "결제 상태", value: paymentStatusLabel(current.paymentStatus) },
                     { label: "지급 상태", value: <AdminStatus status={chargeStatusLabel(current)} /> },
                     { label: "결제일", value: current.approvedAt ? formatDateTime(current.approvedAt) : "-" },
                     { label: "환불 금액", value: WON(current.refundedAmount) },
                     { label: "환불일", value: current.refundedAt ? formatDateTime(current.refundedAt) : "-" },
                     { label: "환불 사유", value: current.refundReason || "-" },
                     { label: "처리한 관리자", value: current.refundedByNickname || "-" },
-                    { label: "환불할 수 있는 금액", value: WON(current.refundableAmount) },
+                    {
+                      label: "환불할 수 있는 금액",
+                      // 포트원에 연결하지 못하면 모른다. 결제 취소는 처리할 때 포트원에 다시 확인한다
+                      value:
+                        current.refundableAmount === null
+                          ? "포트원에 확인하지 못했어요. 잠시 후 다시 열어 주세요."
+                          : WON(current.refundableAmount),
+                    },
                   ]
                 : [
                     { label: "주문번호", value: selected.orderId },
                     { label: "회원", value: selected.nickname },
                     { label: "금액", value: WON(selected.amount) },
-                    { label: "결제 상태", value: selected.paymentStatus },
+                    { label: "결제 상태", value: paymentStatusLabel(selected.paymentStatus) },
                     { label: "지급 상태", value: <AdminStatus status={chargeStatusLabel(selected)} /> },
                     { label: "결제일", value: selected.approvedAt ? formatDateTime(selected.approvedAt) : "-" },
                     { label: "환불할 수 있는 금액", value: detailError },
@@ -188,6 +201,11 @@ export default function ChargeTable({
         chargeId={current?.id ?? selected.id}
         onClose={() => setMode(null)}
         onDone={() => afterChange(`‘${selected.orderId}’ 주문을 ${mode === "void" ? "결제 취소" : "환불"}했습니다.`)}
+        // 실패해도 상태가 바뀌었을 수 있다(포트원 연결 실패면 환불 중으로 남는다). 목록·상세·현황을 다시 받는다
+        onFailed={() => {
+          setVersion((current) => current + 1);
+          startRefresh(() => router.refresh());
+        }}
       />
     </>
   );

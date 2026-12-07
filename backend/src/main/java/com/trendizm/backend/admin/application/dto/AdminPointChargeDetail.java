@@ -20,7 +20,8 @@ public record AdminPointChargeDetail(
         String refundReason,
         Long refundedBy,
         String refundedByNickname,
-        int refundableAmount
+        /** PG에 연결하지 못해 알 수 없으면 null */
+        Integer refundableAmount
 ) {
 
     public static AdminPointChargeDetail of(PointChargeAdminDetail charge, MemberContact member, MemberContact admin) {

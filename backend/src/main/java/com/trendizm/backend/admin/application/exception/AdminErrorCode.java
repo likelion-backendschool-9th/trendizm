@@ -30,11 +30,7 @@ public enum AdminErrorCode implements ErrorCode {
     ADMIN_TARGET_NOT_FOUND(HttpStatus.NOT_FOUND, "처리할 대상을 찾을 수 없습니다."),
 
     /** 그 대상 종류에는 없는 처리 (예: 댓글 숨김, 질문 글 삭제) */
-    ADMIN_ACTION_NOT_SUPPORTED(HttpStatus.BAD_REQUEST, "이 대상에는 할 수 없는 처리입니다."),
-
-    /** 충전 목록 필터(filter)가 정해진 값이 아님 */
-    ADMIN_INVALID_POINT_FILTER(HttpStatus.BAD_REQUEST,
-            "충전 필터는 all, granted, refunding, refunded, not_granted 중 하나여야 합니다.");
+    ADMIN_ACTION_NOT_SUPPORTED(HttpStatus.BAD_REQUEST, "이 대상에는 할 수 없는 처리입니다.");
 
     private final HttpStatus status;
     private final String message;

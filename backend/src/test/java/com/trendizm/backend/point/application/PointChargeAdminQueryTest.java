@@ -7,7 +7,6 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 
-import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminPointService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
@@ -16,6 +15,7 @@ import com.trendizm.backend.point.application.dto.PointChargeAdminDetail;
 import com.trendizm.backend.point.application.dto.PointChargeAdminItem;
 import com.trendizm.backend.point.application.dto.PointChargeAdminStats;
 import com.trendizm.backend.point.application.port.PointChargeQueryService;
+import com.trendizm.backend.point.application.exception.PointErrorCode;
 import com.trendizm.backend.point.application.port.out.PaymentGateway;
 import com.trendizm.backend.point.application.port.out.PgPayment;
 import com.trendizm.backend.point.application.port.out.PointChargeRepository;
@@ -141,7 +141,7 @@ class PointChargeAdminQueryTest {
         assertThatThrownBy(() -> adminPointService.getCharges("ready", null, 0, 20))
                 .isInstanceOf(BusinessException.class)
                 .extracting(error -> ((BusinessException) error).getErrorCode())
-                .isEqualTo(AdminErrorCode.ADMIN_INVALID_POINT_FILTER);
+                .isEqualTo(PointErrorCode.POINT_CHARGE_FILTER_INVALID);
     }
 
     @Test
@@ -176,6 +176,13 @@ class PointChargeAdminQueryTest {
 
         assertThat(queryService.getCharge(spent.getId()).refundableAmount()).isEqualTo(700);
         assertThat(queryService.getCharge(mismatched.getId()).refundableAmount()).isEqualTo(500);
+
+        // PG에 연결하지 못해도 상세는 주고, 환불할 수 있는 금액만 비운다
+        given(paymentGateway.findPayment("p220-paid-real"))
+                .willThrow(new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE));
+        PointChargeAdminDetail unknown = queryService.getCharge(mismatched.getId());
+        assertThat(unknown.orderId()).isEqualTo("p220-paid-real");
+        assertThat(unknown.refundableAmount()).isNull();
     }
 
     @Test
