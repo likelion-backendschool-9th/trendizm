@@ -207,6 +207,11 @@ public class PointChargeServiceImpl implements PointChargeService {
     private PointChargeResponse processVoid(Long chargeId, String orderId, Long adminId, String reason) {
         PgPayment payment = paymentGateway.findPayment(orderId)
                 .orElseThrow(() -> new BusinessException(PointErrorCode.POINT_REFUND_NOT_ALLOWED));
+        // 관리자가 포트원 콘솔에서 먼저 전액 취소한 결제는 PG를 다시 부르지 않고 시스템 안에서만 닫는다
+        if (payment.isCancelled() && !payment.cancelPending() && payment.totalAmount() > 0
+                && payment.cancelledAmount() == payment.totalAmount() && payment.totalAmount() <= Integer.MAX_VALUE) {
+            return closeVoidedOutside(chargeId, (int) payment.cancelledAmount(), adminId, reason);
+        }
         // 이미 일부라도 취소된 결제는 취소 금액을 맞출 수 없어 콘솔에서 확인하게 둔다
         if (!payment.isPaid() || payment.cancelledAmount() != 0 || payment.totalAmount() <= 0
                 || payment.totalAmount() > Integer.MAX_VALUE) {
@@ -226,6 +231,22 @@ public class PointChargeServiceImpl implements PointChargeService {
             return new RefundTarget(charge.getOrderId(), paidAmount, paidAmount);
         });
         return cancelReserved(tx, chargeId, target, "관리자 결제 취소(결제 금액 불일치)", true);
+    }
+
+    /** PG에서 이미 전액 취소된 금액 불일치 결제를 잠그고 다시 확인한 뒤, 취소 금액과 처리자·사유를 남기고 CANCELLED / NOT_GRANTED로 닫는다 */
+    private PointChargeResponse closeVoidedOutside(Long chargeId, int cancelledAmount, Long adminId, String reason) {
+        return new TransactionTemplate(transactionManager).execute(status -> {
+            PointCharge charge = chargeRepository.findByIdForUpdate(chargeId)
+                    .orElseThrow(() -> new BusinessException(PointErrorCode.POINT_CHARGE_NOT_FOUND));
+            if (!charge.isMismatched() || charge.hasRefund()) {
+                throw new BusinessException(PointErrorCode.POINT_REFUND_NOT_ALLOWED);
+            }
+            charge.startVoid(cancelledAmount, adminId, reason);
+            charge.completeRefund(now());
+            log.info("PG에서 이미 취소된 금액 불일치 결제를 닫음 chargeId={} orderId={} amount={}",
+                    chargeId, charge.getOrderId(), cancelledAmount);
+            return PointChargeResponse.from(charge);
+        });
     }
 
     /** 잡아 둔 금액만큼 PG 취소를 요청하고 결과대로 마무리·되돌리기·환불 중으로 둔다(환불과 금액 불일치 결제 취소가 같이 쓴다) */

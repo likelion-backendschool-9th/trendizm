@@ -53,7 +53,7 @@ public interface PointChargeService {
      * 관리자 환불. 관리자 API(admin)가 부른다. 처리한 관리자(adminId)와 사유(reason)를 충전에 남긴다.
      * - 포인트를 지급한 충전: 회원 환불과 같지만 기간(7일)을 보지 않는다
      * - 결제 금액이 주문과 달라 지급하지 않은 결제(paymentStatus PAID, grantStatus NOT_GRANTED): PG 결제 금액 전체를 취소한다.
-     *   포인트는 주지 않았으므로 빼지 않고 내역도 남기지 않는다
+     *   포인트는 주지 않았으므로 빼지 않고 내역도 남기지 않는다. 포트원 콘솔에서 이미 전액 취소했으면 PG를 부르지 않고 닫기만 한다
      * - 그 밖(결제 전, 취소된 결제, 이미 환불했거나 환불 중): POINT_REFUND_NOT_ALLOWED
      * 사유가 비었거나 200자를 넘거나 제어 문자가 있으면 POINT_REFUND_REASON_INVALID. PG 오류는 회원 환불과 같다
      */

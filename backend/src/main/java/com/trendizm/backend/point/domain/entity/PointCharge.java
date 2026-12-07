@@ -214,12 +214,15 @@ public class PointCharge extends BaseTimeEntity {
     }
 
     /**
-     * 두 상태가 비어 있는 행(칼럼을 추가하기 전에 만든 주문)은 옛 상태로 채워 읽는다.
-     * 운영은 SQL로 미리 채우지만, 그 전에 읽혀도 판단이 틀리지 않게 한다. 쓰기 트랜잭션에서 읽히면 채운 값이 저장된다
+     * 두 상태가 비어 있거나 옛 상태와 맞지 않는 행은 옛 상태로 다시 채워 읽는다.
+     * - 비어 있음: 칼럼을 추가하기 전에 만든 주문
+     * - 맞지 않음: 두 상태를 채운 뒤 배포 전까지 돌던 옛 코드가 옛 상태만 바꾼 주문(예: 결제 확인으로 READY → PAID).
+     *   이 코드는 changeStatus로 늘 셋을 함께 바꾸므로 맞지 않는 행은 옛 코드가 바꾼 것뿐이다
+     * 운영은 배포 직후 SQL로 고치지만, 그 전에 읽혀도 판단이 틀리지 않게 한다. 쓰기 트랜잭션에서 읽히면 고친 값이 저장된다
      */
     @PostLoad
     void fillStatusesFromLegacy() {
-        if (paymentStatus != null && grantStatus != null) {
+        if (paymentStatus != null && grantStatus != null && legacyStatus(grantStatus) == status) {
             return;
         }
         switch (status) {
@@ -236,7 +239,12 @@ public class PointCharge extends BaseTimeEntity {
     private void changeStatus(PaymentStatus payment, GrantStatus grant) {
         this.paymentStatus = payment;
         this.grantStatus = grant;
-        this.status = switch (grant) {
+        this.status = legacyStatus(grant);
+    }
+
+    /** 지급 상태에 맞는 옛 상태(ChargeStatus 참고) */
+    static ChargeStatus legacyStatus(GrantStatus grant) {
+        return switch (grant) {
             case PENDING -> ChargeStatus.READY;
             case GRANTED -> ChargeStatus.PAID;
             case NOT_GRANTED -> ChargeStatus.FAILED;

@@ -166,6 +166,24 @@ class PointPaymentStatusTest {
     }
 
     @Test
+    @DisplayName("포트원 콘솔에서 이미 전액 취소한 금액 불일치 결제는 PG를 부르지 않고 CANCELLED / NOT_GRANTED로 닫는다")
+    void 콘솔에서_취소한_금액_불일치_결제() {
+        String orderId = mismatchedCharge(1_000, 500);
+        Long chargeId = idOf(orderId);
+        given(paymentGateway.findPayment(orderId))
+                .willReturn(Optional.of(new PgPayment(orderId, "CANCELLED", 500, "KRW", 500, false)));
+
+        PointChargeResponse closed = chargeService.refundByAdmin(chargeId, ADMIN, "콘솔에서 먼저 취소함");
+
+        verify(paymentGateway, never()).cancelPayment(anyString(), anyInt(), anyInt(), anyString(), anyBoolean());
+        assertThat(closed).extracting(PointChargeResponse::paymentStatus, PointChargeResponse::grantStatus,
+                PointChargeResponse::refundedAmount).containsExactly("CANCELLED", "NOT_GRANTED", 500);
+        assertThat(closed.refundedAt()).isNotNull();
+        assertThat(row(chargeId)).containsEntry("REFUNDED_BY", ADMIN).containsEntry("REFUND_REASON", "콘솔에서 먼저 취소함");
+        assertError(() -> chargeService.refundByAdmin(chargeId, ADMIN, "다시"), PointErrorCode.POINT_REFUND_NOT_ALLOWED);
+    }
+
+    @Test
     @DisplayName("금액 불일치 결제는 회원이 환불할 수 없고, 지급 전 취소된 결제는 관리자도 환불할 수 없다")
     void 환불할_수_없는_결제() {
         Long mismatched = idOf(mismatchedCharge(1_000, 500));
@@ -262,6 +280,23 @@ class PointPaymentStatusTest {
                 PointChargeResponse::grantStatus).containsExactly("PARTIAL_CANCELLED", "REFUNDED");
         assertThat(chargeService.confirmCharge(USER, "legacy-full").paymentStatus()).isEqualTo("CANCELLED");
         assertError(() -> chargeService.confirmCharge(USER, "legacy-failed"), PointErrorCode.POINT_CHARGE_FAILED);
+    }
+
+    @Test
+    @DisplayName("두 상태를 채운 뒤 옛 코드가 옛 status만 바꾼 행은 옛 status로 다시 채워 읽는다(배포 전 결제 확인·환불)")
+    void 옛_코드가_바꾼_주문_읽기() {
+        // 1차 SQL 뒤 배포 전까지 옛 코드가 결제 확인(READY → PAID)과 일부 환불 완료(PAID → REFUNDED)를 한 경우
+        insertLegacy("drift-paid", "PAID", 1_000, 0);
+        jdbcTemplate.update("update point_charges set payment_status = 'READY', grant_status = 'PENDING' where order_id = ?",
+                "drift-paid");
+        insertLegacy("drift-refunded", "REFUNDED", 1_000, 700);
+        jdbcTemplate.update("update point_charges set payment_status = 'PAID', grant_status = 'GRANTED' where order_id = ?",
+                "drift-refunded");
+
+        assertThat(chargeService.confirmCharge(USER, "drift-paid")).extracting(PointChargeResponse::paymentStatus,
+                PointChargeResponse::grantStatus).containsExactly("PAID", "GRANTED");
+        assertThat(chargeService.confirmCharge(USER, "drift-refunded")).extracting(PointChargeResponse::paymentStatus,
+                PointChargeResponse::grantStatus).containsExactly("PARTIAL_CANCELLED", "REFUNDED");
     }
 
     /** 결제를 확인해 PAID / GRANTED가 된 충전 id */
