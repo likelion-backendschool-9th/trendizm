@@ -25,11 +25,15 @@ const PAGE_SIZE = 10;
 /** API가 받는 검색어 길이 */
 const MAX_KEYWORD_LENGTH = 500;
 
-/** 노출 상태 필터. 첫 번째가 기본값이다. 경고 문서는 사용자에게 보이므로 공개 중에 들어간다 */
+/**
+ * 노출 상태 필터. 첫 번째가 기본값이다. 경고 문서는 사용자에게 보이므로 공개 중에 들어간다.
+ * AI 확인 필요: AI가 부적절하다고 표시했고 관리자가 아직 확인하지 않은 문서(#60 4번). 숨기거나 경고를 걸거나 "AI 표시 지우기"를 하면 빠진다
+ */
 const STATUSES = [
   { slug: "all", label: "전체" },
   { slug: "visible", label: "공개 중" },
   { slug: "hidden", label: "숨김" },
+  { slug: "ai", label: "AI 확인 필요" },
 ];
 
 type Props = PageProps<"/admin/memes">;
@@ -83,6 +87,7 @@ async function MemeSection({ searchParams }: Pick<Props, "searchParams">) {
           { label: "전체 밈", value: formatCount(stats.total) },
           { label: "공개 중", value: formatCount(stats.visible) },
           { label: "숨김", value: formatCount(stats.hidden) },
+          { label: "AI 확인 필요", value: formatCount(stats.aiToCheck) },
         ]}
       />
       <AdminToolbar>
@@ -110,7 +115,11 @@ async function MemeSection({ searchParams }: Pick<Props, "searchParams">) {
         empty={
           <div className="empty">
             <p className="empty-title">
-              {page > 0 && memes.totalElements > 0 ? "이 페이지에는 문서가 없어요" : "조건에 맞는 문서가 없어요"}
+              {page > 0 && memes.totalElements > 0
+                ? "이 페이지에는 문서가 없어요"
+                : status.slug === "ai" && !keyword
+                  ? "AI가 표시한 문서가 없어요"
+                  : "조건에 맞는 문서가 없어요"}
             </p>
             {(page > 0 || keyword) && (
               <Link href={page > 0 ? statusHref(status.slug) : PATH} className="btn btn-secondary btn-sm">

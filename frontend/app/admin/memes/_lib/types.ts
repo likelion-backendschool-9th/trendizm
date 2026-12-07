@@ -1,4 +1,4 @@
-// 관리자 밈 등록 관리 API 응답. 백엔드 lookup.application.dto와 같은 모양이다.
+// 관리자 밈 등록 관리 API 응답. 백엔드 admin.application.dto의 AdminMemeSummary·AdminMemeStats와 같은 모양이다.
 
 /** GET /api/admin/memes 목록의 문서 하나 */
 export type AdminMeme = {
@@ -11,6 +11,15 @@ export type AdminMeme = {
   /** 공개 의견 수 */
   interpretationCount: number;
   createdAt: string;
+  /** AI 판단 보조(#60 4번): AI가 부적절하다고 표시했고 아직 확인하지 않았을 때만 있다 */
+  ai: AdminMemeAiFlag | null;
+};
+
+/** AI 표시. reason은 신고 사유 slug(sexual, hate, ad, false_info, etc), reasonLabel은 화면 이름 */
+export type AdminMemeAiFlag = {
+  reason: string;
+  reasonLabel: string;
+  explanation: string | null;
 };
 
 /** GET /api/admin/memes/stats */
@@ -19,4 +28,6 @@ export type AdminMemeStats = {
   /** 공개 중. 경고 문서도 들어간다 */
   visible: number;
   hidden: number;
+  /** AI가 표시했고 아직 확인하지 않은 문서 수("AI 확인 필요") */
+  aiToCheck: number;
 };
