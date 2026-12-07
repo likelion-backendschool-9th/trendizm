@@ -12,7 +12,8 @@ import com.trendizm.backend.notification.domain.enums.NotificationType;
  * @param interpretationId 해석. 해석 알림·해석 숨김 알림이 아니면 null
  * @param targetId 관리자 조치·신고의 대상 id(문서·해석·댓글), 아이템 활동 알림은 질문 글 id. 밈 알림은 null
  * @param subject 알림 문구에 넣을 글자 (NotificationType 참고)
- * @param eventCount MEME_VOTE면 그 해석의 현재 동의 수, ACCUSE_REACHED면 신고 수, ITEM_UNLOCKED면 받은 포인트, 나머지는 1
+ * @param eventCount MEME_VOTE면 그 해석의 현재 동의 수, ACCUSE_REACHED면 신고 수, ACCUSE_AUTO_HIDDEN이면 닫은 신고 수,
+ *                   ITEM_UNLOCKED면 받은 포인트, 나머지는 1
  */
 public record CreateNotificationCommand(
         NotificationType type,
@@ -61,6 +62,12 @@ public record CreateNotificationCommand(
     public static CreateNotificationCommand accuseReached(Long targetId, String targetLabel, long openCount) {
         return new CreateNotificationCommand(NotificationType.ACCUSE_REACHED, null, null, null, null, targetId,
                 targetLabel, (int) Math.min(openCount, Integer.MAX_VALUE));
+    }
+
+    /** 관리자 전원에게 보내는 자동 숨김 알림(#215). 받는 회원은 NotificationService.notifyAdmins가 채운다 */
+    public static CreateNotificationCommand accuseAutoHidden(Long targetId, String targetLabel, int closedCount) {
+        return new CreateNotificationCommand(NotificationType.ACCUSE_AUTO_HIDDEN, null, null, null, null, targetId,
+                targetLabel, closedCount);
     }
 
     /** 같은 알림을 다른 회원에게 보낼 때 쓴다 */

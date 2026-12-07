@@ -1,9 +1,11 @@
 package com.trendizm.backend.notification.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
+import com.trendizm.backend.admin.adapter.in.event.AccuseAutoHideListener;
 import com.trendizm.backend.lookup.application.dto.CreateMemeCommentCommand;
 import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
@@ -33,7 +35,7 @@ import org.springframework.test.context.jdbc.Sql;
 @SpringBootTest
 @Sql(statements = {"DELETE FROM notifications", "DELETE FROM accuses", "DELETE FROM meme_comment_likes",
         "DELETE FROM meme_comments", "DELETE FROM meme_interpretation_votes", "DELETE FROM meme_interpretations",
-        "DELETE FROM memes", "DELETE FROM users"},
+        "DELETE FROM memes", "DELETE FROM users", "DELETE FROM accuse_settings"},
         executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class ModerationNotificationFlowTest {
 
@@ -57,6 +59,9 @@ class ModerationNotificationFlowTest {
 
     @Autowired
     private NotificationDispatcher notificationDispatcher;
+
+    @Autowired
+    private AccuseAutoHideListener autoHideListener;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -190,6 +195,42 @@ class ModerationNotificationFlowTest {
         for (Long reporter : reporters) {
             assertThat(notificationsOf(reporter)).isEmpty();
         }
+    }
+
+    @Test
+    @DisplayName("신고 누적 자동 숨김(기준 3)으로 숨겨지면 관리자에게 자동 숨김 알림이 가고, 작성자에게는 숨김 알림이 한 번만 간다")
+    void 자동_숨김_알림() {
+        accuseService.changeAutoHideSetting(true, 3);
+        try {
+            for (String name : List.of("r1", "r2", "r3")) {
+                accuse("meme_interpretations", interpretationId, register(name));
+            }
+            awaitAutoHide();
+
+            assertThat(notificationsOf(admin)).extracting(NotificationResponse::type, NotificationResponse::message)
+                    .containsExactlyInAnyOrder(
+                            tuple("accuse-reached", "밈 해석 신고가 3건 쌓였어요. 확인해 주세요."),
+                            tuple("accuse-auto-hidden", "밈 해석 신고가 3건 쌓여 자동으로 숨겼어요. 확인해 주세요."));
+            assertThat(notificationsOf(admin)).filteredOn(n -> n.type().equals("accuse-auto-hidden"))
+                    .extracting(NotificationResponse::targetId, NotificationResponse::count)
+                    .containsExactly(tuple(interpretationId, 3));
+            assertThat(notificationsOf(writer)).extracting(NotificationResponse::message)
+                    .containsExactly("작성한 해석이 ‘신고 누적’ 사유로 숨김 처리됐어요.");
+        } finally {
+            accuseService.changeAutoHideSetting(false, 10);
+        }
+    }
+
+    /** 자동 숨김은 전용 스레드에서, 그 알림은 다시 알림 전용 스레드에서 저장된다. 둘 다 끝날 때까지 기다린다(최대 5초) */
+    private void awaitAutoHide() {
+        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (!autoHideListener.isIdle()) {
+            if (System.nanoTime() > deadline) {
+                throw new AssertionError("자동 숨김이 5초 안에 끝나지 않음");
+            }
+            Thread.onSpinWait();
+        }
+        awaitNotifications();
     }
 
     @Test

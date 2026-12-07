@@ -1,6 +1,7 @@
 package com.trendizm.backend.admin.application.port.in;
 
 import com.trendizm.backend.accuse.application.port.AccuseService;
+import com.trendizm.backend.admin.application.dto.AdminAutoHiddenEvent;
 import com.trendizm.backend.admin.application.dto.AdminContentModeratedEvent;
 import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
@@ -86,10 +87,13 @@ public class AdminModerationServiceImpl implements AdminModerationService {
         if (targetType == null || !AUTO_HIDE_TYPES.contains(targetType)) {
             return;
         }
-        if (accuseService.closeOpenAccuses(target, targetId, "auto_hidden") == 0) {
+        int closed = accuseService.closeOpenAccuses(target, targetId, "auto_hidden");
+        if (closed == 0) {
             return;
         }
         changeVisibility(targetType.slug(), targetId, true, AdminModerationReason.ACCUSE_PILE.slug());
+        // 관리자가 자동으로 숨긴 글을 다시 확인하도록 알린다(#215). 작성자 알림은 위 숨김 처리가 보낸다
+        eventPublisher.publishEvent(new AdminAutoHiddenEvent(target, targetId, closed));
     }
 
     /** 경고는 단어 단위라 문서의 단어를 찾아 넘긴다 */

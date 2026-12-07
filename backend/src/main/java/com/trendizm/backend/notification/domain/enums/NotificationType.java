@@ -38,7 +38,10 @@ public enum NotificationType {
     RATING_REVIEW_HIDDEN(false),
 
     /** 관리자에게: 한 대상의 처리 대기 신고가 기준 수에 닿음. subject는 대상 이름(예: "해석"), event_count는 신고 수 */
-    ACCUSE_REACHED(false);
+    ACCUSE_REACHED(false),
+
+    /** 관리자에게: 신고 누적 자동 숨김으로 글이 숨겨짐(#215). subject는 대상 이름(예: "밈 문서"), event_count는 닫은 신고 수 */
+    ACCUSE_AUTO_HIDDEN(false);
 
     private final boolean grouped;
 

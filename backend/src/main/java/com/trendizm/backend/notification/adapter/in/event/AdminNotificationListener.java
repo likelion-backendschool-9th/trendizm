@@ -1,5 +1,6 @@
 package com.trendizm.backend.notification.adapter.in.event;
 
+import com.trendizm.backend.admin.application.dto.AdminAutoHiddenEvent;
 import com.trendizm.backend.admin.application.dto.AdminContentModeratedEvent;
 import com.trendizm.backend.notification.application.dto.CreateNotificationCommand;
 import com.trendizm.backend.notification.domain.enums.NotificationType;
@@ -11,6 +12,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 /**
  * 관리자가 아이템·평점의 글을 숨기거나 댓글을 지운 것을 작성자 알림으로 만든다 (#138).
  * 밈의 관리자 조치는 LookupNotificationListener가 받는다. 아이템·평점은 사유를 아는 admin이 이벤트를 발행한다.
+ * 신고 누적 자동 숨김(AdminAutoHiddenEvent)은 관리자 전원에게 알린다(#215). 작성자 알림은 숨김 처리가 따로 발행한다.
  * 커밋된 뒤에만 받고(@TransactionalEventListener 기본값 AFTER_COMMIT), 알림 전용 스레드(NotificationDispatcher)에 넘긴다.
  */
 @Slf4j
@@ -35,6 +37,14 @@ public class AdminNotificationListener {
         }
         dispatcher.notifyLater(CreateNotificationCommand.contentModerated(type, event.authorId(), null,
                 event.targetId(), event.reasonLabel()));
+    }
+
+    /** 대상 이름은 신고 알림과 같은 것(AccuseNotificationListener.TARGET_LABELS)을 써서 화면이 같은 신고 내역 탭으로 보낸다 */
+    @TransactionalEventListener
+    public void onAutoHidden(AdminAutoHiddenEvent event) {
+        String label = AccuseNotificationListener.TARGET_LABELS.getOrDefault(event.target(), "게시물");
+        dispatcher.notifyAdminsLater(CreateNotificationCommand.accuseAutoHidden(event.targetId(), label,
+                event.closedCount()));
     }
 
     static NotificationType moderatedType(String target, String action) {

@@ -37,6 +37,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.trendizm.backend.admin.application.dto.AdminAutoHiddenEvent;
 import com.trendizm.backend.admin.application.dto.AdminContentModeratedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeContentModeratedEvent;
 import org.springframework.test.context.event.RecordApplicationEvents;
@@ -138,6 +139,8 @@ class AdminModerationServiceTest {
         assertThat(status("items", itemId)).isEqualTo("HIDDEN");
         assertThat(status("ratings", reviewId)).isEqualTo("HIDDEN");
         assertThat(memeRepository.findById(meme.getId())).get().extracting(Meme::isHidden).isEqualTo(true);
+        // 관리자가 직접 숨긴 것은 자동 숨김 관리자 알림(#215) 대상이 아니다
+        assertThat(events.stream(AdminAutoHiddenEvent.class)).isEmpty();
 
         moderationService.changeVisibility("memes", meme.getId(), false, null);
         moderationService.changeVisibility("item-questions", questionId, false, null);
@@ -226,7 +229,8 @@ class AdminModerationServiceTest {
     }
 
     @Test
-    @DisplayName("신고 누적 자동 숨김: 대기 신고를 '자동 숨김'으로 닫고 사유 '신고 누적'으로 숨긴다(작성자 알림 이벤트에 그 사유가 담긴다)")
+    @DisplayName("신고 누적 자동 숨김: 대기 신고를 '자동 숨김'으로 닫고 사유 '신고 누적'으로 숨긴다(작성자 알림 이벤트에 그 사유가 담긴다). "
+            + "숨긴 대상마다 닫은 신고 수를 담은 관리자 알림 이벤트가 하나씩 나간다")
     void 자동_숨김() {
         accuse("memes", meme.getId());
         accuse("item_questions", questionId);
@@ -243,6 +247,10 @@ class AdminModerationServiceTest {
                 .extracting(MemeContentModeratedEvent::reasonLabel).containsExactly("신고 누적");
         assertThat(events.stream(AdminContentModeratedEvent.class))
                 .extracting(AdminContentModeratedEvent::reasonLabel).containsExactly("신고 누적", "신고 누적");
+        assertThat(events.stream(AdminAutoHiddenEvent.class)).containsExactly(
+                new AdminAutoHiddenEvent("memes", meme.getId(), 1),
+                new AdminAutoHiddenEvent("item_questions", questionId, 1),
+                new AdminAutoHiddenEvent("ratings", reviewId, 1));
     }
 
     @Test
@@ -256,5 +264,6 @@ class AdminModerationServiceTest {
         assertThat(closeAction("meme_comments", memeComment.getId())).isNull();
         assertThat(status("memes", meme.getId())).isEqualTo("PUBLIC");
         assertThat(events.stream(MemeContentModeratedEvent.class)).isEmpty();
+        assertThat(events.stream(AdminAutoHiddenEvent.class)).isEmpty();
     }
 }
