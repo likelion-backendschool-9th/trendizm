@@ -26,13 +26,17 @@ import com.trendizm.backend.accuse.domain.enums.AccuseReason;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -40,6 +44,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.hibernate.engine.spi.SessionImplementor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
@@ -60,6 +65,10 @@ public class AccuseServiceImpl implements AccuseService {
     private final AccuseRepository accuseRepository;
     private final AccuseSettingRepository settingRepository;
     private final ApplicationEventPublisher eventPublisher;
+
+    /** 벌크 update 뒤 이미 읽어 둔 신고를 떼어 낼 때 쓴다. 다른 엔티티는 비우지 않는다 */
+    @PersistenceContext
+    private EntityManager entityManager;
 
     /** 처리 대기 신고가 이 수에 처음 닿으면 AccuseThresholdReachedEvent를 발행한다. 모든 대상이 같은 값을 쓴다 */
     @Value("${trendizm.accuse.threshold:3}")
@@ -150,16 +159,33 @@ public class AccuseServiceImpl implements AccuseService {
         return settingRepository.findById(AccuseSetting.SINGLE_ID).orElseGet(AccuseSetting::defaults);
     }
 
-    /** 변경 감지로 저장한다. 같은 처리에서 닫은 신고는 모두 같은 처리 시각과 처리를 갖는다 */
+    /**
+     * 벌크 update로 한 번에 닫는다. 이미 다른 처리가 닫은 신고는 건드리지 않는다(동시 처리).
+     * 같은 처리에서 닫은 신고는 모두 같은 처리 시각과 처리를 갖는다
+     */
     @Override
     @Transactional
     public int closeOpenAccuses(String target, Long targetId, String action) {
         AccuseCloseAction closeAction = AccuseCloseAction.fromSlug(action)
                 .orElseThrow(() -> new IllegalArgumentException("신고 처리 값이 잘못됐습니다: " + action));
-        List<Accuse> open = accuseRepository.findByTargetAndTargetIdAndClosedAtIsNull(target, targetId);
-        LocalDateTime now = LocalDateTime.now();
-        open.forEach(accuse -> accuse.close(now, closeAction));
-        return open.size();
+        int closed = accuseRepository.closeOpen(target, targetId, closeAction, LocalDateTime.now());
+        // 벌크 update는 이미 읽어 둔 신고의 처리 값을 바꾸지 않는다. 그대로 두면 같은 트랜잭션에서 다시 읽을 때
+        // 닫히기 전 값이 나온다. 신고만 떼어 내고, 밈 숨김처럼 먼저 바꾼 다른 엔티티는 남겨 둔다
+        detachManagedAccuses();
+        return closed;
+    }
+
+    /** 영속성 컨텍스트에 신고가 없으면 맵 자체가 없어, Session.getManagedEntities는 NPE가 난다 */
+    private void detachManagedAccuses() {
+        SessionImplementor session = entityManager.unwrap(SessionImplementor.class);
+        Iterator<Object> managed = session.getPersistenceContext().managedEntitiesIterator();
+        List<Accuse> accuses = new ArrayList<>();
+        while (managed.hasNext()) {
+            if (managed.next() instanceof Accuse accuse) {
+                accuses.add(accuse);
+            }
+        }
+        accuses.forEach(session::detach);
     }
 
     @Override

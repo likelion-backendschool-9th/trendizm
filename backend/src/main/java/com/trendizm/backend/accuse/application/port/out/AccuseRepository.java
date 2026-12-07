@@ -25,6 +25,13 @@ public interface AccuseRepository {
     /** 대상의 처리 대기 중인(closed_at이 null) 신고. INDEX(target, closed_at, target_id)를 탄다 */
     List<Accuse> findByTargetAndTargetIdAndClosedAtIsNull(String target, Long targetId);
 
+    /**
+     * 대상의 처리 대기 신고를 한 번에 닫고, 바뀐 행 수를 돌려준다.
+     * 조건은 target, targetId, closed_at이 null인 행이다. 이미 다른 처리가 닫은 신고는 바꾸지 않는다.
+     * 구현은 flush만 하고 영속성 컨텍스트는 비우지 않는다. 같은 트랜잭션에서 먼저 바꾼 다른 엔티티가 사라지지 않게 하기 위해서다
+     */
+    int closeOpen(String target, Long targetId, AccuseCloseAction action, LocalDateTime closedAt);
+
     /** 대상의 처리 대기 신고 수. 신고를 저장한 뒤 기준 수에 닿았는지 볼 때 쓴다 */
     long countByTargetAndTargetIdAndClosedAtIsNull(String target, Long targetId);
 

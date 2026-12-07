@@ -13,6 +13,7 @@ import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -133,4 +134,19 @@ public interface JpaAccuseRepository extends JpaRepository<Accuse, Long>, Accuse
             """)
     List<Long> countClosedTargetsOfUserGroupByTarget(@Param("targetUserId") Long targetUserId,
                                                      @Param("closeActions") Collection<AccuseCloseAction> closeActions);
+
+    /**
+     * 대기 신고만 닫는다. clearAutomatically는 켜지 않는다.
+     * 부르는 쪽이 같은 트랜잭션에서 다른 엔티티를 바꾼 뒤(예: Meme.hide()) 부르므로,
+     * 영속성 컨텍스트를 비우면 그 변경이 사라질 수 있다. flushAutomatically로 그 변경을 먼저 내보낸다
+     */
+    @Override
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            update Accuse a
+            set a.closedAt = :closedAt, a.closeAction = :action
+            where a.target = :target and a.targetId = :targetId and a.closedAt is null
+            """)
+    int closeOpen(@Param("target") String target, @Param("targetId") Long targetId,
+                  @Param("action") AccuseCloseAction action, @Param("closedAt") LocalDateTime closedAt);
 }
