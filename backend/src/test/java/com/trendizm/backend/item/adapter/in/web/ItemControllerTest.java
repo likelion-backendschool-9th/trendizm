@@ -48,7 +48,7 @@ class ItemControllerTest {
 
     private static final ItemQuestionResponse QUESTION = new ItemQuestionResponse(1L,
             ItemCategoryInfo.of(ItemCategory.FASHION), ItemCategoryInfo.of(ItemSubcategory.CLOTHING),
-            "양말 추천해주세요", "내용", "질문자", false, false, 0, 0, LocalDateTime.now(), LocalDateTime.now(), 3);
+            "양말 추천해주세요", "내용", "질문자", false, false, 0, 0, LocalDateTime.now(), LocalDateTime.now(), 3, 0, false);
 
     @Autowired
     private MockMvc mockMvc;
@@ -152,6 +152,8 @@ class ItemControllerTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/items/comments/1/likes")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/items/comments/1/likes")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/items/1/curious")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/items/1/curious")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/items/1/recommendations").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"adDisclosures\":[\"none\"],\"title\":\"양말\",\"description\":\"설명\"}"))
                 .andExpect(status().isUnauthorized());

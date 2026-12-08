@@ -137,6 +137,19 @@ public class ItemController {
         itemService.deleteComment(commentId, userId);
     }
 
+    /** 질문 글 "나도 궁금해요". 내 글은 누를 수 없다(400) */
+    @PostMapping("/{itemId}/curious")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markCurious(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.markCurious(itemId, userId);
+    }
+
+    @DeleteMapping("/{itemId}/curious")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unmarkCurious(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.unmarkCurious(itemId, userId);
+    }
+
     @PostMapping("/comments/{commentId}/likes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void likeComment(@PathVariable Long commentId, @AuthenticationPrincipal(expression = "id") Long userId) {
