@@ -39,6 +39,10 @@ export default function SaveButton({ path, saved, className = "b-btn b-btn-ghost
       setSavedHere(result.saved);
       showToast(result.saved ? "저장했어요. 마이페이지에서 볼 수 있어요" : "저장을 해제했어요");
     } catch (error) {
+      // 로그인하지 않았으면 apiFetch가 로그인 화면으로 보내는 중이라 안내를 띄우지 않는다
+      if (error instanceof ApiError && error.status === 401) {
+        return;
+      }
       showToast(
         error instanceof ApiError && error.status === 404
           ? "볼 수 없는 글이라 저장하지 못했어요"

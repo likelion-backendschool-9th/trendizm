@@ -20,6 +20,7 @@ import SaveButton from "@/components/SaveButton";
 import Icon from "@/components/Icon";
 import RefreshAfterReissue from "@/components/RefreshAfterReissue";
 import { serverFetch } from "@/lib/api/server";
+import { fetchSaved } from "@/lib/api/saveStatus";
 import { ApiError, type PageResponse } from "@/lib/api/types";
 import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 
@@ -56,7 +57,7 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
     throw error;
   }
 
-  const [recommendations, comments, similar, adjacent, saveStatus, asGuest] = await Promise.all([
+  const [recommendations, comments, similar, adjacent, saved, asGuest] = await Promise.all([
     fetchAsViewer<ItemRecommendation[]>(`/api/items/${id}/recommendations`),
     fetchAsViewer<PageResponse<ItemComment>>(
       `/api/items/${id}/comments?page=0&size=${COMMENT_PAGE_SIZE}`,
@@ -65,7 +66,7 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
       `/api/items?subcategory=${question.subcategory.slug}&size=${SIMILAR_SIZE + 1}`,
     ),
     serverFetch<ItemAdjacentQuestions>(`/api/items/${id}/adjacent`),
-    fetchAsViewer<{ saved: boolean }>(`/api/items/${id}/saved`),
+    fetchSaved(`/api/items/${id}/saved`),
     renderedAsGuest(),
   ]);
   const similarQuestions = similar.content
@@ -132,7 +133,7 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
                   </a>
                 </div>
                 <div className={styles.tools}>
-                  <SaveButton path={`/api/items/${question.id}/saved`} saved={saveStatus.saved} />
+                  <SaveButton path={`/api/items/${question.id}/saved`} saved={saved} />
                   <ShareButton title={question.title} />
                   {/* 내가 쓴 글은 신고할 수 없다 */}
                   {!question.mine && (
