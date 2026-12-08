@@ -7,6 +7,7 @@ import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/c
 import { useRefreshFocus } from "@/app/admin/components/useRefreshFocus";
 import VisibilityModal from "@/app/admin/components/VisibilityModal";
 import MemeEditModal from "@/app/admin/memes/_components/MemeEditModal";
+import editStyles from "@/app/admin/memes/_components/MemeEditModal.module.css";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { formatDate } from "@/app/admin/_lib/format";
@@ -86,14 +87,32 @@ export default function MemeTable({
     }
   }
 
+  // 빈 목록일 때도 같은 자리(바깥 Fragment의 자식, key로 맞춤)에 그린다. 고치던 문서가 지워져 목록이 비어도
+  // 팝업이 새로 만들어지거나 close() 없이 사라지지 않아 "문서가 지워져…" 안내와 초점이 남는다.
+  // 그때는 [수정] 버튼도 없어지므로, 닫으면 빈 목록 안내로 초점을 옮긴다
+  const editModal = (
+    <MemeEditModal
+      key={editOpened}
+      meme={editing}
+      onClose={() => {
+        setEditing(null);
+        if (!selected) setTimeout(() => emptyRef.current?.focus(), 0);
+      }}
+      onRefresh={() => startRefresh(() => router.refresh())}
+    />
+  );
+
   if (!selected) {
     return (
-      <div>
-        <AdminNotice>{notice}</AdminNotice>
-        <div ref={emptyRef} tabIndex={-1}>
-          {empty}
+      <>
+        <div>
+          <AdminNotice>{notice}</AdminNotice>
+          <div ref={emptyRef} tabIndex={-1}>
+            {empty}
+          </div>
         </div>
-      </div>
+        {editModal}
+      </>
     );
   }
 
@@ -152,7 +171,7 @@ export default function MemeTable({
                   width={72}
                   height={72}
                   unoptimized
-                  className={styles.thumb}
+                  className={editStyles.thumb}
                 />
               ) : (
                 "썸네일 없음"
@@ -223,12 +242,7 @@ export default function MemeTable({
         onClose={() => setChanging(null)}
         onDone={afterChange}
       />
-      <MemeEditModal
-        key={editOpened}
-        meme={editing}
-        onClose={() => setEditing(null)}
-        onRefresh={() => startRefresh(() => router.refresh())}
-      />
+      {editModal}
     </>
   );
 }
