@@ -77,7 +77,8 @@ class SecurityConfigTest {
             Map.entry("/api/auth", true),
             Map.entry("/api/activity/popular-searches", true),
             Map.entry("/api/activity/me", false),
-            // 피드는 목록(GET /api/feeds)만 공개하고 그 아래 경로는 로그인이 필요하다. 목록 공개는 피드_목록만_로그인_없이_본다에서 검사한다
+            // 피드는 목록(GET /api/feeds), 플랫폼 목록(GET /api/feeds/categories), 키워드 목록(GET /api/feeds/clusters/preview)만
+            // 공개하고 나머지 아래 경로는 로그인이 필요하다. 세 경로의 공개는 피드_목록_플랫폼_키워드만_로그인_없이_본다에서 검사한다
             Map.entry("/api/feeds", false),
             Map.entry("/api/feeds/clusters", false),
             Map.entry("/api/items", true),
@@ -261,12 +262,27 @@ class SecurityConfigTest {
     }
 
     @Test
-    @DisplayName("피드 목록만 로그인 없이 보고, 클릭 기록, 회원 클러스터 검색·설정, 관리자 피드 API(클러스터 목록, 썸네일 정리)는 로그인을 요구한다")
-    void 피드_목록만_로그인_없이_본다() throws Exception {
+    @DisplayName("피드 목록·플랫폼 목록·키워드 목록만 로그인 없이 보고, 그 쓰기와 아래 경로, 클릭 기록, 회원 클러스터 검색·설정, "
+            + "관리자 피드 API(클러스터 목록, 썸네일 정리)는 로그인을 요구한다")
+    void 피드_목록_플랫폼_키워드만_로그인_없이_본다() throws Exception {
         int list = mockMvc.perform(get("/api/feeds")).andReturn().getResponse().getStatus();
         assertThat(list).as("GET /api/feeds는 공개라 401·403이면 안 되는데 %d 응답", list).isNotIn(401, 403);
         int typed = mockMvc.perform(get("/api/feeds").param("type", "short")).andReturn().getResponse().getStatus();
         assertThat(typed).as("GET /api/feeds?type=short는 공개라 401·403이면 안 되는데 %d 응답", typed).isNotIn(401, 403);
+        // 플랫폼 목록과 키워드 목록은 정확히 그 경로의 GET만 연다(/** 없이)
+        for (String path : List.of("/api/feeds/categories", "/api/feeds/clusters/preview")) {
+            int open = mockMvc.perform(get(path)).andReturn().getResponse().getStatus();
+            assertThat(open).as("GET %s는 공개라 200이어야 하는데 %d 응답", path, open).isEqualTo(200);
+            int below = mockMvc.perform(get(path + "/1")).andReturn().getResponse().getStatus();
+            assertThat(below).as("GET %s/1은 로그인 없이 막혀야 하는데 %d 응답", path, below).isEqualTo(401);
+            for (HttpMethod method : WRITE_METHODS) {
+                int write = mockMvc.perform(request(method, path)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                        .andReturn().getResponse().getStatus();
+                assertThat(write).as("%s %s는 로그인 없이 막혀야 하는데 %d 응답", method, path, write).isEqualTo(401);
+            }
+        }
         int click = mockMvc.perform(post("/api/feeds/1/clicks")).andReturn().getResponse().getStatus();
         assertThat(click).as("POST /api/feeds/1/clicks는 로그인 없이 막혀야 하는데 %d 응답", click).isEqualTo(401);
 

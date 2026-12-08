@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.trendizm.backend.feed.application.dto.FeedCursorPage;
+import com.trendizm.backend.feed.application.dto.FeedPlatformInfo;
 import com.trendizm.backend.feed.application.dto.FeedResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.ClusterService;
@@ -119,6 +120,14 @@ class FeedServiceTest {
     @AfterEach
     void clearClicks() {
         clickCache.clear();
+    }
+
+    @Test
+    @DisplayName("플랫폼 목록은 FeedPlatform 상수 순서대로 slug(피드의 platform 값)와 화면 이름을 준다")
+    void 플랫폼_목록() {
+        assertThat(feedService.getCategories()).extracting(FeedPlatformInfo::slug, FeedPlatformInfo::label)
+                .containsExactly(tuple("youtube", "YouTube"), tuple("instagram", "Instagram"), tuple("x", "X"),
+                        tuple("tiktok", "TikTok"));
     }
 
     @Test

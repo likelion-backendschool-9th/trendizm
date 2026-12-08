@@ -8,6 +8,7 @@ import java.util.List;
 
 /**
  * 회원 클러스터(알고리즘 키워드) 검색·조회·설정. 로그인 회원만 부른다(SecurityConfig).
+ * 피드 화면의 키워드 목록(getPreviewClusters)만 로그인 없이도 부른다.
  * user_clusters는 회원이 누른 피드로 계산한다(FeedClickService). 회원이 여기서 직접 바꿀 수도 있지만, 그 뒤 클릭을 반영하면
  * 최근에 누른 피드로 처음부터 다시 계산해 덮어쓴다. 그래서 직접 넣은 클러스터는 빠지고 지운 클러스터는 돌아올 수 있다.
  */
@@ -15,6 +16,17 @@ public interface UserClusterService {
 
     /** 검색 한 페이지의 클러스터 수 */
     int PAGE_SIZE = 50;
+
+    /** 키워드 목록(getPreviewClusters)의 클러스터 수 */
+    int PREVIEW_SIZE = 30;
+
+    /**
+     * 피드 화면의 키워드 목록. 최대 PREVIEW_SIZE개다. viewerId는 비로그인이면 null이다.
+     * - 로그인 회원: 그 회원의 클러스터(getMyClusters와 같은 순서). 클릭으로 들어온 비공개 클러스터도 나온다
+     * - 비로그인이거나 클러스터가 하나도 없는 회원: 공개 클러스터 중 이은 공개 피드가 많은 것부터(같으면 최근에 만든 것부터).
+     *   이은 공개 피드가 없는 클러스터는 빠진다
+     */
+    List<ClusterResponse> getPreviewClusters(Long viewerId);
 
     /** 공개 클러스터 중 이름에 query가 들어간 것(대소문자 무시). 최근에 만든 것부터 PAGE_SIZE개씩, page는 0부터 */
     PageResponse<ClusterResponse> searchClusters(String query, int page);

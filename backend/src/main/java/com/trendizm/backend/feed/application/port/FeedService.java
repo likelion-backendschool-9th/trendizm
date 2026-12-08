@@ -1,6 +1,8 @@
 package com.trendizm.backend.feed.application.port;
 
 import com.trendizm.backend.feed.application.dto.FeedCursorPage;
+import com.trendizm.backend.feed.application.dto.FeedPlatformInfo;
+import java.util.List;
 
 /**
  * 트렌드 피드 조회. 피드를 만드는 일은 피드 수집(FeedCollectService)이, 클릭 반영은 FeedClickService가 한다.
@@ -24,4 +26,7 @@ public interface FeedService {
      * - 커서 형식이 틀리면 FEED_INVALID_CURSOR(400)
      */
     FeedCursorPage getFeeds(Long viewerId, FeedType type, String cursor, int size);
+
+    /** 피드 플랫폼 목록. 화면이 피드의 platform 값을 이름(label)으로 바꿀 때 쓴다. 순서는 FeedPlatform 상수 순서다 */
+    List<FeedPlatformInfo> getCategories();
 }

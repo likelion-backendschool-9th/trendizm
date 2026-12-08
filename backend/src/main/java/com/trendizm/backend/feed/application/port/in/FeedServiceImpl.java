@@ -1,6 +1,7 @@
 package com.trendizm.backend.feed.application.port.in;
 
 import com.trendizm.backend.feed.application.dto.FeedCursorPage;
+import com.trendizm.backend.feed.application.dto.FeedPlatformInfo;
 import com.trendizm.backend.feed.application.dto.FeedResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.FeedClickService;
@@ -17,11 +18,13 @@ import com.trendizm.backend.feed.application.port.out.UserClusterRepository;
 import com.trendizm.backend.feed.domain.entity.Cluster;
 import com.trendizm.backend.feed.domain.entity.Feed;
 import com.trendizm.backend.feed.domain.enums.FeedFormat;
+import com.trendizm.backend.feed.domain.enums.FeedPlatform;
 import com.trendizm.backend.feed.domain.enums.FeedStatus;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.EnumSet;
 import java.util.List;
@@ -56,6 +59,11 @@ public class FeedServiceImpl implements FeedService {
     private final FeedClickService feedClickService;
     /** 다른 도메인(member)은 in 포트로만 부른다 */
     private final MemberService memberService;
+
+    @Override
+    public List<FeedPlatformInfo> getCategories() {
+        return Arrays.stream(FeedPlatform.values()).map(FeedPlatformInfo::of).toList();
+    }
 
     /**
      * 트랜잭션을 열지 않는다(NOT_SUPPORTED). 처음부터 부르면 먼저 클릭을 반영하는데(쓰기, 따로 트랜잭션을 연다),
