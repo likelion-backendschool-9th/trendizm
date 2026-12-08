@@ -167,6 +167,20 @@ export default function ChargeTable({
                           ? "포트원에 확인하지 못했어요. 잠시 후 다시 열어 주세요."
                           : WON(current.refundableAmount),
                     },
+                    // 금액 불일치 결제가 0원이면 포트원에서 이미 취소된 것이다. 전액 취소면 "결제 취소"로 기록을 닫을 수 있고,
+                    // 일부 취소면 거절된다. 화면에서는 둘 다 0원이라 콘솔에서 확인하도록 알린다
+                    ...(current.paymentStatus === "PAID" &&
+                    current.grantStatus === "NOT_GRANTED" &&
+                    !current.refunding &&
+                    current.refundableAmount === 0
+                      ? [
+                          {
+                            label: "안내",
+                            value:
+                              "포트원에서 이미 취소된 결제예요. 콘솔에서 취소 상태를 확인해 주세요. 전액 취소면 '결제 취소'로 기록을 닫을 수 있고, 일부만 취소됐으면 닫을 수 없어요.",
+                          },
+                        ]
+                      : []),
                   ]
                 : [
                     { label: "주문번호", value: selected.orderId },
