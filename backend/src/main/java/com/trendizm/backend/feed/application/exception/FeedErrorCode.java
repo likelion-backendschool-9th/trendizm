@@ -19,6 +19,15 @@ public enum FeedErrorCode implements ErrorCode {
     /** 피드 목록: type이 long·short가 아님 */
     FEED_INVALID_TYPE(HttpStatus.BAD_REQUEST, "피드 종류는 long 또는 short여야 합니다."),
 
+    /** 관리자 피드 목록: format이 long·short가 아님 */
+    FEED_INVALID_FORMAT(HttpStatus.BAD_REQUEST, "피드 형식은 long 또는 short여야 합니다."),
+
+    /** 관리자 피드 목록: platform이 youtube·instagram·tiktok·x가 아님 */
+    FEED_INVALID_PLATFORM(HttpStatus.BAD_REQUEST, "플랫폼은 youtube, instagram, tiktok, x 중 하나여야 합니다."),
+
+    /** 관리자 피드 목록: status가 all·public·hidden이 아님 */
+    FEED_INVALID_STATUS(HttpStatus.BAD_REQUEST, "상태는 all, public, hidden 중 하나여야 합니다."),
+
     /** 피드 목록: 공개 클러스터가 하나도 없음. 관리자가 아직 피드를 열지 않았다(화면은 점검 중 안내를 보여 준다) */
     FEED_NOT_OPEN(HttpStatus.SERVICE_UNAVAILABLE, "피드를 준비하고 있습니다."),
 

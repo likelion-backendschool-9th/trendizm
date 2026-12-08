@@ -2,12 +2,15 @@ package com.trendizm.backend.feed.adapter.out.persistence;
 
 import com.trendizm.backend.feed.application.port.out.FeedRepository;
 import com.trendizm.backend.feed.application.port.out.FeedScore;
+import com.trendizm.backend.feed.application.port.out.FeedStatusCount;
 import com.trendizm.backend.feed.domain.entity.Feed;
 import com.trendizm.backend.feed.domain.enums.FeedFormat;
+import com.trendizm.backend.feed.domain.enums.FeedPlatform;
 import com.trendizm.backend.feed.domain.enums.FeedStatus;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -68,4 +71,33 @@ public interface JpaFeedRepository extends JpaRepository<Feed, Long>, FeedReposi
     @Override
     @Query("select f.thumbnail from Feed f where f.thumbnail is not null")
     List<String> findAllThumbnails();
+
+    @Override
+    @Query("select new com.trendizm.backend.feed.application.port.out.FeedStatusCount(f.status, count(f))"
+            + " from Feed f group by f.status")
+    List<FeedStatusCount> countGroupByStatus();
+
+    /**
+     * 관리자 목록. locate는 like와 달리 %·_를 글자 그대로 찾고, 빈 keyword는 모든 피드를 준다.
+     * 게시자 이름이 없으면 제목만 본다. lower는 영문 대소문자를 무시한다
+     */
+    @Override
+    @Query(value = """
+            select f from Feed f
+            where f.status in :statuses and f.format in :formats and f.platform in :platforms
+              and (:keyword = ''
+                   or locate(lower(:keyword), lower(f.title)) > 0
+                   or (f.profileName is not null and locate(lower(:keyword), lower(f.profileName)) > 0))
+            """,
+            countQuery = """
+            select count(f) from Feed f
+            where f.status in :statuses and f.format in :formats and f.platform in :platforms
+              and (:keyword = ''
+                   or locate(lower(:keyword), lower(f.title)) > 0
+                   or (f.profileName is not null and locate(lower(:keyword), lower(f.profileName)) > 0))
+            """)
+    Page<Feed> findForAdmin(@Param("statuses") Collection<FeedStatus> statuses,
+                            @Param("formats") Collection<FeedFormat> formats,
+                            @Param("platforms") Collection<FeedPlatform> platforms,
+                            @Param("keyword") String keyword, Pageable pageable);
 }
