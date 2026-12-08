@@ -15,6 +15,7 @@ import Icon from "@/components/Icon";
 //   2. 플랫폼별 트렌드 순위(세 플랫폼의 TOP 3)
 //   3. 트렌드 아이템(질문 줄) / 호·불호 평점(비율 막대 줄)
 //   4. 피드(롱폼 2 + 숏폼 2)
+// 많이 찾는 밈·순위·아이템·평점·피드는 백엔드에서 불러온다(<Suspense> 안. 한 블록이 실패해도 그 블록만 안내로 바뀐다).
 // 모양은 공용 클래스(styles/components-b.css의 b-*)가 정하고, 배치는 page.module.css에 있다.
 
 export default function HomePage() {
