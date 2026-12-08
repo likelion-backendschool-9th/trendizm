@@ -1,6 +1,7 @@
 package com.trendizm.backend.feed.adapter.in.web;
 
 import com.trendizm.backend.feed.application.dto.FeedCursorPage;
+import com.trendizm.backend.feed.application.dto.FeedPlatformInfo;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.FeedClickService;
 import com.trendizm.backend.feed.application.port.FeedService;
@@ -12,6 +13,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,7 +26,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 트렌드 피드. 목록(GET /api/feeds)만 로그인 없이 허용하고, 클릭 기록(POST)은 로그인이 필요하다 (auth/adapter/out/security/SecurityConfig).
+ * 트렌드 피드. 목록(GET /api/feeds)과 플랫폼 목록(GET /api/feeds/categories)은 로그인 없이 허용하고,
+ * 클릭 기록(POST)은 로그인이 필요하다 (auth/adapter/out/security/SecurityConfig).
  * 회원 클러스터 검색·설정(/api/feeds/clusters)은 UserClusterController가 맡는다.
  * 로그인 여부와 누른 피드에 따라 보여 주는 피드가 다르다(FeedService 주석).
  * 피드는 관리자 피드 수집(FeedAdminController, POST /api/admin/feeds)으로만 만든다.
@@ -60,6 +63,15 @@ public class FeedController {
         FeedType parsedType = type == null ? null : FeedType.fromSlug(type.strip())
                 .orElseThrow(() -> new BusinessException(FeedErrorCode.FEED_INVALID_TYPE));
         return feedService.getFeeds(viewerId, parsedType, cursor, size);
+    }
+
+    /**
+     * 피드 플랫폼 목록(로그인 없이 허용). 피드의 platform 값(slug)과 화면에 보여 줄 이름(label)이다.
+     * 예: [{ "slug": "youtube", "label": "YouTube" }, ...]
+     */
+    @GetMapping("/categories")
+    public List<FeedPlatformInfo> getCategories() {
+        return feedService.getCategories();
     }
 
     /**

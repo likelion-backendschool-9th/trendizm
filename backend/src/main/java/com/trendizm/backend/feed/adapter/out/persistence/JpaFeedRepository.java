@@ -19,30 +19,33 @@ import org.springframework.data.repository.query.Param;
 /**
  * FeedRepository(out 포트)의 메서드를 Spring Data가 구현한다. 서비스는 FeedRepository만 알고 이 인터페이스는 모른다.
  * 쿼리는 out 포트에 JPA를 노출하지 않으려고 여기에 둔다.
- * 게시일 정렬과 커서 비교는 NULL이 없는 정렬용 칼럼(sortPublishedAt)으로 한다. 공개 목록은 (status, sortPublishedAt, id)
- * 인덱스 순서대로 읽는다(Feed 주석). 공개 클러스터는 id를 미리 읽어 넘기지 않고 쿼리 안에서 clusters와 이어 거른다(OPEN).
+ * 게시일 정렬과 커서 비교는 게시일을 모르면 1970-01-01로 보는 값(SORT_PUBLISHED_AT)으로 한다(Feed 주석).
+ * 공개 클러스터는 id를 미리 읽어 넘기지 않고 쿼리 안에서 clusters와 이어 거른다(OPEN).
  */
 public interface JpaFeedRepository extends JpaRepository<Feed, Long>, FeedRepository {
 
     /** 개인화 점수. 피드 ↔ feed_clusters ↔ user_clusters를 잇고 피드마다 더한다 */
     String SCORE = "sum(uc.relevance * fc.relevance)";
 
+    /** 정렬용 게시일. 게시일을 모르면 Feed.UNKNOWN_PUBLISHED_AT(1970-01-01)으로 보아 맨 뒤에 둔다(Feed.getSortPublishedAt과 같다) */
+    String SORT_PUBLISHED_AT = "coalesce(f.publishedAt, {ts '1970-01-01 00:00:00'})";
+
     /** 열린 클러스터: 공개 클러스터이거나 회원 취향과 이름이 같은 클러스터 */
     String OPEN = "(c.isPublic = true or c.id in :preferenceClusterIds)";
 
     @Override
     @Query("select new com.trendizm.backend.feed.application.port.out.FeedScore(f.id, " + SCORE
-            + ", f.sortPublishedAt)"
+            + ", " + SORT_PUBLISHED_AT + ")"
             + " from Feed f"
             + " join FeedCluster fc on fc.feedId = f.id"
             + " join UserCluster uc on uc.clusterId = fc.clusterId"
             + " join Cluster c on c.id = fc.clusterId"
             + " where uc.userId = :userId and f.status = :status and f.format in :formats and " + OPEN
-            + " group by f.id, f.sortPublishedAt"
+            + " group by f.id, f.publishedAt"
             + " having " + SCORE + " < :afterScore"
-            + "   or (" + SCORE + " = :afterScore and (f.sortPublishedAt < :afterPublishedAt"
-            + "       or (f.sortPublishedAt = :afterPublishedAt and f.id < :afterId)))"
-            + " order by " + SCORE + " desc, f.sortPublishedAt desc, f.id desc")
+            + "   or (" + SCORE + " = :afterScore and (" + SORT_PUBLISHED_AT + " < :afterPublishedAt"
+            + "       or (" + SORT_PUBLISHED_AT + " = :afterPublishedAt and f.id < :afterId)))"
+            + " order by " + SCORE + " desc, " + SORT_PUBLISHED_AT + " desc, f.id desc")
     List<FeedScore> findPersonalFeedScores(@Param("userId") Long userId,
                                            @Param("preferenceClusterIds") Collection<Long> preferenceClusterIds,
                                            @Param("status") FeedStatus status,
@@ -59,9 +62,9 @@ public interface JpaFeedRepository extends JpaRepository<Feed, Long>, FeedReposi
             + " and not exists (select 1 from FeedCluster fc join Cluster c on c.id = fc.clusterId"
             + "                 join UserCluster uc on uc.clusterId = fc.clusterId"
             + "                 where fc.feedId = f.id and uc.userId = :excludeUserId and " + OPEN + ")"
-            + " and (f.sortPublishedAt < :afterPublishedAt"
-            + "      or (f.sortPublishedAt = :afterPublishedAt and f.id < :afterId))"
-            + " order by f.sortPublishedAt desc, f.id desc")
+            + " and (" + SORT_PUBLISHED_AT + " < :afterPublishedAt"
+            + "      or (" + SORT_PUBLISHED_AT + " = :afterPublishedAt and f.id < :afterId))"
+            + " order by " + SORT_PUBLISHED_AT + " desc, f.id desc")
     List<Feed> findOpenFeeds(@Param("preferenceClusterIds") Collection<Long> preferenceClusterIds,
                              @Param("excludeUserId") Long excludeUserId, @Param("status") FeedStatus status,
                              @Param("formats") Collection<FeedFormat> formats,

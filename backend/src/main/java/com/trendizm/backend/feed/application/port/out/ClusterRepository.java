@@ -1,6 +1,7 @@
 package com.trendizm.backend.feed.application.port.out;
 
 import com.trendizm.backend.feed.domain.entity.Cluster;
+import com.trendizm.backend.feed.domain.enums.FeedStatus;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -33,4 +34,10 @@ public interface ClusterRepository {
     /** 공개 여부가 isPublic이고 이름에 name이 들어간 클러스터. 최근에 만든 것부터 */
     Page<Cluster> findByIsPublicAndNameContainingIgnoreCaseOrderByIdDesc(boolean isPublic, String name,
                                                                         Pageable pageable);
+
+    /**
+     * 공개 클러스터 중 이은 피드(상태가 status인 것)가 많은 것부터, 같으면 최근에 만든 것부터 pageable 크기만큼.
+     * 그런 피드가 하나도 없는 클러스터는 빠진다. 구현은 JpaClusterRepository의 @Query
+     */
+    List<Cluster> findPublicOrderByFeedCount(FeedStatus status, Pageable pageable);
 }
