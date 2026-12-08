@@ -2,8 +2,10 @@ package com.trendizm.backend.item.application.port.in;
 
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.item.application.dto.ItemAccuseTarget;
 import com.trendizm.backend.item.application.dto.ItemActivityCounts;
+import com.trendizm.backend.item.application.dto.ItemMemberActivity;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemModerationService;
 import com.trendizm.backend.item.application.port.out.CountByKey;
@@ -24,6 +26,10 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ItemModerationServiceImpl implements ItemModerationService {
+
+    private static final Sort LATEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt", "id");
 
     private final ItemQuestionRepository questionRepository;
     private final ItemRepository itemRepository;
@@ -125,6 +133,46 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         return memberIds.stream().distinct().collect(Collectors.toMap(Function.identity(), id ->
                 new ItemActivityCounts(questions.getOrDefault(id, 0L), recommendations.getOrDefault(id, 0L),
                         comments.getOrDefault(id, 0L))));
+    }
+
+    @Override
+    public PageResponse<ItemMemberActivity> getMemberQuestions(Long memberId, int page, int size) {
+        Page<ItemQuestion> questions = questionRepository.findByUserId(memberId, latest(page, size));
+        return PageResponse.from(questions, question -> new ItemMemberActivity(question.getId(), question.getCreatedAt(),
+                question.getTitle(), question.getContent(), !question.isPublic(), question.getId(), question.getTitle(),
+                question.isPublic()));
+    }
+
+    /** 추천 목록과 그 페이지의 질문 글을 한 번에 읽는다 */
+    @Override
+    public PageResponse<ItemMemberActivity> getMemberRecommendations(Long memberId, int page, int size) {
+        Page<Item> items = itemRepository.findByUserId(memberId, latest(page, size));
+        Map<Long, ItemQuestion> questions = questionsById(items.getContent().stream().map(Item::getQuestionId).distinct().toList());
+        return PageResponse.from(items, item -> {
+            ItemQuestion question = questions.get(item.getQuestionId());
+            boolean hidden = !item.isPublic();
+            return new ItemMemberActivity(item.getId(), item.getCreatedAt(), item.getTitle(), item.getDescription(),
+                    hidden, item.getQuestionId(), question == null ? "" : question.getTitle(),
+                    !hidden && question != null && question.isPublic());
+        });
+    }
+
+    /** 댓글 목록과 그 페이지의 질문 글을 한 번에 읽는다 */
+    @Override
+    public PageResponse<ItemMemberActivity> getMemberComments(Long memberId, int page, int size) {
+        Page<ItemComment> comments = commentRepository.findByUserIdAndDeletedAtIsNull(memberId, latest(page, size));
+        Map<Long, ItemQuestion> questions = questionsById(
+                comments.getContent().stream().map(ItemComment::getQuestionId).distinct().toList());
+        return PageResponse.from(comments, comment -> {
+            ItemQuestion question = questions.get(comment.getQuestionId());
+            return new ItemMemberActivity(comment.getId(), comment.getCreatedAt(), null, comment.getContent(),
+                    false, comment.getQuestionId(), question == null ? "" : question.getTitle(),
+                    question != null && question.isPublic());
+        });
+    }
+
+    private static Pageable latest(int page, int size) {
+        return PageRequest.of(page, size, LATEST_FIRST);
     }
 
     private static Map<Long, Long> toMap(List<CountByKey> counts) {

@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.trendizm.backend.admin.application.dto.AdminMemberActivity;
+import com.trendizm.backend.admin.application.dto.AdminMemberActivityCounts;
 import com.trendizm.backend.admin.application.dto.AdminMemberSummary;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
@@ -157,11 +159,50 @@ class AdminMemberControllerTest {
     }
 
     @Test
+    @DisplayName("활동 수와 목록: kind·page·size 기본값은 없고 0, 10이다")
+    void 활동() throws Exception {
+        when(memberService.getActivityCounts(3L)).thenReturn(new AdminMemberActivityCounts(2, 1, 3, 4, 5, 6));
+        when(memberService.getActivities(3L, "meme-opinion", 0, 10)).thenReturn(new PageResponse<>(
+                List.of(new AdminMemberActivity("meme-opinion", 9L, LocalDateTime.of(2026, 12, 1, 9, 0),
+                        "뜻", "본문", false, 4L, "단어", true, null)),
+                0, 10, 1, 1, false));
+
+        mockMvc.perform(get("/api/admin/members/3/activities/counts").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memeOpinion").value(2))
+                .andExpect(jsonPath("$.ratingReview").value(6));
+        mockMvc.perform(get("/api/admin/members/3/activities").param("kind", "meme-opinion").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].kind").value("meme-opinion"))
+                .andExpect(jsonPath("$.content[0].targetName").value("단어"))
+                .andExpect(jsonPath("$.content[0].openable").value(true))
+                .andExpect(jsonPath("$.size").value(10));
+    }
+
+    @Test
+    @DisplayName("활동 목록의 kind가 없거나 page·size가 범위를 벗어나면 400이고 서비스를 부르지 않는다")
+    void 잘못된_활동_요청() throws Exception {
+        String path = "/api/admin/members/3/activities";
+        mockMvc.perform(get(path).with(ADMIN)).andExpect(status().isBadRequest());
+        mockMvc.perform(get(path).param("kind", "meme-opinion").param("page", "-1").with(ADMIN))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get(path).param("kind", "meme-opinion").param("page", "1000001").with(ADMIN))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get(path).param("kind", "meme-opinion").param("size", "0").with(ADMIN))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get(path).param("kind", "meme-opinion").param("size", "51").with(ADMIN))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(memberService);
+    }
+
+    @Test
     @DisplayName("로그인하지 않으면 401, 관리자가 아니면 403이고 서비스를 부르지 않는다")
     void 관리자만() throws Exception {
         RequestPostProcessor member = user("member").roles("USER");
         for (String path : new String[] {"/api/admin/members", "/api/admin/members/stats",
-                "/api/admin/members/3/sanctions", "/api/admin/members/3/accuses"}) {
+                "/api/admin/members/3/sanctions", "/api/admin/members/3/accuses",
+                "/api/admin/members/3/activities/counts", "/api/admin/members/3/activities"}) {
             mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
             mockMvc.perform(get(path).with(member)).andExpect(status().isForbidden());
         }
