@@ -328,10 +328,10 @@ function CommentEntry({
   const [editing, setEditing] = useState(false);
 
   if (comment.deleted) {
-    return <p className="b-cm-body b-mut">삭제된 댓글입니다</p>;
+    return <p className={styles.notice}>삭제된 댓글입니다</p>;
   }
   if (comment.blocked) {
-    return <p className="b-cm-body b-mut">차단한 회원의 댓글이에요</p>;
+    return <p className={styles.notice}>차단한 회원의 댓글이에요</p>;
   }
   if (editing) {
     return (
