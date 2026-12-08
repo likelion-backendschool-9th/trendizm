@@ -162,9 +162,10 @@ async function Dashboard() {
             rows={rows(recentFeeds, (feed) => ({
               id: feed.id,
               name: feed.title,
-              meta: platformLabel(feed.platform),
-              // 게시일이 없으면 날짜 칸을 비운다
-              date: feed.publishedAt ? formatDate(feed.publishedAt) : "",
+              // 다른 카드처럼 숨긴 피드에는 " · 숨김"을 붙인다(목록은 숨긴 피드도 함께 받는다)
+              meta: `${platformLabel(feed.platform)}${feed.hidden ? " · 숨김" : ""}`,
+              // 목록은 최근 저장한 순인데 날짜는 게시일이라, 순서 기준으로 읽히지 않게 "게시"를 붙인다. 없으면 비운다
+              date: feed.publishedAt ? `게시 ${formatDate(feed.publishedAt)}` : "",
             }))}
           />
         </div>
