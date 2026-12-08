@@ -1,6 +1,7 @@
 package com.trendizm.backend.item.domain.entity;
 
 import com.trendizm.backend.global.entity.BaseTimeEntity;
+import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.item.domain.enums.ItemCategory;
 import com.trendizm.backend.item.domain.enums.ItemQuestionStatus;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
@@ -115,8 +116,9 @@ public class ItemQuestion extends BaseTimeEntity {
                 wantedStyle, wantedColor, wantedFeel, wantedMaterial);
     }
 
+    /** 눈에 보이는 글자가 없으면(공백·NBSP·폭 없는 공백 등만) null. 기준은 TextPattern.HAS_VISIBLE이다 */
     private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
+        return value == null || !value.matches(TextPattern.HAS_VISIBLE) ? null : value.strip();
     }
 
     public boolean isPublic() {

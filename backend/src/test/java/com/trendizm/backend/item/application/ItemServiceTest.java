@@ -250,11 +250,11 @@ class ItemServiceTest {
     }
 
     @Test
-    @DisplayName("질문자가 찾는 조건은 적은 칸만 앞뒤 공백을 지워 저장하고, 비운 칸은 null이다. 조건 없이 쓴 글은 모두 null이다")
+    @DisplayName("질문자가 찾는 조건은 적은 칸만 앞뒤 공백을 지워 저장하고, 보이는 글자가 없는 칸(NBSP·폭 없는 공백 포함)은 null이다. 조건 없이 쓴 글은 모두 null이다")
     void 찾는_조건() {
         Long withConditions = itemService.createQuestion(new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING,
                 "양말 추천해주세요", "따뜻한 양말을 찾아요",
-                new ItemQuestionConditions(" 세련된 ", "화이트", "  ", null))).id();
+                new ItemQuestionConditions(" 세련된 ", "화이트", "\u200B", "\u00A0 "))).id();
 
         ItemQuestionConditions saved = itemService.getQuestion(withConditions, null).conditions();
         assertThat(saved).isEqualTo(new ItemQuestionConditions("세련된", "화이트", null, null));

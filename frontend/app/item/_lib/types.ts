@@ -38,7 +38,6 @@ export type ItemPreview = {
   likeCount: number;
 };
 
-/** GET /api/items/{id} 질문 글 상세 */
 /** 질문자가 찾는 조건(질문 등록 때 선택). 적지 않은 칸은 null */
 export type ItemQuestionConditions = {
   style: string | null;
@@ -47,6 +46,7 @@ export type ItemQuestionConditions = {
   material: string | null;
 };
 
+/** GET /api/items/{id} 질문 글 상세 */
 export type ItemQuestion = {
   id: number;
   category: ItemCategoryInfo;
