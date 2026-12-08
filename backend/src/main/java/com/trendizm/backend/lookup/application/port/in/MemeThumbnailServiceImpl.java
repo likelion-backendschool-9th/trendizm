@@ -4,7 +4,6 @@ import com.trendizm.backend.lookup.application.dto.MemeCreatedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeDeletedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeThumbnailImage;
 import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
-import com.trendizm.backend.lookup.application.port.out.DownloadedImage;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.application.port.out.ThumbnailStorage;
 import com.trendizm.backend.lookup.application.port.out.WebImageClient;
@@ -74,22 +73,19 @@ public class MemeThumbnailServiceImpl implements MemeThumbnailService {
                 return;
             }
             String sourceUrl = meme.get().getSourceUrl();
-            Optional<DownloadedImage> image = SourceUrl.youtubeThumbnail(sourceUrl)
-                    .or(() -> webImageClient.findImageUrl(sourceUrl))
-                    .flatMap(webImageClient::download);
-            if (image.isEmpty()) {
+            Optional<String> filename = fetchAndStore(sourceUrl);
+            if (filename.isEmpty()) {
                 log.info("썸네일 없음 memeId={} source={}", memeId, sourceUrl);
                 return;
             }
-            String filename = thumbnailStorage.save(image.get().content(), image.get().type());
             boolean recorded = Boolean.TRUE.equals(transactionTemplate.execute(status -> {
                 Optional<Meme> found = memeRepository.findByIdForUpdate(memeId).filter(target -> !target.isDeleted());
-                found.ifPresent(target -> target.changeThumbnail(filename));
+                found.ifPresent(target -> target.changeThumbnail(filename.get()));
                 return found.isPresent();
             }));
             if (!recorded) {
                 // 이미지를 받는 사이 만든 사람이 문서를 지웠다. 아무도 쓰지 않을 파일을 남기지 않는다
-                thumbnailStorage.delete(filename);
+                thumbnailStorage.delete(filename.get());
             }
         } catch (RuntimeException e) {
             // 비동기라 호출한 쪽에 전달되지 않는다. 썸네일은 없어도 되므로 기록만 한다
@@ -103,5 +99,19 @@ public class MemeThumbnailServiceImpl implements MemeThumbnailService {
     public Optional<MemeThumbnailImage> getThumbnail(String filename) {
         return thumbnailStorage.load(filename)
                 .map(image -> new MemeThumbnailImage(image.content(), image.type().contentType()));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public Optional<String> saveFromSource(String sourceUrl) {
+        return fetchAndStore(sourceUrl);
+    }
+
+    /** 유튜브 썸네일 주소가 있으면 그 이미지를, 없으면 페이지의 대표 이미지(og:image 등)를 받아 저장한다 */
+    private Optional<String> fetchAndStore(String sourceUrl) {
+        return SourceUrl.youtubeThumbnail(sourceUrl)
+                .or(() -> webImageClient.findImageUrl(sourceUrl))
+                .flatMap(webImageClient::download)
+                .map(image -> thumbnailStorage.save(image.content(), image.type()));
     }
 }

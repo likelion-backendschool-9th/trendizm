@@ -1,5 +1,6 @@
 package com.trendizm.backend.lookup.domain.entity;
 
+import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.global.entity.BaseCreatedEntity;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
@@ -112,6 +113,19 @@ public class Meme extends BaseCreatedEntity {
     /** 저장한 썸네일 이미지 파일명을 기록한다 */
     public void changeThumbnail(String filename) {
         this.thumbnail = Objects.requireNonNull(filename, "filename");
+    }
+
+    /** 저장한 썸네일 파일명을 비운다. 파일은 호출하는 쪽이 커밋된 뒤에 지운다 */
+    public void clearThumbnail() {
+        this.thumbnail = null;
+    }
+
+    /**
+     * 출처 제목. 앞뒤 공백은 지우고, 눈에 보이는 글자가 없으면(공백·NBSP·폭 없는 공백 등만) null(제목 없음).
+     * 길이와 제어 문자는 요청에서 막는다(등록 때와 같이 최대 255자).
+     */
+    public void changeTitle(String title) {
+        this.title = title == null || !title.matches(TextPattern.HAS_VISIBLE) ? null : title.strip();
     }
 
     /**

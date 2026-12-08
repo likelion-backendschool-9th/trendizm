@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.trendizm.backend.embedding.application.port.EmbeddingService;
 import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
+import com.trendizm.backend.lookup.application.dto.MemeTitleChangedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeVisibilityChangedEvent;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import org.junit.jupiter.api.DisplayName;
@@ -42,15 +43,17 @@ class MemeEmbeddingListenerTest {
     }
 
     @Test
-    @DisplayName("의견 변경·숨김 변경 이벤트가 커밋되면 비동기로 그 문서의 임베딩을 맞춘다")
+    @DisplayName("의견 변경·숨김 변경·제목 변경 이벤트가 커밋되면 비동기로 그 문서의 임베딩을 맞춘다")
     void 커밋_뒤_임베딩() {
         when(embeddingService.isEnabled()).thenReturn(true);
 
         publishAndCommit(new MemeOpinionsChangedEvent(-1L));
         publishAndCommit(new MemeVisibilityChangedEvent(-2L));
+        publishAndCommit(new MemeTitleChangedEvent(-5L));
 
         verify(embeddingService, timeout(3000)).delete(Meme.TABLE_NAME, -1L);
         verify(embeddingService, timeout(3000)).delete(Meme.TABLE_NAME, -2L);
+        verify(embeddingService, timeout(3000)).delete(Meme.TABLE_NAME, -5L);
     }
 
     @Test
@@ -63,6 +66,7 @@ class MemeEmbeddingListenerTest {
         });
         when(embeddingService.isEnabled()).thenReturn(false);
         publishAndCommit(new MemeOpinionsChangedEvent(-4L));
+        publishAndCommit(new MemeTitleChangedEvent(-6L));
 
         verify(embeddingService, after(1000).never()).delete(anyString(), anyLong());
         verify(embeddingService, never()).save(any());

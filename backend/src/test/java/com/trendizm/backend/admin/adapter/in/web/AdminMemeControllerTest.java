@@ -4,7 +4,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -17,11 +20,13 @@ import com.trendizm.backend.admin.application.dto.AdminMemeStats;
 import com.trendizm.backend.admin.application.dto.AdminMemeSummary;
 import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
+import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailRefreshResult;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
@@ -47,9 +52,9 @@ class AdminMemeControllerTest {
     @Test
     @DisplayName("문서 목록: status·page·size 기본값은 all, 0, 20이고 q는 없어도 된다. AI 표시가 있으면 ai로 준다")
     void 목록() throws Exception {
-        AdminMemeSummary meme = new AdminMemeSummary(3L, "억까", null, "https://example.com/post/001", "hidden", 2, null,
+        AdminMemeSummary meme = new AdminMemeSummary(3L, "억까", null, "https://example.com/post/001", null, "hidden", 2, null,
                 new AdminMemeSummary.AiFlag("hate", "혐오·비하", "특정 집단을 비하하는 설명"));
-        AdminMemeSummary plain = new AdminMemeSummary(4L, "럭키비키", null, "https://example.com/post/002", "public", 1,
+        AdminMemeSummary plain = new AdminMemeSummary(4L, "럭키비키", null, "https://example.com/post/002", null, "public", 1,
                 null, null);
         when(memeService.getMemes("all", null, 0, 20))
                 .thenReturn(new PageResponse<>(List.of(meme, plain), 0, 20, 2, 1, false));
@@ -122,6 +127,88 @@ class AdminMemeControllerTest {
             mockMvc.perform(get(path).with(user("member").roles("USER"))).andExpect(status().isForbidden());
         }
 
+        mockMvc.perform(patch("/api/admin/memes/3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"제목\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(patch("/api/admin/memes/3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"제목\"}")
+                        .with(user("member").roles("USER")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/admin/memes/3/thumbnail")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/admin/memes/3/thumbnail").with(user("member").roles("USER")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/admin/memes/3/thumbnail/refresh")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/admin/memes/3/thumbnail/refresh").with(user("member").roles("USER")))
+                .andExpect(status().isForbidden());
+
         verifyNoInteractions(memeService);
+    }
+
+    @Test
+    @DisplayName("출처 제목은 받은 글 그대로 서비스에 넘기고 바뀐 줄을 준다. 비우면 제목 없음")
+    void 제목_변경() throws Exception {
+        when(memeService.changeTitle(3L, "  새 제목  ")).thenReturn(
+                new AdminMemeSummary(3L, "억까", "새 제목", "https://example.com/post/001", null, "hidden", 2, null, null));
+        when(memeService.changeTitle(3L, "   ")).thenReturn(
+                new AdminMemeSummary(3L, "억까", null, "https://example.com/post/001", null, "hidden", 2, null, null));
+
+        mockMvc.perform(patch("/api/admin/memes/3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"  새 제목  \"}")
+                        .with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.word").value("억까"))
+                .andExpect(jsonPath("$.title").value("새 제목"))
+                .andExpect(jsonPath("$.sourceUrl").value("https://example.com/post/001"));
+        mockMvc.perform(patch("/api/admin/memes/3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"   \"}")
+                        .with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value(nullValue()));
+    }
+
+    @Test
+    @DisplayName("출처 제목이 256자이거나 제어 문자가 있으면 400이고 서비스를 부르지 않는다")
+    void 제목_검증() throws Exception {
+        mockMvc.perform(patch("/api/admin/memes/3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"" + "가".repeat(256) + "\"}")
+                        .with(ADMIN))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/api/admin/memes/3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"제\\u0000목\"}")
+                        .with(ADMIN))
+                .andExpect(status().isBadRequest());
+        // title이 빠진 본문은 제목을 지우지 않고 막는다(지울 때는 빈 문자열을 보낸다)
+        mockMvc.perform(patch("/api/admin/memes/3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}")
+                        .with(ADMIN))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(memeService);
+    }
+
+    @Test
+    @DisplayName("썸네일 지우기와 다시 받기 결과를 준다. 못 받으면 found는 false")
+    void 썸네일() throws Exception {
+        AdminMemeSummary row = new AdminMemeSummary(3L, "억까", null, "https://example.com/post/001", "t.jpg", "public", 0, null, null);
+        when(memeService.removeThumbnail(3L)).thenReturn(row);
+        when(memeService.refreshThumbnail(3L)).thenReturn(new AdminMemeThumbnailRefreshResult(false, row));
+
+        mockMvc.perform(delete("/api/admin/memes/3/thumbnail").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(3))
+                .andExpect(jsonPath("$.word").value("억까"));
+        mockMvc.perform(post("/api/admin/memes/3/thumbnail/refresh").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.found").value(false))
+                .andExpect(jsonPath("$.meme.word").value("억까"))
+                .andExpect(jsonPath("$.meme.sourceUrl").value("https://example.com/post/001"))
+                .andExpect(jsonPath("$.meme.thumbnail").value("t.jpg"));
     }
 }
