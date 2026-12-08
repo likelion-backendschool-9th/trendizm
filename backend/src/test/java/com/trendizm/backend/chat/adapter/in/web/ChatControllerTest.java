@@ -60,7 +60,7 @@ class ChatControllerTest {
     @Test
     @DisplayName("page가 음수이거나 size가 1~50 밖이면 400 INVALID_INPUT이고 서비스를 부르지 않는다")
     void 목록_검증() throws Exception {
-        for (String query : new String[] {"?page=-1", "?size=0", "?size=51"}) {
+        for (String query : new String[] {"?page=-1", "?page=2147483647", "?size=0", "?size=51"}) {
             mockMvc.perform(get(CONVERSATIONS + query).with(user(LOGIN_USER)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
