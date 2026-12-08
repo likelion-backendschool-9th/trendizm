@@ -12,17 +12,21 @@ import { ApiError } from "@/lib/api/types";
 // 상태는 글자("저장"/"저장됨")와 아이콘으로 알린다. aria-pressed를 함께 쓰면 스크린리더가 "저장됨, 눌림"처럼 겹쳐 읽어서 쓰지 않는다.
 // saved는 서버에서 그릴 때 받은 저장 여부다(GET path, fetchAsViewer). 재발급 뒤 다시 그려 값이 바뀌면 그 값을 따른다.
 //
+// 모양은 그 화면에 맞춰 className으로 넘긴다. 기본은 b 묶음(b-btn), 기본 묶음 화면(밈 검색 등)은 "action".
+//
 // 예: <SaveButton path={`/api/items/${id}/saved`} saved={saveStatus.saved} />
+//     <SaveButton path={`/api/lookup/memes/${meme.id}/saved`} saved={saved} className="action" />
 
 type SaveButtonProps = {
   path: string;
   saved: boolean;
+  className?: string;
 };
 
 type SaveStatus = { saved: boolean };
 
-export default function SaveButton({ path, saved }: SaveButtonProps) {
-  /** 이 화면에서 누른 결과. 누르기 전에는 null이라 서버에서 받은 값을 보인다 */
+export default function SaveButton({ path, saved, className = "b-btn b-btn-ghost b-btn-sm" }: SaveButtonProps) {
+  /** 이 화면에서 누른 결과. 누르기 전에는 null이라 처음 상태를 보인다 */
   const [savedHere, setSavedHere] = useState<boolean | null>(null);
   const [pending, setPending] = useState(false);
   const [toast, showToast] = useBToast();
@@ -47,12 +51,7 @@ export default function SaveButton({ path, saved }: SaveButtonProps) {
 
   return (
     <>
-      <button
-        type="button"
-        className="b-btn b-btn-ghost b-btn-sm"
-        disabled={pending}
-        onClick={toggle}
-      >
+      <button type="button" className={className} disabled={pending} onClick={toggle}>
         <Icon name={current ? "bookmark-fill" : "bookmark"} size={16} />
         {current ? "저장됨" : "저장"}
       </button>

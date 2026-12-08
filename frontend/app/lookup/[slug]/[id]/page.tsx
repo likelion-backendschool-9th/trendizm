@@ -32,6 +32,7 @@ async function OpinionDetail({ params, searchParams }: PageProps<"/lookup/[slug]
     notFound();
   }
   const [{ opinion, meme }, asGuest] = await Promise.all([fetchOpinion(id), renderedAsGuest()]);
+  const saveStatus = await fetchAsViewer<{ saved: boolean }>(`/api/lookup/memes/${meme.id}/saved`);
   const { sort, page } = readListPosition(query);
   const listHref = lookupHref(meme.word, { meme: meme.id, sort, page: toUiPage(page) });
 
@@ -39,7 +40,7 @@ async function OpinionDetail({ params, searchParams }: PageProps<"/lookup/[slug]
   const content = (
     <div className={styles.layout}>
       <div className={styles.source}>
-        <SourceCard meme={meme} />
+        <SourceCard meme={meme} saved={saveStatus.saved} />
       </div>
       <div className={styles.opinions}>
         <OpinionCard opinion={opinion} asGuest={asGuest} listHref={listHref} />

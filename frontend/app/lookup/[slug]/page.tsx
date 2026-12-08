@@ -127,7 +127,10 @@ async function ResultBody({
   /** "다른 출처로 의견 쓰기"에 미리 채울 주소 */
   newSourceUrl?: string;
 }) {
-  const asGuest = await renderedAsGuest();
+  const [asGuest, saveStatus] = await Promise.all([
+    renderedAsGuest(),
+    fetchAsViewer<{ saved: boolean }>(`/api/lookup/memes/${meme.id}/saved`),
+  ]);
   let opinions = await fetchOpinions(meme.id, sort, page);
   // 주소창에서 마지막보다 뒤 페이지를 열었거나 그사이 의견이 줄었으면 마지막 페이지를 보인다
   if (opinions.content.length === 0 && opinions.totalPages > 0) {
@@ -141,7 +144,7 @@ async function ResultBody({
       {notice && <p className={`notice ${styles.notice}`}>{notice}</p>}
       <div className={styles.layout}>
         <div className={styles.source}>
-          <SourceCard meme={meme} />
+          <SourceCard meme={meme} saved={saveStatus.saved} />
           {/* 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게) */}
           <div className={styles.write}>
             <Link href={newOpinionHref(meme.word, { meme: meme.id })} prefetch={false} className="btn btn-primary btn-sm">
