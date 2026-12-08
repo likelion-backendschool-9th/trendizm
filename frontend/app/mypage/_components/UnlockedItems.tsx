@@ -11,6 +11,7 @@ import type { PageResponse } from "@/lib/api/types";
 // 열어본 아이템(#266). 내가 100P로 연 추천 아이템을 최근 연 순으로 보여 준다(GET /api/items/unlocked/me).
 // 이미 연 아이템이라 다시 결제하지 않고 이름·판매처·가격·상품 링크를 보여 주고, 질문 글로 갈 수 있다.
 // 아이템이나 질문 글이 숨겨졌으면(available = false) 내용 없이 "볼 수 없는 아이템"으로 남는다.
+// 마이페이지 첫 화면(size만큼, 더 보기 없음)과 열어본 아이템 화면(/mypage/unlocked, 10개씩 더 보기)이 함께 쓴다.
 
 const PAGE_SIZE = 10;
 
@@ -35,7 +36,9 @@ function isWebUrl(url: string | null): url is string {
   return url !== null && /^https?:\/\//i.test(url);
 }
 
-export default function UnlockedItems() {
+/** size를 주면 그 수만큼만 보이고 더 보기를 두지 않는다(마이페이지 첫 화면) */
+export default function UnlockedItems({ size }: { size?: number } = {}) {
+  const pageSize = size ?? PAGE_SIZE;
   const [items, setItems] = useState<UnlockedItem[] | null>(null);
   const [page, setPage] = useState(0);
   const [hasNext, setHasNext] = useState(false);
@@ -44,11 +47,11 @@ export default function UnlockedItems() {
 
   useEffect(() => {
     let active = true;
-    apiFetch<PageResponse<UnlockedItem>>(`/api/items/unlocked/me?page=0&size=${PAGE_SIZE}`).then(
+    apiFetch<PageResponse<UnlockedItem>>(`/api/items/unlocked/me?page=0&size=${pageSize}`).then(
       (loaded) => {
         if (!active) return;
         setItems(loaded.content);
-        setHasNext(loaded.hasNext);
+        setHasNext(size === undefined && loaded.hasNext);
       },
       () => {
         if (active) setFailed(true);
@@ -57,7 +60,7 @@ export default function UnlockedItems() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [pageSize, size]);
 
   /** 더 보기로 붙인 첫 줄. 붙인 뒤 여기로 초점을 옮겨, 마지막 페이지라 버튼이 사라져도 키보드로 이어서 읽게 한다 */
   const focusAfterLoad = useRef<number | null>(null);
@@ -79,8 +82,11 @@ export default function UnlockedItems() {
       const next = await apiFetch<PageResponse<UnlockedItem>>(
         `/api/items/unlocked/me?page=${page + 1}&size=${PAGE_SIZE}`,
       );
-      focusAfterLoad.current = next.content[0]?.unlockId ?? null;
-      setItems((current) => [...(current ?? []), ...next.content]);
+      // 페이지 번호 방식이라, 그사이 다른 탭에서 아이템을 열면 이미 보이는 줄이 다음 페이지에 다시 온다. 붙이기 전에 거른다
+      const shown = new Set((items ?? []).map((row) => row.unlockId));
+      const added = next.content.filter((row) => !shown.has(row.unlockId));
+      focusAfterLoad.current = added[0]?.unlockId ?? null;
+      setItems((current) => [...(current ?? []), ...added]);
       setPage(next.page);
       setHasNext(next.hasNext);
     } catch {
