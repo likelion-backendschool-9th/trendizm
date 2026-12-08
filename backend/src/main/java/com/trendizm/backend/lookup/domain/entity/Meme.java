@@ -1,5 +1,6 @@
 package com.trendizm.backend.lookup.domain.entity;
 
+import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.global.entity.BaseCreatedEntity;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
@@ -120,11 +121,11 @@ public class Meme extends BaseCreatedEntity {
     }
 
     /**
-     * 출처 제목. 앞뒤 공백은 지우고, 비었거나 공백만 있으면 null(제목 없음).
+     * 출처 제목. 앞뒤 공백은 지우고, 눈에 보이는 글자가 없으면(공백·NBSP·폭 없는 공백 등만) null(제목 없음).
      * 길이와 제어 문자는 요청에서 막는다(등록 때와 같이 최대 255자).
      */
     public void changeTitle(String title) {
-        this.title = title == null || title.isBlank() ? null : title.strip();
+        this.title = title == null || !title.matches(TextPattern.HAS_VISIBLE) ? null : title.strip();
     }
 
     /**

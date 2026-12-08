@@ -7,6 +7,7 @@ import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
 import com.trendizm.backend.aianalysis.application.dto.AiAnalysisResponse;
 import com.trendizm.backend.aianalysis.application.port.AiAnalysisService;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailRefreshResult;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
 import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
 import com.trendizm.backend.lookup.application.port.MemeAdminService;
@@ -68,20 +69,26 @@ public class AdminMemeServiceImpl implements AdminMemeService {
 
     @Override
     @Transactional
-    public MemeAdminSummary changeTitle(Long memeId, String title) {
-        return memeAdminService.changeTitle(memeId, title);
+    public AdminMemeSummary changeTitle(Long memeId, String title) {
+        return toRow(memeAdminService.changeTitle(memeId, title));
     }
 
     @Override
     @Transactional
-    public MemeAdminSummary removeThumbnail(Long memeId) {
-        return memeAdminService.removeThumbnail(memeId);
+    public AdminMemeSummary removeThumbnail(Long memeId) {
+        return toRow(memeAdminService.removeThumbnail(memeId));
     }
 
     /** 이미지를 받는 동안 트랜잭션을 열어 두지 않는다. lookup이 밖에서 받고, 기록만 짧게 한다 */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public MemeThumbnailRefreshResult refreshThumbnail(Long memeId) {
-        return memeAdminService.refreshThumbnail(memeId);
+    public AdminMemeThumbnailRefreshResult refreshThumbnail(Long memeId) {
+        MemeThumbnailRefreshResult result = memeAdminService.refreshThumbnail(memeId);
+        return new AdminMemeThumbnailRefreshResult(result.found(), toRow(result.meme()));
+    }
+
+    /** 목록(getMemes)과 같은 한 줄로 바꾼다. 화면이 목록의 그 줄을 그대로 바꿔 끼울 수 있게 AI 표시도 붙인다 */
+    private AdminMemeSummary toRow(MemeAdminSummary meme) {
+        return AdminMemeSummary.of(meme, aiAnalysisService.getMemeResults(List.of(meme.id())).get(meme.id()));
     }
 }

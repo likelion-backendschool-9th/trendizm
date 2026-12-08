@@ -13,6 +13,7 @@ public record AdminMemeSummary(
         String word,
         String title,
         String sourceUrl,
+        String thumbnail,
         String status,
         long interpretationCount,
         LocalDateTime createdAt,
@@ -29,7 +30,7 @@ public record AdminMemeSummary(
     }
 
     public static AdminMemeSummary of(MemeAdminSummary meme, AiAnalysisResponse analysis) {
-        return new AdminMemeSummary(meme.id(), meme.word(), meme.title(), meme.sourceUrl(), meme.status(),
+        return new AdminMemeSummary(meme.id(), meme.word(), meme.title(), meme.sourceUrl(), meme.thumbnail(), meme.status(),
                 meme.interpretationCount(), meme.createdAt(), AiFlag.of(analysis));
     }
 }

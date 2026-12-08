@@ -181,7 +181,7 @@ class MemeAdminServiceTest {
     }
 
     @Test
-    @DisplayName("출처 제목: 앞뒤 공백을 지우고 비우면 null. 단어·출처 주소는 그대로. 숨긴 문서와 경고 문서도 된다")
+    @DisplayName("출처 제목: 앞뒤 공백을 지우고 비우거나 보이지 않는 글자만 있으면 null. 단어·출처 주소는 그대로. 숨긴 문서와 경고 문서도 된다")
     void 제목_변경() {
         String word = hidden.getWord();
         String sourceUrl = hidden.getSourceUrl();
@@ -189,6 +189,8 @@ class MemeAdminServiceTest {
         MemeAdminSummary hiddenTitle = memeAdminService.changeTitle(hidden.getId(), "  숨긴 제목  ");
         MemeAdminSummary warnedTitle = memeAdminService.changeTitle(warned.getId(), "경고 제목");
         MemeAdminSummary cleared = memeAdminService.changeTitle(open.getId(), "   ");
+        // 보이지 않는 글자(NBSP·폭 없는 공백)만 있어도 제목 없음
+        assertThat(memeAdminService.changeTitle(open.getId(), "\u00A0\u200B").title()).isNull();
 
         entityManager.flush();
         entityManager.clear();

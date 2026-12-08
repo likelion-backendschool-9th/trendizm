@@ -7,8 +7,7 @@ import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.admin.application.dto.AdminMemeStats;
 import com.trendizm.backend.admin.application.dto.AdminMemeSummary;
 import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
-import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
-import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
+import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailRefreshResult;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -91,13 +90,13 @@ public class AdminMemeController {
 
     /** 출처 제목 변경. 비우면 제목 없음. 단어와 출처 주소는 바꾸지 않는다. 예: PATCH /api/admin/memes/3 */
     @PatchMapping("/{memeId}")
-    public MemeAdminSummary changeTitle(@PathVariable Long memeId, @Valid @RequestBody ChangeMemeTitleRequest request) {
+    public AdminMemeSummary changeTitle(@PathVariable Long memeId, @Valid @RequestBody ChangeMemeTitleRequest request) {
         return memeService.changeTitle(memeId, request.title());
     }
 
     /** 썸네일 지우기. 이미 없으면 그대로 둔다. 예: DELETE /api/admin/memes/3/thumbnail */
     @DeleteMapping("/{memeId}/thumbnail")
-    public MemeAdminSummary removeThumbnail(@PathVariable Long memeId) {
+    public AdminMemeSummary removeThumbnail(@PathVariable Long memeId) {
         return memeService.removeThumbnail(memeId);
     }
 
@@ -106,7 +105,7 @@ public class AdminMemeController {
      * 못 받으면 found는 false이고 기존 썸네일은 그대로다. 예: POST /api/admin/memes/3/thumbnail/refresh
      */
     @PostMapping("/{memeId}/thumbnail/refresh")
-    public MemeThumbnailRefreshResult refreshThumbnail(@PathVariable Long memeId) {
+    public AdminMemeThumbnailRefreshResult refreshThumbnail(@PathVariable Long memeId) {
         return memeService.refreshThumbnail(memeId);
     }
 }

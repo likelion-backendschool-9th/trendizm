@@ -20,8 +20,7 @@ import com.trendizm.backend.admin.application.dto.AdminMemeStats;
 import com.trendizm.backend.admin.application.dto.AdminMemeSummary;
 import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
-import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
-import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
+import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailRefreshResult;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,9 +52,9 @@ class AdminMemeControllerTest {
     @Test
     @DisplayName("문서 목록: status·page·size 기본값은 all, 0, 20이고 q는 없어도 된다. AI 표시가 있으면 ai로 준다")
     void 목록() throws Exception {
-        AdminMemeSummary meme = new AdminMemeSummary(3L, "억까", null, "https://example.com/post/001", "hidden", 2, null,
+        AdminMemeSummary meme = new AdminMemeSummary(3L, "억까", null, "https://example.com/post/001", null, "hidden", 2, null,
                 new AdminMemeSummary.AiFlag("hate", "혐오·비하", "특정 집단을 비하하는 설명"));
-        AdminMemeSummary plain = new AdminMemeSummary(4L, "럭키비키", null, "https://example.com/post/002", "public", 1,
+        AdminMemeSummary plain = new AdminMemeSummary(4L, "럭키비키", null, "https://example.com/post/002", null, "public", 1,
                 null, null);
         when(memeService.getMemes("all", null, 0, 20))
                 .thenReturn(new PageResponse<>(List.of(meme, plain), 0, 20, 2, 1, false));
@@ -151,9 +150,9 @@ class AdminMemeControllerTest {
     @DisplayName("출처 제목은 받은 글 그대로 서비스에 넘기고 바뀐 줄을 준다. 비우면 제목 없음")
     void 제목_변경() throws Exception {
         when(memeService.changeTitle(3L, "  새 제목  ")).thenReturn(
-                new MemeAdminSummary(3L, "억까", "새 제목", "https://example.com/post/001", "hidden", 2, null));
+                new AdminMemeSummary(3L, "억까", "새 제목", "https://example.com/post/001", null, "hidden", 2, null, null));
         when(memeService.changeTitle(3L, "   ")).thenReturn(
-                new MemeAdminSummary(3L, "억까", null, "https://example.com/post/001", "hidden", 2, null));
+                new AdminMemeSummary(3L, "억까", null, "https://example.com/post/001", null, "hidden", 2, null, null));
 
         mockMvc.perform(patch("/api/admin/memes/3")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -191,9 +190,9 @@ class AdminMemeControllerTest {
     @Test
     @DisplayName("썸네일 지우기와 다시 받기 결과를 준다. 못 받으면 found는 false")
     void 썸네일() throws Exception {
-        MemeAdminSummary row = new MemeAdminSummary(3L, "억까", null, "https://example.com/post/001", "public", 0, null);
+        AdminMemeSummary row = new AdminMemeSummary(3L, "억까", null, "https://example.com/post/001", "t.jpg", "public", 0, null, null);
         when(memeService.removeThumbnail(3L)).thenReturn(row);
-        when(memeService.refreshThumbnail(3L)).thenReturn(new MemeThumbnailRefreshResult(false, row));
+        when(memeService.refreshThumbnail(3L)).thenReturn(new AdminMemeThumbnailRefreshResult(false, row));
 
         mockMvc.perform(delete("/api/admin/memes/3/thumbnail").with(ADMIN))
                 .andExpect(status().isOk())
@@ -203,6 +202,7 @@ class AdminMemeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.found").value(false))
                 .andExpect(jsonPath("$.meme.word").value("억까"))
-                .andExpect(jsonPath("$.meme.sourceUrl").value("https://example.com/post/001"));
+                .andExpect(jsonPath("$.meme.sourceUrl").value("https://example.com/post/001"))
+                .andExpect(jsonPath("$.meme.thumbnail").value("t.jpg"));
     }
 }
