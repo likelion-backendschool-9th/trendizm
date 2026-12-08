@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
 import FurtherForm from "@/app/mypage/_components/FurtherForm";
 import { FURTHER_USAGE_NOTICE } from "@/lib/further";
+
+export const metadata: Metadata = {
+  title: "사용자화 정보",
+};
 
 // 사용자화 정보 수정 (mypage/further, #189). 마이페이지 홈의 "계정 설정 > 사용자화 정보"에서 들어온다.
 // 가입 직후 입력(/signup/further)과 같은 질문을 한 화면에 펼쳐 고치고 한 번에 저장한다. 와이어프레임에 없는 화면이라 가입 화면 모양을 따른다.

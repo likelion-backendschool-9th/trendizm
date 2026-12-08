@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import RankingSkeleton from "@/app/ranking/_components/RankingSkeleton";
 import type { RankingTabs } from "@/app/ranking/_lib/types";
 import { serverFetch } from "@/lib/api/server";
+
+export const metadata: Metadata = {
+  title: "플랫폼 트렌드",
+};
 
 // /ranking은 첫 번째 플랫폼 주소로 보낸다. 플랫폼은 백엔드(GET /api/rankings/tabs)에서 받는다.
 // 카테고리는 플랫폼마다 따로 있어서, 첫 카테고리로 보내는 일은 플랫폼 주소(/ranking/[platform])가 한다.

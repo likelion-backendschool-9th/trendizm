@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import RankingList from "@/app/ranking/_components/RankingList";
@@ -6,6 +7,15 @@ import { fetchTabs } from "@/app/ranking/_lib/tabs";
 import type { RankingSnapshot } from "@/app/ranking/_lib/types";
 import { serverFetch } from "@/lib/api/server";
 import { ApiError } from "@/lib/api/types";
+
+export async function generateMetadata({ params }: PageProps<"/ranking/[platform]/[category]">): Promise<Metadata> {
+  const { platform, category } = await params;
+  const tabs = await fetchTabs(platform);
+  const label = tabs?.platforms.find((item) => item.slug === platform)?.label;
+  const categoryTitle = tabs?.categories.find((item) => item.slug === category)?.title;
+  if (!label) return { title: "플랫폼 트렌드" };
+  return { title: categoryTitle ? `${categoryTitle} · ${label} · 플랫폼 트렌드` : `${label} · 플랫폼 트렌드` };
+}
 
 // 플랫폼·카테고리의 가장 최근 순위. 예: /ranking/instagram/challenge
 // 주소의 두 slug를 그대로 순위 API(GET /api/rankings?platform=instagram&category=challenge)에 보낸다.

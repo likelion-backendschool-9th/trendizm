@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { adminLoadError } from "@/app/admin/components/AdminLoadError";
@@ -37,6 +38,10 @@ const STATUSES = [
 ];
 
 type Props = PageProps<"/admin/memes">;
+
+export const metadata: Metadata = {
+  title: "밈 등록 관리 · 관리자",
+};
 
 export default function AdminMemesPage({ searchParams }: Props) {
   return (
