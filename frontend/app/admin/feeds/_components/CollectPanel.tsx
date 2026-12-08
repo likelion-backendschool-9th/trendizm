@@ -29,21 +29,6 @@ export default function CollectPanel({ initial }: { initial: FeedCollectProgress
   const [thumbGuide, setThumbGuide] = useState("");
 
   useEffect(() => {
-    let ignore = false;
-    apiFetch<FeedCollectProgress>("/api/admin/feeds/status").then(
-      (next) => {
-        if (!ignore) setProgress(next);
-      },
-      () => {
-        // 다시 받지 못하면 서버가 그린 상태를 그대로 둔다
-      },
-    );
-    return () => {
-      ignore = true;
-    };
-  }, []);
-
-  useEffect(() => {
     if (progress.state !== "RUNNING") return;
     let ignore = false;
     const timer = window.setInterval(() => {
@@ -111,14 +96,21 @@ export default function CollectPanel({ initial }: { initial: FeedCollectProgress
   }
 
   const stateLabel = COLLECT_STATE_LABEL[progress.state] ?? progress.state;
+  const running = progress.state === "RUNNING";
 
   return (
     <div>
       <section className={styles.block}>
         <h3 className={styles.blockTitle}>수집</h3>
         <p className={styles.blockLead}>진행 중이면 10초마다 상태를 다시 받고, 끝나면 멈춥니다.</p>
-        <button type="button" className="btn btn-primary" disabled={starting} onClick={() => setConfirmOpen(true)}>
-          수집 시작
+        {/* 진행 중이면 서버가 409로 거절하므로 누르지 못하게 둔다 */}
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={starting || running}
+          onClick={() => setConfirmOpen(true)}
+        >
+          {running ? "수집 중" : "수집 시작"}
         </button>
         {guide && (
           <p role="status" className={styles.guide}>
