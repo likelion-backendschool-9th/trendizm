@@ -18,7 +18,7 @@ import { logout } from "@/lib/logout";
 // 안 읽은 알림 수(SSE 연결)는 여기서 한 번만 받아 두 알림 버튼에 넘긴다.
 // 데스크톱·모바일 헤더를 둘 다 그리고 CSS로 하나를 숨기므로, 알림 버튼마다 연결하면 탭 하나가 연결을 2개 연다.
 // 와이어프레임에 없던 것: 알림(종 아이콘). WBS 11.2·11.6으로 추가된 기능이고 로그인했을 때만 보인다(NotificationBell.tsx).
-// 모바일 헤더는 왼쪽에 홈 버튼(로고 마크), 오른쪽에 로그인/로그아웃을 둔다. 화면 위에 붙어 있다가 아래로 내리면 숨고 위로 올리면 다시 나온다.
+// 모바일 헤더는 왼쪽에 홈 버튼(로고 마크), 오른쪽에 로그인(로그인했으면 알림·마이페이지·로그아웃)을 둔다. 화면 위에 붙어 있다가 아래로 내리면 숨고 위로 올리면 다시 나온다.
 // 데스크톱 헤더는 화면 폭을 다 쓰고, 그 아래 왼쪽에 사이드바(SiteSidebar.tsx)가 붙는다. 크기·여백은 SiteHeader.module.css 머리말 참고.
 
 /** 로그아웃은 미리 불러오기(prefetch)로 실행되지 않게 링크가 아닌 버튼 + POST로 둔다. */
@@ -111,7 +111,8 @@ export default function SiteHeader() {
           </div>
         </div>
 
-        {/* 모바일: 왼쪽 홈 버튼(로고 마크) + 오른쪽 로그인(로그인했으면 알림과 로그아웃) */}
+        {/* 모바일: 왼쪽 홈 버튼(로고 마크) + 오른쪽 로그인(로그인했으면 알림·마이페이지·로그아웃).
+            하단 메뉴에는 마이페이지가 없어서, 저장한 콘텐츠·포인트·최근 본 밈은 여기 마이페이지로 들어간다(#270) */}
         <div className={`${styles.bar} ${styles.mobile}`}>
           <Link href="/" aria-label="trendizm 홈" className={styles.mobileHome}>
             <Logo variant="mark" size={24} priority flow />
@@ -119,6 +120,11 @@ export default function SiteHeader() {
           {member === undefined ? null : member ? (
             <div className={styles.mobileAccount}>
               <NotificationBell unread={unread} />
+              <Link href="/mypage" aria-label="마이페이지" className={styles.mobileMember}>
+                <span className="avatar avatar-sm" aria-hidden="true">
+                  {member.nickname.slice(0, 1)}
+                </span>
+              </Link>
               <LogoutButton />
             </div>
           ) : (
