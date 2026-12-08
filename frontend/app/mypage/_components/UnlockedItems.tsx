@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import styles from "@/app/mypage/_components/UnlockedItems.module.css";
 import { formatDate, formatPrice } from "@/app/item/_lib/format";
 import Icon from "@/components/Icon";
 import { apiFetch } from "@/lib/api/client";
-import type { PageResponse } from "@/lib/api/types";
+import Pagination from "@/components/Pagination";
+import { ApiError, toApiPage, type PageResponse } from "@/lib/api/types";
 
 // 열어본 아이템(#266). 내가 100P로 연 추천 아이템을 최근 연 순으로 보여 준다(GET /api/items/unlocked/me).
 // 이미 연 아이템이라 다시 결제하지 않고 이름·판매처·가격·상품 링크를 보여 주고, 질문 글로 갈 수 있다.
 // 아이템이나 질문 글이 숨겨졌으면(available = false) 내용 없이 "볼 수 없는 아이템"으로 남는다.
-// 마이페이지 첫 화면(size만큼, 더 보기 없음)과 열어본 아이템 화면(/mypage/unlocked, 10개씩 더 보기)이 함께 쓴다.
+// 마이페이지 첫 화면(UnlockedItems, 몇 개만)과 열어본 아이템 화면(UnlockedItemsPaged, 10개씩 페이지 번호)이 함께 쓴다.
 
 const PAGE_SIZE = 10;
 
@@ -36,69 +38,83 @@ function isWebUrl(url: string | null): url is string {
   return url !== null && /^https?:\/\//i.test(url);
 }
 
-/** size를 주면 그 수만큼만 보이고 더 보기를 두지 않는다(마이페이지 첫 화면) */
-export default function UnlockedItems({ size }: { size?: number } = {}) {
-  const pageSize = size ?? PAGE_SIZE;
+const LOAD_ERROR = "열어본 아이템을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.";
+
+/** 마이페이지 첫 화면: 최근 size개만 보인다. 더 보려면 "전체 보기"(/mypage/unlocked) */
+export default function UnlockedItems({ size }: { size: number }) {
   const [items, setItems] = useState<UnlockedItem[] | null>(null);
-  const [page, setPage] = useState(0);
-  const [hasNext, setHasNext] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
     let active = true;
-    apiFetch<PageResponse<UnlockedItem>>(`/api/items/unlocked/me?page=0&size=${pageSize}`).then(
-      (loaded) => {
-        if (!active) return;
-        setItems(loaded.content);
-        setHasNext(size === undefined && loaded.hasNext);
-      },
-      () => {
-        if (active) setFailed(true);
-      },
+    apiFetch<PageResponse<UnlockedItem>>(`/api/items/unlocked/me?page=0&size=${size}`).then(
+      (loaded) => active && setItems(loaded.content),
+      () => active && setFailed(true),
     );
     return () => {
       active = false;
     };
-  }, [pageSize, size]);
+  }, [size]);
 
-  /** 더 보기로 붙인 첫 줄. 붙인 뒤 여기로 초점을 옮겨, 마지막 페이지라 버튼이 사라져도 키보드로 이어서 읽게 한다 */
-  const focusAfterLoad = useRef<number | null>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  if (failed) return <LoadError />;
+  return <UnlockedList items={items} />;
+}
+
+/**
+ * 열어본 아이템 화면: 주소의 ?page=를 읽어 10개씩 보이고 아래에 페이지 번호를 둔다(저장한 콘텐츠와 같은 방식).
+ * useSearchParams를 써서 화면에서 Suspense로 감싼다.
+ */
+export function UnlockedItemsPaged() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const page = toApiPage(searchParams.get("page"));
+  const [loaded, setLoaded] = useState<{ page: number; data: PageResponse<UnlockedItem> } | null>(null);
+  const [failed, setFailed] = useState(false);
+  /** 받은 목록이 지금 페이지 것이 아니면(바꾸는 중이면) 이전 목록 대신 "불러오는 중"을 보인다 */
+  const data = loaded?.page === page ? loaded.data : null;
 
   useEffect(() => {
-    const id = focusAfterLoad.current;
-    if (id === null) return;
-    focusAfterLoad.current = null;
-    listRef.current?.querySelector<HTMLLIElement>(`[data-id="${id}"]`)?.focus();
-  }, [items]);
+    let active = true;
+    apiFetch<PageResponse<UnlockedItem>>(`/api/items/unlocked/me?page=${page}&size=${PAGE_SIZE}`)
+      .then((response) => {
+        if (!active) return;
+        // 없는 페이지로 들어왔으면 마지막 페이지로 옮긴다
+        if (response.content.length === 0 && page > 0) {
+          router.replace(response.totalPages > 1 ? `${pathname}?page=${response.totalPages}` : pathname, { scroll: false });
+          return;
+        }
+        setLoaded({ page, data: response });
+        setFailed(false);
+      })
+      .catch((error) => {
+        // 401이면 apiFetch가 로그인 화면으로 보낸다
+        if (active && !(error instanceof ApiError && error.status === 401)) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [page, pathname, router]);
 
-  async function loadMore() {
-    // 버튼을 disabled로 끄면 키보드 초점이 페이지 처음으로 빠져서, aria-disabled로 알리고 여기서 막는다
-    if (loadingMore) return;
-    setLoadingMore(true);
-    setFailed(false);
-    try {
-      const next = await apiFetch<PageResponse<UnlockedItem>>(
-        `/api/items/unlocked/me?page=${page + 1}&size=${PAGE_SIZE}`,
-      );
-      // 페이지 번호 방식이라, 그사이 다른 탭에서 아이템을 열면 이미 보이는 줄이 다음 페이지에 다시 온다. 붙이기 전에 거른다
-      const shown = new Set((items ?? []).map((row) => row.unlockId));
-      const added = next.content.filter((row) => !shown.has(row.unlockId));
-      focusAfterLoad.current = added[0]?.unlockId ?? null;
-      setItems((current) => [...(current ?? []), ...added]);
-      setPage(next.page);
-      setHasNext(next.hasNext);
-    } catch {
-      setFailed(true);
-    } finally {
-      setLoadingMore(false);
-    }
-  }
+  if (failed) return <LoadError />;
+  return (
+    <>
+      <UnlockedList items={data?.content ?? null} />
+      {data && <Pagination currentPage={data.page + 1} totalPages={data.totalPages} />}
+    </>
+  );
+}
 
-  if (failed && items === null) {
-    return <p className={`card ${styles.state}`}>열어본 아이템을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>;
-  }
+/** 오류 안내는 role="alert"(STYLEGUIDE.md) */
+function LoadError() {
+  return (
+    <p role="alert" className={`card ${styles.state}`}>
+      {LOAD_ERROR}
+    </p>
+  );
+}
+
+function UnlockedList({ items }: { items: UnlockedItem[] | null }) {
   if (items === null) {
     return (
       <p className={`card ${styles.state}`} aria-busy="true">
@@ -117,10 +133,9 @@ export default function UnlockedItems({ size }: { size?: number } = {}) {
     );
   }
   return (
-    <>
-      <ul ref={listRef} className={`card list-divided ${styles.list}`}>
+    <ul className={`card list-divided ${styles.list}`}>
         {items.map((item) => (
-          <li key={item.unlockId} data-id={item.unlockId} tabIndex={-1} className={styles.row}>
+          <li key={item.unlockId} className={styles.row}>
             <span className={styles.thumb}>
               {item.available && isWebUrl(item.imageUrl) ? (
                 // 사용자가 입력한 외부 이미지 주소라 next/image의 허용 도메인 설정을 쓸 수 없다(아이템 상세와 같다)
@@ -174,23 +189,6 @@ export default function UnlockedItems({ size }: { size?: number } = {}) {
             )}
           </li>
         ))}
-      </ul>
-      {/* 오류 안내는 role="alert"(STYLEGUIDE.md) */}
-      {failed && (
-        <p role="alert" className={`card ${styles.state}`}>
-          더 불러오지 못했어요. 잠시 후 다시 시도해 주세요.
-        </p>
-      )}
-      {hasNext && (
-        <button
-          type="button"
-          className={`btn btn-secondary ${styles.more}`}
-          onClick={loadMore}
-          aria-disabled={loadingMore || undefined}
-        >
-          {loadingMore ? "불러오는 중..." : "더 보기"}
-        </button>
-      )}
-    </>
+    </ul>
   );
 }

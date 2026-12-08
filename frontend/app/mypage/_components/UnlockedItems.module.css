@@ -82,10 +82,6 @@
   color: var(--color-text-secondary);
 }
 
-.more {
-  margin-top: var(--space-3);
-  width: 100%;
-}
 
 @media (max-width: 767px) {
   .row {

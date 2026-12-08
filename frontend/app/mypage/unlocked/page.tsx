@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import UnlockedItems from "@/app/mypage/_components/UnlockedItems";
+import { Suspense } from "react";
+import { UnlockedItemsPaged } from "@/app/mypage/_components/UnlockedItems";
 
-// 열어본 아이템 (mypage/unlocked, #266). 사이드바 "내 공간 > 열어본 아이템"에서 들어온다.
-// 와이어프레임에 없는 화면이라 최근 본 밈 화면(/mypage/recent) 모양을 따른다. 왼쪽 메뉴에서는 "내 활동"이 고른 것으로 보인다.
+// 열어본 아이템 (mypage/unlocked, #266). 사이드바 "내 공간 > 열어본 아이템", 마이페이지 메뉴 "열어본 아이템", 마이페이지 첫 화면 "전체 보기"에서 들어온다.
+// 와이어프레임에 없는 화면이라 저장한 콘텐츠 화면처럼 10개씩 페이지 번호로 나눈다.
 // 로그인이 필요한 화면이라 proxy.ts가 로그인을 확인한다(/mypage/:path*).
 
 export const metadata: Metadata = {
@@ -19,7 +20,10 @@ export default function UnlockedPage() {
         </div>
       </header>
 
-      <UnlockedItems />
+      {/* 주소의 ?page=를 읽어서(useSearchParams) Suspense로 감싼다 */}
+      <Suspense fallback={<p className="empty">불러오는 중...</p>}>
+        <UnlockedItemsPaged />
+      </Suspense>
     </main>
   );
 }
