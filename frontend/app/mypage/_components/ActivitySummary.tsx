@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react";
 import styles from "@/app/mypage/page.module.css";
 import { apiFetch } from "@/lib/api/client";
-import type { PageResponse } from "@/lib/api/types";
 
 // 마이페이지 첫 화면의 활동 요약(#189). 보유 포인트와 작성한 댓글 수는 GET /api/mypage로 받는다.
-// 저장한 콘텐츠 수는 내 저장 목록(GET /api/saves/me)의 전체 개수로 센다(#229). 숨겨진 글도 목록에 남아 있어서 함께 센다.
+// 저장한 콘텐츠 수는 GET /api/saves/me/count로 받는다(#229). 숨겨진 글도 목록에 남아 있어서 함께 센다.
 
 /** 백엔드 MypageSummary */
 type MypageSummary = { pointBalance: number; commentCount: number };
@@ -27,9 +26,9 @@ export default function ActivitySummary() {
         if (active) setFailed(true);
       },
     );
-    apiFetch<PageResponse<unknown>>("/api/saves/me?page=0&size=1").then(
+    apiFetch<{ count: number }>("/api/saves/me/count").then(
       (loaded) => {
-        if (active) setSavedCount(loaded.totalElements);
+        if (active) setSavedCount(loaded.count);
       },
       () => {
         if (active) setSavedCount(-1);

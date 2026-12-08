@@ -9,6 +9,7 @@ import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.rating.application.dto.RatingContentSummaryResponse;
 import com.trendizm.backend.rating.application.port.RatingService;
 import com.trendizm.backend.save.application.dto.SaveStatus;
+import com.trendizm.backend.save.application.dto.SavedCount;
 import com.trendizm.backend.save.application.dto.SaveTarget;
 import com.trendizm.backend.save.application.dto.SavedContentQuery;
 import com.trendizm.backend.save.application.dto.SavedContentResponse;
@@ -96,6 +97,11 @@ public class SaveServiceImpl implements SaveService {
                 case MEME -> response.withMeme(memes.get(save.getTargetId()));
             };
         });
+    }
+
+    @Override
+    public SavedCount countMine(Long userId) {
+        return new SavedCount(saveRepository.countByUserId(userId));
     }
 
     @Override

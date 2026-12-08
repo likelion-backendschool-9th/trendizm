@@ -10,6 +10,7 @@ import { first, readListPosition } from "@/app/lookup/_lib/searchParams";
 import { OPINION_SORTS, type Meme, type MemeOpinion } from "@/app/lookup/_lib/types";
 import Pagination from "@/components/Pagination";
 import RefreshAfterReissue from "@/components/RefreshAfterReissue";
+import { fetchSaved } from "@/lib/api/saveStatus";
 import { ApiError, toUiPage, type PageResponse } from "@/lib/api/types";
 import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 import { lookupHref, newOpinionHref, opinionHref, withHttps, type OpinionSort } from "@/lib/lookupLinks";
@@ -127,11 +128,13 @@ async function ResultBody({
   /** "다른 출처로 의견 쓰기"에 미리 채울 주소 */
   newSourceUrl?: string;
 }) {
-  const [asGuest, saveStatus] = await Promise.all([
+  // 저장 여부와 의견 목록은 서로 기다리지 않게 함께 부른다
+  const [asGuest, saved, firstOpinions] = await Promise.all([
     renderedAsGuest(),
-    fetchAsViewer<{ saved: boolean }>(`/api/lookup/memes/${meme.id}/saved`),
+    fetchSaved(`/api/lookup/memes/${meme.id}/saved`),
+    fetchOpinions(meme.id, sort, page),
   ]);
-  let opinions = await fetchOpinions(meme.id, sort, page);
+  let opinions = firstOpinions;
   // 주소창에서 마지막보다 뒤 페이지를 열었거나 그사이 의견이 줄었으면 마지막 페이지를 보인다
   if (opinions.content.length === 0 && opinions.totalPages > 0) {
     opinions = await fetchOpinions(meme.id, sort, opinions.totalPages - 1);
@@ -144,7 +147,7 @@ async function ResultBody({
       {notice && <p className={`notice ${styles.notice}`}>{notice}</p>}
       <div className={styles.layout}>
         <div className={styles.source}>
-          <SourceCard meme={meme} saved={saveStatus.saved} />
+          <SourceCard meme={meme} saved={saved} />
           {/* 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게) */}
           <div className={styles.write}>
             <Link href={newOpinionHref(meme.word, { meme: meme.id })} prefetch={false} className="btn btn-primary btn-sm">

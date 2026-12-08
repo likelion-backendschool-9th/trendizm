@@ -24,6 +24,9 @@ public interface SaveRepository {
 
     Page<Save> findByUserId(Long userId, Pageable pageable);
 
+    /** 회원이 저장한 수(숨겨진 대상 포함). (user_id, created_at) 인덱스로 센다 */
+    long countByUserId(Long userId);
+
     Page<Save> findByUserIdAndTargetContent(Long userId, SaveTargetContent targetContent, Pageable pageable);
 
     /** @return 지운 행 수 */
