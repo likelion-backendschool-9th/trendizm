@@ -8,6 +8,8 @@ export type AdminMeme = {
   sourceUrl: string;
   /** 경고(warned) 문서도 사용자에게 보이는 문서다 */
   status: "public" | "warned" | "hidden";
+  /** 저장한 썸네일 파일명. 주소는 thumbnailSrc로 만든다. 없으면 null */
+  thumbnail: string | null;
   /** 공개 의견 수 */
   interpretationCount: number;
   createdAt: string;
@@ -30,4 +32,10 @@ export type AdminMemeStats = {
   hidden: number;
   /** AI가 표시했고 아직 확인하지 않은 문서 수("AI 확인 필요") */
   aiToCheck: number;
+};
+
+/** POST /api/admin/memes/{id}/thumbnail/refresh. found가 false면 meme.thumbnail은 예전 그대로다 */
+export type AdminMemeThumbnailRefresh = {
+  found: boolean;
+  meme: AdminMeme;
 };
