@@ -69,7 +69,7 @@
   text-align: right;
 }
 
-/* 목록 대신 보이는 안내(준비 중, 불러오지 못함, 없음). 목록 다섯 줄보다 낮아도 카드 높이는 grid가 맞춘다 */
+/* 목록 대신 보이는 안내(불러오지 못함, 없음). 목록 다섯 줄보다 낮아도 카드 높이는 grid가 맞춘다 */
 .cardMessage {
   padding: var(--space-6) var(--space-5);
   color: var(--color-text-tertiary);
