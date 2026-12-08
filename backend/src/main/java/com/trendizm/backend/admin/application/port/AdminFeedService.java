@@ -11,11 +11,11 @@ import com.trendizm.backend.global.response.PageResponse;
 public interface AdminFeedService {
 
     /**
-     * 피드 목록(최근 저장순, 숨긴 피드 포함). status·format·platform·query는 FeedAdminService.getFeeds와 같다.
-     * query의 앞뒤 보이지 않는 글자는 넘기기 전에 지운다
+     * 피드 목록(숨긴 피드 포함). status·format·platform·query·sort는 FeedAdminService.getFeeds와 같다.
+     * sort를 비우면 최근 저장순(collected)이다. query의 앞뒤 보이지 않는 글자는 넘기기 전에 지운다
      */
-    PageResponse<FeedAdminSummary> getFeeds(String status, String format, String platform, String query, int page,
-                                            int size);
+    PageResponse<FeedAdminSummary> getFeeds(String status, String format, String platform, String query, String sort,
+                                            int page, int size);
 
     /** 전체·공개·숨김 피드 수 */
     FeedAdminStats getStats();

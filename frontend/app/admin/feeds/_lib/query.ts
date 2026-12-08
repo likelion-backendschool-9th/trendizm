@@ -15,12 +15,14 @@ const STATUSES = ["all", "public", "hidden"] as const;
 const FORMATS = ["", "long", "short"] as const;
 const PLATFORMS = ["", "youtube", "instagram", "tiktok", "x"] as const;
 const OPENS = ["all", "public", "private"] as const;
+const SORTS = ["collected", "published"] as const;
 
 export type FeedTab = (typeof TABS)[number];
 export type FeedStatusFilter = (typeof STATUSES)[number];
 export type FeedFormatFilter = (typeof FORMATS)[number];
 export type FeedPlatformFilter = (typeof PLATFORMS)[number];
 export type ClusterOpenFilter = (typeof OPENS)[number];
+export type FeedSort = (typeof SORTS)[number];
 
 /** 주소에 둔 화면 조건. page·cpage는 API 기준(0부터) */
 export type FeedScreenQuery = {
@@ -28,6 +30,7 @@ export type FeedScreenQuery = {
   status: FeedStatusFilter;
   format: FeedFormatFilter;
   platform: FeedPlatformFilter;
+  sort: FeedSort;
   q: string;
   page: number;
   open: ClusterOpenFilter;
@@ -40,6 +43,7 @@ type RawParams = {
   status?: string | string[];
   format?: string | string[];
   platform?: string | string[];
+  sort?: string | string[];
   q?: string | string[];
   page?: string | string[];
   open?: string | string[];
@@ -58,6 +62,7 @@ export function parseFeedScreenQuery(params: RawParams): FeedScreenQuery {
     status: oneOf(firstParam(params.status), STATUSES, "all"),
     format: oneOf(firstParam(params.format), FORMATS, ""),
     platform: oneOf(firstParam(params.platform), PLATFORMS, ""),
+    sort: oneOf(firstParam(params.sort), SORTS, "collected"),
     q: (firstParam(params.q) ?? "").trim().slice(0, MAX_FEED_QUERY),
     page: toApiPage(firstParam(params.page)),
     open: oneOf(firstParam(params.open), OPENS, "all"),
@@ -68,11 +73,11 @@ export function parseFeedScreenQuery(params: RawParams): FeedScreenQuery {
 
 /**
  * 조건을 주소로 만든다. 기본값(전체, 첫 페이지, 빈 검색)은 빼서 주소를 짧게 둔다.
- * 피드 필터·검색을 바꾸면 피드 페이지를, 클러스터 필터·검색을 바꾸면 클러스터 페이지를 처음으로 돌린다.
+ * 피드 필터·검색·정렬을 바꾸면 피드 페이지를, 클러스터 필터·검색을 바꾸면 클러스터 페이지를 처음으로 돌린다.
  */
 export function feedScreenHref(current: FeedScreenQuery, patch: Partial<FeedScreenQuery> = {}): string {
   const next: FeedScreenQuery = { ...current, ...patch };
-  if ("status" in patch || "format" in patch || "platform" in patch || "q" in patch) {
+  if ("status" in patch || "format" in patch || "platform" in patch || "q" in patch || "sort" in patch) {
     next.page = 0;
   }
   if ("open" in patch || "cq" in patch) {
@@ -83,6 +88,7 @@ export function feedScreenHref(current: FeedScreenQuery, patch: Partial<FeedScre
   if (next.status !== "all") params.set("status", next.status);
   if (next.format) params.set("format", next.format);
   if (next.platform) params.set("platform", next.platform);
+  if (next.sort !== "collected") params.set("sort", next.sort);
   if (next.q) params.set("q", next.q);
   if (next.page > 0) params.set("page", String(next.page + 1));
   if (next.open !== "all") params.set("open", next.open);
@@ -108,6 +114,7 @@ export function feedListQuery(state: FeedScreenQuery): string {
   });
   if (state.format) params.set("format", state.format);
   if (state.platform) params.set("platform", state.platform);
+  if (state.sort === "published") params.set("sort", state.sort);
   if (state.q) params.set("q", state.q);
   return params.toString();
 }

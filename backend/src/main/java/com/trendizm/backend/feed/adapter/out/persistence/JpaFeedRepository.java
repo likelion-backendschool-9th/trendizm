@@ -103,4 +103,27 @@ public interface JpaFeedRepository extends JpaRepository<Feed, Long>, FeedReposi
                             @Param("formats") Collection<FeedFormat> formats,
                             @Param("platforms") Collection<FeedPlatform> platforms,
                             @Param("keyword") String keyword, Pageable pageable);
+
+    /**
+     * 관리자 목록을 게시일 최신순으로 준다. 조건은 findForAdmin과 같고, 정렬만 SORT_PUBLISHED_AT 내림차순 다음 id 내림차순이다.
+     * pageable의 정렬은 쓰지 않는다
+     */
+    @Override
+    @Query(value = "select f from Feed f"
+            + " where f.status in :statuses and f.format in :formats and f.platform in :platforms"
+            + " and (:keyword = ''"
+            + "      or locate(lower(:keyword), lower(f.title)) > 0"
+            + "      or (f.profileName is not null and locate(lower(:keyword), lower(f.profileName)) > 0))"
+            + " order by " + SORT_PUBLISHED_AT + " desc, f.id desc",
+            countQuery = """
+            select count(f) from Feed f
+            where f.status in :statuses and f.format in :formats and f.platform in :platforms
+              and (:keyword = ''
+                   or locate(lower(:keyword), lower(f.title)) > 0
+                   or (f.profileName is not null and locate(lower(:keyword), lower(f.profileName)) > 0))
+            """)
+    Page<Feed> findForAdminByPublishedAt(@Param("statuses") Collection<FeedStatus> statuses,
+                                         @Param("formats") Collection<FeedFormat> formats,
+                                         @Param("platforms") Collection<FeedPlatform> platforms,
+                                         @Param("keyword") String keyword, Pageable pageable);
 }
