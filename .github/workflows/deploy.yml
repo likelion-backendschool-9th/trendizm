@@ -8,6 +8,7 @@
 #   워크플로나 읽을 수 있어서, 서버 접속 키가 기능 브랜치에서 새어 나갈 수 있다.
 #   DEPLOY_SSH_KEY      배포 전용 SSH 개인키 (서버 trendizm 계정의 authorized_keys에 공개키 등록)
 #   DEPLOY_KNOWN_HOSTS  서버 호스트 키 (서버의 /etc/ssh/ssh_host_ed25519_key.pub로 만든 한 줄) — 가짜 서버 접속 방지
+#   DEPLOY_SSH_PORT     서버 SSH 포트 번호 (저장소에 적지 않으려고 secret으로 둔다)
 # 서버 준비 방법은 docs/deploy.md 참고
 
 name: Deploy
@@ -72,13 +73,15 @@ jobs:
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
         run: |
+          : "${DEPLOY_SSH_PORT:?production Environment에 DEPLOY_SSH_PORT secret이 없다}"
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          printf 'Host deploy\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' \
-            "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+          printf 'Host deploy\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' \
+            "$DEPLOY_HOST" "$DEPLOY_SSH_PORT" "$DEPLOY_USER" > ~/.ssh/config
 
       # proxy(nginx) 설정 폴더(nginx/proxy.conf)도 함께 보낸다. compose.prod.yaml이 서버의 이 폴더를 proxy 컨테이너에 붙인다
       - name: compose·nginx 설정 전송

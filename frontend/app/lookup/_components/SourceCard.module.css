@@ -50,7 +50,10 @@
   text-underline-offset: 4px;
 }
 
-.report {
+/* 저장·신고(삭제) 버튼. 카드 아래 오른쪽에 나란히 둔다 */
+.actions {
+  display: flex;
+  gap: var(--space-1);
   align-self: flex-end;
 }
 

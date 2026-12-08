@@ -11,6 +11,7 @@ import { readListPosition } from "@/app/lookup/_lib/searchParams";
 import type { Meme, MemeOpinion } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
 import RefreshAfterReissue from "@/components/RefreshAfterReissue";
+import { fetchSaved } from "@/lib/api/saveStatus";
 import { ApiError, toUiPage } from "@/lib/api/types";
 import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 import { lookupHref } from "@/lib/lookupLinks";
@@ -38,7 +39,7 @@ async function OpinionDetail({ params, searchParams }: PageProps<"/lookup/[slug]
   if (!/^\d+$/.test(id)) {
     notFound();
   }
-  const [{ opinion, meme }, asGuest] = await Promise.all([fetchOpinion(id), renderedAsGuest()]);
+  const [{ opinion, meme, saved }, asGuest] = await Promise.all([fetchOpinion(id), renderedAsGuest()]);
   const { sort, page } = readListPosition(query);
   const listHref = lookupHref(meme.word, { meme: meme.id, sort, page: toUiPage(page) });
 
@@ -46,7 +47,7 @@ async function OpinionDetail({ params, searchParams }: PageProps<"/lookup/[slug]
   const content = (
     <div className={styles.layout}>
       <div className={styles.source}>
-        <SourceCard meme={meme} />
+        <SourceCard meme={meme} saved={saved} />
       </div>
       <div className={styles.opinions}>
         <OpinionCard opinion={opinion} asGuest={asGuest} listHref={listHref} />
@@ -80,12 +81,18 @@ async function OpinionDetail({ params, searchParams }: PageProps<"/lookup/[slug]
   );
 }
 
-/** 의견과 그 문서. 없거나 숨겼으면 404 화면 */
-async function fetchOpinion(id: string): Promise<{ opinion: MemeOpinion; meme: Meme }> {
+/**
+ * 의견과 그 문서, 문서 저장 여부. 없거나 숨겼으면 404 화면.
+ * 저장 여부는 문서 id만 있으면 되므로 문서와 함께 부른다(받지 못하면 false, lib/api/saveStatus.ts)
+ */
+async function fetchOpinion(id: string): Promise<{ opinion: MemeOpinion; meme: Meme; saved: boolean }> {
   try {
     const opinion = await fetchAsViewer<MemeOpinion>(`/api/lookup/interpretations/${id}`);
-    const meme = await fetchAsViewer<Meme>(`/api/lookup/memes/${opinion.memeId}`);
-    return { opinion, meme };
+    const [meme, saved] = await Promise.all([
+      fetchAsViewer<Meme>(`/api/lookup/memes/${opinion.memeId}`),
+      fetchSaved(`/api/lookup/memes/${opinion.memeId}/saved`),
+    ]);
+    return { opinion, meme, saved };
   } catch (error) {
     // 400은 id가 백엔드가 받을 수 없을 만큼 큰 숫자일 때
     if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {

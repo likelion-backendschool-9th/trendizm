@@ -2,13 +2,10 @@
 
 // 마이페이지 > 개인정보 설정의 수신 및 동의 설정. 누르면 바로 저장한다.
 // 서비스 알림을 끄면 새 알림(종 알림)이 만들어지지 않는다(백엔드 isNotificationEnabled)
-import Link from "next/link";
 import { useState } from "react";
 import { ApiError } from "@/lib/api/types";
 import { updateProfile, useMyProfile, type MemberProfile } from "@/app/mypage/_components/useMyProfile";
 import styles from "@/app/mypage/privacy/page.module.css";
-import Icon from "@/components/Icon";
-import { POLICY_LINKS } from "@/lib/policyLinks";
 
 type SettingKey = "notificationEnabled" | "marketingAgreed";
 
@@ -76,10 +73,6 @@ export default function ReceiveSettings() {
           );
         })}
       </ul>
-      <Link href={POLICY_LINKS.privacy.href} className={styles.policy}>
-        개인정보 처리방침 보기
-        <Icon name="arrow-right" size={14} strokeWidth={2} />
-      </Link>
     </div>
   );
 }
