@@ -11,6 +11,7 @@ import com.trendizm.backend.rating.application.dto.RatingReviewResponse;
 import com.trendizm.backend.rating.application.dto.RatingReviewSaveResult;
 import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
 import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -24,6 +25,13 @@ public interface RatingService {
 
     /** 공개 콘텐츠 상세. 호/불호 수·비율과 각각의 평균 별점을 담는다 */
     RatingContentResponse getContent(Long contentId);
+
+    /**
+     * ids 중 공개 콘텐츠만 목록 한 줄과 같은 모양으로, ids 순서대로 준다. 없거나 숨긴 콘텐츠는 빠진다.
+     * 호/불호 집계는 담고 미리보기 후기는 비워 둔다. 다른 도메인이 콘텐츠 id만 갖고 있을 때 쓴다
+     * (저장한 콘텐츠 목록, 저장할 때 공개 콘텐츠인지 확인)
+     */
+    List<RatingContentSummaryResponse> getPublicContents(List<Long> contentIds);
 
     /**
      * 관리자 콘텐츠 등록. 관리자 API(POST /api/admin/ratings)에서 호출한다.

@@ -29,6 +29,11 @@
   gap: 8px;
 }
 
+/* 저장 버튼은 제목 줄 오른쪽 끝에 둔다(#229) */
+.save {
+  margin-left: auto;
+}
+
 .meta {
   display: flex;
   flex-wrap: wrap;

@@ -45,6 +45,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -110,6 +111,22 @@ public class RatingServiceImpl implements RatingService {
                     .withPreviews(byContent.getOrDefault(Sentiment.LIKE, List.of()),
                             byContent.getOrDefault(Sentiment.DISLIKE, List.of()));
         });
+    }
+
+    @Override
+    public List<RatingContentSummaryResponse> getPublicContents(List<Long> contentIds) {
+        if (contentIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, RatingContent> found = contentRepository
+                .findByIdInAndVisibility(contentIds, RatingContentVisibility.PUBLIC).stream()
+                .collect(Collectors.toMap(RatingContent::getId, Function.identity()));
+        List<RatingContent> contents = contentIds.stream().distinct().map(found::get).filter(Objects::nonNull).toList();
+        Map<Long, SentimentStats> stats = statsByContentId(contents.stream().map(RatingContent::getId).toList());
+        return contents.stream()
+                .map(content -> RatingContentSummaryResponse.from(content)
+                        .withStats(stats.getOrDefault(content.getId(), SentimentStats.EMPTY)))
+                .toList();
     }
 
     @Override
