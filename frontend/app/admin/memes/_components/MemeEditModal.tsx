@@ -79,7 +79,12 @@ export default function MemeEditModal({ meme, onClose, onRefresh }: MemeEditModa
       return;
     }
     setNotice("");
-    setError(caught instanceof ApiError ? caught.message : "처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    // 제목 400(제어 문자, 255자 초과 등)은 공통 문구 대신 그 칸의 오류 문구를 먼저 보인다
+    setError(
+      caught instanceof ApiError
+        ? (caught.fieldMessage("title") ?? caught.message)
+        : "처리하지 못했어요. 잠시 후 다시 시도해 주세요.",
+    );
     focusTarget.current = focus;
   }
 

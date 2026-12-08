@@ -92,7 +92,8 @@ export default function MemeTable({
   // 그때는 [수정] 버튼도 없어지므로, 닫으면 빈 목록 안내로 초점을 옮긴다
   const editModal = (
     <MemeEditModal
-      key={editOpened}
+      // 숨김 팝업(key={`visibility-${opened}`})과 형제라 숫자만 쓰면 key가 겹친다. 앞에 이름을 붙인다
+      key={`edit-${editOpened}`}
       meme={editing}
       onClose={() => {
         setEditing(null);
@@ -233,7 +234,7 @@ export default function MemeTable({
         />
       </div>
       <VisibilityModal
-        key={opened}
+        key={`visibility-${opened}`}
         target={changing}
         api="/api/admin/moderation/memes"
         noun="문서"
