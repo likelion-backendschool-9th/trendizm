@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/components/AdminParts";
 import { useRefreshFocus } from "@/app/admin/components/useRefreshFocus";
 import VisibilityModal from "@/app/admin/components/VisibilityModal";
+import MemeEditModal from "@/app/admin/memes/_components/MemeEditModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { formatDate } from "@/app/admin/_lib/format";
@@ -12,7 +14,7 @@ import type { AdminMeme } from "@/app/admin/memes/_lib/types";
 import Icon from "@/components/Icon";
 import Pagination from "@/components/Pagination";
 import { toUiPage, type PageResponse } from "@/lib/api/types";
-import { lookupHref } from "@/lib/lookupLinks";
+import { lookupHref, thumbnailSrc } from "@/lib/lookupLinks";
 import styles from "./MemeTable.module.css";
 
 /** 경고 문서도 사용자에게 보이는 문서라 공개 중에 경고를 덧붙인다. 경고를 걸고 푸는 것은 신고 내역에서 한다 */
@@ -41,9 +43,11 @@ export default function MemeTable({
   const emptyRef = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [changing, setChanging] = useState<AdminMeme | null>(null);
+  const [editing, setEditing] = useState<AdminMeme | null>(null);
   // 팝업을 열 때마다 늘린다. 팝업의 key로 써서 열 때만 새로 만든다(사유·오류를 처음 상태로).
-  // 닫을 때 새로 만들면 열린 <dialog>가 close() 없이 빠져서, 브라우저가 초점을 숨김 버튼으로 돌려주지 못한다
+  // 닫을 때 새로 만들면 열린 <dialog>가 close() 없이 빠져서, 브라우저가 초점을 연 버튼으로 돌려주지 못한다
   const [opened, setOpened] = useState(0);
+  const [editOpened, setEditOpened] = useState(0);
   const [notice, setNotice] = useState("");
   /** "AI 표시 지우기"를 보내는 중인 문서 id. 요청 중에 다른 문서를 골라도 그 문서 버튼은 "지우는 중"으로 보이지 않게 id로 둔다 */
   const [clearingAiId, setClearingAiId] = useState<number | null>(null);
@@ -138,6 +142,22 @@ export default function MemeTable({
                 selected.sourceUrl
               ),
             },
+            { label: "출처 제목", value: selected.title ?? "제목 없음" },
+            {
+              label: "썸네일",
+              value: selected.thumbnail ? (
+                <Image
+                  src={thumbnailSrc(selected.thumbnail)}
+                  alt=""
+                  width={72}
+                  height={72}
+                  unoptimized
+                  className={styles.thumb}
+                />
+              ) : (
+                "썸네일 없음"
+              ),
+            },
             { label: "등록 의견", value: `${selected.interpretationCount}개` },
             { label: "현재 상태", value: <AdminStatus status={STATUS_LABELS[selected.status]} /> },
             // AI가 표시한 문서면 사유와 AI가 준 이유를 보인다. AI는 표시만 하고, 숨김·경고는 관리자가 정한다
@@ -163,8 +183,14 @@ export default function MemeTable({
               onClick: () =>
                 window.open(lookupHref(selected.word, { meme: selected.id }), "_blank", "noopener,noreferrer"),
             },
-            // TODO: 관리자가 고칠 수 있는 항목을 정한 뒤 연결
-            { label: "수정", disabled: true },
+            // 목록을 다시 받는 동안에도 끄지 않는다. 끄면 수정 팝업을 닫을 때 초점이 body로 빠진다
+            {
+              label: "수정",
+              onClick: () => {
+                setEditing(selected);
+                setEditOpened((count) => count + 1);
+              },
+            },
             // AI 표시는 있는 문서에만. 문제가 없다고 확인하면 AI 확인 필요에서 빠진다
             ...(selected.ai
               ? [
@@ -196,6 +222,12 @@ export default function MemeTable({
         describe={(meme) => ({ id: meme.id, hidden: meme.status === "hidden", name: meme.word })}
         onClose={() => setChanging(null)}
         onDone={afterChange}
+      />
+      <MemeEditModal
+        key={editOpened}
+        meme={editing}
+        onClose={() => setEditing(null)}
+        onRefresh={() => startRefresh(() => router.refresh())}
       />
     </>
   );
