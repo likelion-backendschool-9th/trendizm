@@ -14,7 +14,7 @@ header.head {
   gap: var(--space-1);
 }
 
-/* 비로그인의 키워드 설정 버튼. 공용 .btn:disabled(0.4)보다 덜 흐리게 둔다 */
+/* 비로그인의 클러스터 설정 버튼. 공용 .btn:disabled(0.4)보다 덜 흐리게 둔다 */
 .titleRow > .settingsDisabled:disabled {
   opacity: 0.5;
 }

@@ -35,7 +35,7 @@ const KIND_LABEL: Record<FeedKind, string> = { long: "롱폼", short: "숏폼" }
 // 와이어프레임: 피드 (롱폼), 피드 (숏폼)
 // /feed(전체), /feed/long, /feed/short가 함께 쓴다.
 // 와이어프레임에 없던 것: 전체/숏폼/롱폼 전환(화면을 오갈 길이 없어서 제목 옆에 추가)과 전체 탭.
-// 제목과 탭은 바로 그리고, 보는 사람에 따라 달라지는 것(키워드 설정 버튼, 키워드, 영상)은 <Suspense> 안에서 불러온다.
+// 제목과 탭은 바로 그리고, 보는 사람에 따라 달라지는 것(클러스터 설정 버튼, 클러스터 목록, 영상)은 <Suspense> 안에서 불러온다.
 // - 키워드와 영상은 로그인 쿠키가 있으면 그 회원에게 맞춘 목록이다(fetchAsViewer).
 // - 로그인 회원의 첫 목록 요청은 모아 둔 클릭을 반영해 회원 클러스터를 다시 계산한다(백엔드 FeedService.getFeeds).
 //   키워드와 영상(전체 탭은 숏폼·롱폼도)을 동시에 불러서, 반영한 직후 한 번은 키워드나 한쪽 목록이 예전 클러스터 기준일 수 있다.
@@ -79,7 +79,7 @@ export default function VideoFeed({ variant }: { variant: Variant }) {
 }
 
 /**
- * 키워드 설정(/mypage/clusters)으로 가는 버튼. 로그인 회원만 누를 수 있고, 비로그인은 흐리게 두고 누를 수 없다.
+ * 클러스터 설정(/mypage/clusters)으로 가는 버튼. 로그인 회원만 누를 수 있고, 비로그인은 흐리게 두고 누를 수 없다.
  * 액세스 토큰 없이 그렸으면 브라우저에서 로그인을 확인한 뒤(RefreshAfterReissue) 로그인 상태면 다시 그린다.
  * 그러면 버튼과 함께 키워드·영상도 그 회원에게 맞춘 목록으로 바뀐다.
  */
@@ -97,7 +97,7 @@ async function KeywordSettings() {
       href="/mypage/clusters"
       // 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게)
       prefetch={false}
-      aria-label="키워드 설정"
+      aria-label="클러스터 설정"
       className="btn btn-ghost btn-icon btn-pill"
     >
       <Icon name="settings" />
@@ -105,14 +105,14 @@ async function KeywordSettings() {
   );
 }
 
-/** 누를 수 없는 키워드 설정 버튼(비로그인, 불러오는 중) */
+/** 누를 수 없는 클러스터 설정 버튼(비로그인, 불러오는 중) */
 function SettingsButton() {
   return (
     <button
       type="button"
       disabled
-      aria-label="키워드 설정"
-      title="로그인하면 키워드를 설정할 수 있어요"
+      aria-label="클러스터 설정"
+      title="로그인하면 클러스터를 설정할 수 있어요"
       className={`btn btn-ghost btn-icon btn-pill ${styles.settingsDisabled}`}
     >
       <Icon name="settings" />

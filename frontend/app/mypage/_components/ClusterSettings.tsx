@@ -262,7 +262,7 @@ export default function ClusterSettings() {
       setSaved(result.map(toItem));
       setDraft(result.map(toItem));
       setSelectedSettings(new Set());
-      setMessage({ tone: "info", text: "적용했어요. 피드와 키워드가 새 설정으로 바뀌어요." });
+      setMessage({ tone: "info", text: "적용했어요. 피드와 알고리즘 클러스터가 새 설정으로 바뀌어요." });
     } catch (error) {
       setMessage({ tone: "error", text: errorText(error, "적용하지 못했어요. 잠시 후 다시 시도해 주세요.") });
     } finally {
