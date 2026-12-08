@@ -72,7 +72,8 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
     fetchAsViewer<PageResponse<ItemComment>>(
       `/api/items/${id}/comments?page=0&size=${COMMENT_PAGE_SIZE}`,
     ),
-    serverFetch<PageResponse<ItemQuestionSummary>>(
+    // 로그인했으면 내가 차단한 회원의 글이 빠지도록 보는 사람 기준으로 부른다
+    fetchAsViewer<PageResponse<ItemQuestionSummary>>(
       `/api/items?subcategory=${question.subcategory.slug}&size=${SIMILAR_SIZE + 1}`,
     ),
     serverFetch<ItemAdjacentQuestions>(`/api/items/${id}/adjacent`),
@@ -164,7 +165,8 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
                   <SaveButton path={`/api/items/${question.id}/saved`} saved={saved} />
                   <ShareButton title={question.title} />
                   {/* 내가 쓴 글은 차단·신고할 수 없다 */}
-                  {!question.mine && (
+                  {/* 이미 차단한 회원의 글이면 차단 버튼을 두지 않는다 */}
+                  {!question.mine && !question.authorBlocked && (
                     <BlockButton nickname={question.authorNickname} path={`/api/items/${question.id}/block-author`} />
                   )}
                   {!question.mine && (
@@ -183,7 +185,8 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
             <Comments
               // 댓글 목록은 처음 받은 값을 상태에 담아 두므로, 토큰 재발급 뒤 다시 그려도 공감 여부가 그대로 남는다.
               // 재발급 뒤 asGuest가 바뀌면 key가 바뀌어 새 목록으로 다시 시작한다.
-              key={`${question.id}-${asGuest ? "guest" : "viewer"}`}
+              // 질문 글·추천 아이템에서 차단한 뒤 다시 그리면 그 회원의 댓글이 가려진 목록으로 바뀌어야 해서, 가려진 댓글도 key에 넣는다.
+              key={`${question.id}-${asGuest ? "guest" : "viewer"}-${blockedCommentKey(comments.content)}`}
               questionId={question.id}
               commentCount={question.commentCount}
               initialPage={comments}
@@ -286,4 +289,13 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
       </div>
     </main>
   );
+}
+
+/** 가려진(차단한 회원의) 댓글·답글 id. 차단해서 바뀌면 댓글 목록을 새로 시작하게 Comments의 key에 넣는다 */
+function blockedCommentKey(comments: ItemComment[]): string {
+  return comments
+    .flatMap((comment) => [comment, ...comment.replies])
+    .filter((comment) => comment.blocked)
+    .map((comment) => comment.id)
+    .join(".");
 }

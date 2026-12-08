@@ -210,7 +210,10 @@ export default function Comments({
         onClose={() => setBlocking(null)}
         onDone={() => {
           showToast(`${blocking?.authorNickname ?? ""} 님을 차단했어요`);
-          void reload();
+          // 보던 정렬 그대로 다시 받는다. 실패해도 처리되지 않은 오류로 남기지 않는다(삭제 처리와 같다)
+          loadFirst(sort)
+            .catch(() => {})
+            .then(() => router.refresh());
         }}
       />
       <ReportModal
