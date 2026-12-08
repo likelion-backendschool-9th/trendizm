@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/components/AdminParts";
+import { useRefreshFocus } from "@/app/admin/components/useRefreshFocus";
 import VisibilityModal from "@/app/admin/components/VisibilityModal";
 import { formatCount, formatDate } from "@/app/admin/_lib/format";
 import { formatDuration, formatLabel, httpUrl, platformLabel } from "@/app/admin/feeds/_lib/display";
@@ -15,6 +16,10 @@ import { toUiPage, type PageResponse } from "@/lib/api/types";
 export default function FeedTable({ feeds, empty }: { feeds: PageResponse<AdminFeed>; empty: ReactNode }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
+  const actionRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const emptyRef = useRef<HTMLDivElement>(null);
+  const armFocus = useRefreshFocus(refreshing, feeds.content, actionRef, titleRef, emptyRef);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [target, setTarget] = useState<AdminFeed | null>(null);
   const [notice, setNotice] = useState("");
@@ -31,7 +36,9 @@ export default function FeedTable({ feeds, empty }: { feeds: PageResponse<AdminF
     return (
       <div>
         <AdminNotice>{notice}</AdminNotice>
-        {empty}
+        <div ref={emptyRef} tabIndex={-1}>
+          {empty}
+        </div>
       </div>
     );
   }
@@ -86,6 +93,7 @@ export default function FeedTable({ feeds, empty }: { feeds: PageResponse<AdminF
         <AdminNotice>{notice}</AdminNotice>
         <AdminDetail
           title="선택한 피드"
+          titleRef={titleRef}
           rows={[
             {
               label: "원본 주소",
@@ -128,6 +136,7 @@ export default function FeedTable({ feeds, empty }: { feeds: PageResponse<AdminF
             {
               label: selected.hidden ? "숨김 해제" : "숨김",
               disabled: refreshing,
+              buttonRef: actionRef,
               onClick: () => setTarget(selected),
             },
           ]}
@@ -144,6 +153,7 @@ export default function FeedTable({ feeds, empty }: { feeds: PageResponse<AdminF
           setNotice(
             feed.hidden ? `‘${feed.title}’ 피드의 숨김을 해제했어요.` : `‘${feed.title}’ 피드를 숨겼어요.`,
           );
+          armFocus(feed.id);
           startRefresh(() => router.refresh());
         }}
       />

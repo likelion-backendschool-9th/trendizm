@@ -1,6 +1,6 @@
 import Form from "next/form";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import styles from "@/app/admin/components/AdminParts.module.css";
 import Icon from "@/components/Icon";
 
@@ -60,48 +60,30 @@ export function AdminToolbar({ children }: { children: ReactNode }) {
 /** 누르면 주소의 조건을 바꾸는 필터 */
 export type AdminFilterLink = { label: string; href: string; current: boolean };
 
-// 글자만 주면 아직 연결하지 않은 화면의 예시 모습이고, AdminFilterLink를 주면 실제로 조건을 바꾸는 링크다.
 export function AdminFilters({
   label,
   filters,
 }: {
   label: string;
-  filters: string[] | AdminFilterLink[];
+  filters: AdminFilterLink[];
 }) {
-  if (isLinks(filters)) {
-    return (
-      <nav aria-label={label} className={`chip-group ${styles.filters}`}>
-        {filters.map((filter) => (
-          <Link
-            key={filter.label}
-            href={filter.href}
-            aria-current={filter.current ? "true" : undefined}
-            className="chip"
-          >
-            {filter.label}
-          </Link>
-        ))}
-      </nav>
-    );
-  }
-
   return (
-    // TODO: 필터 연결
-    <div role="group" aria-label={label} className={`chip-group ${styles.filters}`}>
-      {filters.map((filter, index) => (
-        <button key={filter} type="button" aria-pressed={index === 0} className="chip">
-          {filter}
-        </button>
+    <nav aria-label={label} className={`chip-group ${styles.filters}`}>
+      {filters.map((filter) => (
+        <Link
+          key={filter.label}
+          href={filter.href}
+          aria-current={filter.current ? "true" : undefined}
+          className="chip"
+        >
+          {filter.label}
+        </Link>
       ))}
-    </div>
+    </nav>
   );
 }
 
-function isLinks(filters: string[] | AdminFilterLink[]): filters is AdminFilterLink[] {
-  return typeof filters[0] === "object";
-}
-
-// action을 주면 그 주소로 검색어(name)와 hidden 값을 붙여 이동한다. 주지 않으면 아직 연결하지 않은 예시 모습이다.
+// action 주소로 검색어(name)와 hidden 값을 붙여 이동한다.
 export function AdminSearch({
   placeholder,
   button = "검색",
@@ -117,7 +99,7 @@ export function AdminSearch({
   name?: string;
   // 검색이 아닌 입력(예: 영상 URL 등록)에도 같은 모양을 쓴다.
   type?: "search" | "url";
-  action?: string;
+  action: string;
   /** 지금 검색어 */
   defaultValue?: string;
   /** 검색할 때 함께 유지할 조건. 예: { status: "hidden" } */
@@ -149,23 +131,14 @@ export function AdminSearch({
     </>
   );
 
-  if (action) {
-    return (
-      // 뒤로 가기 등으로 검색어가 바뀌면 입력칸도 새 검색어로 다시 그린다
-      <Form key={defaultValue} action={action} role={role} className={styles.search}>
-        {Object.entries(hidden).map(([key, value]) => (
-          <input key={key} type="hidden" name={key} value={value} />
-        ))}
-        {fields}
-      </Form>
-    );
-  }
-
   return (
-    // TODO: 검색(또는 등록) 요청 연결
-    <form role={role} className={styles.search}>
+    // 뒤로 가기 등으로 검색어가 바뀌면 입력칸도 새 검색어로 다시 그린다
+    <Form key={defaultValue} action={action} role={role} className={styles.search}>
+      {Object.entries(hidden).map(([key, value]) => (
+        <input key={key} type="hidden" name={key} value={value} />
+      ))}
       {fields}
-    </form>
+    </Form>
   );
 }
 
@@ -180,8 +153,8 @@ export function AdminTable({
   rows: { id: number; cells: ReactNode[] }[];
   // 아래 '선택한 항목' 카드에 보이는 줄. 그 줄을 표에서도 표시한다.
   selectedId?: number;
-  // "보기"를 누르면 불린다. 주지 않으면 아직 연결하지 않은 예시 모습이다.
-  onSelect?: (id: number) => void;
+  // "보기"를 누르면 불린다.
+  onSelect: (id: number) => void;
 }) {
   return (
     <div className="table-wrap">
@@ -210,12 +183,11 @@ export function AdminTable({
                 </td>
               ))}
               <td>
-                {/* TODO: onSelect를 주지 않은 화면 연결 */}
                 <button
                   type="button"
-                  aria-pressed={onSelect && row.id === selectedId}
+                  aria-pressed={row.id === selectedId}
                   className="btn btn-sm btn-secondary"
-                  onClick={onSelect && (() => onSelect(row.id))}
+                  onClick={() => onSelect(row.id)}
                 >
                   보기
                   <Icon name="arrow-right" size={14} strokeWidth={2} />
@@ -243,19 +215,27 @@ export function AdminStatus({ status }: { status: string }) {
   return <span className={STATUS_BADGE[status] ?? "badge"}>{status}</span>;
 }
 
-// 글자만 주면 보조 버튼이다. 저장 같은 주 행동은 primary, 삭제처럼 되돌리기 어려운 행동은 danger로 준다.
-// onClick이 없으면 아직 연결하지 않은 예시 버튼이다.
-type AdminAction =
-  | string
-  | { label: string; variant?: "primary" | "danger"; disabled?: boolean; onClick?: () => void };
+// 저장 같은 주 행동은 primary, 삭제처럼 되돌리기 어려운 행동은 danger로 준다.
+// onClick이 없는 버튼은 아직 연결하지 않은 동작이다. 밈 "수정", 평점 "콘텐츠 편집"처럼 disabled로 꺼 둔다.
+type AdminAction = {
+  label: string;
+  variant?: "primary" | "danger";
+  disabled?: boolean;
+  onClick?: () => void;
+  /** 처리 뒤에 초점을 돌려줄 버튼 */
+  buttonRef?: Ref<HTMLButtonElement>;
+};
 
 export function AdminDetail({
   title,
+  titleRef,
   rows,
   actions,
   children,
 }: {
   title: string;
+  /** 처리한 항목이 목록에서 빠졌을 때 초점을 받는 제목 */
+  titleRef?: Ref<HTMLHeadingElement>;
   rows: { label?: string; value: ReactNode }[];
   actions: AdminAction[];
   // rows 아래, 버튼 위에 넣을 내용 (예: 상태 선택)
@@ -264,7 +244,9 @@ export function AdminDetail({
   return (
     <section className={`card card-pad ${styles.detail}`}>
       <div className={styles.detailBody}>
-        <h3 className={styles.detailTitle}>{title}</h3>
+        <h3 ref={titleRef} tabIndex={-1} className={styles.detailTitle}>
+          {title}
+        </h3>
         <dl className={styles.detailRows}>
           {rows.map((row, index) => (
             <div key={index} className={styles.detailRow}>
@@ -275,24 +257,19 @@ export function AdminDetail({
         </dl>
         {children}
       </div>
-      {/* TODO: 각 동작 연결 */}
       <div className={styles.detailActions}>
-        {actions.map((action) => {
-          const { label, variant = "secondary", disabled, onClick } =
-            typeof action === "string" ? { label: action } : action;
-
-          return (
-            <button
-              key={label}
-              type="button"
-              className={`btn btn-${variant}`}
-              disabled={disabled}
-              onClick={onClick}
-            >
-              {label}
-            </button>
-          );
-        })}
+        {actions.map((action) => (
+          <button
+            key={action.label}
+            ref={action.buttonRef}
+            type="button"
+            className={`btn btn-${action.variant ?? "secondary"}`}
+            disabled={action.disabled}
+            onClick={action.onClick}
+          >
+            {action.label}
+          </button>
+        ))}
       </div>
     </section>
   );

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { AdminNotice, AdminStatus, AdminTable } from "@/app/admin/components/AdminParts";
+import { useRefreshFocus } from "@/app/admin/components/useRefreshFocus";
 import { formatCount, formatDate } from "@/app/admin/_lib/format";
 import MemberDetail from "@/app/admin/members/_components/MemberDetail";
 import SanctionModal from "@/app/admin/members/_components/SanctionModal";
@@ -22,6 +23,10 @@ export default function MemberTable({
 }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
+  const statusRef = useRef<HTMLSelectElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const emptyRef = useRef<HTMLDivElement>(null);
+  const armFocus = useRefreshFocus(refreshing, members.content, statusRef, titleRef, emptyRef);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [changing, setChanging] = useState<AdminMember | null>(null);
   // 팝업을 열 때마다 늘린다. 팝업의 key로 써서 열 때만 새로 만든다(입력·오류를 처음 상태로).
@@ -29,9 +34,6 @@ export default function MemberTable({
   const [opened, setOpened] = useState(0);
   // 계정 상태 선택에서 고른 값. 어느 회원의 어느 상태에서 골랐는지(key)와 함께 둬서, 다른 회원을 고르거나 상태가 바뀌면 지금 상태로 보인다
   const [draft, setDraft] = useState<{ key: string; suspended: boolean } | null>(null);
-  const statusRef = useRef<HTMLSelectElement>(null);
-  // 처리에 성공하면 목록을 다시 받는 동안 상태 선택이 꺼져 있어 초점을 줄 수 없다. 다 받은 뒤 옮긴다
-  const refocusRef = useRef(false);
   const [notice, setNotice] = useState("");
   const detailRef = useRef<HTMLDivElement>(null);
   // 처음이거나, 고른 회원이 목록에서 빠지면(활성만 보다가 제한한 경우) 첫 번째 회원을 보인다
@@ -44,24 +46,17 @@ export default function MemberTable({
     }
   }, [selectedId]);
 
-  useEffect(() => {
-    if (!refreshing && refocusRef.current) {
-      refocusRef.current = false;
-      statusRef.current?.focus();
-    }
-  }, [refreshing]);
-
   function closeModal() {
     setChanging(null);
     // 저장하지 않고 닫았으면 고른 상태를 지금 상태로 되돌린다(목록 배지와 맞게).
     // 그러면 "상태 저장" 버튼이 꺼져 브라우저가 초점을 돌려줄 곳이 없으므로, 팝업이 닫힌 뒤 계정 상태 선택으로 옮긴다
     setDraft(null);
-    requestAnimationFrame(() => statusRef.current?.focus());
+    requestAnimationFrame(() => statusRef.current?.focus({ preventScroll: true }));
   }
 
   function afterChange(member: AdminMember) {
     setNotice(`‘${member.nickname}’ 회원의 이용${member.suspended ? " 제한을 해제했어요" : "을 제한했어요"}`);
-    refocusRef.current = true;
+    armFocus(member.id);
     startRefresh(() => router.refresh());
   }
 
@@ -69,7 +64,9 @@ export default function MemberTable({
     return (
       <div>
         <AdminNotice>{notice}</AdminNotice>
-        {empty}
+        <div ref={emptyRef} tabIndex={-1}>
+          {empty}
+        </div>
       </div>
     );
   }
@@ -110,6 +107,7 @@ export default function MemberTable({
           suspended={draft?.key === detailKey ? draft.suspended : selected.suspended}
           onChangeSuspended={(suspended) => setDraft({ key: detailKey, suspended })}
           statusRef={statusRef}
+          titleRef={titleRef}
           busy={refreshing}
           onSave={() => {
             setChanging(selected);

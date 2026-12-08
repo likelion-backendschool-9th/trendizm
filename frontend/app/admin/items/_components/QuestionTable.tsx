@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/components/AdminParts";
+import { useRefreshFocus } from "@/app/admin/components/useRefreshFocus";
 import VisibilityModal from "@/app/admin/components/VisibilityModal";
 import { formatCount, formatDate } from "@/app/admin/_lib/format";
 import styles from "@/app/admin/items/_components/Items.module.css";
@@ -22,6 +23,10 @@ export default function QuestionTable({
 }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
+  const actionRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const emptyRef = useRef<HTMLDivElement>(null);
+  const armFocus = useRefreshFocus(refreshing, questions.content, actionRef, titleRef, emptyRef);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [changing, setChanging] = useState<AdminItemQuestion | null>(null);
   // 팝업을 열 때마다 늘린다. 팝업의 key로 써서 열 때만 새로 만든다(사유·오류를 처음 상태로).
@@ -41,6 +46,7 @@ export default function QuestionTable({
 
   function afterChange(question: AdminItemQuestion) {
     setNotice(`‘${question.title}’ 글${question.status === "hidden" ? "의 숨김을 해제했어요" : "을 숨겼어요"}`);
+    armFocus(question.id);
     startRefresh(() => router.refresh());
   }
 
@@ -48,7 +54,9 @@ export default function QuestionTable({
     return (
       <div>
         <AdminNotice>{notice}</AdminNotice>
-        {empty}
+        <div ref={emptyRef} tabIndex={-1}>
+          {empty}
+        </div>
       </div>
     );
   }
@@ -83,6 +91,7 @@ export default function QuestionTable({
         <AdminNotice>{notice}</AdminNotice>
         <AdminDetail
           title={`선택한 게시글 · ${selected.title}`}
+          titleRef={titleRef}
           rows={[
             // 여러 줄 글이라 줄바꿈을 살리고, 띄어쓰기 없는 긴 주소는 칸 안에서 접는다(신고 내역·회원 관리와 같다)
             { label: "본문", value: <span className={styles.preview}>{selected.contentPreview}</span> },
@@ -104,6 +113,7 @@ export default function QuestionTable({
             {
               label: hidden ? "숨김 해제" : "숨김",
               disabled: refreshing,
+              buttonRef: actionRef,
               onClick: () => {
                 setChanging(selected);
                 setOpened((count) => count + 1);
