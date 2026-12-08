@@ -12,6 +12,9 @@ public interface ItemUserBlockRepository {
      */
     int insertIfAbsent(Long blockerId, Long blockedId);
 
+    /** blockerId가 blockedId를 차단했는지. 알림을 보내기 전에 받는 사람이 상대를 차단했는지 볼 때 쓴다 */
+    boolean existsByBlockerIdAndBlockedId(Long blockerId, Long blockedId);
+
     /** 이 회원이 차단한 회원 id */
     List<Long> findBlockedIds(Long blockerId);
 

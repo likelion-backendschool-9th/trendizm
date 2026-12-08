@@ -240,8 +240,14 @@ public class ItemServiceImpl implements ItemService {
         }
         ItemComment comment = commentRepository.save(ItemComment.create(
                 command.questionId(), command.parentId(), command.userId(), command.content()));
-        eventPublisher.publishEvent(new ItemCommentAddedEvent(question.getId(), question.getTitle(),
-                question.getUserId(), comment.getId(), command.userId(), parentAuthorId));
+        // 받는 사람이 댓글 쓴 회원을 차단했으면 그 사람에게는 알리지 않는다(트렌드 아이템 차단)
+        Long questionAuthorToNotify = blocks(question.getUserId(), command.userId()) ? null : question.getUserId();
+        Long parentAuthorToNotify = parentAuthorId != null && blocks(parentAuthorId, command.userId())
+                ? null : parentAuthorId;
+        if (questionAuthorToNotify != null || parentAuthorToNotify != null) {
+            eventPublisher.publishEvent(new ItemCommentAddedEvent(question.getId(), question.getTitle(),
+                    questionAuthorToNotify, comment.getId(), command.userId(), parentAuthorToNotify));
+        }
         return commentResponses(List.of(comment), command.userId()).apply(comment);
     }
 
@@ -459,8 +465,11 @@ public class ItemServiceImpl implements ItemService {
         Item item = itemRepository.save(Item.create(command.questionId(), command.userId(), command.title(),
                 command.seller(), command.price(), command.tags(), command.description(),
                 command.imageUrl(), command.linkUrl(), command.adDisclosures(), profile.ageGroup(), profile.gender()));
-        eventPublisher.publishEvent(new ItemRecommendationAddedEvent(question.getId(), question.getTitle(),
-                question.getUserId(), item.getId(), command.userId()));
+        // 질문 작성자가 추천한 회원을 차단했으면 알리지 않는다(트렌드 아이템 차단)
+        if (!blocks(question.getUserId(), command.userId())) {
+            eventPublisher.publishEvent(new ItemRecommendationAddedEvent(question.getId(), question.getTitle(),
+                    question.getUserId(), item.getId(), command.userId()));
+        }
         return toResponse(item, nickname(command.userId()), command.userId(), false);
     }
 
@@ -489,6 +498,11 @@ public class ItemServiceImpl implements ItemService {
             return questionRepository.findByStatusAndCategory(ItemQuestionStatus.PUBLIC, query.category(), pageable);
         }
         return questionRepository.findByStatus(ItemQuestionStatus.PUBLIC, pageable);
+    }
+
+    /** receiverId가 actorId를 차단했는지(알림을 보낼지 정할 때). 같은 회원이면 false */
+    private boolean blocks(Long receiverId, Long actorId) {
+        return !receiverId.equals(actorId) && blockRepository.existsByBlockerIdAndBlockedId(receiverId, actorId);
     }
 
     /** 이 회원이 차단한 회원 id. 비로그인이면 빈 집합 */
