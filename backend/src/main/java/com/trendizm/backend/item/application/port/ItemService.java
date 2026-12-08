@@ -30,6 +30,12 @@ public interface ItemService {
      */
     ItemQuestionResponse getQuestion(Long questionId, Long viewerId);
 
+    /**
+     * ids 중 공개 질문 글만 목록 한 줄과 같은 모양으로, ids 순서대로 준다. 없거나 숨긴 글은 빠진다.
+     * 다른 도메인이 글 id만 갖고 있을 때 쓴다(저장한 콘텐츠 목록, 저장할 때 공개 글인지 확인). 조회수는 올리지 않는다
+     */
+    List<ItemQuestionSummaryResponse> getPublicQuestions(List<Long> questionIds);
+
     /** 이전/다음 글 (공개 글 기준). 글이 없거나 숨겨졌으면 ITEM_QUESTION_NOT_FOUND */
     ItemAdjacentQuestions getAdjacentQuestions(Long questionId);
 
@@ -79,6 +85,15 @@ public interface ItemService {
      * 실패 조건은 updateComment와 같다
      */
     void deleteComment(Long commentId, Long userId);
+
+    /**
+     * 질문 글에 "나도 궁금해요". 이미 눌렀으면 아무것도 하지 않는다.
+     * 없거나 숨긴 글이면 ITEM_QUESTION_NOT_FOUND, 내 글이면 ITEM_CURIOUS_OWN_QUESTION
+     */
+    void markCurious(Long questionId, Long userId);
+
+    /** "나도 궁금해요" 취소. 누르지 않았으면 아무것도 하지 않는다 */
+    void unmarkCurious(Long questionId, Long userId);
 
     /** 이미 공감했으면 아무것도 하지 않는다 */
     void likeComment(Long commentId, Long userId);

@@ -11,6 +11,7 @@ import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
 import com.trendizm.backend.item.application.dto.ItemCommentResponse;
+import com.trendizm.backend.item.application.dto.ItemQuestionConditions;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
@@ -246,6 +247,56 @@ class ItemServiceTest {
 
         assertError(() -> itemService.likeComment(UNKNOWN_MEMBER, asker), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
         assertError(() -> itemService.likeComment(commentId, asker), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("질문자가 찾는 조건은 적은 칸만 앞뒤 공백을 지워 저장하고, 보이는 글자가 없는 칸(NBSP·폭 없는 공백 포함)은 null이다. 조건 없이 쓴 글은 모두 null이다")
+    void 찾는_조건() {
+        Long withConditions = itemService.createQuestion(new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING,
+                "양말 추천해주세요", "따뜻한 양말을 찾아요",
+                new ItemQuestionConditions(" 세련된 ", "화이트", "\u200B", "\u00A0 "))).id();
+
+        ItemQuestionConditions saved = itemService.getQuestion(withConditions, null).conditions();
+        assertThat(saved).isEqualTo(new ItemQuestionConditions("세련된", "화이트", null, null));
+        assertThat(itemService.getQuestion(question(ItemSubcategory.CLOTHING), null).conditions())
+                .isEqualTo(ItemQuestionConditions.EMPTY);
+    }
+
+    @Test
+    @DisplayName("나도 궁금해요는 한 사람당 한 번이고, 상세에 수와 내가 눌렀는지를 보여 준다. 취소하면 줄고, 안 누른 글을 취소해도 오류가 없다")
+    void 나도_궁금해요() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        Long third = memberService.register(new RegisterMemberCommand("third@test.com", "encoded", "세번째", false));
+
+        itemService.markCurious(questionId, recommender);
+        itemService.markCurious(questionId, recommender);
+        itemService.markCurious(questionId, third);
+
+        ItemQuestionResponse seenByRecommender = itemService.getQuestion(questionId, recommender);
+        assertThat(seenByRecommender.curiousCount()).isEqualTo(2);
+        assertThat(seenByRecommender.curiousByMe()).isTrue();
+        assertThat(itemService.getQuestion(questionId, asker).curiousByMe()).isFalse();
+        assertThat(itemService.getQuestion(questionId, null).curiousByMe()).isFalse();
+
+        itemService.unmarkCurious(questionId, recommender);
+        itemService.unmarkCurious(questionId, recommender);
+        itemService.unmarkCurious(questionId, asker);
+
+        ItemQuestionResponse afterCancel = itemService.getQuestion(questionId, recommender);
+        assertThat(afterCancel.curiousCount()).isEqualTo(1);
+        assertThat(afterCancel.curiousByMe()).isFalse();
+    }
+
+    @Test
+    @DisplayName("내 글에 나도 궁금해요를 누르면 ITEM_CURIOUS_OWN_QUESTION, 없거나 숨긴 글이면 ITEM_QUESTION_NOT_FOUND")
+    void 나도_궁금해요_거절() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+
+        assertError(() -> itemService.markCurious(questionId, asker), ItemErrorCode.ITEM_CURIOUS_OWN_QUESTION);
+        assertError(() -> itemService.markCurious(UNKNOWN_MEMBER, recommender), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
+
+        itemService.changeQuestionVisibility(questionId, false);
+        assertError(() -> itemService.markCurious(questionId, recommender), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
     }
 
     @Test

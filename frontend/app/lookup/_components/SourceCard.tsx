@@ -4,6 +4,7 @@ import styles from "@/app/lookup/_components/SourceCard.module.css";
 import type { Meme } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
 import ReportButton from "@/components/ReportButton";
+import SaveButton from "@/components/SaveButton";
 import { thumbnailSrc } from "@/lib/lookupLinks";
 
 // 밈 검색 - 결과·의견 상세의 "콘텐츠 정보": 단어가 나온 콘텐츠의 썸네일과 제목·주소·단어.
@@ -11,11 +12,13 @@ import { thumbnailSrc } from "@/lib/lookupLinks";
 
 type SourceCardProps = {
   meme: Meme;
-  /** 신고·삭제 버튼을 둘지. 의견 쓰기 화면에서는 두지 않는다 */
+  /** 저장·신고·삭제 버튼을 둘지. 의견 쓰기 화면에서는 두지 않는다 */
   showActions?: boolean;
+  /** 보는 사람이 이 문서를 저장했는지(GET /api/lookup/memes/{id}/saved를 fetchAsViewer로 받은 값). 버튼을 둘 때만 쓴다 */
+  saved?: boolean;
 };
 
-export default function SourceCard({ meme, showActions = true }: SourceCardProps) {
+export default function SourceCard({ meme, showActions = true, saved }: SourceCardProps) {
   return (
     <section aria-label="콘텐츠 정보" className={`card ${styles.source}`}>
       {/* TODO: 부가 기능으로 들어온 경우 확대 화면에서 단어를 테두리로 강조 */}
@@ -51,19 +54,24 @@ export default function SourceCard({ meme, showActions = true }: SourceCardProps
           <dd className="text-violet">{meme.word}</dd>
         </div>
       </dl>
-      {/* 내가 만든 문서는 신고 대신 삭제할 수 있다 */}
-      {showActions &&
-        (meme.mine ? (
-          <DeleteMemeButton memeId={meme.id} word={meme.word} className={`action ${styles.report}`} />
-        ) : (
-          <ReportButton
-            className={`action ${styles.report}`}
-            reported={meme.accusedByMe}
-            target={{ label: `"${meme.word}" 문서`, path: `/api/lookup/memes/${meme.id}/accuses` }}
-          >
-            <Icon name="flag" size={16} /> 신고
-          </ReportButton>
-        ))}
+      {showActions && (
+        <div className={styles.actions}>
+          {/* 저장 여부는 화면이 서버에서 받아 넘긴다(아이템·평점 상세와 같다, #229). 문서가 바뀌면 누른 상태를 버리게 key를 둔다 */}
+          <SaveButton key={meme.id} path={`/api/lookup/memes/${meme.id}/saved`} saved={saved ?? false} className="action" />
+          {/* 내가 만든 문서는 신고 대신 삭제할 수 있다 */}
+          {meme.mine ? (
+            <DeleteMemeButton memeId={meme.id} word={meme.word} className="action" />
+          ) : (
+            <ReportButton
+              className="action"
+              reported={meme.accusedByMe}
+              target={{ label: `"${meme.word}" 문서`, path: `/api/lookup/memes/${meme.id}/accuses` }}
+            >
+              <Icon name="flag" size={16} /> 신고
+            </ReportButton>
+          )}
+        </div>
+      )}
     </section>
   );
 }

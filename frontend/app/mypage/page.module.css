@@ -26,18 +26,31 @@
   margin-top: var(--space-12);
 }
 
-/* 아직 갈 화면이 없는 "전체 보기". 링크처럼 반응하지 않게 한다 */
-.section .moreOff,
-.section .moreOff:hover {
-  color: var(--color-text-tertiary);
-  cursor: default;
-}
-
-/* 아직 기능이 없는 구역(저장한 콘텐츠)의 안내 */
-.preparing {
+/* 저장한 콘텐츠: 불러오는 중·비었을 때·실패 안내 */
+.savedState {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   padding: var(--space-6);
   color: var(--color-text-secondary);
   font-size: var(--text-md);
+}
+
+.savedState :global(.icon) {
+  vertical-align: -2px;
+}
+
+/* 저장한 콘텐츠 목록. 카드 줄의 좌우 여백(저장한 콘텐츠 화면과 같다) */
+.savedList {
+  padding-inline: var(--space-6);
+}
+
+@media (max-width: 767px) {
+  .savedList {
+    padding-inline: var(--space-4);
+  }
 }
 
 /* ── 계정 설정 ── */

@@ -21,7 +21,7 @@ const MENU: MypageMenuItem[] = [
     label: "저장한 콘텐츠",
     href: "/mypage/saved",
     icon: "bookmark",
-    description: "저장한 트렌드와 평점 콘텐츠를 모아봅니다.",
+    description: "저장한 트렌드·평점 콘텐츠와 밈을 모아봅니다.",
   },
   {
     label: "포인트 내역",

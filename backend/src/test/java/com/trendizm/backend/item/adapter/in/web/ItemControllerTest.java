@@ -22,6 +22,7 @@ import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemCategoryInfo;
 import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
+import com.trendizm.backend.item.application.dto.ItemQuestionConditions;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
@@ -48,7 +49,7 @@ class ItemControllerTest {
 
     private static final ItemQuestionResponse QUESTION = new ItemQuestionResponse(1L,
             ItemCategoryInfo.of(ItemCategory.FASHION), ItemCategoryInfo.of(ItemSubcategory.CLOTHING),
-            "양말 추천해주세요", "내용", "질문자", false, false, 0, 0, LocalDateTime.now(), LocalDateTime.now(), 3);
+            "양말 추천해주세요", "내용", "질문자", false, false, 0, 0, LocalDateTime.now(), LocalDateTime.now(), 3, ItemQuestionConditions.EMPTY, 0, false);
 
     @Autowired
     private MockMvc mockMvc;
@@ -142,6 +143,24 @@ class ItemControllerTest {
     }
 
     @Test
+    @DisplayName("찾는 조건은 받아서 넘기고, 한 칸이 30자를 넘으면 400")
+    void 찾는_조건_검증() throws Exception {
+        given(itemService.createQuestion(any())).willReturn(QUESTION);
+
+        mockMvc.perform(post("/api/items").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subcategory\":\"clothing\",\"title\":\"제목\",\"content\":\"내용\","
+                                + "\"wantedStyle\":\"세련된\",\"wantedColor\":\"화이트\"}"))
+                .andExpect(status().isCreated());
+        verify(itemService).createQuestion(new CreateItemQuestionCommand(7L, ItemSubcategory.CLOTHING, "제목", "내용",
+                new ItemQuestionConditions("세련된", "화이트", null, null)));
+
+        mockMvc.perform(post("/api/items").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subcategory\":\"clothing\",\"title\":\"제목\",\"content\":\"내용\","
+                                + "\"wantedMaterial\":\"" + "가".repeat(31) + "\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("로그인하지 않으면 글·댓글·공감·추천을 등록할 수 없다")
     void 비로그인_쓰기() throws Exception {
         mockMvc.perform(post("/api/items").contentType(MediaType.APPLICATION_JSON)
@@ -152,6 +171,8 @@ class ItemControllerTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/items/comments/1/likes")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/items/comments/1/likes")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/items/1/curious")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/items/1/curious")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/items/1/recommendations").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"adDisclosures\":[\"none\"],\"title\":\"양말\",\"description\":\"설명\"}"))
                 .andExpect(status().isUnauthorized());

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Comments from "@/app/item/[id]/_components/Comments";
 import Recommendations from "@/app/item/[id]/_components/Recommendations";
+import CuriousButton from "@/app/item/[id]/_components/CuriousButton";
 import ShareButton from "@/app/item/[id]/_components/ShareButton";
 import styles from "@/app/item/[id]/page.module.css";
 import ItemLoading from "@/app/item/_components/ItemLoading";
@@ -17,16 +18,19 @@ import type {
   ItemRecommendation,
 } from "@/app/item/_lib/types";
 import ReportButton from "@/components/ReportButton";
+import SaveButton from "@/components/SaveButton";
 import Icon from "@/components/Icon";
 import RefreshAfterReissue from "@/components/RefreshAfterReissue";
 import { serverFetch } from "@/lib/api/server";
+import { fetchSaved } from "@/lib/api/saveStatus";
 import { ApiError, type PageResponse } from "@/lib/api/types";
 import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 
 // 와이어프레임: 트렌드 아이템 - 상세페이지 (item/[id]) - 수정본. 본문 + 오른쪽 보조 영역으로 놓는다.
 // 질문 글, 추천 아이템(잠금 해제·등록), 댓글(작성·답글·공감), 같은 소분류의 다른 질문을 보여 준다.
 // 조회수, 공유(링크 복사), 신고(모달), 이전/다음 글, 댓글 공감순 정렬을 함께 보여 준다.
-// TODO(item): 나도 궁금해요·저장·차단(ERD 추가 후), 질문자가 찾는 조건(질문 등록 때 선택), 해결 상태(기준 정한 뒤).
+// 저장 버튼은 공유·신고 옆에 둔다(#229).
+// TODO(item): 차단(ERD 추가 후), 해결 상태(기준 정한 뒤).
 
 const COMMENT_PAGE_SIZE = 10;
 const SIMILAR_SIZE = 5;
@@ -59,7 +63,7 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
     throw error;
   }
 
-  const [recommendations, comments, similar, adjacent, asGuest] = await Promise.all([
+  const [recommendations, comments, similar, adjacent, saved, asGuest] = await Promise.all([
     fetchAsViewer<ItemRecommendation[]>(`/api/items/${id}/recommendations`),
     fetchAsViewer<PageResponse<ItemComment>>(
       `/api/items/${id}/comments?page=0&size=${COMMENT_PAGE_SIZE}`,
@@ -68,8 +72,16 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
       `/api/items?subcategory=${question.subcategory.slug}&size=${SIMILAR_SIZE + 1}`,
     ),
     serverFetch<ItemAdjacentQuestions>(`/api/items/${id}/adjacent`),
+    fetchSaved(`/api/items/${id}/saved`),
     renderedAsGuest(),
   ]);
+  // 질문자가 적은 찾는 조건만 보인다. 하나도 없으면 칸을 그리지 않는다
+  const conditions = [
+    { label: "스타일", value: question.conditions.style },
+    { label: "색상", value: question.conditions.color },
+    { label: "느낌", value: question.conditions.feel },
+    { label: "재질", value: question.conditions.material },
+  ].filter((condition): condition is { label: string; value: string } => condition.value !== null);
   const similarQuestions = similar.content
     .filter((other) => other.id !== question.id)
     .slice(0, SIMILAR_SIZE);
@@ -124,6 +136,12 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
               <p className={styles.content}>{question.content}</p>
               <div className="b-toolbar">
                 <div className={styles.jumps}>
+                  <CuriousButton
+                    questionId={question.id}
+                    count={question.curiousCount}
+                    curious={question.curiousByMe}
+                    mine={question.mine}
+                  />
                   <a href="#recommendations" className="b-vote">
                     <Icon name="item" size={16} />
                     추천 아이템 <span className="num">{question.recommendationCount}</span>
@@ -134,6 +152,7 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
                   </a>
                 </div>
                 <div className={styles.tools}>
+                  <SaveButton path={`/api/items/${question.id}/saved`} saved={saved} />
                   <ShareButton title={question.title} />
                   {/* 내가 쓴 글은 신고할 수 없다 */}
                   {!question.mine && (
@@ -193,7 +212,21 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
             </Link>
           </div>
 
-          <aside className="b-aside">
+          <aside className={`b-aside ${styles.aside}`}>
+            {conditions.length > 0 && (
+              <section>
+                <h2>질문자가 찾는 조건</h2>
+                <dl className={styles.conditions}>
+                  {conditions.map(({ label, value }) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+
             <section>
               <h2>{question.subcategory.label}의 다른 질문</h2>
               {similarQuestions.length === 0 ? (
