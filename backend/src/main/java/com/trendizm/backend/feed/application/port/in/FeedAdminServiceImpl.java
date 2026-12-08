@@ -20,7 +20,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -43,13 +42,6 @@ public class FeedAdminServiceImpl implements FeedAdminService {
     private static final List<FeedFormat> ALL_FORMATS = List.of(FeedFormat.values());
     private static final List<FeedPlatform> ALL_PLATFORMS = List.of(FeedPlatform.values());
 
-    /**
-     * 검색어 앞뒤에서 지우는 보이지 않는 글자. 관리자 목록 검색(AdminSearchKeyword)과 같다.
-     * String.strip()은 NBSP·폭 없는 공백을 공백으로 보지 않는다
-     */
-    private static final Pattern EDGE_BLANKS = Pattern.compile(
-            "^[\\s\\p{Z}\\p{Cc}\\p{Cf}\\u115F\\u1160\\u3164\\uFFA0\\u2800]+|[\\s\\p{Z}\\p{Cc}\\p{Cf}\\u115F\\u1160\\u3164\\uFFA0\\u2800]+$");
-
     private static final Comparator<FeedCluster> BY_RELEVANCE = Comparator.comparingInt(FeedCluster::getRelevance)
             .reversed()
             .thenComparingLong(FeedCluster::getId);
@@ -57,12 +49,6 @@ public class FeedAdminServiceImpl implements FeedAdminService {
     private final FeedRepository feedRepository;
     private final FeedClusterRepository feedClusterRepository;
     private final ClusterRepository clusterRepository;
-
-    @Override
-    public PageResponse<FeedAdminSummary> getFeeds(Boolean hidden, int page, int size) {
-        String status = hidden == null ? "all" : hidden ? "hidden" : "public";
-        return getFeeds(status, null, null, null, page, size);
-    }
 
     @Override
     public PageResponse<FeedAdminSummary> getFeeds(String status, String format, String platform, String query,
@@ -94,11 +80,8 @@ public class FeedAdminServiceImpl implements FeedAdminService {
 
     private PageResponse<FeedAdminSummary> toResponse(Page<Feed> feeds) {
         Map<Long, List<FeedAdminCluster>> clusters = clustersOf(feeds.getContent());
-        List<FeedAdminSummary> content = feeds.getContent().stream()
-                .map(feed -> FeedAdminSummary.from(feed).withClusters(clusters.getOrDefault(feed.getId(), List.of())))
-                .toList();
-        return new PageResponse<>(content, feeds.getNumber(), feeds.getSize(), feeds.getTotalElements(),
-                feeds.getTotalPages(), feeds.hasNext());
+        return PageResponse.from(feeds,
+                feed -> FeedAdminSummary.from(feed).withClusters(clusters.getOrDefault(feed.getId(), List.of())));
     }
 
     /** 이 페이지의 클러스터를 피드마다 따로 읽지 않고 한 번에 읽는다. 피드가 없으면 조회하지 않는다 */
@@ -161,12 +144,9 @@ public class FeedAdminServiceImpl implements FeedAdminService {
                 .orElseThrow(() -> new BusinessException(FeedErrorCode.FEED_INVALID_PLATFORM));
     }
 
-    /** 앞뒤의 보이지 않는 글자를 지운 검색어. 없으면 빈 문자열(전체) */
+    /** 검색어. 없으면 빈 문자열(전체). 앞뒤 공백은 admin이 지워서 넘긴다(AdminSearchKeyword) */
     private static String keyword(String query) {
-        if (query == null) {
-            return "";
-        }
-        return EDGE_BLANKS.matcher(query).replaceAll("");
+        return query == null ? "" : query;
     }
 
     private static String blankToNull(String value) {

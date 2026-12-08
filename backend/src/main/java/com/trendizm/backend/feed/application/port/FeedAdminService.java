@@ -11,16 +11,11 @@ import com.trendizm.backend.global.response.PageResponse;
 public interface FeedAdminService {
 
     /**
-     * 피드 목록을 최근에 저장한 것부터(id 내림차순). 사용자 목록과 달리 숨긴 피드도 준다.
-     * hidden이 true면 숨긴 피드만, false면 공개 피드만, null이면 모두. page는 0부터, size는 1 이상
-     */
-    PageResponse<FeedAdminSummary> getFeeds(Boolean hidden, int page, int size);
-
-    /**
      * 관리자 목록. 최근에 저장한 것부터(id 내림차순)이고 숨긴 피드도 준다.
      * status는 all(전체), public(공개), hidden(숨김). format은 long·short, platform은 youtube·instagram·tiktok·x.
      * 비우면 그 조건은 거르지 않는다. 없는 값이면 FEED_INVALID_STATUS·FEED_INVALID_FORMAT·FEED_INVALID_PLATFORM.
-     * query는 제목·게시자 이름 일부(대소문자 무시, %·_는 글자 그대로). 앞뒤의 보이지 않는 글자는 지운다. 비우면 모두
+     * query는 제목·게시자 이름 일부(대소문자 무시, %·_는 글자 그대로). 앞뒤의 보이지 않는 글자는 부르는 쪽(admin)이 지워서 넘긴다. null·빈 문자열이면 모두.
+     * page는 0부터, size는 1 이상
      */
     PageResponse<FeedAdminSummary> getFeeds(String status, String format, String platform, String query, int page,
                                             int size);

@@ -63,19 +63,19 @@ class FeedAdminServiceTest {
     }
 
     @Test
-    @DisplayName("목록은 최근에 저장한 피드부터 숨긴 피드도 준다. hidden이 true면 숨긴 피드만, false면 공개 피드만이다. 다른 도메인이 받도록 enum 대신 글자로 준다")
+    @DisplayName("목록은 최근에 저장한 피드부터 숨긴 피드도 준다. hidden이면 숨긴 피드만, public이면 공개 피드만이다. 다른 도메인이 받도록 enum 대신 글자로 준다")
     void 목록() {
-        PageResponse<FeedAdminSummary> all = feedAdminService.getFeeds(null, 0, 2);
+        PageResponse<FeedAdminSummary> all = feedAdminService.getFeeds("all", null, null, null, 0, 2);
 
         assertThat(all.content()).extracting(FeedAdminSummary::id).containsExactly(c, b);
         assertThat(all.totalElements()).isEqualTo(3);
         assertThat(all.hasNext()).isTrue();
-        assertThat(feedAdminService.getFeeds(null, 1, 2).content()).extracting(FeedAdminSummary::id).containsExactly(a);
-        assertThat(feedAdminService.getFeeds(true, 0, 20).content()).extracting(FeedAdminSummary::id).containsExactly(b);
-        assertThat(feedAdminService.getFeeds(false, 0, 20).content()).extracting(FeedAdminSummary::id)
+        assertThat(feedAdminService.getFeeds("all", null, null, null, 1, 2).content()).extracting(FeedAdminSummary::id).containsExactly(a);
+        assertThat(feedAdminService.getFeeds("hidden", null, null, null, 0, 20).content()).extracting(FeedAdminSummary::id).containsExactly(b);
+        assertThat(feedAdminService.getFeeds("public", null, null, null, 0, 20).content()).extracting(FeedAdminSummary::id)
                 .containsExactly(c, a);
 
-        FeedAdminSummary first = feedAdminService.getFeeds(false, 0, 20).content().getLast();
+        FeedAdminSummary first = feedAdminService.getFeeds("public", null, null, null, 0, 20).content().getLast();
         assertThat(first.platform()).isEqualTo("instagram");
         assertThat(first.format()).isEqualTo("long");
         assertThat(first.durationSeconds()).isEqualTo(30);
@@ -104,7 +104,7 @@ class FeedAdminServiceTest {
     }
 
     @Test
-    @DisplayName("상태·형식·플랫폼·검색으로 거르고 숨긴 피드도 전체 목록에 남긴다. 검색은 대소문자를 무시하고 %·_를 글자 그대로 찾으며 앞뒤의 보이지 않는 글자는 뺀다")
+    @DisplayName("상태·형식·플랫폼·검색으로 거르고 숨긴 피드도 전체 목록에 남긴다. 검색은 대소문자를 무시하고 %·_를 글자 그대로 찾는다")
     void 필터() {
         feedRepository.save(Feed.create(FeedPlatform.x, "P1", FeedFormat.LONG, "100%_real", "Percent", null,
                 "https://x.com/Percent/status/P1", 12, 1L, null));
@@ -115,7 +115,6 @@ class FeedAdminServiceTest {
         assertThat(words("public", "short", "youtube", null)).containsExactly("C");
         assertThat(words("all", null, null, "percent")).containsExactly("100%_real");
         assertThat(words("all", null, null, "%_")).containsExactly("100%_real");
-        assertThat(words("all", null, null, "\u00A0게시자\u200B")).containsExactly("A");
         assertThat(words("all", null, "x", "없는말")).isEmpty();
     }
 
