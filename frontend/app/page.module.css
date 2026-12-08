@@ -470,6 +470,11 @@ span.rankSkeleton {
   text-overflow: ellipsis;
 }
 
+/* 불러오는 동안의 제목·정보 줄 자리 */
+.vcSkeleton {
+  height: 40px;
+}
+
 .vcTitle {
   display: -webkit-box;
   overflow: hidden;

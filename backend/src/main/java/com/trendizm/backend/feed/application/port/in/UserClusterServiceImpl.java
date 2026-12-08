@@ -9,13 +9,16 @@ import com.trendizm.backend.feed.application.port.out.UserClusterRepository;
 import com.trendizm.backend.feed.domain.entity.Cluster;
 import com.trendizm.backend.feed.domain.entity.FeedCluster;
 import com.trendizm.backend.feed.domain.entity.UserCluster;
+import com.trendizm.backend.feed.domain.enums.FeedStatus;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -39,6 +42,34 @@ public class UserClusterServiceImpl implements UserClusterService {
         String name = query == null ? "" : query.strip();
         return PageResponse.from(clusterRepository.findByIsPublicAndNameContainingIgnoreCaseOrderByIdDesc(true, name,
                 PageRequest.of(page, PAGE_SIZE)), ClusterResponse::from);
+    }
+
+    @Override
+    public List<ClusterResponse> getPreviewClusters(Long viewerId) {
+        List<ClusterResponse> mine = viewerId == null ? List.of() : myPreviewClusters(viewerId);
+        if (!mine.isEmpty()) {
+            return mine;
+        }
+        return clusterRepository.findPublicOrderByFeedCount(FeedStatus.PUBLIC, PageRequest.of(0, PREVIEW_SIZE)).stream()
+                .map(ClusterResponse::from)
+                .toList();
+    }
+
+    /** 그 회원의 클러스터를 getMyClusters와 같은 순서로 PREVIEW_SIZE개. 없는 클러스터를 가리키는 줄은 뺀다 */
+    private List<ClusterResponse> myPreviewClusters(Long userId) {
+        List<UserCluster> rows = userClusterRepository.findByUserIdOrderByRelevanceDescClusterIdAsc(userId);
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Cluster> clusters = clusterRepository.findByIdIn(rows.stream().map(UserCluster::getClusterId).toList())
+                .stream()
+                .collect(Collectors.toMap(Cluster::getId, Function.identity()));
+        return rows.stream()
+                .map(row -> clusters.get(row.getClusterId()))
+                .filter(Objects::nonNull)
+                .limit(PREVIEW_SIZE)
+                .map(ClusterResponse::from)
+                .toList();
     }
 
     @Override

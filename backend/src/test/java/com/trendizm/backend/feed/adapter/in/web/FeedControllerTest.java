@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.feed.application.dto.FeedCursorPage;
+import com.trendizm.backend.feed.application.dto.FeedPlatformInfo;
 import com.trendizm.backend.feed.application.port.FeedClickService;
 import com.trendizm.backend.feed.application.port.FeedService;
 import com.trendizm.backend.feed.application.port.FeedType;
@@ -26,7 +27,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** 피드 목록의 type 파라미터(GET /api/feeds?type=long|short) */
+/** 피드 목록의 type 파라미터(GET /api/feeds?type=long|short)와 플랫폼 목록(GET /api/feeds/categories) */
 @WebMvcTest(FeedController.class)
 @Import(SecurityConfig.class)
 class FeedControllerTest {
@@ -41,6 +42,17 @@ class FeedControllerTest {
     @BeforeEach
     void setUp() {
         given(feedService.getFeeds(any(), any(), any(), anyInt())).willReturn(new FeedCursorPage(List.of(), null));
+    }
+
+    @Test
+    @DisplayName("플랫폼 목록은 로그인 없이 부르고 slug·label 목록을 그대로 준다")
+    void 플랫폼_목록() throws Exception {
+        given(feedService.getCategories()).willReturn(List.of(new FeedPlatformInfo("youtube", "YouTube")));
+
+        mockMvc.perform(get("/api/feeds/categories"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].slug").value("youtube"))
+                .andExpect(jsonPath("$[0].label").value("YouTube"));
     }
 
     @Test

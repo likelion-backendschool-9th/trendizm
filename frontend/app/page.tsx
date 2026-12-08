@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import HomeFeed, { HomeFeedSkeleton } from "@/app/_home/HomeFeed";
 import HomeItems, { HomeItemsSkeleton } from "@/app/_home/HomeItems";
 import HomeLatestMemes from "@/app/_home/HomeLatestMemes";
 import HomePopular from "@/app/_home/HomePopular";
 import HomeRanking, { HomeRankingSkeleton } from "@/app/_home/HomeRanking";
 import HomeRatings, { HomeRatingsSkeleton } from "@/app/_home/HomeRatings";
 import HomeSearch from "@/app/_home/HomeSearch";
-import { LONG_VIDEOS, SHORT_VIDEOS, type HomeVideo } from "@/app/_home/sample";
 import styles from "@/app/page.module.css";
 import Icon from "@/components/Icon";
 
@@ -15,8 +15,7 @@ import Icon from "@/components/Icon";
 //   2. 플랫폼별 트렌드 순위(세 플랫폼의 TOP 3)
 //   3. 트렌드 아이템(질문 줄) / 호·불호 평점(비율 막대 줄)
 //   4. 피드(롱폼 2 + 숏폼 2)
-// 많이 찾는 밈·순위·아이템·평점·최근 밈은 백엔드에서 불러온다(<Suspense> 안. 한 블록이 실패해도 그 블록만 안내로 바뀐다).
-// 피드는 API가 생길 때까지 예시 데이터를 쓴다(app/_home/sample.ts).
+// 많이 찾는 밈·순위·아이템·평점·피드는 백엔드에서 불러온다(<Suspense> 안. 한 블록이 실패해도 그 블록만 안내로 바뀐다).
 // 모양은 공용 클래스(styles/components-b.css의 b-*)가 정하고, 배치는 page.module.css에 있다.
 
 export default function HomePage() {
@@ -110,48 +109,11 @@ export default function HomePage() {
               더보기 <Icon name="chevron-right" size={16} />
             </Link>
           </div>
-          <ul className={styles.feed}>
-            {LONG_VIDEOS.map((video) => (
-              <li key={video.id}>
-                <VideoCard video={video} href="/feed/long" />
-              </li>
-            ))}
-            {SHORT_VIDEOS.map((video) => (
-              <li key={video.id}>
-                <VideoCard video={video} href="/feed/short" vertical />
-              </li>
-            ))}
-          </ul>
+          <Suspense fallback={<HomeFeedSkeleton />}>
+            <HomeFeed />
+          </Suspense>
         </section>
       </div>
     </main>
-  );
-}
-
-/** 피드의 영상 한 칸. 아직 영상 주소가 없어 피드 화면으로 보낸다 */
-function VideoCard({ video, href, vertical = false }: { video: HomeVideo; href: string; vertical?: boolean }) {
-  return (
-    <Link href={href} className={styles.vc}>
-      <span className={`b-thumb ${vertical ? "b-thumb-v" : ""} ${styles.vcThumb}`}>
-        <span className={styles.play}>
-          <Icon name="play" size={18} />
-        </span>
-        <span className="b-dur num">{video.duration}</span>
-      </span>
-      <h3 className={styles.vcTitle}>{video.title}</h3>
-      <div className={`b-meta ${styles.vcMeta}`}>
-        <span className="b-plat" data-platform={video.platform.slug}>
-          {video.platform.label}
-        </span>
-        {video.channel && (
-          <>
-            <span className="b-dot" />
-            <span className={styles.vcChannel}>{video.channel}</span>
-          </>
-        )}
-        <span className="b-dot" />
-        <span className="num">{video.views}</span>
-      </div>
-    </Link>
   );
 }

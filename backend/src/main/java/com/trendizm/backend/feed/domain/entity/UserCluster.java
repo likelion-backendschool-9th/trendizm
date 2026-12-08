@@ -13,7 +13,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * user_clusters 테이블. 회원의 알고리즘 키워드(회원과 클러스터를 잇는다). 회원 하나에 같은 클러스터는 한 번만 잇는다.
+ * user_clusters 테이블. 회원의 알고리즘 클러스터(회원과 클러스터를 잇는다). 회원 하나에 같은 클러스터는 한 번만 잇는다.
  * 회원이 누른 피드(feed_clicks)로 계산한다(FeedClickServiceImpl). 회원마다 연관도가 높은 MAX_PER_USER개까지 둔다.
  * relevance는 회원 관심과의 연관도(1~100, 클수록 우선)다. 최근에 누른 피드에서 클러스터마다 (피드 연관도 × 누른 횟수)를 더하고,
  * 가장 높은 클러스터를 100으로 맞춘 값이다. id는 관리용 번호이고 순서에 뜻이 없다.
