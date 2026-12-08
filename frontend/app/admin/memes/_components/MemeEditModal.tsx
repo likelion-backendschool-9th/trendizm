@@ -29,6 +29,7 @@ type MemeEditModalProps = {
 export default function MemeEditModal({ meme, onClose, onRefresh }: MemeEditModalProps) {
   const titleId = useId();
   const formId = useId();
+  const confirmId = useId();
   const [current, setCurrent] = useState(meme);
   const [title, setTitle] = useState(meme?.title ?? "");
   const [pending, setPending] = useState<"save" | "refresh" | "remove" | null>(null);
@@ -89,7 +90,7 @@ export default function MemeEditModal({ meme, onClose, onRefresh }: MemeEditModa
   }
 
   async function saveTitle() {
-    if (current === null || locked || title === (current.title ?? "")) return;
+    if (current === null || locked || title.trim() === (current.title ?? "")) return;
     setPending("save");
     setError(null);
     try {
@@ -139,7 +140,8 @@ export default function MemeEditModal({ meme, onClose, onRefresh }: MemeEditModa
   }
 
   const shown = current;
-  const saveDisabled = locked || confirmingRemove || shown === null || title === (shown.title ?? "");
+  // 앞뒤 공백만 다르면 바뀐 것이 없다(백엔드도 앞뒤 공백을 지운다). 제목이 없던 문서에 공백만 넣은 경우도 끈다
+  const saveDisabled = locked || confirmingRemove || shown === null || title.trim() === (shown.title ?? "");
 
   return (
     <Modal
@@ -199,6 +201,8 @@ export default function MemeEditModal({ meme, onClose, onRefresh }: MemeEditModa
             ) : (
               <p>썸네일 없음</p>
             )}
+            {/* 질문을 버튼보다 먼저 읽도록 위에 둔다. 확인 단계에서 초점이 가는 [취소]·[지우기]가 이 문구를 함께 읽는다 */}
+            {confirmingRemove && <p id={confirmId}>이 썸네일을 지울까요?</p>}
             <div className={styles.thumbActions}>
               <button
                 ref={refreshRef}
@@ -214,6 +218,7 @@ export default function MemeEditModal({ meme, onClose, onRefresh }: MemeEditModa
                   <button
                     ref={cancelRef}
                     type="button"
+                    aria-describedby={confirmId}
                     className="btn btn-secondary btn-sm"
                     disabled={locked}
                     onClick={() => {
@@ -225,6 +230,7 @@ export default function MemeEditModal({ meme, onClose, onRefresh }: MemeEditModa
                   </button>
                   <button
                     type="button"
+                    aria-describedby={confirmId}
                     className="btn btn-danger btn-sm"
                     disabled={locked}
                     onClick={() => void removeThumbnail()}
@@ -249,7 +255,6 @@ export default function MemeEditModal({ meme, onClose, onRefresh }: MemeEditModa
                 </button>
               )}
             </div>
-            {confirmingRemove && <p>이 썸네일을 지울까요?</p>}
           </div>
           {error && (
             <p role="alert" className="field-error">
