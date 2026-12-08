@@ -39,7 +39,6 @@ export default function MemeTable({
   const actionRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const emptyRef = useRef<HTMLDivElement>(null);
-  const armFocus = useRefreshFocus(refreshing, memes.content, actionRef, titleRef, emptyRef);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [changing, setChanging] = useState<AdminMeme | null>(null);
   // 팝업을 열 때마다 늘린다. 팝업의 key로 써서 열 때만 새로 만든다(사유·오류를 처음 상태로).
@@ -51,6 +50,7 @@ export default function MemeTable({
   const detailRef = useRef<HTMLDivElement>(null);
   // 처음이거나, 고른 문서가 목록에서 빠지면(공개 중만 보다가 숨긴 경우) 첫 번째 문서를 보인다
   const selected = memes.content.find((meme) => meme.id === selectedId) ?? memes.content.at(0);
+  const armFocus = useRefreshFocus(refreshing, selected?.id, actionRef, titleRef, emptyRef);
 
   // "보기"를 눌렀는데 선택한 밈이 화면 밖이면 보이게 옮긴다
   useEffect(() => {

@@ -25,7 +25,6 @@ export default function ContentTable({
   const actionRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const emptyRef = useRef<HTMLDivElement>(null);
-  const armFocus = useRefreshFocus(refreshing, contents.content, actionRef, titleRef, emptyRef);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [changing, setChanging] = useState<AdminRatingContent | null>(null);
   // 팝업을 열 때마다 늘린다. 팝업의 key로 써서 열 때만 새로 만든다(오류를 처음 상태로).
@@ -35,6 +34,7 @@ export default function ContentTable({
   const detailRef = useRef<HTMLDivElement>(null);
   // 처음이거나, 고른 콘텐츠가 목록에서 빠지면(공개만 보다가 숨긴 경우) 첫 번째 콘텐츠를 보인다
   const selected = contents.content.find((content) => content.id === selectedId) ?? contents.content.at(0);
+  const armFocus = useRefreshFocus(refreshing, selected?.id, actionRef, titleRef, emptyRef);
 
   // "보기"를 눌렀는데 선택한 콘텐츠가 화면 밖이면 보이게 옮긴다
   useEffect(() => {

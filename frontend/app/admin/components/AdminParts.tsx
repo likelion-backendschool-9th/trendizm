@@ -103,7 +103,6 @@ export function AdminSearch({
   hidden?: Record<string, string>;
   maxLength?: number;
 }) {
-  const role = "search";
   const fields = (
     <>
       <span className={styles.searchField}>
@@ -126,7 +125,7 @@ export function AdminSearch({
 
   return (
     // 뒤로 가기 등으로 검색어가 바뀌면 입력칸도 새 검색어로 다시 그린다
-    <Form key={defaultValue} action={action} role={role} className={styles.search}>
+    <Form key={defaultValue} action={action} role="search" className={styles.search}>
       {Object.entries(hidden).map(([key, value]) => (
         <input key={key} type="hidden" name={key} value={value} />
       ))}
@@ -209,15 +208,14 @@ export function AdminStatus({ status }: { status: string }) {
 }
 
 // 저장 같은 주 행동은 primary, 삭제처럼 되돌리기 어려운 행동은 danger로 준다.
-// onClick이 없는 버튼은 아직 연결하지 않은 동작이다. 밈 "수정", 평점 "콘텐츠 편집"처럼 disabled로 꺼 둔다.
+// onClick이 없는 버튼은 아직 연결하지 않은 동작이다. 밈 "수정", 평점 "콘텐츠 편집", 회원 "활동 보기"처럼 disabled로 꺼 둔다.
+// 타입이 이를 강제한다: onClick을 빠뜨리면 disabled: true가 없을 때 타입 검사에서 막힌다.
 type AdminAction = {
   label: string;
   variant?: "primary" | "danger";
-  disabled?: boolean;
-  onClick?: () => void;
   /** 처리 뒤에 초점을 돌려줄 버튼 */
   buttonRef?: Ref<HTMLButtonElement>;
-};
+} & ({ onClick: () => void; disabled?: boolean } | { onClick?: undefined; disabled: true });
 
 export function AdminDetail({
   title,

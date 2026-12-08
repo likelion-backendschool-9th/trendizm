@@ -34,14 +34,6 @@ export default function ChargeTable({
   const actionRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const emptyRef = useRef<HTMLDivElement>(null);
-  // 목록이 비면 상세 요청이 없어 기다림이 안 끝난다. 그때는 안내로 바로 옮긴다
-  const armFocus = useRefreshFocus(
-    refreshing || (detailSettling && charges.content.length > 0),
-    charges.content,
-    actionRef,
-    titleRef,
-    emptyRef,
-  );
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<AdminPointChargeDetail | null>(null);
   const [detailError, setDetailError] = useState("");
@@ -55,6 +47,14 @@ export default function ChargeTable({
   const [resolvingUi, setResolvingUi] = useState(false);
   const detailRef = useRef<HTMLDivElement>(null);
   const selected = charges.content.find((charge) => charge.id === selectedId) ?? charges.content.at(0);
+  // 목록이 비면 상세 요청이 없어 기다림이 안 끝난다. 그때는 안내로 바로 옮긴다
+  const armFocus = useRefreshFocus(
+    refreshing || (detailSettling && selected !== undefined),
+    selected?.id,
+    actionRef,
+    titleRef,
+    emptyRef,
+  );
 
   useEffect(() => {
     if (selectedId !== null) {

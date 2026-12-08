@@ -26,7 +26,6 @@ export default function QuestionTable({
   const actionRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const emptyRef = useRef<HTMLDivElement>(null);
-  const armFocus = useRefreshFocus(refreshing, questions.content, actionRef, titleRef, emptyRef);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [changing, setChanging] = useState<AdminItemQuestion | null>(null);
   // 팝업을 열 때마다 늘린다. 팝업의 key로 써서 열 때만 새로 만든다(사유·오류를 처음 상태로).
@@ -36,6 +35,7 @@ export default function QuestionTable({
   const detailRef = useRef<HTMLDivElement>(null);
   // 처음이거나, 고른 글이 목록에서 빠지면(게시 중만 보다가 숨긴 경우) 첫 번째 글을 보인다
   const selected = questions.content.find((question) => question.id === selectedId) ?? questions.content.at(0);
+  const armFocus = useRefreshFocus(refreshing, selected?.id, actionRef, titleRef, emptyRef);
 
   // "보기"를 눌렀는데 선택한 글이 화면 밖이면 보이게 옮긴다
   useEffect(() => {

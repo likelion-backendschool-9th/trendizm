@@ -19,12 +19,12 @@ export default function FeedTable({ feeds, empty }: { feeds: PageResponse<AdminF
   const actionRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const emptyRef = useRef<HTMLDivElement>(null);
-  const armFocus = useRefreshFocus(refreshing, feeds.content, actionRef, titleRef, emptyRef);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [target, setTarget] = useState<AdminFeed | null>(null);
   const [notice, setNotice] = useState("");
   const detailRef = useRef<HTMLDivElement>(null);
   const selected = feeds.content.find((feed) => feed.id === selectedId) ?? feeds.content[0];
+  const armFocus = useRefreshFocus(refreshing, selected?.id, actionRef, titleRef, emptyRef);
 
   useEffect(() => {
     if (selectedId !== null) {

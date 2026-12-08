@@ -26,7 +26,6 @@ export default function MemberTable({
   const statusRef = useRef<HTMLSelectElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const emptyRef = useRef<HTMLDivElement>(null);
-  const armFocus = useRefreshFocus(refreshing, members.content, statusRef, titleRef, emptyRef);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [changing, setChanging] = useState<AdminMember | null>(null);
   // 팝업을 열 때마다 늘린다. 팝업의 key로 써서 열 때만 새로 만든다(입력·오류를 처음 상태로).
@@ -38,6 +37,7 @@ export default function MemberTable({
   const detailRef = useRef<HTMLDivElement>(null);
   // 처음이거나, 고른 회원이 목록에서 빠지면(활성만 보다가 제한한 경우) 첫 번째 회원을 보인다
   const selected = members.content.find((member) => member.id === selectedId) ?? members.content.at(0);
+  const armFocus = useRefreshFocus(refreshing, selected?.id, statusRef, titleRef, emptyRef);
 
   // "보기"를 눌렀는데 선택한 회원이 화면 밖이면 보이게 옮긴다
   useEffect(() => {
