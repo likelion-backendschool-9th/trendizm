@@ -41,6 +41,11 @@ const MENU: MypageMenuItem[] = [
         description: "추천에 쓰는 연령대·관심사·취미 같은 정보를 고칩니다.",
       },
       {
+        label: "차단한 회원",
+        href: "/mypage/blocks",
+        description: "트렌드 아이템에서 차단한 회원을 보고 차단을 풉니다.",
+      },
+      {
         label: "회원 탈퇴",
         href: "/mypage/withdrawal",
         description: "탈퇴하기 전에 안내를 확인하고 비밀번호로 본인임을 확인합니다.",

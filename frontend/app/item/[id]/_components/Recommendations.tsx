@@ -11,6 +11,7 @@ import { formatPrice } from "@/app/item/_lib/format";
 import type { ItemRecommendation } from "@/app/item/_lib/types";
 import BModal from "@/components/BModal";
 import Icon from "@/components/Icon";
+import BlockButton from "@/app/item/[id]/_components/BlockButton";
 import ReportButton from "@/components/ReportButton";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
@@ -331,6 +332,12 @@ function OpenCard({
               <Icon name="thumb-up" size={16} />
               추천해요 <span className="num">{item.likeCount}</span>
             </button>
+          )}
+          {!item.mine && (
+            <BlockButton
+              nickname={item.authorNickname}
+              path={`/api/items/recommendations/${item.id}/block-author`}
+            />
           )}
           {!item.mine && (
             <ReportButton

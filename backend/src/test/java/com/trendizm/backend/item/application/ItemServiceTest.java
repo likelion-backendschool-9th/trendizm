@@ -10,6 +10,7 @@ import com.trendizm.backend.item.application.dto.CreateItemCommand;
 import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
+import com.trendizm.backend.item.application.dto.ItemBlockResponse;
 import com.trendizm.backend.item.application.dto.ItemCommentResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionConditions;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
@@ -247,6 +248,65 @@ class ItemServiceTest {
 
         assertError(() -> itemService.likeComment(UNKNOWN_MEMBER, asker), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
         assertError(() -> itemService.likeComment(commentId, asker), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("작성자를 차단하면 그 회원의 질문 글이 목록에서 빠지고, 상세는 authorBlocked = true, 차단하지 않은 사람·비로그인에게는 그대로다")
+    void 차단_질문_목록() {
+        Long askerQuestion = question(ItemSubcategory.CLOTHING);
+        Long third = memberService.register(new RegisterMemberCommand("third@test.com", "encoded", "세번째", false));
+
+        itemService.blockQuestionAuthor(askerQuestion, recommender);
+        itemService.blockQuestionAuthor(askerQuestion, recommender);
+
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20, recommender)).content())
+                .extracting(ItemQuestionSummaryResponse::id).doesNotContain(askerQuestion);
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(ItemCategory.FASHION, ItemSubcategory.CLOTHING, 0, 20,
+                recommender)).content()).extracting(ItemQuestionSummaryResponse::id).doesNotContain(askerQuestion);
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20, third)).content())
+                .extracting(ItemQuestionSummaryResponse::id).contains(askerQuestion);
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content())
+                .extracting(ItemQuestionSummaryResponse::id).contains(askerQuestion);
+
+        assertThat(itemService.getQuestion(askerQuestion, recommender).authorBlocked()).isTrue();
+        assertThat(itemService.getQuestion(askerQuestion, third).authorBlocked()).isFalse();
+        assertThat(itemService.getBlocks(recommender)).extracting(ItemBlockResponse::nickname).containsExactly("질문자");
+    }
+
+    @Test
+    @DisplayName("차단한 회원의 댓글은 자리만 남고 내용·닉네임이 가려지며, 추천 아이템은 목록에서 빠진다")
+    void 차단_댓글_추천() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        Long commentId = comment(questionId, null, recommender);
+        recommend(questionId, recommender);
+
+        itemService.blockCommentAuthor(commentId, asker);
+
+        ItemCommentResponse hidden = itemService.getComments(questionId, asker, 0, 20).content().get(0);
+        assertThat(hidden.blocked()).isTrue();
+        assertThat(hidden.content()).isNull();
+        assertThat(hidden.authorNickname()).isNull();
+        assertThat(itemService.getComments(questionId, null, 0, 20).content().get(0).blocked()).isFalse();
+
+        assertThat(itemService.getRecommendations(questionId, asker)).isEmpty();
+        assertThat(itemService.getRecommendations(questionId, null)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("내 글의 작성자를 차단하면 ITEM_BLOCK_SELF. 차단을 풀면 다시 보이고, 남의 차단은 풀 수 없다(ITEM_BLOCK_NOT_FOUND)")
+    void 차단_거절과_해제() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        Long itemId = recommend(questionId, recommender).id();
+        assertError(() -> itemService.blockQuestionAuthor(questionId, asker), ItemErrorCode.ITEM_BLOCK_SELF);
+
+        itemService.blockRecommendationAuthor(itemId, asker);
+        Long blockId = itemService.getBlocks(asker).get(0).id();
+        assertError(() -> itemService.unblock(blockId, recommender), ItemErrorCode.ITEM_BLOCK_NOT_FOUND);
+
+        itemService.unblock(blockId, asker);
+        assertThat(itemService.getBlocks(asker)).isEmpty();
+        assertThat(itemService.getRecommendations(questionId, asker)).hasSize(1);
+        assertError(() -> itemService.unblock(blockId, asker), ItemErrorCode.ITEM_BLOCK_NOT_FOUND);
     }
 
     @Test

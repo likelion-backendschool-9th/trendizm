@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Comments from "@/app/item/[id]/_components/Comments";
 import Recommendations from "@/app/item/[id]/_components/Recommendations";
+import BlockButton from "@/app/item/[id]/_components/BlockButton";
+import BlockedQuestion from "@/app/item/[id]/_components/BlockedQuestion";
 import CuriousButton from "@/app/item/[id]/_components/CuriousButton";
 import ShareButton from "@/app/item/[id]/_components/ShareButton";
 import SolveButton from "@/app/item/[id]/_components/SolveButton";
@@ -32,7 +34,7 @@ import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 // 조회수, 공유(링크 복사), 신고(모달), 이전/다음 글, 댓글 공감순 정렬을 함께 보여 준다.
 // 저장 버튼은 공유·신고 옆에 둔다(#229).
 // 해결 상태는 질문한 사람이 직접 표시하고 풀 수 있다(SolveButton).
-// TODO(item): 차단(ERD 추가 후).
+// 차단은 트렌드 아이템 안에서만이다. 차단한 회원의 글은 목록에서 빠지고, 상세는 본문을 가린다(BlockedQuestion).
 
 const COMMENT_PAGE_SIZE = 10;
 const SIMILAR_SIZE = 5;
@@ -135,7 +137,10 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
                   <span className="num">{formatDate(question.createdAt)}</span> · 조회 {question.viewCount}
                 </span>
               </div>
-              <p className={styles.content}>{question.content}</p>
+              {/* 내가 차단한 회원의 글이면 본문을 가리고 "그래도 보기"를 둔다(목록에서는 이미 빠져 있다) */}
+              <BlockedQuestion blocked={question.authorBlocked}>
+                <p className={styles.content}>{question.content}</p>
+              </BlockedQuestion>
               <div className="b-toolbar">
                 <div className={styles.jumps}>
                   <CuriousButton
@@ -158,7 +163,10 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
                   {question.mine && <SolveButton questionId={question.id} solved={question.solved} />}
                   <SaveButton path={`/api/items/${question.id}/saved`} saved={saved} />
                   <ShareButton title={question.title} />
-                  {/* 내가 쓴 글은 신고할 수 없다 */}
+                  {/* 내가 쓴 글은 차단·신고할 수 없다 */}
+                  {!question.mine && (
+                    <BlockButton nickname={question.authorNickname} path={`/api/items/${question.id}/block-author`} />
+                  )}
                   {!question.mine && (
                     <ReportButton
                       className="b-btn b-btn-ghost b-btn-sm"

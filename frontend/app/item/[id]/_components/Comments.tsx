@@ -7,6 +7,7 @@ import { formatDate } from "@/app/item/_lib/format";
 import type { ItemComment, ItemCommentSort } from "@/app/item/_lib/types";
 import { useBToast } from "@/components/BToast";
 import ReportModal from "@/components/ReportModal";
+import BlockConfirm from "@/app/item/_components/BlockConfirm";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type PageResponse } from "@/lib/api/types";
 
@@ -38,6 +39,8 @@ export default function Comments({
   const [sort, setSort] = useState<ItemCommentSort>("latest");
   /** 신고 모달을 연 댓글. null이면 닫혀 있다. 모달에 넘길 대상도 여기서 만든다 */
   const [reporting, setReporting] = useState<ItemComment | null>(null);
+  /** 작성자 차단 확인 팝업을 연 댓글. null이면 닫혀 있다 */
+  const [blocking, setBlocking] = useState<ItemComment | null>(null);
   /** 이 화면에서 신고를 접수한(또는 이미 신고했다고 들은) 댓글 id */
   const [reportedIds, setReportedIds] = useState<ReadonlySet<number>>(() => new Set());
   const [toast, showToast] = useBToast();
@@ -168,6 +171,7 @@ export default function Comments({
               comment={comment}
               onLike={toggleLike}
               onReport={setReporting}
+              onBlock={setBlocking}
               isReported={isReported}
               onEdit={editComment}
               onDelete={deleteComment}
@@ -196,6 +200,19 @@ export default function Comments({
         </button>
       )}
 
+      <BlockConfirm
+        target={
+          blocking && {
+            nickname: blocking.authorNickname ?? "",
+            path: `/api/items/comments/${blocking.id}/block-author`,
+          }
+        }
+        onClose={() => setBlocking(null)}
+        onDone={() => {
+          showToast(`${blocking?.authorNickname ?? ""} 님을 차단했어요`);
+          void reload();
+        }}
+      />
       <ReportModal
         target={
           reporting && {
@@ -237,6 +254,7 @@ function applyEdit(comment: ItemComment, updated: ItemComment): ItemComment {
 type CommentActions = {
   onLike: (comment: ItemComment) => void;
   onReport: (comment: ItemComment) => void;
+  onBlock: (comment: ItemComment) => void;
   isReported: (comment: ItemComment) => boolean;
   onEdit: (comment: ItemComment, content: string) => Promise<void>;
   onDelete: (comment: ItemComment) => void;
@@ -301,6 +319,7 @@ function CommentEntry({
   comment,
   onLike,
   onReport,
+  onBlock,
   isReported,
   onEdit,
   onDelete,
@@ -310,6 +329,9 @@ function CommentEntry({
 
   if (comment.deleted) {
     return <p className="b-cm-body b-mut">삭제된 댓글입니다</p>;
+  }
+  if (comment.blocked) {
+    return <p className="b-cm-body b-mut">차단한 회원의 댓글이에요</p>;
   }
   if (editing) {
     return (
@@ -339,7 +361,12 @@ function CommentEntry({
             </button>
           </>
         ) : (
-          <ReportAction comment={comment} reported={isReported(comment)} onReport={onReport} />
+          <>
+            <button type="button" onClick={() => onBlock(comment)}>
+              차단
+            </button>
+            <ReportAction comment={comment} reported={isReported(comment)} onReport={onReport} />
+          </>
         )}
       </div>
     </>

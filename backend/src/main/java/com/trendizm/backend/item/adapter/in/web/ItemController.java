@@ -1,12 +1,14 @@
 package com.trendizm.backend.item.adapter.in.web;
 
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.error.CommonErrorCode;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.item.adapter.in.web.dto.CreateItemCommentRequest;
 import com.trendizm.backend.item.adapter.in.web.dto.CreateItemQuestionRequest;
 import com.trendizm.backend.item.adapter.in.web.dto.CreateItemRequest;
 import com.trendizm.backend.item.adapter.in.web.dto.UpdateItemCommentRequest;
 import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
+import com.trendizm.backend.item.application.dto.ItemBlockResponse;
 import com.trendizm.backend.item.application.dto.ItemCommentResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
@@ -53,7 +55,8 @@ public class ItemController {
     private final ItemService itemService;
 
     /**
-     * 질문 글 목록 (최신순). category·subcategory는 slug 값(예: fashion, eyewear-accessories)이고
+     * 질문 글 목록 (최신순). 로그인했으면 내가 차단한 회원의 글은 빠진다.
+     * category·subcategory는 slug 값(예: fashion, eyewear-accessories)이고
      * 보내지 않거나 빈 값(?category=)이면 전체다.
      * 없는 slug면 ITEM_INVALID_CATEGORY
      */
@@ -64,12 +67,13 @@ public class ItemController {
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
-            @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
+            @Max(value = 100, message = "size는 100 이하여야 합니다.") int size,
+            @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
         ItemCategory parsedCategory = isBlank(category) ? null : ItemCategory.fromSlug(category.strip())
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_INVALID_CATEGORY));
         ItemSubcategory parsedSubcategory = isBlank(subcategory) ? null : ItemSubcategory.fromSlug(subcategory.strip())
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_INVALID_CATEGORY));
-        return itemService.getQuestions(new ItemQuestionQuery(parsedCategory, parsedSubcategory, page, size));
+        return itemService.getQuestions(new ItemQuestionQuery(parsedCategory, parsedSubcategory, page, size, viewerId));
     }
 
     /** 이전/다음 글 (공개 글 기준). 예: { "previous": { "id": 2, "title": "..." }, "next": null } */
@@ -148,6 +152,46 @@ public class ItemController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unmarkCurious(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
         itemService.unmarkCurious(itemId, userId);
+    }
+
+    /** 질문 글 작성자를 차단한다(트렌드 아이템 안에서만). 내 글이면 400 */
+    @PostMapping("/{itemId}/block-author")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void blockQuestionAuthor(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.blockQuestionAuthor(itemId, userId);
+    }
+
+    @PostMapping("/comments/{commentId}/block-author")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void blockCommentAuthor(@PathVariable Long commentId,
+                                   @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.blockCommentAuthor(commentId, userId);
+    }
+
+    @PostMapping("/recommendations/{recommendationId}/block-author")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void blockRecommendationAuthor(@PathVariable Long recommendationId,
+                                          @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.blockRecommendationAuthor(recommendationId, userId);
+    }
+
+    /**
+     * 내가 차단한 회원 목록(최근 것부터). 예: [{ "id": 3, "nickname": "닉네임", "blockedAt": "..." }]
+     * 조회(GET)라 로그인 없이도 여기까지 오지만, 보는 사람을 알 수 없으면 401로 응답한다
+     */
+    @GetMapping("/blocks")
+    public List<ItemBlockResponse> getBlocks(@AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long userId) {
+        if (userId == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        return itemService.getBlocks(userId);
+    }
+
+    /** 차단 해제. id는 목록의 차단 번호다. 없거나 남의 차단이면 404 */
+    @DeleteMapping("/blocks/{blockId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unblock(@PathVariable Long blockId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.unblock(blockId, userId);
     }
 
     /** 질문자가 해결됐다고 표시한다. 질문자가 아니면 403 */
