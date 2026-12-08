@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  * HTML에서 대표 이미지 메타 태그를 찾는다. 링크 미리보기(카카오톡·슬랙 등)가 쓰는 것과 같은 태그다.
  * 우선순위: og:image:secure_url → og:image → twitter:image → twitter:image:src. 같은 이름이 여러 개면 처음 것.
  * 태그 몇 개만 읽으면 되므로 HTML 파서 의존성을 추가하지 않고 정규식으로 찾는다.
- * 쓰는 곳: 밈 문서 썸네일(lookup HttpWebImageClient), 순위 관련 링크 썸네일(ranking MetaTagThumbnailFinder)
+ * 쓰는 곳: 밈 문서 썸네일(lookup HttpWebImageClient)
  */
 public final class MetaImageParser {
 

@@ -21,6 +21,7 @@ import com.trendizm.backend.member.application.port.MemberService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -133,11 +134,14 @@ class MemeThumbnailServiceTest {
     }
 
     @Test
-    @DisplayName("의견 작성으로 문서가 새로 만들어지면, 커밋 뒤 따로 썸네일을 채운다")
+    @DisplayName("의견 작성으로 문서가 새로 만들어지면, 커밋 뒤 썸네일 전용 스레드에서 채운다")
     void 문서_생성_후_자동() throws Exception {
         Long writer = memberService.register(new RegisterMemberCommand("thumb@test.com", "encoded", "썸네일러", false));
-        given(webImageClient.download("https://i.ytimg.com/vi/new123/hqdefault.jpg"))
-                .willReturn(Optional.of(new DownloadedImage(JPG, ThumbnailImageType.JPG)));
+        AtomicReference<String> threadName = new AtomicReference<>();
+        given(webImageClient.download("https://i.ytimg.com/vi/new123/hqdefault.jpg")).willAnswer(invocation -> {
+            threadName.set(Thread.currentThread().getName());
+            return Optional.of(new DownloadedImage(JPG, ThumbnailImageType.JPG));
+        });
         given(thumbnailStorage.save(JPG, ThumbnailImageType.JPG)).willReturn(FILENAME);
 
         Long memeId = interpretationService.createInterpretation(new CreateMemeInterpretationCommand(
@@ -148,6 +152,7 @@ class MemeThumbnailServiceTest {
             Thread.sleep(50);
         }
         assertThat(thumbnailOf(memeId)).isEqualTo(FILENAME);
+        assertThat(threadName.get()).startsWith("meme-thumbnail-");
     }
 
     @Test
