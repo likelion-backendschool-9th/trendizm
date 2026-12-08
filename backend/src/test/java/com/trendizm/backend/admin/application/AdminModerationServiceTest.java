@@ -281,4 +281,22 @@ class AdminModerationServiceTest {
         assertThat(events.stream(AdminContentModeratedEvent.class)).isEmpty();
         assertThat(events.stream(AdminAutoHiddenEvent.class)).isEmpty();
     }
+
+    @Test
+    @DisplayName("신고 누적 자동 숨김: 관리자가 이미 숨긴 글에 새 신고가 겹치면 그 신고만 자동 숨김으로 닫고, 숨김·작성자 알림·관리자 알림은 다시 내지 않는다")
+    void 자동_숨김_이미_숨긴_글() {
+        accuse("memes", meme.getId());
+        moderationService.changeVisibility("memes", meme.getId(), true, "hate");
+        events.clear();
+        accuseService.accuse(new CreateAccuseCommand("memes", meme.getId(), null, 987_654L, "ad", null));
+
+        moderationService.autoHide("memes", meme.getId());
+
+        assertThat(status("memes", meme.getId())).isEqualTo("HIDDEN");
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT close_action FROM accuses WHERE target = 'memes' AND target_id = ? ORDER BY id",
+                String.class, meme.getId())).containsExactly("HIDDEN", "AUTO_HIDDEN");
+        assertThat(events.stream(MemeContentModeratedEvent.class)).isEmpty();
+        assertThat(events.stream(AdminAutoHiddenEvent.class)).isEmpty();
+    }
 }

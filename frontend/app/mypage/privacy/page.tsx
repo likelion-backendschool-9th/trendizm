@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 // 개인정보 설정 (mypage/privacy)
 // 기본 정보(ProfileForm), 비밀번호 변경(PasswordChangeForm), 수신 설정(ReceiveSettings), 계정 관리(사용자화 정보·회원 탈퇴 화면으로 가는 링크)
 // 구역마다 제목을 두고, 내용 상자(카드)는 각 컴포넌트가 그린다. 상자의 배치는 page.module.css에 있다.
@@ -7,6 +8,10 @@ import ProfileForm from "@/app/mypage/_components/ProfileForm";
 import ReceiveSettings from "@/app/mypage/_components/ReceiveSettings";
 import styles from "@/app/mypage/privacy/page.module.css";
 import Icon from "@/components/Icon";
+
+export const metadata: Metadata = {
+  title: "개인정보 설정",
+};
 
 export default function PrivacyPage() {
   return (

@@ -49,5 +49,10 @@ certs/
 /frontend/public/images/
 /frontend/public/files/
 
-# Python
-python/
+# Python: 피드 수집 파이프라인(python/feed/feed_pipeline.py)만 커밋한다.
+# 순위 파이프라인(python/ranking)과 수집 결과(python/cache)는 저장소에 넣지 않는다(서버 /home/trendizm/python에 직접 둔다)
+/python/*
+!/python/feed/
+/python/feed/__pycache__
+# 피드 수집의 Instagram·TikTok 호출 코드는 커밋하지 않는다
+/python/feed/other_sources.py

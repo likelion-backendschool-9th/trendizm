@@ -1,0 +1,31 @@
+package com.trendizm.backend.feed.application.port;
+
+import com.trendizm.backend.feed.application.dto.ClusterResponse;
+import com.trendizm.backend.feed.application.dto.ClusterSummary;
+import com.trendizm.backend.global.response.PageResponse;
+import java.util.Collection;
+import java.util.List;
+
+/**
+ * 클러스터 관리(관리자). 공개 클러스터(clusters.public = true)의 피드가 공개 피드 목록에 나온다(FeedService).
+ * 공개 클러스터가 하나도 없으면 피드 목록은 FEED_NOT_OPEN(503)이다. 관리자가 목록에서 골라 직접 공개한다.
+ * 공개·비공개는 받은 id 중 없는 클러스터가 있으면 FEED_CLUSTER_NOT_FOUND(400)를 던지고 아무것도 바꾸지 않는다.
+ * 같은 id가 여러 번 있어도 한 번으로 본다. 이미 그 상태인 클러스터도 오류 없이 결과에 넣는다.
+ */
+public interface ClusterService {
+
+    /** 한 페이지의 클러스터 수 */
+    int PAGE_SIZE = 50;
+
+    /**
+     * 클러스터 목록. 최근에 만든 것부터 PAGE_SIZE개씩, page는 0부터.
+     * isPublic이 null이면 공개·비공개 모두, query가 null이거나 비어 있으면 이름으로 거르지 않는다(이름 일부, 대소문자 무시)
+     */
+    PageResponse<ClusterSummary> getClusters(Boolean isPublic, String query, int page);
+
+    /** 공개로 바꾸고, 바꾼 클러스터를 id 순으로 돌려준다 */
+    List<ClusterResponse> openClusters(Collection<Long> clusterIds);
+
+    /** 비공개로 바꾸고, 바꾼 클러스터를 id 순으로 돌려준다 */
+    List<ClusterResponse> closeClusters(Collection<Long> clusterIds);
+}

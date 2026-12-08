@@ -16,6 +16,7 @@ import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.rating.application.port.RatingService;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -52,27 +53,44 @@ public class AdminModerationServiceImpl implements AdminModerationService {
     @Override
     @Transactional
     public void changeVisibility(String type, Long targetId, boolean hidden, String reason) {
-        AccuseTargetType targetType = parseType(type);
+        applyVisibility(parseType(type), targetId, hidden, reason);
+    }
+
+    /**
+     * 숨기거나 푼다. 이번 처리로 공개에서 숨김으로 바뀌었으면 true(신고를 닫은 뒤 최신 상태로 판단한 도메인 결과).
+     * 아이템·평점은 새로 숨겨졌을 때만 작성자를 돌려주므로 그것으로 판단한다
+     */
+    private boolean applyVisibility(AccuseTargetType targetType, Long targetId, boolean hidden, String reason) {
         if (hidden) {
             requireReason(reason);
         }
-        switch (targetType) {
+        return switch (targetType) {
             case MEME -> {
-                memeModerationService.changeMemeVisibility(targetId, hidden, reason);
+                boolean changed = memeModerationService.changeMemeVisibility(targetId, hidden, reason);
                 // 숨기면 AI가 표시한 문서는 관리자가 확인한 것으로 본다("AI 확인 필요"에서 빠진다)
                 if (hidden) {
                     aiAnalysisService.checkMemeByModeration(targetId);
                 }
+                yield hidden && changed;
             }
-            case MEME_INTERPRETATION -> memeModerationService.changeInterpretationVisibility(targetId, hidden, reason);
-            case ITEM_QUESTION -> itemService.changeQuestionVisibility(targetId, !hidden)
-                    .ifPresent(author -> publishModerated(targetType, targetId, author, HIDDEN, reason));
-            case ITEM_RECOMMENDATION -> itemService.changeRecommendationVisibility(targetId, !hidden)
-                    .ifPresent(author -> publishModerated(targetType, targetId, author, HIDDEN, reason));
-            case RATING_REVIEW -> ratingService.changeReviewVisibility(targetId, !hidden)
-                    .ifPresent(author -> publishModerated(targetType, targetId, author, HIDDEN, reason));
+            case MEME_INTERPRETATION -> {
+                boolean changed = memeModerationService.changeInterpretationVisibility(targetId, hidden, reason);
+                yield hidden && changed;
+            }
+            case ITEM_QUESTION -> notifyIfHidden(targetType, targetId, reason,
+                    itemService.changeQuestionVisibility(targetId, !hidden));
+            case ITEM_RECOMMENDATION -> notifyIfHidden(targetType, targetId, reason,
+                    itemService.changeRecommendationVisibility(targetId, !hidden));
+            case RATING_REVIEW -> notifyIfHidden(targetType, targetId, reason,
+                    ratingService.changeReviewVisibility(targetId, !hidden));
             default -> throw new BusinessException(AdminErrorCode.ADMIN_ACTION_NOT_SUPPORTED);
-        }
+        };
+    }
+
+    /** 새로 숨겨졌으면(작성자가 있으면) 작성자 알림 이벤트를 내고 true */
+    private boolean notifyIfHidden(AccuseTargetType targetType, Long targetId, String reason, Optional<Long> newlyHiddenAuthor) {
+        newlyHiddenAuthor.ifPresent(author -> publishModerated(targetType, targetId, author, HIDDEN, reason));
+        return newlyHiddenAuthor.isPresent();
     }
 
     /**
@@ -91,9 +109,13 @@ public class AdminModerationServiceImpl implements AdminModerationService {
         if (closed == 0) {
             return;
         }
-        changeVisibility(targetType.slug(), targetId, true, AdminModerationReason.ACCUSE_PILE.slug());
-        // 관리자가 자동으로 숨긴 글을 다시 확인하도록 알린다(#215). 작성자 알림은 위 숨김 처리가 보낸다
-        eventPublisher.publishEvent(new AdminAutoHiddenEvent(target, targetId, closed));
+        // 신고 잠금을 기다리는 사이 관리자가 먼저 숨겼으면 바뀌지 않는다. 그때는 "자동으로 숨겼어요" 알림을 내지 않는다.
+        // 닫은 신고는 자동 숨김으로 남아, 관리자가 처리됨 목록에서 확정하거나 풀 수 있다
+        boolean newlyHidden = applyVisibility(targetType, targetId, true, AdminModerationReason.ACCUSE_PILE.slug());
+        if (newlyHidden) {
+            // 관리자가 자동으로 숨긴 글을 다시 확인하도록 알린다(#215). 작성자 알림은 위 숨김 처리가 보낸다
+            eventPublisher.publishEvent(new AdminAutoHiddenEvent(target, targetId, closed));
+        }
     }
 
     /** 경고는 단어 단위라 문서의 단어를 찾아 넘긴다 */

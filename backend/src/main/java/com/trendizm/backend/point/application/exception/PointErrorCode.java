@@ -11,6 +11,9 @@ public enum PointErrorCode implements ErrorCode {
     POINT_ALREADY_PAID(HttpStatus.CONFLICT, "이미 결제한 열람입니다."),
     /** 충전 금액이 범위 밖이거나 단위에 맞지 않는 경우 */
     POINT_CHARGE_INVALID_AMOUNT(HttpStatus.BAD_REQUEST, "충전 금액은 1,000원부터 100,000원까지 1,000원 단위로 입력해 주세요."),
+    /** 관리자 충전 목록 필터가 all·granted·refunding·refunded·not_granted가 아님 */
+    POINT_CHARGE_FILTER_INVALID(HttpStatus.BAD_REQUEST,
+            "충전 필터는 all, granted, refunding, refunded, not_granted 중 하나여야 합니다."),
     /** 없는 주문이거나 다른 회원의 주문인 경우 */
     POINT_CHARGE_NOT_FOUND(HttpStatus.NOT_FOUND, "충전 주문을 찾을 수 없습니다."),
     /** PG에서 아직 결제가 끝나지 않은 경우. 잠시 뒤 다시 확인하거나 웹훅으로 지급된다 */

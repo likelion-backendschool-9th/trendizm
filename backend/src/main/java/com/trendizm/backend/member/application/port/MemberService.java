@@ -1,5 +1,6 @@
 package com.trendizm.backend.member.application.port;
 
+import com.trendizm.backend.member.application.dto.MemberContact;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.MemberProfile;
@@ -50,6 +51,20 @@ public interface MemberService {
     Map<Long, MemberInfo> getMembers(Collection<Long> memberIds);
 
     /**
+     * 관리자 화면에 닉네임·이메일을 붙일 때 쓴다. getMembers는 이메일을 담지 않는다.
+     * 회원 id → 닉네임·이메일. 없는 id는 결과에서 빠지고, 탈퇴 회원도 포함한다.
+     * 예: memberService.getMemberContacts(userIds).get(chargeUserId)
+     */
+    Map<Long, MemberContact> getMemberContacts(Collection<Long> memberIds);
+
+    /**
+     * 닉네임이나 이메일에 keyword가 들어간 회원 id. 탈퇴 회원도 포함한다. 대소문자는 구분하지 않는다.
+     * 최근 가입한 회원(id가 큰 회원)부터 최대 limit개까지 주고, limit가 100을 넘으면 100개만 준다. keyword가 비었으면 빈 목록.
+     * 예: 관리자 충전 목록에서 회원 검색으로 충전을 찾을 때
+     */
+    List<Long> findIdsByNicknameOrEmail(String keyword, int limit);
+
+    /**
      * memberIds 중 탈퇴하지 않은 회원의 id만 돌려준다. 이용 제한(정지)된 회원은 포함한다(MemberStatus·관리자 목록의 active와 다르다). 없는 id는 빠지고, 같은 id는 한 번만 담는다. 순서는 보장하지 않는다.
      * 회원 정보 전체가 필요 없고 탈퇴 회원만 거를 때 쓴다(getMembers보다 가볍다). id가 많아도 나눠 조회한다
      * 예: 평점 상세의 공통 특성 TOP5에서 후기 작성자 중 탈퇴 회원 빼기
@@ -71,6 +86,13 @@ public interface MemberService {
      * 예: 관리자 평점 관리에서 콘텐츠에 좋아요한 회원들의 특성
      */
     List<MemberProfileValueCount> countProfileValues(Collection<Long> memberIds, Collection<String> attributes);
+
+    /**
+     * 회원 한 명이 항목(attributes, 예: hobbies·interests)에서 고른 값. 선택지 이름 그대로이고 먼저 저장한 값부터, 같은 값은 한 번만.
+     * 답하지 않았거나 "선택 안 함"류만 고른 항목은 값이 없다. 없는 회원, 탈퇴한 회원은 빈 목록이다.
+     * 예: 피드 공개 목록에 회원 취향과 이름이 같은 클러스터의 피드를 함께 보여 줄 때
+     */
+    List<String> findProfileValues(Long memberId, Collection<String> attributes);
 
     /**
      * 회원을 등록하고 id를 돌려준다.
