@@ -1,8 +1,16 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import RatingListSection from "@/app/rating/_components/RatingListSection";
 import RatingLoading from "@/app/rating/_components/RatingLoading";
 import { findCategory, findSubcategory } from "@/app/rating/_lib/categories";
+
+export async function generateMetadata({ params }: PageProps<"/rating/cate/[cate]/[subcate]">): Promise<Metadata> {
+  const { cate, subcate } = await params;
+  const category = findCategory(cate);
+  const subcategory = category && findSubcategory(category, subcate);
+  return { title: subcategory ? `${subcategory.name} · 호·불호 평점` : "호·불호 평점" };
+}
 
 // 소분류별 콘텐츠 목록. 예: /rating/cate/media/drama
 export default function RatingSubcategoryPage({

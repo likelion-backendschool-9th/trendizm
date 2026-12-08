@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import RecentMemes from "@/app/mypage/_components/RecentMemes";
 
 // 최근 본 밈 (mypage/recent, #194). 사이드바 "내 공간 > 최근 본 밈"과 마이페이지 첫 화면 "최근 본 밈 > 전체 보기"에서 들어온다.
@@ -6,6 +7,10 @@ import RecentMemes from "@/app/mypage/_components/RecentMemes";
 
 /** 한 번에 보여 주는 최대 수. 백엔드가 받는 최대값(20)과 같다 */
 const SIZE = 20;
+
+export const metadata: Metadata = {
+  title: "최근 본 밈",
+};
 
 export default function RecentPage() {
   return (

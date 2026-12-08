@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import AdminPage from "@/app/admin/components/AdminPage";
 import Pagination from "@/components/Pagination";
 import {
@@ -60,6 +61,10 @@ const VIDEOS = [
     status: "숨김",
   },
 ];
+
+export const metadata: Metadata = {
+  title: "피드 리스트 · 관리자",
+};
 
 export default function AdminFeedsPage() {
   const [selected] = VIDEOS;

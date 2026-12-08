@@ -1,7 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import styles from "@/app/_components/auth.module.css";
 import pageStyles from "@/app/withdrawn/page.module.css";
 import Icon from "@/components/Icon";
+
+export const metadata: Metadata = {
+  title: "탈퇴 완료",
+};
 
 // 회원 탈퇴 완료 (withdrawn). 회원 탈퇴 화면(mypage/withdrawal)에서 탈퇴에 성공하면 온다.
 // 이때는 이미 로그아웃된 상태라서, 로그인이 필요한 /mypage 아래가 아니라 여기에 둔다. 사이드바도 보이지 않는다(siteMenu.ts의 isAuthPath).

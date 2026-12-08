@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -5,6 +6,7 @@ import styles from "@/app/lookup/[slug]/page.module.css";
 import OpinionCard from "@/app/lookup/_components/OpinionCard";
 import SourceCard from "@/app/lookup/_components/SourceCard";
 import WarningGate from "@/app/lookup/_components/WarningGate";
+import { wordFromSlug } from "@/app/lookup/_lib/metadata";
 import { readListPosition } from "@/app/lookup/_lib/searchParams";
 import type { Meme, MemeOpinion } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
@@ -17,6 +19,11 @@ import { lookupHref } from "@/lib/lookupLinks";
 // 단어 제목과 "목록으로"의 모양은 결과 화면(../page.module.css)과 같이 쓴다.
 // 의견은 id로만 찾는다. 주소의 단어는 보기 좋으라고 있는 값이라, 화면에는 문서의 단어를 쓴다.
 // ?sort=, ?page=는 목록에서 보던 자리다. "목록으로"가 그 자리로 돌아간다.
+
+export async function generateMetadata({ params }: PageProps<"/lookup/[slug]/[id]">): Promise<Metadata> {
+  const word = wordFromSlug((await params).slug);
+  return { title: word ? `"${word}" 의견 · 밈 검색` : "밈 검색" };
+}
 
 export default function OpinionDetailPage({ params, searchParams }: PageProps<"/lookup/[slug]/[id]">) {
   return (
