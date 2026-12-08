@@ -80,6 +80,15 @@ public interface ItemService {
      */
     void deleteComment(Long commentId, Long userId);
 
+    /**
+     * 질문 글에 "나도 궁금해요". 이미 눌렀으면 아무것도 하지 않는다.
+     * 없거나 숨긴 글이면 ITEM_QUESTION_NOT_FOUND, 내 글이면 ITEM_CURIOUS_OWN_QUESTION
+     */
+    void markCurious(Long questionId, Long userId);
+
+    /** "나도 궁금해요" 취소. 누르지 않았으면 아무것도 하지 않는다 */
+    void unmarkCurious(Long questionId, Long userId);
+
     /** 이미 공감했으면 아무것도 하지 않는다 */
     void likeComment(Long commentId, Long userId);
 

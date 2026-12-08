@@ -249,6 +249,43 @@ class ItemServiceTest {
     }
 
     @Test
+    @DisplayName("나도 궁금해요는 한 사람당 한 번이고, 상세에 수와 내가 눌렀는지를 보여 준다. 취소하면 줄고, 안 누른 글을 취소해도 오류가 없다")
+    void 나도_궁금해요() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        Long third = memberService.register(new RegisterMemberCommand("third@test.com", "encoded", "세번째", false));
+
+        itemService.markCurious(questionId, recommender);
+        itemService.markCurious(questionId, recommender);
+        itemService.markCurious(questionId, third);
+
+        ItemQuestionResponse seenByRecommender = itemService.getQuestion(questionId, recommender);
+        assertThat(seenByRecommender.curiousCount()).isEqualTo(2);
+        assertThat(seenByRecommender.curiousByMe()).isTrue();
+        assertThat(itemService.getQuestion(questionId, asker).curiousByMe()).isFalse();
+        assertThat(itemService.getQuestion(questionId, null).curiousByMe()).isFalse();
+
+        itemService.unmarkCurious(questionId, recommender);
+        itemService.unmarkCurious(questionId, recommender);
+        itemService.unmarkCurious(questionId, asker);
+
+        ItemQuestionResponse afterCancel = itemService.getQuestion(questionId, recommender);
+        assertThat(afterCancel.curiousCount()).isEqualTo(1);
+        assertThat(afterCancel.curiousByMe()).isFalse();
+    }
+
+    @Test
+    @DisplayName("내 글에 나도 궁금해요를 누르면 ITEM_CURIOUS_OWN_QUESTION, 없거나 숨긴 글이면 ITEM_QUESTION_NOT_FOUND")
+    void 나도_궁금해요_거절() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+
+        assertError(() -> itemService.markCurious(questionId, asker), ItemErrorCode.ITEM_CURIOUS_OWN_QUESTION);
+        assertError(() -> itemService.markCurious(UNKNOWN_MEMBER, recommender), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
+
+        itemService.changeQuestionVisibility(questionId, false);
+        assertError(() -> itemService.markCurious(questionId, recommender), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
+    }
+
+    @Test
     @DisplayName("추천 아이템은 등록자에게는 열린 상태, 다른 사람과 비로그인에게는 잠긴 상태(아이템 정보 null)로 보인다")
     void 추천_아이템_잠금() {
         Long questionId = question(ItemSubcategory.CLOTHING);

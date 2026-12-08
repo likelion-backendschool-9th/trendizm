@@ -27,6 +27,7 @@ import com.trendizm.backend.item.application.port.out.ItemCommentRepository;
 import com.trendizm.backend.item.application.port.out.ItemLikeRepository;
 import com.trendizm.backend.item.application.port.out.ItemAdDisclosureRow;
 import com.trendizm.backend.item.application.port.out.ItemPreviewRow;
+import com.trendizm.backend.item.application.port.out.ItemQuestionCuriousRepository;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
 import com.trendizm.backend.item.application.port.out.ItemRepository;
 import com.trendizm.backend.item.application.port.out.ItemUnlockRepository;
@@ -84,6 +85,7 @@ public class ItemServiceImpl implements ItemService {
     private final ItemRepository itemRepository;
     private final ItemUnlockRepository unlockRepository;
     private final ItemLikeRepository itemLikeRepository;
+    private final ItemQuestionCuriousRepository curiousRepository;
     private final ItemViewStore viewStore;
     private final MemberService memberService;
     private final PointService pointService;
@@ -234,6 +236,22 @@ public class ItemServiceImpl implements ItemService {
         ItemComment comment = getOwnComment(commentId, userId);
         commentLikeRepository.deleteByCommentId(comment.getId());
         comment.markDeleted(LocalDateTime.now());
+    }
+
+    @Override
+    @Transactional
+    public void markCurious(Long questionId, Long userId) {
+        ItemQuestion question = getPublicQuestion(questionId);
+        if (question.getUserId().equals(userId)) {
+            throw new BusinessException(ItemErrorCode.ITEM_CURIOUS_OWN_QUESTION);
+        }
+        curiousRepository.insertIfAbsent(questionId, userId);
+    }
+
+    @Override
+    @Transactional
+    public void unmarkCurious(Long questionId, Long userId) {
+        curiousRepository.deleteByQuestionIdAndUserId(questionId, userId);
     }
 
     @Override
@@ -435,6 +453,8 @@ public class ItemServiceImpl implements ItemService {
                 .withAuthor(nickname(question.getUserId()))
                 .withMine(mine)
                 .withAccusedByMe(accused)
+                .withCurious(curiousRepository.countByQuestionId(question.getId()),
+                        viewerId != null && curiousRepository.existsByQuestionIdAndUserId(question.getId(), viewerId))
                 .withCounts(commentRepository.countByQuestionIdAndDeletedAtIsNull(question.getId()),
                         itemRepository.countByQuestionIdAndStatus(question.getId(), ItemStatus.PUBLIC));
     }
