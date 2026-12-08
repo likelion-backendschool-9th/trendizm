@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { notFound, unstable_rethrow } from "next/navigation";
+import { cache, Suspense } from "react";
 import Comments from "@/app/item/[id]/_components/Comments";
 import Recommendations from "@/app/item/[id]/_components/Recommendations";
 import BlockButton from "@/app/item/[id]/_components/BlockButton";
@@ -39,9 +39,29 @@ import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 const COMMENT_PAGE_SIZE = 10;
 const SIMILAR_SIZE = 5;
 
-export const metadata: Metadata = {
-  title: "트렌드 아이템",
-};
+const DEFAULT_TITLE = "트렌드 아이템";
+
+/**
+ * 질문 글 상세. GET /api/items/{id}는 부를 때마다 조회수가 오른다(비로그인은 매번 센다).
+ * 탭 제목(generateMetadata)과 화면이 한 요청 안에서 같은 결과를 쓰도록 React cache로 한 번만 부른다(#268).
+ */
+const getQuestion = cache((id: string) => fetchAsViewer<ItemQuestion>(`/api/items/${id}`));
+
+/** 브라우저 탭 제목. 예: "오래 걸어도 편한 운동화 있을까요? · 트렌드 아이템". 없거나 받지 못하면 "트렌드 아이템"(화면이 404를 따로 보인다) */
+export async function generateMetadata({ params }: PageProps<"/item/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  if (!/^\d+$/.test(id)) {
+    return { title: DEFAULT_TITLE };
+  }
+  try {
+    const question = await getQuestion(id);
+    return { title: `${question.title} · ${DEFAULT_TITLE}` };
+  } catch (error) {
+    // Next가 렌더링을 미루려고 던지는 신호는 삼키지 않고 다시 던진다
+    unstable_rethrow(error);
+    return { title: DEFAULT_TITLE };
+  }
+}
 
 export default function ItemDetailPage({ params }: PageProps<"/item/[id]">) {
   return (
@@ -59,7 +79,7 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
 
   let question: ItemQuestion;
   try {
-    question = await fetchAsViewer<ItemQuestion>(`/api/items/${id}`);
+    question = await getQuestion(id);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       notFound();
