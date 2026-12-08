@@ -4,6 +4,8 @@ import com.trendizm.backend.item.domain.entity.ItemUnlock;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /** 추천 아이템 열람 기록(item_unlocks) 저장소. 구현체는 adapter/out/persistence/JpaItemUnlockRepository */
 public interface ItemUnlockRepository {
@@ -20,6 +22,9 @@ public interface ItemUnlockRepository {
     Optional<ItemUnlock> findByItemIdAndUserId(Long itemId, Long userId);
 
     boolean existsByItemIdAndUserId(Long itemId, Long userId);
+
+    /** 이 회원의 열람 기록. 정렬은 pageable로 준다(마이페이지 열어본 아이템) */
+    Page<ItemUnlock> findByUserId(Long userId, Pageable pageable);
 
     /** 이 회원이 열람한 아이템 id (주어진 아이템 중에서) */
     List<Long> findUnlockedItemIds(Long userId, Collection<Long> itemIds);

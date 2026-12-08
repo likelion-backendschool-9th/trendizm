@@ -24,6 +24,12 @@ const MENU: MypageMenuItem[] = [
     description: "저장한 트렌드·평점 콘텐츠와 밈을 모아봅니다.",
   },
   {
+    label: "열어본 아이템",
+    href: "/mypage/unlocked",
+    icon: "unlock",
+    description: "100P로 열어 본 추천 아이템을 다시 봅니다.",
+  },
+  {
     label: "포인트 내역",
     href: "/mypage/points",
     icon: "point",

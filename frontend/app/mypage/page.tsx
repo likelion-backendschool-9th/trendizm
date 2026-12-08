@@ -4,16 +4,20 @@ import ActivitySummary from "@/app/mypage/_components/ActivitySummary";
 import ProfileSummary from "@/app/mypage/_components/ProfileSummary";
 import RecentMemes from "@/app/mypage/_components/RecentMemes";
 import SavedPreview from "@/app/mypage/_components/SavedPreview";
+import UnlockedItems from "@/app/mypage/_components/UnlockedItems";
 import styles from "@/app/mypage/page.module.css";
 import Icon from "@/components/Icon";
 
 // 와이어프레임: 마이페이지. 프로필 요약(ProfileSummary)과 활동 요약의 보유 포인트·작성한 댓글 수(ActivitySummary, #189)가 연결됨.
 // 와이어프레임의 "최근 활동" 자리에는 활동 기록으로 최근 본 밈을 보인다(#194). 저장한 콘텐츠는 최근 저장한 몇 개를 보인다(SavedPreview, #229).
+// 열어본 아이템(#266)도 최근 몇 개와 "전체 보기"를 둔다. 와이어프레임에 없던 칸이다.
 
 /** 첫 화면에 보이는 최근 본 밈 수. 더 보려면 "전체 보기"(/mypage/recent) */
 const RECENT_SIZE = 3;
 /** 첫 화면에 보이는 저장한 콘텐츠 수. 더 보려면 "전체 보기"(/mypage/saved) */
 const SAVED_SIZE = 2;
+/** 첫 화면에 보이는 열어본 아이템 수. 더 보려면 "전체 보기"(/mypage/unlocked). 사이드바가 없는 1023px 이하에서는 여기가 유일한 입구다 */
+const UNLOCKED_SIZE = 2;
 
 const SETTINGS = [
   {
@@ -64,6 +68,16 @@ export default function MypagePage() {
           </Link>
         </header>
         <SavedPreview size={SAVED_SIZE} />
+      </section>
+
+      <section className={styles.section}>
+        <header className="section-head">
+          <h2 className="section-title">열어본 아이템</h2>
+          <Link href="/mypage/unlocked" className="section-more">
+            전체 보기 <Icon name="chevron-right" size={14} strokeWidth={2} />
+          </Link>
+        </header>
+        <UnlockedItems size={UNLOCKED_SIZE} />
       </section>
 
       <section className={styles.section}>

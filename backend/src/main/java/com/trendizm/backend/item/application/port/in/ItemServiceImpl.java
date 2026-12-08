@@ -18,6 +18,7 @@ import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
 import com.trendizm.backend.item.application.dto.ItemRecommendationAddedEvent;
 import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.ItemUnlockedResponse;
 import com.trendizm.backend.item.application.dto.ItemUnlockedEvent;
 import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
@@ -358,6 +359,25 @@ public class ItemServiceImpl implements ItemService {
     @Transactional
     public void unlikeComment(Long commentId, Long userId) {
         commentLikeRepository.deleteByCommentIdAndUserId(commentId, userId);
+    }
+
+    @Override
+    public PageResponse<ItemUnlockedResponse> getMyUnlocks(Long userId, int page, int size) {
+        Page<ItemUnlock> unlocks = unlockRepository.findByUserId(userId,
+                PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
+        // 한 페이지의 아이템과 질문 글을 한 번에 읽는다(줄마다 조회하지 않게)
+        List<Long> itemIds = unlocks.getContent().stream().map(ItemUnlock::getItemId).distinct().toList();
+        Map<Long, Item> items = itemIds.isEmpty() ? Map.of() : itemRepository.findByIdIn(itemIds).stream()
+                .collect(Collectors.toMap(Item::getId, Function.identity()));
+        List<Long> questionIds = items.values().stream().map(Item::getQuestionId).distinct().toList();
+        Map<Long, ItemQuestion> questions = questionIds.isEmpty() ? Map.of()
+                : questionRepository.findByIdIn(questionIds).stream()
+                        .collect(Collectors.toMap(ItemQuestion::getId, Function.identity()));
+        return PageResponse.from(unlocks, unlock -> {
+            Item item = items.get(unlock.getItemId());
+            return ItemUnlockedResponse.from(unlock)
+                    .withItem(item, item == null ? null : questions.get(item.getQuestionId()));
+        });
     }
 
     @Override
