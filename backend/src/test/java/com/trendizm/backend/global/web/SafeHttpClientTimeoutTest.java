@@ -83,6 +83,31 @@ class SafeHttpClientTimeoutTest {
     }
 
     @Test
+    @DisplayName("헤더만 보내고 본문을 전혀 보내지 않으면 다음 바이트를 기다리지 않고 제한 시간 근처에서 상태 0으로 끝난다")
+    void 멈춘_본문() throws Exception {
+        // 1초에 1바이트(느린_본문)는 다음 바이트가 오면 끝나서, 스트림을 닫아도 막힌 읽기가 깨지지 않는 경우를 잡지 못한다.
+        // 본문을 30초 동안 하나도 보내지 않아, 타이머가 스트림을 닫는 것만으로 읽기가 끝나는지 본다
+        withServer(server -> {
+            server.createContext("/stall", exchange -> {
+                exchange.sendResponseHeaders(200, 0);
+                try {
+                    Thread.sleep(30_000);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+                exchange.close();
+            });
+            int port = server.getAddress().getPort();
+            long start = System.nanoTime();
+            Response response = client(Duration.ofMillis(400), Duration.ofSeconds(5))
+                    .fetch("http://127.0.0.1:" + port + "/stall", "*/*", 100);
+            assertThat(response.status()).isZero();
+            assertThat(response.fetched()).isNull();
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(1));
+        });
+    }
+
+    @Test
     @DisplayName("본문이 maxBytes를 넘으면 상태만 남고 본문은 받지 않는다")
     void 크기_초과() throws Exception {
         withServer(server -> {
