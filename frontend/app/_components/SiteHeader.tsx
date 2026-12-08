@@ -104,6 +104,12 @@ export default function SiteHeader() {
                   </span>
                   <span className={`truncate ${styles.nickname}`}>{member.nickname}</span>
                 </Link>
+                {member.role === "ADMIN" && (
+                  <Link href="/admin" className={`btn btn-ghost btn-sm btn-pill ${styles.accountButton}`}>
+                    <Icon name="shield" size={16} />
+                    관리자 페이지
+                  </Link>
+                )}
                 <LogoutButton className={styles.accountButton} />
               </>
             ) : (
@@ -133,6 +139,11 @@ export default function SiteHeader() {
                   {firstLetter(member.nickname)}
                 </span>
               </Link>
+              {member.role === "ADMIN" && (
+                <Link href="/admin" aria-label="관리자 페이지" className="btn btn-ghost btn-icon btn-pill">
+                  <Icon name="shield" />
+                </Link>
+              )}
               <LogoutButton />
             </div>
           ) : (
