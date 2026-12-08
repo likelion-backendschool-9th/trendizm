@@ -53,7 +53,7 @@ export default async function HomeItems() {
                     잠금 · 100P로 보기
                   </span>
                 ) : (
-                  <span className="b-mut">첫 추천을 기다리고 있어요</span>
+                  <span className="b-mut">{question.solved ? "해결된 질문이에요" : "첫 추천을 기다리고 있어요"}</span>
                 )}
               </p>
             </div>
