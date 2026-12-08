@@ -1,8 +1,16 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import RankingList from "@/app/ranking/_components/RankingList";
 import RankingSkeleton from "@/app/ranking/_components/RankingSkeleton";
 import { fetchTabs } from "@/app/ranking/_lib/tabs";
+
+export async function generateMetadata({ params }: PageProps<"/ranking/[platform]">): Promise<Metadata> {
+  const { platform } = await params;
+  const tabs = await fetchTabs(platform);
+  const label = tabs?.platforms.find((item) => item.slug === platform)?.label;
+  return { title: label ? `${label} · 플랫폼 트렌드` : "플랫폼 트렌드" };
+}
 
 // 플랫폼만 고른 주소는 그 플랫폼의 첫 번째 카테고리로 보낸다. 예: /ranking/instagram → /ranking/instagram/challenge
 // 카테고리는 플랫폼마다 따로 있다(GET /api/rankings/tabs?platform=). 그 플랫폼에 카테고리가 하나도 없으면

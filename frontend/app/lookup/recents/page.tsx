@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { first, readPage, type SearchParams } from "@/app/lookup/_lib/searchParams";
@@ -22,6 +23,10 @@ import { toUiPage, type PageResponse } from "@/lib/api/types";
 const PAGE_SIZE = 10;
 
 type Props = Pick<PageProps<"/lookup/recents">, "searchParams">;
+
+export const metadata: Metadata = {
+  title: "최근 등록된 문서 · 밈 검색",
+};
 
 // 제목은 바로 보이고, 주소의 쿼리를 읽는 사이트 선택과 백엔드를 기다리는 목록만 나중에 채운다.
 export default function LookupRecentsPage({ searchParams }: Props) {

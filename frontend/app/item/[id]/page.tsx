@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -32,6 +33,10 @@ import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 
 const COMMENT_PAGE_SIZE = 10;
 const SIMILAR_SIZE = 5;
+
+export const metadata: Metadata = {
+  title: "트렌드 아이템",
+};
 
 export default function ItemDetailPage({ params }: PageProps<"/item/[id]">) {
   return (

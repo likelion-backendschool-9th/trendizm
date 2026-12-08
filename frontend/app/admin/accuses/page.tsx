@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import AdminPage from "@/app/admin/components/AdminPage";
@@ -16,6 +17,10 @@ const STATUSES: { slug: AccuseStatus; label: string }[] = [
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 type Props = PageProps<"/admin/accuses">;
+
+export const metadata: Metadata = {
+  title: "신고 내역 · 관리자",
+};
 
 // 관리자 · 신고 내역 (admin/accuses). 와이어프레임에는 없고 이슈 #100으로 만든다.
 // 밈·아이템·평점에 들어온 신고를 한곳에서 보고 처리한다. 신고 누적 알림(NotificationBell)도 이 화면으로 온다.

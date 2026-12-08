@@ -2,6 +2,7 @@ package com.trendizm.backend.ranking.application.port;
 
 import com.trendizm.backend.ranking.application.dto.RankingCategoryDraft;
 import com.trendizm.backend.ranking.application.dto.RankingImportResult;
+import com.trendizm.backend.ranking.application.dto.RankingLinkSource;
 import com.trendizm.backend.ranking.application.dto.RankingServerCsv;
 import com.trendizm.backend.ranking.application.dto.RankingSnapshot;
 import com.trendizm.backend.ranking.application.dto.RankingTabs;
@@ -61,4 +62,10 @@ public interface RankingService {
      * 업로드 한도(5MB)보다 크면 RANKING_CSV_TOO_LARGE
      */
     RankingServerCsv getServerCsv(String platform);
+
+    /**
+     * 저장된 순위 링크 전부(스냅샷·순위·카테고리와 관계없이). 최근에 저장한 링크부터(id 내림차순) 준다.
+     * 같은 주소가 여러 순위에 걸려 있으면 그만큼 여러 번 나온다. 트렌드 피드 수집(feed)이 대상을 고를 때 쓴다
+     */
+    List<RankingLinkSource> getAllLinks();
 }

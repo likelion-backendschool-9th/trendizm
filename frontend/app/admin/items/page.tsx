@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { adminLoadError } from "@/app/admin/components/AdminLoadError";
@@ -41,6 +42,10 @@ const CATEGORY_FILTERS = [
 ];
 
 type Props = PageProps<"/admin/items">;
+
+export const metadata: Metadata = {
+  title: "트렌드 아이템 · 관리자",
+};
 
 export default function AdminItemsPage({ searchParams }: Props) {
   return (

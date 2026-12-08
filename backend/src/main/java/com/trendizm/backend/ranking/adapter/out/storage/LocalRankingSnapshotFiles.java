@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * 수집 파이프라인이 남긴 순위 CSV를 Python 폴더(trendizm.python.pipeline.dir, 기본 ../python)의 cache/에서 찾는다.
- * 기본값은 실행 위치(backend/) 기준이라 저장소 루트의 python/cache를 가리킨다. python/은 저장소에 넣지 않는다(.gitignore).
+ * 기본값은 실행 위치(backend/) 기준이라 저장소 루트의 python/cache를 가리킨다. python/cache는 저장소에 넣지 않는다(.gitignore).
  * 운영은 서버 /home/trendizm/python을 /data/python으로 연결한다(compose.prod.yaml, PythonLinkThumbnailPipeline과 같은 폴더).
  * - 이름이 정확히 ranking_{platform}_{YYYYMMDD}_{HHmmss}인 폴더만 본다. 뒤에 다른 말이 붙은 폴더(…_summary, …_langtest 등)와
  *   다른 이름의 폴더(instagram_keyword_results_… 등)는 보지 않는다. 날짜·시각이 실제로 없는 값(예: 20261399)이어도 보지 않는다.

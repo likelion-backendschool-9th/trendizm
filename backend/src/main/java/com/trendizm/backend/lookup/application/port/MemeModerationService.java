@@ -22,9 +22,9 @@ public interface MemeModerationService {
      * 의견을 숨기거나(hidden = true) 숨김을 푼다(false). 숨길 때는 그 의견의 대기 신고를 닫는다.
      * 숨긴 문서의 의견도 바꿀 수 있다. 숨길 때는 reason이 필수이고, 실제로 숨겨지면 작성자 알림 이벤트를 발행한다
      * (숨김 해제 때 reason은 쓰지 않는다). 숨길 때 사유가 잘못되면 MEME_INVALID_MODERATION_REASON,
-     * 없는 의견이면 MEME_INTERPRETATION_NOT_FOUND
+     * 없는 의견이면 MEME_INTERPRETATION_NOT_FOUND. 상태가 실제로 바뀌었으면 true(신고를 닫은 뒤 최신 상태로 판단한다)
      */
-    void changeInterpretationVisibility(Long interpretationId, boolean hidden, String reason);
+    boolean changeInterpretationVisibility(Long interpretationId, boolean hidden, String reason);
 
     /**
      * 단어 경고 걸기(status = "warned")·풀기("public"). 경고는 단어 단위라 같은 단어의 문서를 모두 바꾼다. 숨긴 문서는 그대로 둔다.
@@ -37,9 +37,10 @@ public interface MemeModerationService {
      * 문서 하나를 숨기거나(hidden = true) 숨김을 푼다(false). 출처 자체가 유해할 때 쓴다. 숨길 때는 그 문서의 대기 신고를 닫는다.
      * 숨김을 풀 때 같은 단어에 경고 문서가 있으면 경고 상태로, 없으면 공개로 돌린다.
      * 숨길 때는 reason이 필수이고, 실제로 숨겨지면 문서를 처음 만든 회원에게 보낼 알림 이벤트를 발행한다.
-     * 숨길 때 사유가 잘못되면 MEME_INVALID_MODERATION_REASON, 없는 문서면 MEME_NOT_FOUND
+     * 숨길 때 사유가 잘못되면 MEME_INVALID_MODERATION_REASON, 없는 문서면 MEME_NOT_FOUND.
+     * 상태가 실제로 바뀌었으면 true(신고를 닫은 뒤 문서를 잠가 읽어 판단한다)
      */
-    void changeMemeVisibility(Long memeId, boolean hidden, String reason);
+    boolean changeMemeVisibility(Long memeId, boolean hidden, String reason);
 
     /** 관리자 신고 목록에 붙일 문서 정보. 없는 id는 빠진다. 숨김·경고 문서도 준다 */
     List<MemeAccuseTarget> getMemeTargets(Collection<Long> memeIds);
