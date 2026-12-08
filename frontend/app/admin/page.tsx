@@ -6,6 +6,8 @@ import AdminPage from "@/app/admin/components/AdminPage";
 import { AdminHeading, AdminStats } from "@/app/admin/components/AdminParts";
 import { adminLoadError } from "@/app/admin/components/AdminLoadError";
 import AdminReissue from "@/app/admin/components/AdminReissue";
+import { platformLabel } from "@/app/admin/feeds/_lib/display";
+import type { AdminFeed } from "@/app/admin/feeds/_lib/types";
 import type { AdminItemQuestion, AdminItemStats } from "@/app/admin/items/_lib/types";
 import type { AdminMemberStats } from "@/app/admin/members/_lib/types";
 import type { AdminMeme, AdminMemeStats } from "@/app/admin/memes/_lib/types";
@@ -19,9 +21,6 @@ import { ApiError, type PageResponse } from "@/lib/api/types";
 
 /** 관리 항목별 최근 목록에 보일 개수 */
 const RECENT_SIZE = 5;
-
-/** 아직 연결하지 않은 칸의 안내. 피드는 피드 관리(#12) 뒤에 연결한다 */
-const NOT_READY = "준비 중";
 
 type Row = { id: number; name: string; meta: string; date: string };
 
@@ -71,6 +70,8 @@ async function Dashboard() {
     serverFetch<PageResponse<AdminRatingContent>>(`/api/admin/ratings/contents?size=${RECENT_SIZE}`, {
       withAuth: true,
     }),
+    // 피드도 목록 한 번으로 전체 개수(숨긴 피드 포함)와 최근 저장한 목록을 함께 받는다
+    serverFetch<PageResponse<AdminFeed>>(`/api/admin/feeds?size=${RECENT_SIZE}`, { withAuth: true }),
   ]);
   // 서버에 닿지 못한 오류(status 0)와 예상하지 못한 오류는 다른 관리자 화면처럼 그대로 던진다(app/error.tsx).
   // 요청 때 Next가 먼저 미리 그려 보는 단계에서는 cookies()는 풀리지만 fetch()는 멈춰 있다가 Next 내부 오류로 거절된다.
@@ -89,26 +90,23 @@ async function Dashboard() {
   if (authError) {
     return authError.status === 401 ? <AdminReissue /> : adminLoadError(authError, "/admin");
   }
-  const [members, memes, items, recentMemes, recentQuestions, recentRatings] = [
+  const [members, memes, items, recentMemes, recentQuestions, recentRatings, recentFeeds] = [
     toLoaded(results[0]),
     toLoaded(results[1]),
     toLoaded(results[2]),
     toLoaded(results[3]),
     toLoaded(results[4]),
     toLoaded(results[5]),
+    toLoaded(results[6]),
   ];
-  const statFailed = !members.ok || !memes.ok || !items.ok || !recentRatings.ok;
+  const statFailed = !members.ok || !memes.ok || !items.ok || !recentRatings.ok || !recentFeeds.ok;
 
   return (
     <>
       <section className={styles.section}>
         <div className={styles.subhead}>
           <h3 className={styles.subtitle}>주요 지표</h3>
-          {/* 실패한 칸의 "—"와 준비 중인 칸의 "—"를 구별할 수 있게 두 안내를 함께 보인다 */}
-          <p className={styles.hint}>
-            {statFailed && "일부 지표를 불러오지 못했어요 · 새로고침해 주세요 · "}
-            피드 영상은 준비 중
-          </p>
+          {statFailed && <p className={styles.hint}>일부 지표를 불러오지 못했어요 · 새로고침해 주세요</p>}
         </div>
         <AdminStats
           stats={[
@@ -117,7 +115,7 @@ async function Dashboard() {
             // 추천 아이템 수로 읽히지 않게 질문 글이라고 적는다
             { label: "아이템 질문 글", value: count(items, (stats) => stats.total) },
             { label: "평점 콘텐츠", value: count(recentRatings, (page) => page.totalElements) },
-            { label: "피드 영상", value: "—" },
+            { label: "피드 영상", value: count(recentFeeds, (page) => page.totalElements) },
           ]}
         />
       </section>
@@ -158,7 +156,17 @@ async function Dashboard() {
               date: formatDate(content.createdAt),
             }))}
           />
-          <RecentCard title="피드 리스트" href="/admin/feeds" rows={NOT_READY} />
+          <RecentCard
+            title="피드 리스트"
+            href="/admin/feeds"
+            rows={rows(recentFeeds, (feed) => ({
+              id: feed.id,
+              name: feed.title,
+              meta: platformLabel(feed.platform),
+              // 게시일이 없으면 날짜 칸을 비운다
+              date: feed.publishedAt ? formatDate(feed.publishedAt) : "",
+            }))}
+          />
         </div>
       </section>
     </>
@@ -172,8 +180,8 @@ function RecentCard({
 }: {
   title: string;
   href: string;
-  /** 목록, 불러오지 못했으면 null, 아직 연결하지 않았으면 NOT_READY */
-  rows: Row[] | null | typeof NOT_READY;
+  /** 목록. 불러오지 못했으면 null */
+  rows: Row[] | null;
 }) {
   return (
     <section className="card">
@@ -184,9 +192,7 @@ function RecentCard({
           <Icon name="arrow-right" size={14} strokeWidth={2} />
         </Link>
       </header>
-      {rows === NOT_READY ? (
-        <p className={styles.cardMessage}>준비 중이에요</p>
-      ) : rows === null ? (
+      {rows === null ? (
         <p role="alert" className={styles.cardMessage}>
           목록을 불러오지 못했어요 · 새로고침해 주세요
         </p>
