@@ -246,7 +246,14 @@ export function AdminStatus({ status }: { status: string }) {
 // onClick이 없으면 아직 연결하지 않은 예시 버튼이다.
 type AdminAction =
   | string
-  | { label: string; variant?: "primary" | "danger"; disabled?: boolean; onClick?: () => void };
+  | {
+      label: string;
+      variant?: "primary" | "danger";
+      disabled?: boolean;
+      /** 지금 켜진 동작이면 true. 활동 보기처럼 눌렀다 닫는 버튼에 쓴다 */
+      pressed?: boolean;
+      onClick?: () => void;
+    };
 
 export function AdminDetail({
   title,
@@ -277,7 +284,7 @@ export function AdminDetail({
       {/* TODO: 각 동작 연결 */}
       <div className={styles.detailActions}>
         {actions.map((action) => {
-          const { label, variant = "secondary", disabled, onClick } =
+          const { label, variant = "secondary", disabled, pressed, onClick } =
             typeof action === "string" ? { label: action } : action;
 
           return (
@@ -286,6 +293,7 @@ export function AdminDetail({
               type="button"
               className={`btn btn-${variant}`}
               disabled={disabled}
+              aria-pressed={pressed}
               onClick={onClick}
             >
               {label}
