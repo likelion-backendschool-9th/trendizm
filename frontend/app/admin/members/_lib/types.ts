@@ -132,3 +132,49 @@ export const RELEASE_TYPES = [
 
 /** 위반 내용 길이 */
 export const MAX_DETAIL_LENGTH = 500;
+
+/** GET /api/admin/members/{id}/activities/counts. 회원 목록의 작성 글·댓글·평점과 같은 기준이다 */
+export type AdminMemberActivityCounts = {
+  /** 밈 의견. 작성 글에 들어간다 */
+  memeOpinion: number;
+  /** 밈 댓글·대댓글. 댓글에 들어간다 */
+  memeComment: number;
+  /** 질문 글. 작성 글에 들어간다 */
+  itemQuestion: number;
+  /** 추천 아이템. 작성 글에 들어간다 */
+  itemRecommendation: number;
+  /** 아이템 댓글·대댓글. 댓글에 들어간다 */
+  itemComment: number;
+  /** 평점 후기 */
+  ratingReview: number;
+};
+
+/** 활동 목록의 종류. GET .../activities?kind= 값과 같다 */
+export type MemberActivityKind =
+  | "meme-opinion"
+  | "meme-comment"
+  | "item-question"
+  | "item-recommendation"
+  | "item-comment"
+  | "rating-review";
+
+/**
+ * 회원이 쓴 활동 한 줄. title은 댓글이면 null이다.
+ * hidden은 그 글이 숨김인지다. 댓글은 숨김 상태가 없어 항상 false다.
+ * openable은 그 글과 대상(밈 문서·질문 글·평점 콘텐츠)이 모두 사용자 화면에 보일 때만 true다.
+ */
+export type AdminMemberActivity = {
+  kind: MemberActivityKind;
+  id: number;
+  createdAt: string;
+  title: string | null;
+  content: string;
+  hidden: boolean;
+  /** 밈 문서 id, 질문 글 id, 평점 콘텐츠 id */
+  targetId: number;
+  /** 밈 단어, 질문 제목, 평점 콘텐츠 제목 */
+  targetName: string;
+  openable: boolean;
+  /** 평점 후기만 "like"·"dislike"(사용자 화면의 탭). 다른 종류는 null */
+  sentiment: "like" | "dislike" | null;
+};

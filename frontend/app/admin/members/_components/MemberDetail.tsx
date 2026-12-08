@@ -1,14 +1,15 @@
 "use client";
 
-import type { Ref } from "react";
+import { useState, type Ref } from "react";
 import { AdminDetail } from "@/app/admin/components/AdminParts";
 import { formatCount } from "@/app/admin/_lib/format";
+import MemberActivities from "@/app/admin/members/_components/MemberActivities";
 import ReceivedAccuses from "@/app/admin/members/_components/ReceivedAccuses";
 import SanctionHistory from "@/app/admin/members/_components/SanctionHistory";
 import type { AdminMember } from "@/app/admin/members/_lib/types";
 import styles from "@/app/admin/members/page.module.css";
 
-// 선택한 회원의 이메일·활동, 계정 상태 선택, 제재 이력, 받은 신고. 상태를 바꿨을 때만 저장할 수 있다.
+// 선택한 회원의 이메일·활동, 계정 상태 선택, 제재 이력, 받은 신고, 작성한 활동. 상태를 바꿨을 때만 저장할 수 있다.
 // 고른 상태는 부르는 쪽(MemberTable)이 들고 있다. 팝업을 취소하면 지금 상태로 되돌려야 하기 때문이다.
 export default function MemberDetail({
   member,
@@ -34,9 +35,12 @@ export default function MemberDetail({
 }) {
   // 관리자는 제한할 수 없다. DB에서 직접 제한된 관리자라면 풀 수는 있다
   const locked = member.admin && !member.suspended;
+  // 다른 회원을 고르면 이 컴포넌트가 새로 만들어져 닫힌 상태로 돌아간다
+  const [activitiesOpen, setActivitiesOpen] = useState(false);
 
   return (
-    <AdminDetail
+    <>
+      <AdminDetail
       title={`선택한 회원 · ${member.nickname}`}
       titleRef={titleRef}
       rows={[
@@ -47,8 +51,11 @@ export default function MemberDetail({
         },
       ]}
       actions={[
-        // TODO: 회원의 활동을 모아 보는 화면이 생기면 연결
-        { label: "활동 보기", disabled: true },
+        {
+          label: "활동 보기",
+          pressed: activitiesOpen,
+          onClick: () => setActivitiesOpen((open) => !open),
+        },
         {
           label: "상태 저장",
           variant: "primary",
@@ -75,6 +82,8 @@ export default function MemberDetail({
       {/* 상태를 저장하면 sanctionId가 바뀌어 제재 이력만 새로 받는다 */}
       <SanctionHistory key={member.sanctionId ?? "none"} memberId={member.id} />
       <ReceivedAccuses memberId={member.id} />
-    </AdminDetail>
+      </AdminDetail>
+      {activitiesOpen && <MemberActivities memberId={member.id} />}
+    </>
   );
 }

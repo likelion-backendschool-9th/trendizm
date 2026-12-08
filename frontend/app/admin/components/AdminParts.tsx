@@ -208,11 +208,13 @@ export function AdminStatus({ status }: { status: string }) {
 }
 
 // 저장 같은 주 행동은 primary, 삭제처럼 되돌리기 어려운 행동은 danger로 준다.
-// onClick이 없는 버튼은 아직 연결하지 않은 동작이다. 밈 "수정", 평점 "콘텐츠 편집", 회원 "활동 보기"처럼 disabled로 꺼 둔다.
+// onClick이 없는 버튼은 아직 연결하지 않은 동작이다. 밈 "수정", 평점 "콘텐츠 편집"처럼 disabled로 꺼 둔다.
 // 타입이 이를 강제한다: onClick을 빠뜨리면 disabled: true가 없을 때 타입 검사에서 막힌다.
 type AdminAction = {
   label: string;
   variant?: "primary" | "danger";
+  /** 지금 켜진 동작이면 true. 활동 보기처럼 눌렀다 닫는 버튼에 쓴다 */
+  pressed?: boolean;
   /** 처리 뒤에 초점을 돌려줄 버튼 */
   buttonRef?: Ref<HTMLButtonElement>;
 } & ({ onClick: () => void; disabled?: boolean } | { onClick?: undefined; disabled: true });
@@ -256,6 +258,7 @@ export function AdminDetail({
             type="button"
             className={`btn btn-${action.variant ?? "secondary"}`}
             disabled={action.disabled}
+            aria-pressed={action.pressed}
             onClick={action.onClick}
           >
             {action.label}
