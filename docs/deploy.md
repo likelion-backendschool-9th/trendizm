@@ -5,7 +5,7 @@ develop에 push되면 `.github/workflows/deploy.yml`이 백엔드 테스트 → 
 ```
 develop push → GitHub Actions ─ 백엔드 테스트 (실패하면 여기서 멈춤)
                               ─ 이미지 빌드 → GHCR (ghcr.io/likelion-backendschool-9th/trendizm-*)
-                              ─ ssh trendizm@cloud.newlecture.com → docker compose pull / up -d
+                              ─ ssh -p <SSH 포트> trendizm@cloud.newlecture.com → docker compose pull / up -d
 
 브라우저 → https://trendizm.newlecture.com
         → 서버 nginx (443, certbot 인증서, /etc/nginx/sites-available/trendizm, 서버 운영 정책상 고칠 수 없음)
