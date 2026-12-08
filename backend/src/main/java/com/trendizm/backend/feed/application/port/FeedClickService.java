@@ -2,7 +2,7 @@ package com.trendizm.backend.feed.application.port;
 
 /**
  * 피드 클릭. 누를 때마다 Redis에만 모으고(DB는 읽지도 쓰지도 않는다), 회원이 피드 페이지를 떠났다고 볼 때 한 번에 반영한다.
- * 반영: feed_clicks에 횟수를 더하고, 최근에 누른 피드로 user_clusters(회원의 알고리즘 키워드)를 다시 계산한다.
+ * 반영: feed_clicks에 횟수를 더하고, 최근에 누른 피드로 user_clusters(회원의 알고리즘 클러스터)를 다시 계산한다.
  * - 5분 동안 클릭이 없으면 떠난 것으로 본다. 스케줄러가 1분마다 확인한다(flushIdleClicks)
  * - 피드 페이지에 새로 들어올 때도 반영한다(flushClicks, FeedService.getFeeds 첫 요청)
  * 보관: feed_clicks는 마지막으로 누른 지 90일이 지나면 지운다(deleteExpiredClicks). user_clusters는 회원이 보고 고치는 설정이라

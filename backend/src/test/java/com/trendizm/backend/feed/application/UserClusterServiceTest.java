@@ -9,11 +9,18 @@ import com.trendizm.backend.feed.application.dto.UserClusterSummary;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.UserClusterService;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
+import com.trendizm.backend.feed.application.port.out.FeedClusterRepository;
+import com.trendizm.backend.feed.application.port.out.FeedRepository;
 import com.trendizm.backend.feed.application.port.out.UserClusterRepository;
 import com.trendizm.backend.feed.domain.entity.Cluster;
+import com.trendizm.backend.feed.domain.entity.Feed;
+import com.trendizm.backend.feed.domain.entity.FeedCluster;
 import com.trendizm.backend.feed.domain.entity.UserCluster;
+import com.trendizm.backend.feed.domain.enums.FeedFormat;
+import com.trendizm.backend.feed.domain.enums.FeedPlatform;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,7 +30,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 회원 클러스터 검색(GET /api/feeds/clusters), 조회(GET /api/feeds/clusters/me), 설정(PUT /api/feeds/clusters/me).
+ * 회원 클러스터 검색(GET /api/feeds/clusters), 조회(GET /api/feeds/clusters/me), 설정(PUT /api/feeds/clusters/me),
+ * 키워드 목록(GET /api/feeds/clusters/preview).
  * 데이터: 클러스터 축구·캠핑·캠핑카(공개), 방어·게임(비공개). 회원 USER의 클러스터는 축구(80), 방어(60, 클릭으로 들어온 비공개),
  * 다른 회원 OTHER는 축구(50)
  */
@@ -37,6 +45,8 @@ class UserClusterServiceTest {
     @Autowired private UserClusterService userClusterService;
     @Autowired private ClusterRepository clusterRepository;
     @Autowired private UserClusterRepository userClusterRepository;
+    @Autowired private FeedRepository feedRepository;
+    @Autowired private FeedClusterRepository feedClusterRepository;
 
     private Long soccer;
     private Long camping;
@@ -123,6 +133,54 @@ class UserClusterServiceTest {
         assertThat(userClusterService.getMyClusters(USER))
                 .extracting(UserClusterSummary::id, UserClusterSummary::relevance)
                 .containsExactly(tuple(soccer, 80), tuple(yellowtail, 60));
+    }
+
+    @Test
+    @DisplayName("키워드 목록: 비로그인이면 공개 클러스터를 이은 공개 피드가 많은 것부터(같으면 최근에 만든 것부터) 준다. 비공개 클러스터와 공개 피드가 없는 클러스터는 빠지고 숨긴 피드는 세지 않는다")
+    void 키워드_목록_비로그인() {
+        Long nba = cluster("NBA 하이라이트", true);
+        // 캠핑 공개 피드 2개, 축구 공개 1개 + 숨김 1개, NBA 공개 1개(축구보다 나중에 만듦), 캠핑카 숨김만, 방어(비공개) 공개 3개
+        feed("a", false, camping, yellowtail);
+        feed("b", false, camping, soccer, yellowtail);
+        feed("c", true, soccer, camper);
+        feed("d", false, nba, yellowtail);
+
+        assertThat(userClusterService.getPreviewClusters(null))
+                .extracting(ClusterResponse::id, ClusterResponse::name, ClusterResponse::isPublic)
+                .containsExactly(tuple(camping, "캠핑", true), tuple(nba, "NBA 하이라이트", true),
+                        tuple(soccer, "축구", true));
+    }
+
+    @Test
+    @DisplayName("키워드 목록: 로그인 회원은 내 클러스터를 연관도 순으로 30개까지 주고(비공개 포함), 클러스터가 없는 회원은 비로그인과 같다")
+    void 키워드_목록_회원() {
+        feed("a", false, camping);
+        userClusterRepository.save(UserCluster.create(USER, 9_999_999L, 90));
+
+        assertThat(userClusterService.getPreviewClusters(USER))
+                .extracting(ClusterResponse::id, ClusterResponse::isPublic)
+                .containsExactly(tuple(soccer, true), tuple(yellowtail, false));
+        assertThat(userClusterService.getPreviewClusters(3L)).extracting(ClusterResponse::id).containsExactly(camping);
+
+        for (int i = 0; i < UserClusterService.PREVIEW_SIZE + 5; i++) {
+            userClusterRepository.save(UserCluster.create(4L, cluster("키워드 " + i, true), 100 - i));
+        }
+        List<ClusterResponse> many = userClusterService.getPreviewClusters(4L);
+        assertThat(many).hasSize(UserClusterService.PREVIEW_SIZE);
+        assertThat(many.getFirst().name()).isEqualTo("키워드 0");
+        assertThat(many.getLast().name()).isEqualTo("키워드 " + (UserClusterService.PREVIEW_SIZE - 1));
+    }
+
+    private void feed(String externalId, boolean hidden, Long... clusterIds) {
+        Feed feed = Feed.create(FeedPlatform.youtube, externalId, FeedFormat.SHORT, externalId, "채널", null,
+                "https://www.youtube.com/shorts/" + externalId, 30, 100L, LocalDateTime.of(2026, 12, 1, 12, 0));
+        if (hidden) {
+            feed.hide();
+        }
+        Long feedId = feedRepository.save(feed).getId();
+        for (Long clusterId : clusterIds) {
+            feedClusterRepository.save(FeedCluster.create(feedId, clusterId, 50));
+        }
     }
 
     private void assertNotFound(List<Long> clusterIds) {

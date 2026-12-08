@@ -1,34 +1,30 @@
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { Suspense, type CSSProperties } from "react";
+import FeedGrid from "@/app/feed/_components/FeedGrid";
 import styles from "@/app/feed/_components/VideoFeed.module.css";
+import { FEED_CLOSED_MESSAGE, toFeedVideo } from "@/app/feed/_lib/format";
+import { loadFeeds, loadKeywords, loadPlatformLabels, requestTime, type FeedLoad } from "@/app/feed/_lib/load";
+import type { FeedKind, PlatformLabels } from "@/app/feed/_lib/types";
 import Icon from "@/components/Icon";
+import RefreshAfterReissue from "@/components/RefreshAfterReissue";
+import { renderedAsGuest } from "@/lib/api/viewer";
 
-export type FeedVideo = {
-  id: number;
-  title: string;
-  platform: string;
-  duration: string;
-  // 채널, 조회수, 게시 시점 등을 · 로 이어 보여 준다.
-  meta: string[];
-};
-
-type FeedKind = "long" | "short";
-
-type VideoFeedProps = {
-  // all: 숏폼 한 줄 + 롱폼 격자, long: 16:9 썸네일 4열, short: 세로형 썸네일 6열
-  variant: "all" | FeedKind;
-  keywords: string[];
-  /** 롱폼 영상. all·long에서 쓴다 */
-  longs?: FeedVideo[];
-  /** 숏폼 영상. all·short에서 쓴다 */
-  shorts?: FeedVideo[];
-};
+type Variant = "all" | FeedKind;
 
 // 좁은 화면(태블릿 이하)에서 키워드를 몇 줄로 보일지. 넘치는 만큼은 좌우로 민다.
 const NARROW_KEYWORD_ROWS = 3;
 
+// 전체 탭에서는 숏폼을 두 줄, 롱폼을 네 줄까지만 보인다. 한 줄의 칸 수는 화면 폭에 따라 달라서(VideoFeed.module.css),
+// 가장 넓을 때 필요한 만큼 받고 넘치는 것은 CSS가 숨긴다. 나머지는 각 탭에서 본다.
+/** 숏폼: 최대 7칸 × 2줄 */
+const SHORT_PREVIEW_COUNT = 14;
+/** 롱폼: 최대 4칸 × 4줄 */
+const LONG_PREVIEW_COUNT = 16;
+/** 숏폼·롱폼 탭에서 처음 받는 수이자 '더보기'로 한 번에 더 받는 수 */
+const PAGE_SIZE = 12;
+
 // 탭 순서: 전체 · 숏폼 · 롱폼
-const TABS: { variant: VideoFeedProps["variant"]; label: string; href: string }[] = [
+const TABS: { variant: Variant; label: string; href: string }[] = [
   { variant: "all", label: "전체", href: "/feed" },
   { variant: "short", label: "숏폼", href: "/feed/short" },
   { variant: "long", label: "롱폼", href: "/feed/long" },
@@ -39,19 +35,22 @@ const KIND_LABEL: Record<FeedKind, string> = { long: "롱폼", short: "숏폼" }
 // 와이어프레임: 피드 (롱폼), 피드 (숏폼)
 // /feed(전체), /feed/long, /feed/short가 함께 쓴다.
 // 와이어프레임에 없던 것: 전체/숏폼/롱폼 전환(화면을 오갈 길이 없어서 제목 옆에 추가)과 전체 탭.
-export default function VideoFeed({ variant, keywords, longs = [], shorts = [] }: VideoFeedProps) {
+// 제목과 탭은 바로 그리고, 보는 사람에 따라 달라지는 것(클러스터 설정 버튼, 클러스터 목록, 영상)은 <Suspense> 안에서 불러온다.
+// - 키워드와 영상은 로그인 쿠키가 있으면 그 회원에게 맞춘 목록이다(fetchAsViewer).
+// - 로그인 회원의 첫 목록 요청은 모아 둔 클릭을 반영해 회원 클러스터를 다시 계산한다(백엔드 FeedService.getFeeds).
+//   키워드와 영상(전체 탭은 숏폼·롱폼도)을 동시에 불러서, 반영한 직후 한 번은 키워드나 한쪽 목록이 예전 클러스터 기준일 수 있다.
+//   다음에 그리면 맞는다. 차례로 부르면 그만큼 늦게 보여서 알려진 동작으로 둔다.
+// - 영상을 누르면 원래 게시물을 새 탭으로 연다(FeedLink).
+export default function VideoFeed({ variant }: { variant: Variant }) {
   return (
     <main className="page container">
       <section>
         <header className={`page-head ${styles.head}`}>
           <div className={styles.titleRow}>
-            <h1 className="page-title">알고리즘 키워드</h1>
-            <Link href="/mypage/clusters"
-              // 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게)
-              prefetch={false}
-              aria-label="키워드 설정" className="btn btn-ghost btn-icon btn-pill">
-              <Icon name="settings" />
-            </Link>
+            <h1 className="page-title">알고리즘 클러스터</h1>
+            <Suspense fallback={<SettingsButton />}>
+              <KeywordSettings />
+            </Suspense>
           </div>
           <nav aria-label="영상 길이" className="segmented">
             {TABS.map((tab) => (
@@ -67,83 +66,224 @@ export default function VideoFeed({ variant, keywords, longs = [], shorts = [] }
           </nav>
         </header>
 
-        {/* 키워드 목록은 아래로 갈수록 흐려진다. */}
-        {/* 줄 수는 화면 폭에 따라 바뀌므로 항목 순서가 아니라 목록 전체에 세로 그라데이션을 씌운다(.keywords의 mask). */}
-        <div className={styles.keywords}>
-          <ul
-            className={styles.keywordList}
-            // 좁은 화면에서 3줄에 맞춰 한 줄에 놓을 개수. 키워드 수로 정해지는 값이라 여기서 넘긴다
-            style={{ "--keywords-per-row": Math.ceil(keywords.length / NARROW_KEYWORD_ROWS) } as CSSProperties}
-          >
-            {keywords.map((keyword) => (
-              <li key={keyword} className={`chip ${styles.keyword}`}>
-                {keyword}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Suspense fallback={<KeywordsSkeleton />}>
+          <Keywords />
+        </Suspense>
       </section>
 
-      {variant === "all" ? (
-        // 전체: 숏폼을 먼저 한 줄로, 그 아래 롱폼을 격자로 둔다. 갈래마다 제목과 그 탭으로 가는 링크를 둔다.
-        <div className={styles.all}>
-          {(["short", "long"] as const).map((kind) => (
-            <section key={kind} aria-labelledby={`feed-${kind}`}>
-              <header className="section-head">
-                <h2 id={`feed-${kind}`} className="section-title">
-                  {KIND_LABEL[kind]}
-                </h2>
-                <Link href={`/feed/${kind}`} className="section-more">
-                  더 보기 <Icon name="chevron-right" size={14} strokeWidth={2} />
-                </Link>
-              </header>
-              <VideoGrid kind={kind} videos={kind === "long" ? longs : shorts} preview />
-            </section>
-          ))}
-        </div>
-      ) : (
-        <>
-          <section aria-label={`${KIND_LABEL[variant]} 피드`} className={styles.feed}>
-            <VideoGrid kind={variant} videos={variant === "long" ? longs : shorts} />
-          </section>
-
-          {/* TODO: '더보기'로 다음 10개 */}
-          <div className={styles.more}>
-            <button type="button" aria-label="더보기" className="btn btn-soft btn-pill">
-              더보기
-              <Icon name="chevron-down" size={16} strokeWidth={2} />
-            </button>
-          </div>
-        </>
-      )}
+      <Suspense fallback={<FeedsSkeleton variant={variant} />}>
+        <Feeds variant={variant} />
+      </Suspense>
     </main>
   );
 }
 
-/** 영상 격자. preview면 전체 탭의 칸 크기를 쓰고 줄 수를 제한한다(숏폼 두 줄, 롱폼 네 줄) */
-function VideoGrid({ kind, videos, preview = false }: { kind: FeedKind; videos: FeedVideo[]; preview?: boolean }) {
-  const isLong = kind === "long";
+/**
+ * 클러스터 설정(/mypage/clusters)으로 가는 버튼. 로그인 회원만 누를 수 있고, 비로그인은 흐리게 두고 누를 수 없다.
+ * 액세스 토큰 없이 그렸으면 브라우저에서 로그인을 확인한 뒤(RefreshAfterReissue) 로그인 상태면 다시 그린다.
+ * 그러면 버튼과 함께 키워드·영상도 그 회원에게 맞춘 목록으로 바뀐다.
+ */
+async function KeywordSettings() {
+  if (await renderedAsGuest()) {
+    return (
+      <>
+        <RefreshAfterReissue />
+        <SettingsButton />
+      </>
+    );
+  }
+  return (
+    <Link
+      href="/mypage/clusters"
+      // 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게)
+      prefetch={false}
+      aria-label="클러스터 설정"
+      className="btn btn-ghost btn-icon btn-pill"
+    >
+      <Icon name="settings" />
+    </Link>
+  );
+}
 
+/** 누를 수 없는 클러스터 설정 버튼(비로그인, 불러오는 중) */
+function SettingsButton() {
+  return (
+    <button
+      type="button"
+      disabled
+      aria-label="클러스터 설정"
+      title="로그인하면 클러스터를 설정할 수 있어요"
+      className={`btn btn-ghost btn-icon btn-pill ${styles.settingsDisabled}`}
+    >
+      <Icon name="settings" />
+    </button>
+  );
+}
+
+/* 키워드 목록은 아래로 갈수록 흐려진다.
+   줄 수는 화면 폭에 따라 바뀌므로 항목 순서가 아니라 목록 전체에 세로 그라데이션을 씌운다(.keywords의 mask). */
+async function Keywords() {
+  const keywords = await loadKeywords();
+  if (keywords.length === 0) {
+    return null;
+  }
+  return (
+    <div className={styles.keywords}>
+      <ul
+        className={styles.keywordList}
+        // 좁은 화면에서 3줄에 맞춰 한 줄에 놓을 개수. 키워드 수로 정해지는 값이라 여기서 넘긴다
+        style={{ "--keywords-per-row": Math.ceil(keywords.length / NARROW_KEYWORD_ROWS) } as CSSProperties}
+      >
+        {keywords.map((keyword) => (
+          <li key={keyword} className={`chip ${styles.keyword}`}>
+            {keyword}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** 키워드를 불러오는 동안 자리를 잡아 둔다. 폭은 키워드 이름 길이처럼 보이게 섞었다 */
+const KEYWORD_SKELETON_WIDTHS = [72, 96, 60, 84, 110, 68, 90, 76, 64, 100, 80, 70];
+
+function KeywordsSkeleton() {
+  return (
+    <div className={styles.keywords} aria-hidden>
+      <ul className={styles.keywordList} style={{ "--keywords-per-row": 4 } as CSSProperties}>
+        {KEYWORD_SKELETON_WIDTHS.map((width, index) => (
+          <li key={index} className={`skeleton ${styles.keywordSkeleton}`} style={{ width }} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+async function Feeds({ variant }: { variant: Variant }) {
+  const asGuest = await renderedAsGuest();
+
+  if (variant === "all") {
+    const [labels, shorts, longs] = await Promise.all([
+      loadPlatformLabels(),
+      loadFeeds("short", SHORT_PREVIEW_COUNT),
+      loadFeeds("long", LONG_PREVIEW_COUNT),
+    ]);
+    if (shorts.status === "closed" || longs.status === "closed") {
+      return <p className={`empty ${styles.all}`}>{FEED_CLOSED_MESSAGE}</p>;
+    }
+    const now = await requestTime();
+    // 전체: 숏폼을 먼저 한 줄로, 그 아래 롱폼을 격자로 둔다. 갈래마다 제목과 그 탭으로 가는 링크를 둔다.
+    return (
+      <div className={styles.all}>
+        {(["short", "long"] as const).map((kind) => (
+          <section key={kind} aria-labelledby={`feed-${kind}`}>
+            <header className="section-head">
+              <h2 id={`feed-${kind}`} className="section-title">
+                {KIND_LABEL[kind]}
+              </h2>
+              <Link href={`/feed/${kind}`} className="section-more">
+                더 보기 <Icon name="chevron-right" size={14} strokeWidth={2} />
+              </Link>
+            </header>
+            <FeedList
+              kind={kind}
+              load={kind === "long" ? longs : shorts}
+              labels={labels}
+              now={now}
+              recordClick={!asGuest}
+              preview
+            />
+          </section>
+        ))}
+      </div>
+    );
+  }
+
+  const [labels, load] = await Promise.all([loadPlatformLabels(), loadFeeds(variant, PAGE_SIZE)]);
+  const now = await requestTime();
+  return (
+    <section aria-label={`${KIND_LABEL[variant]} 피드`} className={styles.feed}>
+      <FeedList kind={variant} load={load} labels={labels} now={now} recordClick={!asGuest} />
+    </section>
+  );
+}
+
+/** 불러온 결과에 따라 격자나 안내를 그린다 */
+function FeedList({
+  kind,
+  load,
+  labels,
+  now,
+  recordClick,
+  preview = false,
+}: {
+  kind: FeedKind;
+  load: FeedLoad;
+  labels: PlatformLabels;
+  now: number;
+  recordClick: boolean;
+  preview?: boolean;
+}) {
+  if (load.status === "closed") {
+    return <p className="empty">{FEED_CLOSED_MESSAGE}</p>;
+  }
+  if (load.status === "failed") {
+    return <p className="empty">영상을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>;
+  }
+  if (load.feeds.length === 0) {
+    return <p className="empty">아직 보여 줄 {KIND_LABEL[kind]} 영상이 없어요.</p>;
+  }
+  const videos = load.feeds.map((feed) => toFeedVideo(feed, labels, now));
+  return (
+    <FeedGrid
+      // 로그인을 확인한 뒤 다시 그려 목록이 바뀌면(RefreshAfterReissue) '더보기'로 붙인 것까지 새 목록으로 바꾼다
+      key={videos.map((video) => video.id).join(",")}
+      kind={kind}
+      videos={videos}
+      nextCursor={preview ? null : load.nextCursor}
+      pageSize={PAGE_SIZE}
+      labels={labels}
+      recordClick={recordClick}
+      preview={preview}
+    />
+  );
+}
+
+/** 영상을 불러오는 동안의 자리. 칸 모양은 실제 격자와 같다 */
+function FeedsSkeleton({ variant }: { variant: Variant }) {
+  if (variant === "all") {
+    return (
+      <div className={styles.all} aria-hidden>
+        {(["short", "long"] as const).map((kind) => (
+          <section key={kind}>
+            <header className="section-head">
+              <h2 className="section-title">{KIND_LABEL[kind]}</h2>
+            </header>
+            <GridSkeleton kind={kind} count={kind === "long" ? LONG_PREVIEW_COUNT : SHORT_PREVIEW_COUNT} preview />
+          </section>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <section aria-hidden className={styles.feed}>
+      <GridSkeleton kind={variant} count={PAGE_SIZE} />
+    </section>
+  );
+}
+
+function GridSkeleton({ kind, count, preview = false }: { kind: FeedKind; count: number; preview?: boolean }) {
+  const isLong = kind === "long";
   return (
     <ul
       className={`${styles.grid} ${isLong ? styles.gridLong : styles.gridShort}`}
       data-preview={preview ? "" : undefined}
     >
-      {videos.map((video) => (
-        <li key={video.id} className={styles.card}>
-          <div className={`thumb ${isLong ? "ratio-16x9" : "ratio-9x16"} ${styles.thumb}`}>
-            <span aria-hidden className={styles.play}>
-              <Icon name="play" size={isLong ? 24 : 22} />
-            </span>
-            <span className={`thumb-label ${styles.platform}`}>{video.platform}</span>
-            <span className={`thumb-label ${styles.duration}`}>{video.duration}</span>
-          </div>
-          <p className={`clamp-2 ${styles.title}`}>{video.title}</p>
-          <p className={`meta ${styles.meta}`}>
-            {video.meta.map((text) => (
-              <span key={text}>{text}</span>
-            ))}
-          </p>
+      {Array.from({ length: count }, (_, index) => (
+        <li key={index} className={styles.card}>
+          <div className={`thumb skeleton ${isLong ? "ratio-16x9" : "ratio-9x16"} ${styles.thumb}`} />
+          <span className={`skeleton ${styles.titleSkeleton}`} />
+          <span className={`skeleton ${styles.metaSkeleton}`} />
         </li>
       ))}
     </ul>
