@@ -51,7 +51,7 @@ type SavedContentCardProps = {
   action?: React.ReactNode;
 };
 
-// 저장한 콘텐츠 카드. 저장한 콘텐츠 화면에서 쓴다.
+// 저장한 콘텐츠 카드. 저장한 콘텐츠 화면(SavedList)과 마이페이지 첫 화면(SavedPreview)에서 함께 쓴다.
 // 테두리 없이 한 줄로 그린다. 묶는 쪽(.card + .list-divided)이 테두리와 사이 가로선을 준다.
 // 트렌드 아이템의 추천 아이템은 열람(100P) 전에는 이름·가격이 가려져 있어서, 여기서도 개수만 보이고 글에서 열게 한다.
 export default function SavedContentCard({ content, action }: SavedContentCardProps) {
