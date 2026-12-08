@@ -50,9 +50,8 @@ span.available {
   margin-top: 8px;
 }
 
-/* 약관 "보기" 팝업 본문. 팝업 제목과 버튼은 그대로 두고 본문만 스크롤한다 */
-.termBody {
-  max-height: min(60dvh, 520px);
-  overflow-y: auto;
-  padding-right: 4px;
+/* 약관 "보기" 팝업 본문. 팀 확인 전까지 "준비 중"만 보인다(#253) */
+.termPending {
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-body);
 }

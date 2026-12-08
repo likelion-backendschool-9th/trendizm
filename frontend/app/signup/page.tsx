@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from "react";
 import styles from "@/app/signup/page.module.css";
 import BModal from "@/components/BModal";
-import PolicyBody from "@/components/PolicyBody";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type LoginMember } from "@/lib/api/types";
 import { isValidNicknameFormat, NICKNAME_FORMAT_MESSAGE } from "@/lib/nickname";
@@ -15,7 +14,8 @@ import { MARKETING_CONSENT, PRIVACY_POLICY, TERMS as TERMS_OF_SERVICE, type Poli
 // 이메일·닉네임은 칸을 벗어날 때 이미 쓰이는지 확인하고, 쓸 수 있으면 칸 아래에 민트색으로 알린다.
 // 이메일 인증: [인증번호 받기] → 메일로 받은 6자리 입력 → [확인]. 인증을 마친 이메일만 가입할 수 있다(백엔드도 다시 확인한다).
 // 인증한 뒤 이메일을 고치면 인증을 다시 해야 한다.
-// 약관마다 "보기"를 누르면 그 자리에서 팝업으로 내용을 보인다(#213, lib/policies.ts). 입력한 값은 그대로 남고, 팝업의 [동의]로 체크할 수 있다.
+// 약관마다 "보기"를 누르면 그 자리에서 팝업이 뜬다(#213). 입력한 값은 그대로 남고, 팝업의 [동의]로 체크할 수 있다.
+// 약관 내용은 팀 확인 전까지 "준비 중"만 보인다(#253). 다시 보이려면 PolicyBody로 viewingTerm.document를 그리면 된다.
 // 가입하면 바로 로그인 상태가 되고 추가 정보 입력(/signup/further)으로 간다.
 
 type FieldName = "email" | "nickname" | "password" | "passwordConfirm";
@@ -615,16 +615,7 @@ export default function SignupPage() {
             </>
           }
         >
-          {viewingTerm && (
-            <div
-              className={styles.termBody}
-              tabIndex={0}
-              role="region"
-              aria-label={`${viewingTerm.document.title} 내용`}
-            >
-              <PolicyBody document={viewingTerm.document} variant="b" headingLevel={3} />
-            </div>
-          )}
+          {viewingTerm && <p className={styles.termPending}>내용을 준비 중입니다.</p>}
         </BModal>
       </div>
     </main>
