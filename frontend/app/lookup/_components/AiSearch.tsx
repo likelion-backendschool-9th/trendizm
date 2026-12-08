@@ -7,6 +7,7 @@ import { getQuota, type ChatQuota } from "@/app/chat/_lib/chatApi";
 import { MAX_QUESTION_LENGTH, savePendingQuestion } from "@/app/chat/_lib/pendingQuestion";
 import styles from "@/app/lookup/_components/AiSearch.module.css";
 import Icon from "@/components/Icon";
+import { checkLogin } from "@/lib/api/loginCheck";
 import { ApiError } from "@/lib/api/types";
 
 // AI에게 묻기: 챗봇(/chat)으로 가는 입구. 질문을 쓰면 챗봇 화면이 바로 이어서 답한다.
@@ -18,7 +19,11 @@ export default function AiSearch() {
 
   useEffect(() => {
     let active = true;
-    getQuota({ redirectOnUnauthorized: false })
+    // 질문 수(/api/chat/quota)는 로그인해야 받을 수 있다. 로그인부터 확인해서, 비로그인이면 부르지 않는다(401·재발급이 생기지 않게, #267)
+    checkLogin()
+      .then((member): Promise<ChatQuota | "guest"> =>
+        member ? getQuota({ redirectOnUnauthorized: false }) : Promise.resolve("guest"),
+      )
       .then((data) => active && setQuota(data))
       .catch((error: unknown) => active && setQuota(error instanceof ApiError && error.status === 401 ? "guest" : null));
     return () => {

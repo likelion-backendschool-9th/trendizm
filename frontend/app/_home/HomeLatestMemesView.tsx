@@ -5,14 +5,15 @@ import { useEffect, useState } from "react";
 import styles from "@/app/page.module.css";
 import Icon from "@/components/Icon";
 import { apiFetch } from "@/lib/api/client";
+import { checkLogin } from "@/lib/api/loginCheck";
 import { lookupHref } from "@/lib/lookupLinks";
 
 // 서버가 그린 최근 등록 밈과 로그인 쿠키가 있는지(signedIn)를 받는다.
 // - 쿠키가 있으면 처음부터 빈 칸으로 그리고, 최근 본 밈을 바로 부른다(로그인 확인 /api/auth/me를 따로 부르지 않는다).
 //   최근 등록 목록이 잠깐 보였다가 바뀌지 않고, 빈 칸 → 최근 본 밈으로 한 번만 바뀐다.
-// - 쿠키가 없으면 최근 등록 목록을 먼저 보이고 /api/auth/me로 로그인을 확인한다. 액세스 토큰 쿠키는 토큰 수명(30분)이
+// - 쿠키가 없으면 최근 등록 목록을 먼저 보이고 로그인을 확인한다(lib/api/loginCheck.ts). 액세스 토큰 쿠키는 토큰 수명(30분)이
 //   지나면 사라져서, 쉬다 온 회원도 여기로 온다. 리프레시 토큰이 있으면 apiFetch가 재발급하고(헤더와 한 번으로 묶인다)
-//   최근 본 밈으로 바꾼다. 진짜 비로그인은 Next 서버가 백엔드를 부르지 않고 바로 401을 줘서 최근 등록 목록이 그대로 남는다.
+//   최근 본 밈으로 바꾼다. 진짜 비로그인은 Next 서버가 백엔드를 부르지 않고 바로 null을 줘서 최근 등록 목록이 그대로 남는다.
 // - 최근 본 밈을 불러오지 못하면(401·403 포함) 서버가 받아 둔 최근 등록 목록을 보인다.
 
 const RECENT_PATH = "/api/activity/me/recent-memes?size=3";
@@ -44,7 +45,11 @@ export default function HomeLatestMemesView({
   useEffect(() => {
     let active = true;
     // 쿠키가 없으면 로그인부터 확인한다(위 설명). 실패하면 최근 등록 목록을 그대로 둔다
-    const checked = signedIn ? Promise.resolve() : apiFetch("/api/auth/me", { redirectOnUnauthorized: false });
+    const checked = signedIn
+      ? Promise.resolve()
+      : checkLogin().then((member) => {
+          if (!member) throw new Error("로그인하지 않음");
+        });
     checked
       .then(() => apiFetch<HomeMeme[]>(RECENT_PATH, { redirectOnUnauthorized: false }))
       .then(
