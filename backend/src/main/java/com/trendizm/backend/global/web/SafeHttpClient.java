@@ -12,9 +12,17 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -22,8 +30,11 @@ import org.springframework.stereotype.Component;
  * - http·https, 기본 포트(80·443)만. 주소의 호스트가 내부망(사설·루프백·링크 로컬 등)으로 풀리면 접속하지 않는다.
  *   Docker 안에서는 backend·postgres·redis 같은 컨테이너 이름도 사설 IP로 풀려서 함께 막힌다.
  * - 리다이렉트는 자동으로 따라가지 않고, 최대 MAX_REDIRECTS번까지 새 주소를 같은 규칙으로 다시 검사한 뒤 따라간다.
- * - 시간(TIMEOUT)과 크기(부르는 쪽이 정한 maxBytes)를 제한한다.
- * 실패하면 예외 대신 empty를 준다. 여러 스레드에서 함께 써도 된다(HttpClient는 스레드에 안전하다).
+ * - 시간: 한 번의 요청(연결·헤더)은 TIMEOUT(5초)을 넘지 않는다. 본문 읽기에도 같은 한도를 걸어, 시간이 지나면 스트림을 닫고 읽기를 끊는다.
+ *   리다이렉트까지 포함한 전체는 TOTAL_TIMEOUT(15초)이다. 따라갈 때마다 남은 시간으로 요청 시간과 본문 시간을 줄이고, 한 번에 TIMEOUT을 넘기지 않는다.
+ *   남은 시간이 없으면 접속하지 않는다. 본문 타이머는 요청마다 스레드를 만들지 않고, 클래스의 데몬 스레드 하나(TIMER)를 같이 쓴다.
+ * - 크기(부르는 쪽이 정한 maxBytes)를 제한한다.
+ * 실패하면 예외 대신 empty·상태 0을 준다. 여러 스레드에서 함께 써도 된다(HttpClient는 스레드에 안전하다).
  * 한계: 검사할 때와 실제 접속할 때 DNS를 따로 조회해서, 그 사이 응답을 바꾸는 공격(DNS 리바인딩)은 막지 못한다.
  * 시연용 범위라 받아들였다. 운영한다면 내부망으로 나가는 길이 막힌 별도 네트워크에서 실행한다.
  * 쓰는 곳: 밈 문서 썸네일(lookup HttpWebImageClient), 순위 관련 링크 썸네일(ranking MetaTagThumbnailFinder)
@@ -33,15 +44,45 @@ import org.springframework.stereotype.Component;
 public class SafeHttpClient {
 
     static final Duration TIMEOUT = Duration.ofSeconds(5);
+    /** 리다이렉트를 따라가는 것까지 포함한 한 번의 get·fetch 전체 한도 */
+    static final Duration TOTAL_TIMEOUT = Duration.ofSeconds(15);
     static final int MAX_REDIRECTS = 3;
+    /** 이보다 짧게 남은 시간은 요청 timeout으로 쓸 수 없어 접속하지 않는다 */
+    private static final Duration MIN_LIMIT = Duration.ofMillis(1);
     /** 크롤러인 척하지 않고 우리 서비스 이름을 밝힌다 */
     private static final String USER_AGENT = "Mozilla/5.0 (compatible; trendizm-thumbnail/1.0)";
     private static final String HTML_ACCEPT = "text/html,application/xhtml+xml";
+    /** 본문 읽기 시간 제한. 요청마다 스레드를 만들지 않으려고 클래스에 데몬 스레드를 하나만 둔다 */
+    private static final ScheduledExecutorService TIMER = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "safe-http-body-timeout");
+        thread.setDaemon(true);
+        return thread;
+    });
 
-    private final HttpClient client = HttpClient.newBuilder()
-            .connectTimeout(TIMEOUT)
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
+    private final HttpClient client;
+    private final Predicate<URI> allowed;
+    /** 한 번의 요청(연결·헤더)과 본문 읽기에 각각 적용하는 한도. 한 번에 이 값을 넘기지 않는다 */
+    private final Duration requestTimeout;
+    private final Duration totalTimeout;
+
+    @Autowired
+    public SafeHttpClient() {
+        this(SafeHttpClient::isAllowed, TIMEOUT, TOTAL_TIMEOUT);
+    }
+
+    /**
+     * 테스트에서만 주소 검사와 제한 시간을 바꾼다. 기본은 isAllowed, TIMEOUT, TOTAL_TIMEOUT이다.
+     * 운영 코드는 이 생성자를 쓰지 않고 인자 없는 생성자만 쓴다.
+     */
+    SafeHttpClient(Predicate<URI> allowed, Duration requestTimeout, Duration totalTimeout) {
+        this.allowed = allowed;
+        this.requestTimeout = requestTimeout;
+        this.totalTimeout = totalTimeout;
+        this.client = HttpClient.newBuilder()
+                .connectTimeout(requestTimeout)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+    }
 
     /** 받은 응답. uri는 리다이렉트를 따라간 뒤의 최종 주소다(페이지 안의 상대 주소를 이 기준으로 푼다) */
     public record Fetched(URI uri, String contentType, byte[] body) {
@@ -104,14 +145,19 @@ public class SafeHttpClient {
         } catch (IllegalArgumentException e) {
             return Response.NOT_CONNECTED;
         }
+        Instant deadline = Instant.now().plus(totalTimeout);
         try {
             for (int redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
-                if (!isAllowed(uri)) {
+                if (!allowed.test(uri)) {
                     log.info("외부 접속 거부 {}", uri);
                     return Response.NOT_CONNECTED;
                 }
+                Duration limit = limitFor(deadline);
+                if (limit == null) {
+                    return Response.NOT_CONNECTED;
+                }
                 HttpRequest request = HttpRequest.newBuilder(uri)
-                        .timeout(TIMEOUT)
+                        .timeout(limit)
                         .header("User-Agent", USER_AGENT)
                         .header("Accept", accept)
                         .GET()
@@ -127,7 +173,11 @@ public class SafeHttpClient {
                     if (status != 200) {
                         return new Response(status, null);
                     }
-                    byte[] bytes = body.readNBytes(maxBytes + 1);
+                    Duration bodyLimit = limitFor(deadline);
+                    if (bodyLimit == null) {
+                        return Response.NOT_CONNECTED;
+                    }
+                    byte[] bytes = readBody(body, maxBytes, bodyLimit);
                     if (bytes.length > maxBytes) {
                         return new Response(status, null);
                     }
@@ -142,6 +192,49 @@ public class SafeHttpClient {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Response.NOT_CONNECTED;
+        }
+    }
+
+    /**
+     * 본문을 최대 maxBytes + 1바이트까지 읽는다. limit이 지나면 스트림을 닫아 읽기를 끊고 IOException을 던진다.
+     * 호출한 쪽(send)은 그 예외를 받아 상태 0으로 끝낸다. 테스트가 느린 스트림으로 직접 부른다.
+     */
+    byte[] readBody(InputStream body, int maxBytes, Duration limit) throws IOException {
+        if (limit.compareTo(MIN_LIMIT) < 0) {
+            closeQuietly(body);
+            throw new IOException("본문 읽기 시간 초과");
+        }
+        AtomicBoolean timedOut = new AtomicBoolean();
+        ScheduledFuture<?> timer = TIMER.schedule(() -> {
+            timedOut.set(true);
+            closeQuietly(body);
+        }, limit.toMillis(), TimeUnit.MILLISECONDS);
+        try {
+            byte[] bytes = body.readNBytes(maxBytes + 1);
+            // 스트림을 닫아 읽기가 끝난 것처럼 보여도(EOF) 시간 초과면 받은 일부를 성공으로 치지 않는다
+            if (timedOut.get()) {
+                throw new IOException("본문 읽기 시간 초과");
+            }
+            return bytes;
+        } finally {
+            timer.cancel(false);
+        }
+    }
+
+    /** 지금 시각부터 deadline까지 남은 시간. 한 번의 요청 한도(requestTimeout)를 넘기지 않는다. 남은 시간이 없으면 null */
+    private Duration limitFor(Instant deadline) {
+        Duration remaining = Duration.between(Instant.now(), deadline);
+        if (remaining.compareTo(MIN_LIMIT) < 0) {
+            return null;
+        }
+        return remaining.compareTo(requestTimeout) < 0 ? remaining : requestTimeout;
+    }
+
+    private static void closeQuietly(InputStream body) {
+        try {
+            body.close();
+        } catch (IOException ignored) {
+            // 이미 닫혔거나 닫는 중이면 읽기 쪽이 예외로 끝난다
         }
     }
 
