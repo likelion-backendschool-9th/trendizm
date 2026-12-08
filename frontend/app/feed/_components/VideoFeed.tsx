@@ -37,6 +37,9 @@ const KIND_LABEL: Record<FeedKind, string> = { long: "롱폼", short: "숏폼" }
 // 와이어프레임에 없던 것: 전체/숏폼/롱폼 전환(화면을 오갈 길이 없어서 제목 옆에 추가)과 전체 탭.
 // 제목과 탭은 바로 그리고, 보는 사람에 따라 달라지는 것(키워드 설정 버튼, 키워드, 영상)은 <Suspense> 안에서 불러온다.
 // - 키워드와 영상은 로그인 쿠키가 있으면 그 회원에게 맞춘 목록이다(fetchAsViewer).
+// - 로그인 회원의 첫 목록 요청은 모아 둔 클릭을 반영해 회원 클러스터를 다시 계산한다(백엔드 FeedService.getFeeds).
+//   키워드와 영상(전체 탭은 숏폼·롱폼도)을 동시에 불러서, 반영한 직후 한 번은 키워드나 한쪽 목록이 예전 클러스터 기준일 수 있다.
+//   다음에 그리면 맞는다. 차례로 부르면 그만큼 늦게 보여서 알려진 동작으로 둔다.
 // - 영상을 누르면 원래 게시물을 새 탭으로 연다(FeedLink).
 export default function VideoFeed({ variant }: { variant: Variant }) {
   return (
