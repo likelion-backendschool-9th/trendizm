@@ -39,6 +39,7 @@ import com.trendizm.backend.ranking.application.port.RankingService;
 import com.trendizm.backend.ranking.application.port.RankingThumbnailService;
 import com.trendizm.backend.rating.application.port.RatingAccuseService;
 import com.trendizm.backend.rating.application.port.RatingService;
+import com.trendizm.backend.save.application.port.SaveService;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -82,6 +83,7 @@ class SecurityConfigTest {
             Map.entry("/api/points", false),
             Map.entry("/api/members/me", false),
             Map.entry("/api/mypage", false),
+            Map.entry("/api/saves", false),
             Map.entry("/api/admin/accuses", false),
             Map.entry("/api/admin/items", false),
             Map.entry("/api/admin/lookup", false),
@@ -136,6 +138,7 @@ class SecurityConfigTest {
     @MockitoBean private MemberService memberService;
     @MockitoBean private MypageService mypageService;
     @MockitoBean private ActivityService activityService;
+    @MockitoBean private SaveService saveService;
 
     @Test
     @DisplayName("모든 API 경로의 공개 여부가 정해져 있다")

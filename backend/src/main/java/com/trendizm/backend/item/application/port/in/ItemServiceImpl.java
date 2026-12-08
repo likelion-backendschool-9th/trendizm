@@ -50,6 +50,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
@@ -96,20 +97,35 @@ public class ItemServiceImpl implements ItemService {
     public PageResponse<ItemQuestionSummaryResponse> getQuestions(ItemQuestionQuery query) {
         Pageable pageable = PageRequest.of(query.page(), query.size(), Sort.by(Sort.Direction.DESC, "id"));
         Page<ItemQuestion> questions = findPublicQuestions(query, pageable);
+        return PageResponse.from(questions, summarizer(questions.getContent()));
+    }
 
-        List<Long> questionIds = questions.map(ItemQuestion::getId).getContent();
+    @Override
+    public List<ItemQuestionSummaryResponse> getPublicQuestions(List<Long> questionIds) {
+        if (questionIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, ItemQuestion> found = questionRepository.findByIdInAndStatus(questionIds, ItemQuestionStatus.PUBLIC)
+                .stream().collect(Collectors.toMap(ItemQuestion::getId, Function.identity()));
+        List<ItemQuestion> questions = questionIds.stream().distinct().map(found::get).filter(Objects::nonNull).toList();
+        return questions.stream().map(summarizer(questions)).toList();
+    }
+
+    /** 목록 한 줄을 만드는 함수. 작성자·댓글 수·추천 수·미리보기를 주어진 글들에 대해 한 번에 묶어 조회해 둔다 */
+    private Function<ItemQuestion, ItemQuestionSummaryResponse> summarizer(List<ItemQuestion> questions) {
+        List<Long> questionIds = questions.stream().map(ItemQuestion::getId).toList();
         Map<Long, Long> commentCounts = questionIds.isEmpty()
                 ? Map.of() : toMap(commentRepository.countGroupByQuestionId(questionIds));
         Map<Long, Long> itemCounts = questionIds.isEmpty()
                 ? Map.of() : toMap(itemRepository.countGroupByQuestionId(questionIds));
-        Map<Long, String> authors = nicknames(questions.map(ItemQuestion::getUserId).getContent());
+        Map<Long, String> authors = nicknames(questions.stream().map(ItemQuestion::getUserId).toList());
         Map<Long, List<ItemPreviewResponse>> previews = topRecommendations(questionIds);
 
-        return PageResponse.from(questions, question -> ItemQuestionSummaryResponse.from(question)
+        return question -> ItemQuestionSummaryResponse.from(question)
                 .withAuthor(authors.get(question.getUserId()))
                 .withCounts(commentCounts.getOrDefault(question.getId(), 0L),
                         itemCounts.getOrDefault(question.getId(), 0L))
-                .withTopRecommendations(previews.getOrDefault(question.getId(), List.of())));
+                .withTopRecommendations(previews.getOrDefault(question.getId(), List.of()));
     }
 
     @Override
