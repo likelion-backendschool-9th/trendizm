@@ -10,6 +10,26 @@
   margin-top: var(--space-12);
 }
 
+/* 클러스터 설정 제목 아래 설명(클릭으로 다시 계산된다는 안내) */
+.desc {
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+
+/* 검색·추가·적용의 결과 안내 */
+.message {
+  margin-top: var(--space-3);
+  font-size: var(--text-md);
+}
+
+/* 불러오는 중, 비어 있음 */
+.state {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-md);
+}
+
 /* ── 검색창 ── */
 
 .search {
@@ -34,10 +54,33 @@
   font-weight: var(--weight-bold);
 }
 
+.unsaved {
+  margin-left: var(--space-2);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+/* 검색 결과를 끌어 설정 상자 위에 올렸을 때 */
+.box[data-drop-active] {
+  outline: 2px solid var(--color-border-ink);
+  outline-offset: 2px;
+}
+
 /* 끌어서 옮기는 알약. 손잡이는 옅게 둔다 */
 .box .cluster {
   padding-left: var(--space-2);
   cursor: grab;
+}
+
+/* 이미 설정에 있는 검색 결과는 끌거나 고를 수 없다 */
+.box .cluster:disabled {
+  cursor: default;
+}
+
+/* 검색 결과 더 보기 */
+.more {
+  margin-top: var(--space-4);
 }
 
 .cluster > svg {
