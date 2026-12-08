@@ -183,6 +183,12 @@ class AdminMemeControllerTest {
                         .content("{\"title\":\"제\\u0000목\"}")
                         .with(ADMIN))
                 .andExpect(status().isBadRequest());
+        // title이 빠진 본문은 제목을 지우지 않고 막는다(지울 때는 빈 문자열을 보낸다)
+        mockMvc.perform(patch("/api/admin/memes/3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}")
+                        .with(ADMIN))
+                .andExpect(status().isBadRequest());
 
         verifyNoInteractions(memeService);
     }

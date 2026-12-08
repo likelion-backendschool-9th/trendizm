@@ -5,6 +5,7 @@ import com.trendizm.backend.embedding.application.port.EmbeddingService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.lookup.application.dto.MemeEmbeddingBackfillResult;
 import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
+import com.trendizm.backend.lookup.application.dto.MemeTitleChangedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeVisibilityChangedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeEmbeddingService;
@@ -103,6 +104,16 @@ public class MemeEmbeddingServiceImpl implements MemeEmbeddingService {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void onOpinionsChanged(MemeOpinionsChangedEvent event) {
+        if (!embeddingService.isEnabled()) {
+            return;
+        }
+        refreshLater(event.memeId());
+    }
+
+    /** 관리자가 출처 제목을 바꿨다. 제목이 임베딩 텍스트에 들어가므로 다시 만든다. AI 기능이 꺼져 있으면 끝낸다 */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void onTitleChanged(MemeTitleChangedEvent event) {
         if (!embeddingService.isEnabled()) {
             return;
         }

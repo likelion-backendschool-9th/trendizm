@@ -6,6 +6,7 @@ import com.trendizm.backend.lookup.application.dto.MemeActivityCounts;
 import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
 import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
+import com.trendizm.backend.lookup.application.dto.MemeTitleChangedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeMemberActivity;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAdminService;
@@ -31,6 +32,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -59,6 +61,7 @@ public class MemeAdminServiceImpl implements MemeAdminService {
     private final MemeThumbnailService thumbnailService;
     private final ThumbnailStorage thumbnailStorage;
     private final TransactionTemplate transactionTemplate;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** 문서를 한 페이지 가져온 뒤 그 문서들의 의견 수를 한 번에 센다(쿼리 3번: 목록, 전체 수, 의견 수) */
     @Override
@@ -202,6 +205,8 @@ public class MemeAdminServiceImpl implements MemeAdminService {
     public MemeAdminSummary changeTitle(Long memeId, String title) {
         Meme meme = requireEditable(memeId);
         meme.changeTitle(title);
+        // 제목은 AI 검색 임베딩 텍스트에 들어간다. 커밋된 뒤 다시 만든다(같은 텍스트면 Gemini를 부르지 않는다)
+        eventPublisher.publishEvent(new MemeTitleChangedEvent(meme.getId()));
         return summaryOf(meme);
     }
 

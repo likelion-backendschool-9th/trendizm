@@ -7,6 +7,7 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
+import com.trendizm.backend.lookup.application.dto.MemeTitleChangedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAdminService;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
@@ -22,11 +23,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 관리자 밈 등록 관리: 숨긴 문서도 나오는 목록과 문서 수 */
 @SpringBootTest
 @Transactional
+@RecordApplicationEvents
 class MemeAdminServiceTest {
 
     private static final Long WRITER = 1L;
@@ -35,6 +39,7 @@ class MemeAdminServiceTest {
     @Autowired private MemeRepository memeRepository;
     @Autowired private MemeInterpretationRepository interpretationRepository;
     @Autowired private EntityManager entityManager;
+    @Autowired private ApplicationEvents events;
 
     private Meme open;
     private Meme warned;
@@ -208,6 +213,9 @@ class MemeAdminServiceTest {
         assertThat(memeRepository.findById(open.getId()).orElseThrow().getTitle()).isNull();
         assertThat(cleared.title()).isNull();
         assertThat(memeAdminService.changeTitle(open.getId(), null).title()).isNull();
+        // 바꿀 때마다 임베딩을 다시 만들라는 이벤트가 나간다(제목이 임베딩 텍스트에 들어간다)
+        assertThat(events.stream(MemeTitleChangedEvent.class)).extracting(MemeTitleChangedEvent::memeId)
+                .containsExactly(hidden.getId(), warned.getId(), open.getId(), open.getId(), open.getId());
     }
 
     @Test
@@ -225,5 +233,6 @@ class MemeAdminServiceTest {
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(MemeErrorCode.MEME_NOT_FOUND);
         assertThat(memeRepository.findById(deleted.getId()).orElseThrow().getTitle()).isEqualTo("옛 제목");
+        assertThat(events.stream(MemeTitleChangedEvent.class)).isEmpty();
     }
 }
