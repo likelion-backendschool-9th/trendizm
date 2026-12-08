@@ -15,7 +15,7 @@ export const contentType = "image/png";
 const PURPLE = "#6e56f0";
 const INK = "#1e1f24";
 const INK_2 = "#5b5d68";
-const FEATURES = ["밈 검색", "플랫폼 트렌드", "트렌드 피드", "호·불호 평점", "트렌드 아이템"];
+const FEATURES = ["밈 검색", "트렌드 순위", "트렌드 피드", "호·불호 평점", "트렌드 아이템"];
 
 /** 워드마크(trendizm 글자) 도형. components/Logo.tsx와 같은 값이다(로고는 글꼴로 다시 쓰지 않는다). i의 점·기둥은 아래 circle·rect */
 const WORDMARK_PATHS = [
