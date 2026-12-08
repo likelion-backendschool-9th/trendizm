@@ -21,7 +21,8 @@
 /* 추천 아이템 한 장 */
 .rec {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  /* 사진을 내용 높이(추천한 사람·이름·특징·이유·버튼)에 맞춰 카드에 빈 칸이 생기지 않게 */
+  grid-template-columns: 160px minmax(0, 1fr);
   gap: 20px;
   padding: 16px;
   border: 1px solid var(--b-line);
@@ -66,12 +67,47 @@
   white-space: pre-wrap;
 }
 
-/* 추천해요 버튼(또는 내 추천 안내) 한 줄 */
-.likeRow {
+/* 열린 카드 내용: 왼쪽 정보 + 오른쪽 가격·버튼 기둥. 이미지 옆 세로 가운데에 두어 설명 밑에 빈 칸이 생기지 않게 */
+.split {
+  align-self: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* 오른쪽 기둥: 아래쪽에 가격, 그 바로 밑에 상품 보러가기 */
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 150px;
+}
+
+/* 판매처(작게)와 가격 한 줄 */
+.priceRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.side .price {
+  font-size: 20px;
+}
+
+/* 추천해요·차단·신고 한 줄. 설명 바로 아래에 둔다 */
+.actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  padding-top: 4px;
+}
+
+.shop {
+  white-space: nowrap;
 }
 
 /* 카드 안의 주 버튼: 폭을 채우지 않고 왼쪽에 둔다 */
@@ -87,6 +123,19 @@
   /* 한 단으로 쌓이면 이미지가 화면 폭만큼 커지므로 폭을 묶는다 */
   .thumb {
     max-width: 240px;
+  }
+
+  /* 한 단일 때는 기둥을 아래로 내려 가격(왼쪽)·상품 보러가기(오른쪽) 한 줄로 */
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    padding-top: 4px;
   }
 }
 

@@ -297,70 +297,79 @@ function OpenCard({
           <Icon name="image" size={28} />
         </span>
       )}
-      <div className={styles.info}>
-        <AdTagRow values={item.adDisclosures} />
-        <p className={`b-mut b-fs-meta ${styles.by}`}>
-          <span>
-            {item.authorNickname}님의 추천
-            {item.seller && ` · ${item.seller}`}
-          </span>
-          <TargetTags item={item} />
-          {item.mine && <span className="b-tag b-tag-p">내 추천</span>}
-        </p>
-        <h3 className={styles.name}>{item.title}</h3>
-        {item.price !== null && <b className={`num ${styles.price}`}>{formatPrice(item.price)}</b>}
-        {item.tags && item.tags.length > 0 && (
-          <ul aria-label="아이템 특징" className={styles.tags}>
-            {item.tags.map((tag) => (
-              <li key={tag} className="b-tag">
-                {tag}
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className={`b-sub ${styles.desc}`}>{item.description}</p>
-        <AdDisclosureNote values={item.adDisclosures} />
-        <div className={styles.likeRow}>
-          {item.mine ? (
-            <>
-              <span className="b-sub b-fs-small">
+      {/* 왼쪽은 이름·판매처·태그·이유와 추천해요·차단·신고, 오른쪽 기둥은 가격과 상품 보러가기 */}
+      <div className={styles.split}>
+        <div className={styles.info}>
+          <AdTagRow values={item.adDisclosures} />
+          {/* 이름 위에 누가 추천했는지. 판매처(사이트)는 오른쪽 가격 옆에 둔다 */}
+          <p className={`b-mut b-fs-meta ${styles.by}`}>
+            <span>{item.authorNickname}님의 추천</span>
+            <TargetTags item={item} />
+            {item.mine && <span className="b-tag b-tag-p">내 추천</span>}
+          </p>
+          <h3 className={styles.name}>{item.title}</h3>
+          {item.tags && item.tags.length > 0 && (
+            <ul aria-label="아이템 특징" className={styles.tags}>
+              {item.tags.map((tag) => (
+                <li key={tag} className="b-tag">
+                  {tag}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className={`b-sub ${styles.desc}`}>{item.description}</p>
+          <AdDisclosureNote values={item.adDisclosures} />
+          <div className={styles.actions}>
+            {item.mine ? (
+              <>
+                <span className="b-sub b-fs-small">
+                  추천해요 <span className="num">{item.likeCount}</span>
+                </span>
+                <span className="b-mut b-fs-meta">내 추천은 추천할 수 없어요</span>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={onToggleLike}
+                disabled={liking}
+                aria-pressed={item.likedByMe}
+                className="b-vote"
+              >
+                <Icon name="thumb-up" size={16} />
                 추천해요 <span className="num">{item.likeCount}</span>
-              </span>
-              <span className="b-mut b-fs-meta">내 추천은 추천할 수 없어요</span>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={onToggleLike}
-              disabled={liking}
-              aria-pressed={item.likedByMe}
-              className="b-vote"
-            >
-              <Icon name="thumb-up" size={16} />
-              추천해요 <span className="num">{item.likeCount}</span>
-            </button>
+              </button>
+            )}
+            {!item.mine && (
+              <BlockButton
+                nickname={item.authorNickname}
+                path={`/api/items/recommendations/${item.id}/block-author`}
+                onBlocked={onBlocked}
+              />
+            )}
+            {!item.mine && (
+              <ReportButton
+                className="b-btn b-btn-ghost b-btn-sm"
+                reported={item.accusedByMe}
+                target={{ label: `${item.authorNickname} 님의 추천 아이템`, path: `/api/items/recommendations/${item.id}/accuses` }}
+              />
+            )}
+          </div>
+        </div>
+        <div className={styles.side}>
+          {/* 가격 왼쪽에 판매처(사이트)를 작게 */}
+          {(item.seller || item.price !== null) && (
+            <p className={styles.priceRow}>
+              {item.seller && <span className="b-mut b-fs-small">{item.seller}</span>}
+              {item.price !== null && <b className={`num ${styles.price}`}>{formatPrice(item.price)}</b>}
+            </p>
           )}
-          {!item.mine && (
-            <BlockButton
-              nickname={item.authorNickname}
-              path={`/api/items/recommendations/${item.id}/block-author`}
-              onBlocked={onBlocked}
-            />
-          )}
-          {!item.mine && (
-            <ReportButton
-              className="b-btn b-btn-ghost b-btn-sm"
-              reported={item.accusedByMe}
-              target={{ label: `${item.authorNickname} 님의 추천 아이템`, path: `/api/items/recommendations/${item.id}/accuses` }}
-            />
+          {item.linkUrl && (
+            <a href={item.linkUrl} target="_blank" rel="noopener noreferrer" className={`b-btn b-btn-pri ${styles.shop}`}>
+              상품 보러가기
+              <Icon name="arrow-right" size={16} />
+            </a>
           )}
         </div>
-        {item.linkUrl && (
-          <a href={item.linkUrl} target="_blank" rel="noopener noreferrer" className={`b-btn b-btn-pri ${styles.cta}`}>
-            상품 보러가기
-            <Icon name="arrow-right" size={16} />
-          </a>
-        )}
       </div>
     </>
   );
