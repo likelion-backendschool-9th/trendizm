@@ -11,7 +11,15 @@ import { ApiError } from "@/lib/api/types";
 
 // 질문 글 작성 폼. POST /api/items (소분류 slug만 보내면 대분류는 서버가 정한다)
 // 쓰다가 로그인이 풀려 내용을 잃지 않게, 처음 열 때 로그인 여부를 먼저 확인한다.
-// TODO(item): '찾는 조건'(스타일·색상·느낌·재질) 입력은 질문 등록 API에 칸이 생기면 넣는다.
+// '찾는 조건'(스타일·색상·느낌·재질)은 선택이고 각 30자까지다. 비우면 보내지 않아 저장되지 않는다.
+/** 찾는 조건 칸. name은 요청 필드 이름(wantedStyle 등)이다 */
+const CONDITION_FIELDS = [
+  { name: "wantedStyle", label: "스타일", placeholder: "예: 세련된" },
+  { name: "wantedColor", label: "색상", placeholder: "예: 화이트" },
+  { name: "wantedFeel", label: "느낌", placeholder: "예: 따뜻한" },
+  { name: "wantedMaterial", label: "재질", placeholder: "예: 폭신폭신한" },
+] as const;
+
 export default function QuestionForm() {
   const router = useRouter();
   const [categorySlug, setCategorySlug] = useState(ITEM_CATEGORIES[0].slug);
@@ -38,6 +46,11 @@ export default function QuestionForm() {
           subcategory: String(form.get("subcategory") ?? ""),
           title: String(form.get("title") ?? "").trim(),
           content: String(form.get("content") ?? "").trim(),
+          ...Object.fromEntries(
+            CONDITION_FIELDS.map(({ name }) => [name, String(form.get(name) ?? "").trim()]).filter(
+              ([, value]) => value !== "",
+            ),
+          ),
         },
       });
       // Next가 이 페이지 상태를 기억해 두므로, 다시 "질문하기"로 들어왔을 때 빈 폼이 보이도록 초기화한다
@@ -112,6 +125,27 @@ export default function QuestionForm() {
         />
         {error?.fieldMessage("content") && <span className="b-err">{error.fieldMessage("content")}</span>}
       </label>
+      <fieldset className={styles.conditions}>
+        <legend className={`b-lab ${styles.conditionsTitle}`}>
+          찾는 조건 <span className="b-mut b-fw-normal">(선택)</span>
+        </legend>
+        <p className="b-hint">원하는 조건이 있으면 적어 주세요. 적은 칸만 질문 상세에 보여요.</p>
+        <div className={styles.pair}>
+          {CONDITION_FIELDS.map((field) => (
+            <label key={field.name} className="b-field">
+              <span className={`b-lab ${styles.conditionLabel}`}>{field.label}</span>
+              <input
+                name={field.name}
+                maxLength={30}
+                placeholder={field.placeholder}
+                aria-invalid={error?.fieldMessage(field.name) ? true : undefined}
+                className="b-input"
+              />
+              {error?.fieldMessage(field.name) && <span className="b-err">{error.fieldMessage(field.name)}</span>}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className={styles.actions}>
         <Link href="/item" className="b-btn b-btn-sec">
           취소
