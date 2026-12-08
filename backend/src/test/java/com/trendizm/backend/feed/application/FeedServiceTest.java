@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.trendizm.backend.feed.application.dto.FeedAdminStats;
 import com.trendizm.backend.feed.application.dto.FeedCursorPage;
 import com.trendizm.backend.feed.application.dto.FeedPlatformInfo;
 import com.trendizm.backend.feed.application.dto.FeedResponse;
@@ -128,6 +129,24 @@ class FeedServiceTest {
         assertThat(feedService.getCategories()).extracting(FeedPlatformInfo::slug, FeedPlatformInfo::label)
                 .containsExactly(tuple("youtube", "YouTube"), tuple("instagram", "Instagram"), tuple("x", "X"),
                         tuple("tiktok", "TikTok"));
+    }
+
+    @Test
+    @DisplayName("숨기면 회원 피드 목록에서 빠지고 풀면 다시 나온다. 현황의 공개·숨김 수가 같이 바뀐다")
+    void 숨기면_목록에서_빠지고_풀면_돌아온다() {
+        FeedAdminStats before = feedAdminService.getStats();
+        assertThat(ids(feedService.getFeeds(null, null, null, 20))).contains(a);
+
+        feedAdminService.changeVisibility(a, true);
+
+        assertThat(ids(feedService.getFeeds(null, null, null, 20))).doesNotContain(a);
+        assertThat(feedAdminService.getStats())
+                .isEqualTo(new FeedAdminStats(before.total(), before.visible() - 1, before.hidden() + 1));
+
+        feedAdminService.changeVisibility(a, false);
+
+        assertThat(ids(feedService.getFeeds(null, null, null, 20))).contains(a);
+        assertThat(feedAdminService.getStats()).isEqualTo(before);
     }
 
     @Test
