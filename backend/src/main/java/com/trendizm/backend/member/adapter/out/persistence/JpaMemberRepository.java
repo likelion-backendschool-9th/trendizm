@@ -23,6 +23,18 @@ public interface JpaMemberRepository extends JpaRepository<Member, Long>, Member
     @Query("select m.id from Member m where m.id in :ids and m.deletedAt is null")
     List<Long> findNotWithdrawnIdsByIdIn(@Param("ids") Collection<Long> ids);
 
+    /**
+     * 이메일은 저장할 때 소문자로 바꿔 두므로 칼럼은 다시 바꾸지 않는다.
+     * 닉네임만 양쪽을 소문자로 바꾼다(회원 목록 검색과 같은 이유)
+     */
+    @Override
+    @Query("""
+            select m.id from Member m
+            where lower(m.nickname) like lower(concat('%', :#{escape(#keyword)}, '%')) escape :#{escapeCharacter()}
+               or m.email like lower(concat('%', :#{escape(#keyword)}, '%')) escape :#{escapeCharacter()}
+            """)
+    List<Long> findIdsByNicknameOrEmail(@Param("keyword") String keyword, Pageable pageable);
+
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Member m where m.id = :id")

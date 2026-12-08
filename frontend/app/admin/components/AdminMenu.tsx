@@ -11,6 +11,7 @@ const MENU: { label: string; href: string; icon: IconName }[] = [
   { label: "신고 내역", href: "/admin/accuses", icon: "flag" },
   { label: "밈 등록 관리", href: "/admin/memes", icon: "search" },
   { label: "회원 관리", href: "/admin/members", icon: "users" },
+  { label: "포인트 관리", href: "/admin/points", icon: "point" },
   { label: "트렌드 아이템", href: "/admin/items", icon: "item" },
   { label: "호불호 평점 콘텐츠", href: "/admin/ratings", icon: "rating" },
   { label: "피드 리스트", href: "/admin/feeds", icon: "feed" },
