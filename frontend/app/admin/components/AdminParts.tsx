@@ -88,7 +88,6 @@ export function AdminSearch({
   placeholder,
   button = "검색",
   name = "query",
-  type = "search",
   action,
   defaultValue,
   hidden = {},
@@ -97,8 +96,6 @@ export function AdminSearch({
   placeholder: string;
   button?: string;
   name?: string;
-  // 검색이 아닌 입력(예: 영상 URL 등록)에도 같은 모양을 쓴다.
-  type?: "search" | "url";
   action: string;
   /** 지금 검색어 */
   defaultValue?: string;
@@ -106,15 +103,13 @@ export function AdminSearch({
   hidden?: Record<string, string>;
   maxLength?: number;
 }) {
-  const isSearch = type === "search";
-
-  const role = isSearch ? "search" : undefined;
+  const role = "search";
   const fields = (
     <>
       <span className={styles.searchField}>
-        <Icon name={isSearch ? "search" : "link"} size={16} className={styles.searchIcon} />
+        <Icon name="search" size={16} className={styles.searchIcon} />
         <input
-          type={type}
+          type="search"
           name={name}
           aria-label={placeholder}
           placeholder={placeholder}
@@ -123,9 +118,7 @@ export function AdminSearch({
           className="input input-sm"
         />
       </span>
-      {/* 검색은 보조 버튼, 등록은 그 구역의 주 버튼으로 둔다. */}
-      <button type="submit" className={isSearch ? "btn btn-secondary" : "btn btn-primary"}>
-        {!isSearch && <Icon name="plus" size={16} />}
+      <button type="submit" className="btn btn-secondary">
         {button}
       </button>
     </>
