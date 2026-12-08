@@ -164,7 +164,7 @@ class AdminMemberControllerTest {
         when(memberService.getActivityCounts(3L)).thenReturn(new AdminMemberActivityCounts(2, 1, 3, 4, 5, 6));
         when(memberService.getActivities(3L, "meme-opinion", 0, 10)).thenReturn(new PageResponse<>(
                 List.of(new AdminMemberActivity("meme-opinion", 9L, LocalDateTime.of(2026, 12, 1, 9, 0),
-                        "뜻", "본문", false, 4L, "단어", true)),
+                        "뜻", "본문", false, 4L, "단어", true, null)),
                 0, 10, 1, 1, false));
 
         mockMvc.perform(get("/api/admin/members/3/activities/counts").with(ADMIN))

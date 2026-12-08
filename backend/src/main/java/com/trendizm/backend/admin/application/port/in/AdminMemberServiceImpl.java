@@ -116,26 +116,27 @@ public class AdminMemberServiceImpl implements AdminMemberService {
     /** 도메인 줄을 관리자 응답으로 옮긴다. 종류만 여기서 붙인다 */
     private static PageResponse<AdminMemberActivity> mapMeme(MemberActivityKind kind, PageResponse<MemeMemberActivity> page) {
         return new PageResponse<>(page.content().stream().map(row -> activity(kind, row.id(), row.createdAt(), row.title(),
-                row.content(), row.hidden(), row.targetId(), row.targetName(), row.openable())).toList(),
+                row.content(), row.hidden(), row.targetId(), row.targetName(), row.openable(), null)).toList(),
                 page.page(), page.size(), page.totalElements(), page.totalPages(), page.hasNext());
     }
 
     private static PageResponse<AdminMemberActivity> mapItem(MemberActivityKind kind, PageResponse<ItemMemberActivity> page) {
         return new PageResponse<>(page.content().stream().map(row -> activity(kind, row.id(), row.createdAt(), row.title(),
-                row.content(), row.hidden(), row.targetId(), row.targetName(), row.openable())).toList(),
+                row.content(), row.hidden(), row.targetId(), row.targetName(), row.openable(), null)).toList(),
                 page.page(), page.size(), page.totalElements(), page.totalPages(), page.hasNext());
     }
 
     private static PageResponse<AdminMemberActivity> mapRating(MemberActivityKind kind, PageResponse<RatingMemberActivity> page) {
         return new PageResponse<>(page.content().stream().map(row -> activity(kind, row.id(), row.createdAt(), row.title(),
-                row.content(), row.hidden(), row.targetId(), row.targetName(), row.openable())).toList(),
+                row.content(), row.hidden(), row.targetId(), row.targetName(), row.openable(), row.sentiment())).toList(),
                 page.page(), page.size(), page.totalElements(), page.totalPages(), page.hasNext());
     }
 
     private static AdminMemberActivity activity(MemberActivityKind kind, long id, LocalDateTime createdAt,
                                                 String title, String content, boolean hidden, long targetId,
-                                                String targetName, boolean openable) {
-        return new AdminMemberActivity(kind.slug(), id, createdAt, title, content, hidden, targetId, targetName, openable);
+                                                String targetName, boolean openable, String sentiment) {
+        return new AdminMemberActivity(kind.slug(), id, createdAt, title, content, hidden, targetId, targetName, openable,
+                sentiment);
     }
 
     @Override

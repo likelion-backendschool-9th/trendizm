@@ -11,6 +11,7 @@ import com.trendizm.backend.rating.domain.entity.Rating;
 import com.trendizm.backend.rating.domain.entity.RatingContent;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -70,7 +71,8 @@ public class RatingModerationServiceImpl implements RatingModerationService {
             boolean hidden = !review.isPublic();
             return new RatingMemberActivity(review.getId(), review.getCreatedAt(), review.getTitle(), review.getBody(),
                     hidden, review.getContentId(), content == null ? "" : content.getTitle(),
-                    !hidden && content != null && content.isPublic());
+                    !hidden && content != null && content.isPublic(),
+                    review.getSentiment().name().toLowerCase(Locale.ROOT));
         });
     }
 

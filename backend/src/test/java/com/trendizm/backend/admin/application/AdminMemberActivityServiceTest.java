@@ -192,11 +192,15 @@ class AdminMemberActivityServiceTest {
 
         assertThat(adminMemberService.getActivities(writer, "rating-review", 0, 10).content())
                 .extracting(AdminMemberActivity::id, AdminMemberActivity::title, AdminMemberActivity::hidden,
-                        AdminMemberActivity::openable, AdminMemberActivity::targetName)
+                        AdminMemberActivity::openable, AdminMemberActivity::targetName, AdminMemberActivity::sentiment)
                 .contains(
-                        org.assertj.core.groups.Tuple.tuple(openReview, "공개 후기", false, true, "공개 콘텐츠"),
-                        org.assertj.core.groups.Tuple.tuple(hiddenContentReview, "콘텐츠숨김 후기", false, false, "숨긴 콘텐츠"),
-                        org.assertj.core.groups.Tuple.tuple(writerHiddenReview, "숨긴 후기", true, false, "후기숨김 콘텐츠"));
+                        org.assertj.core.groups.Tuple.tuple(openReview, "공개 후기", false, true, "공개 콘텐츠", "like"),
+                        org.assertj.core.groups.Tuple.tuple(hiddenContentReview, "콘텐츠숨김 후기", false, false, "숨긴 콘텐츠",
+                                "dislike"),
+                        org.assertj.core.groups.Tuple.tuple(writerHiddenReview, "숨긴 후기", true, false, "후기숨김 콘텐츠", "like"));
+        // 평점 후기가 아닌 종류는 sentiment가 없다
+        assertThat(adminMemberService.getActivities(writer, "item-comment", 0, 10).content())
+                .extracting(AdminMemberActivity::sentiment).containsOnlyNulls();
     }
 
     @Test
