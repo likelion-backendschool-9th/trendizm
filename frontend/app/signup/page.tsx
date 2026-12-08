@@ -7,7 +7,7 @@ import BModal from "@/components/BModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type LoginMember } from "@/lib/api/types";
 import { isValidNicknameFormat, NICKNAME_FORMAT_MESSAGE } from "@/lib/nickname";
-import { MARKETING_CONSENT, PRIVACY_POLICY, TERMS as TERMS_OF_SERVICE, type PolicyDocument } from "@/lib/policies";
+import { POLICY_LINKS } from "@/lib/policyLinks";
 
 // 와이어프레임: 회원가입. 가운데 좁은 폼이다(styles/components-b.css의 b-authw·b-authbox).
 // 오류는 해당 입력칸 아래에, 입력칸과 관계없는 오류는 폼 위에 표시한다.
@@ -15,7 +15,8 @@ import { MARKETING_CONSENT, PRIVACY_POLICY, TERMS as TERMS_OF_SERVICE, type Poli
 // 이메일 인증: [인증번호 받기] → 메일로 받은 6자리 입력 → [확인]. 인증을 마친 이메일만 가입할 수 있다(백엔드도 다시 확인한다).
 // 인증한 뒤 이메일을 고치면 인증을 다시 해야 한다.
 // 약관마다 "보기"를 누르면 그 자리에서 팝업이 뜬다(#213). 입력한 값은 그대로 남고, 팝업의 [동의]로 체크할 수 있다.
-// 약관 내용은 팀 확인 전까지 "준비 중"만 보인다(#253). 다시 보이려면 PolicyBody로 viewingTerm.document를 그리면 된다.
+// 약관 내용은 팀 확인 전까지 "준비 중"만 보인다(#253). 정책 원문(lib/policies.ts)을 가져오면 이 화면 번들에 전문이 실리므로 제목만 쓴다.
+// 다시 보이려면 term마다 lib/policies.ts의 문서를 두고 PolicyBody로 그리면 된다.
 // 가입하면 바로 로그인 상태가 되고 추가 정보 입력(/signup/further)으로 간다.
 
 type FieldName = "email" | "nickname" | "password" | "passwordConfirm";
@@ -54,19 +55,19 @@ const FIELDS: { name: FieldName; type: string; label: string; placeholder: strin
   },
 ];
 
-const TERMS: { name: TermName; label: string; required: boolean; document: PolicyDocument }[] = [
-  { name: "agreeTerms", label: "[필수] 이용약관 동의", required: true, document: TERMS_OF_SERVICE },
+const TERMS: { name: TermName; label: string; required: boolean; title: string }[] = [
+  { name: "agreeTerms", label: "[필수] 이용약관 동의", required: true, title: POLICY_LINKS.terms.title },
   {
     name: "agreePrivacy",
     label: "[필수] 개인정보 처리방침 동의",
     required: true,
-    document: PRIVACY_POLICY,
+    title: POLICY_LINKS.privacy.title,
   },
   {
     name: "agreeMarketing",
     label: "[선택] 마케팅 정보 수신 동의",
     required: false,
-    document: MARKETING_CONSENT,
+    title: "마케팅 정보 수신 동의",
   },
 ];
 
@@ -565,7 +566,7 @@ export default function SignupPage() {
                       type="button"
                       className="b-mut b-fs-meta"
                       aria-haspopup="dialog"
-                      aria-label={`${term.document.title} 내용 보기`}
+                      aria-label={`${term.title} 내용 보기`}
                       onClick={() => setViewing(term.name)}
                     >
                       보기
@@ -593,7 +594,7 @@ export default function SignupPage() {
         <BModal
           open={viewingTerm !== undefined}
           onClose={() => setViewing(null)}
-          title={viewingTerm?.document.title ?? ""}
+          title={viewingTerm?.title ?? ""}
           wide
           actions={
             <>
