@@ -13,6 +13,8 @@ import com.trendizm.backend.lookup.application.port.out.MemeInterpretationReposi
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import com.trendizm.backend.lookup.domain.enums.MemeStatus;
+import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +34,7 @@ class MemeAdminServiceTest {
     @Autowired private MemeAdminService memeAdminService;
     @Autowired private MemeRepository memeRepository;
     @Autowired private MemeInterpretationRepository interpretationRepository;
+    @Autowired private EntityManager entityManager;
 
     private Meme open;
     private Meme warned;
@@ -175,5 +178,50 @@ class MemeAdminServiceTest {
         assertThat(memeAdminService.getMemesIn(chosen, "youtu.be/abcdef", 0, 20).content()).extracting(MemeAdminSummary::id)
                 .containsExactly(open.getId());
         assertThat(memeAdminService.getMemesIn(List.of(), null, 0, 20).content()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("출처 제목: 앞뒤 공백을 지우고 비우면 null. 단어·출처 주소는 그대로. 숨긴 문서와 경고 문서도 된다")
+    void 제목_변경() {
+        String word = hidden.getWord();
+        String sourceUrl = hidden.getSourceUrl();
+
+        MemeAdminSummary hiddenTitle = memeAdminService.changeTitle(hidden.getId(), "  숨긴 제목  ");
+        MemeAdminSummary warnedTitle = memeAdminService.changeTitle(warned.getId(), "경고 제목");
+        MemeAdminSummary cleared = memeAdminService.changeTitle(open.getId(), "   ");
+
+        entityManager.flush();
+        entityManager.clear();
+        Meme reloaded = memeRepository.findById(hidden.getId()).orElseThrow();
+        assertThat(reloaded.getTitle()).isEqualTo("숨긴 제목");
+        assertThat(reloaded.getWord()).isEqualTo(word);
+        assertThat(reloaded.getSourceUrl()).isEqualTo(sourceUrl);
+        assertThat(reloaded.getStatus()).isEqualTo(MemeStatus.HIDDEN);
+        assertThat(hiddenTitle.title()).isEqualTo("숨긴 제목");
+        assertThat(hiddenTitle.word()).isEqualTo(word);
+        assertThat(hiddenTitle.sourceUrl()).isEqualTo(sourceUrl);
+        assertThat(hiddenTitle.status()).isEqualTo("hidden");
+        assertThat(memeRepository.findById(warned.getId()).orElseThrow().getTitle()).isEqualTo("경고 제목");
+        assertThat(warnedTitle.status()).isEqualTo("warned");
+        assertThat(memeRepository.findById(open.getId()).orElseThrow().getTitle()).isNull();
+        assertThat(cleared.title()).isNull();
+        assertThat(memeAdminService.changeTitle(open.getId(), null).title()).isNull();
+    }
+
+    @Test
+    @DisplayName("지운 문서와 없는 문서의 제목 변경은 MEME_NOT_FOUND이고 제목은 바뀌지 않는다")
+    void 제목_없는_문서() {
+        Meme deleted = memeRepository.save(Meme.create("지운제목", WRITER, "https://example.com/post/title", "옛 제목"));
+        deleted.markDeleted(LocalDateTime.now());
+
+        assertThatThrownBy(() -> memeAdminService.changeTitle(deleted.getId(), "새 제목"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(MemeErrorCode.MEME_NOT_FOUND);
+        assertThatThrownBy(() -> memeAdminService.changeTitle(-1L, "새 제목"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(MemeErrorCode.MEME_NOT_FOUND);
+        assertThat(memeRepository.findById(deleted.getId()).orElseThrow().getTitle()).isEqualTo("옛 제목");
     }
 }

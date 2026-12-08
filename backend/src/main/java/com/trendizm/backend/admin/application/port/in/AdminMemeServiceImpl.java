@@ -8,12 +8,14 @@ import com.trendizm.backend.aianalysis.application.dto.AiAnalysisResponse;
 import com.trendizm.backend.aianalysis.application.port.AiAnalysisService;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
+import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
 import com.trendizm.backend.lookup.application.port.MemeAdminService;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -62,5 +64,24 @@ public class AdminMemeServiceImpl implements AdminMemeService {
     @Override
     public AiAnalysisBackfillResult backfillAi(Long afterId, int limit) {
         return aiAnalysisService.backfillMemes(afterId, limit);
+    }
+
+    @Override
+    @Transactional
+    public MemeAdminSummary changeTitle(Long memeId, String title) {
+        return memeAdminService.changeTitle(memeId, title);
+    }
+
+    @Override
+    @Transactional
+    public MemeAdminSummary removeThumbnail(Long memeId) {
+        return memeAdminService.removeThumbnail(memeId);
+    }
+
+    /** 이미지를 받는 동안 트랜잭션을 열어 두지 않는다. lookup이 밖에서 받고, 기록만 짧게 한다 */
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public MemeThumbnailRefreshResult refreshThumbnail(Long memeId) {
+        return memeAdminService.refreshThumbnail(memeId);
     }
 }

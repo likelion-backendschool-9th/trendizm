@@ -1,11 +1,15 @@
 package com.trendizm.backend.admin.adapter.in.web;
 
+import com.trendizm.backend.admin.adapter.in.web.dto.ChangeMemeTitleRequest;
 import com.trendizm.backend.admin.application.port.AdminMemeService;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.admin.application.dto.AdminMemeStats;
 import com.trendizm.backend.admin.application.dto.AdminMemeSummary;
 import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
+import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
+import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
@@ -13,10 +17,13 @@ import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -80,5 +87,26 @@ public class AdminMemeController {
             @Min(value = 1, message = "limit은 1 이상이어야 합니다.")
             @Max(value = 100, message = "limit은 100 이하여야 합니다.") int limit) {
         return memeService.backfillAi(afterId, limit);
+    }
+
+    /** 출처 제목 변경. 비우면 제목 없음. 단어와 출처 주소는 바꾸지 않는다. 예: PATCH /api/admin/memes/3 */
+    @PatchMapping("/{memeId}")
+    public MemeAdminSummary changeTitle(@PathVariable Long memeId, @Valid @RequestBody ChangeMemeTitleRequest request) {
+        return memeService.changeTitle(memeId, request.title());
+    }
+
+    /** 썸네일 지우기. 이미 없으면 그대로 둔다. 예: DELETE /api/admin/memes/3/thumbnail */
+    @DeleteMapping("/{memeId}/thumbnail")
+    public MemeAdminSummary removeThumbnail(@PathVariable Long memeId) {
+        return memeService.removeThumbnail(memeId);
+    }
+
+    /**
+     * 출처에서 썸네일을 다시 받는다. 요청이 끝날 때까지 기다린다.
+     * 못 받으면 found는 false이고 기존 썸네일은 그대로다. 예: POST /api/admin/memes/3/thumbnail/refresh
+     */
+    @PostMapping("/{memeId}/thumbnail/refresh")
+    public MemeThumbnailRefreshResult refreshThumbnail(@PathVariable Long memeId) {
+        return memeService.refreshThumbnail(memeId);
     }
 }

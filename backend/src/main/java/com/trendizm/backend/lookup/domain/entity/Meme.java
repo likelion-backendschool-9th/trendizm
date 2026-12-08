@@ -114,6 +114,19 @@ public class Meme extends BaseCreatedEntity {
         this.thumbnail = Objects.requireNonNull(filename, "filename");
     }
 
+    /** 저장한 썸네일 파일명을 비운다. 파일은 호출하는 쪽이 커밋된 뒤에 지운다 */
+    public void clearThumbnail() {
+        this.thumbnail = null;
+    }
+
+    /**
+     * 출처 제목. 앞뒤 공백은 지우고, 비었거나 공백만 있으면 null(제목 없음).
+     * 길이와 제어 문자는 요청에서 막는다(등록 때와 같이 최대 255자).
+     */
+    public void changeTitle(String title) {
+        this.title = title == null || title.isBlank() ? null : title.strip();
+    }
+
     /**
      * 단어 저장·조회·검색에 공통으로 쓰는 형태. 눈으로 같아 보이는 단어가 다른 문서가 되지 않게 맞춘다.
      * 1. 유니코드 NFKC 정규화: 자모가 분리된 한글(NFD)을 합치고, 전각 문자(ＴＭＩ)를 일반 문자로 바꾼다

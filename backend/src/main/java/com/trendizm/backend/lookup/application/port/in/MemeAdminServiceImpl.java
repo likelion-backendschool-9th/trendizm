@@ -5,13 +5,16 @@ import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.MemeActivityCounts;
 import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
+import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAdminService;
+import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
 import com.trendizm.backend.lookup.application.port.out.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeStatusCount;
+import com.trendizm.backend.lookup.application.port.out.ThumbnailStorage;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
@@ -20,17 +23,24 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -43,6 +53,9 @@ public class MemeAdminServiceImpl implements MemeAdminService {
     private final MemeRepository memeRepository;
     private final MemeInterpretationRepository interpretationRepository;
     private final MemeCommentRepository commentRepository;
+    private final MemeThumbnailService thumbnailService;
+    private final ThumbnailStorage thumbnailStorage;
+    private final TransactionTemplate transactionTemplate;
 
     /** 문서를 한 페이지 가져온 뒤 그 문서들의 의견 수를 한 번에 센다(쿼리 3번: 목록, 전체 수, 의견 수) */
     @Override
@@ -131,5 +144,92 @@ public class MemeAdminServiceImpl implements MemeAdminService {
             case "hidden" -> HIDDEN;
             default -> throw new BusinessException(MemeErrorCode.MEME_INVALID_STATUS_FILTER);
         };
+    }
+
+    @Override
+    @Transactional
+    public MemeAdminSummary changeTitle(Long memeId, String title) {
+        Meme meme = requireEditable(memeId);
+        meme.changeTitle(title);
+        return summaryOf(meme);
+    }
+
+    @Override
+    @Transactional
+    public MemeAdminSummary removeThumbnail(Long memeId) {
+        Meme meme = requireEditable(memeId);
+        String filename = meme.getThumbnail();
+        if (filename != null) {
+            meme.clearThumbnail();
+            discardAfterCommit(filename);
+        }
+        return summaryOf(meme);
+    }
+
+    /**
+     * 이미지 받기는 트랜잭션 밖에서 한다. 외부 접속 동안 DB 연결을 잡지 않기 위해서다.
+     * 받은 파일을 문서에 기록하는 일만 짧은 트랜잭션으로 한다.
+     */
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public MemeThumbnailRefreshResult refreshThumbnail(Long memeId) {
+        String sourceUrl = requireExisting(memeId).getSourceUrl();
+        Optional<String> saved = thumbnailService.saveFromSource(sourceUrl);
+        if (saved.isEmpty()) {
+            return new MemeThumbnailRefreshResult(false, summaryOf(requireExisting(memeId)));
+        }
+        String filename = saved.get();
+        try {
+            MemeAdminSummary summary = transactionTemplate.execute(status -> {
+                Meme locked = requireEditable(memeId);
+                String previous = locked.getThumbnail();
+                locked.changeThumbnail(filename);
+                if (previous != null && !previous.equals(filename)) {
+                    discardAfterCommit(previous);
+                }
+                return summaryOf(locked);
+            });
+            return new MemeThumbnailRefreshResult(true, summary);
+        } catch (RuntimeException e) {
+            try {
+                thumbnailStorage.delete(filename);
+            } catch (RuntimeException deleteError) {
+                e.addSuppressed(deleteError);
+            }
+            throw e;
+        }
+    }
+
+    private Meme requireExisting(Long memeId) {
+        return memeRepository.findById(memeId)
+                .filter(meme -> !meme.isDeleted())
+                .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
+    }
+
+    private Meme requireEditable(Long memeId) {
+        return memeRepository.findByIdForUpdate(memeId)
+                .filter(meme -> !meme.isDeleted())
+                .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
+    }
+
+    private MemeAdminSummary summaryOf(Meme meme) {
+        long interpretations = toMap(interpretationRepository.countPublicGroupByMemeId(List.of(meme.getId())))
+                .getOrDefault(meme.getId(), 0L);
+        return new MemeAdminSummary(meme.getId(), meme.getWord(), meme.getTitle(), meme.getSourceUrl(),
+                meme.getStatus().name().toLowerCase(Locale.ROOT), interpretations, meme.getCreatedAt());
+    }
+
+    /** 문서 삭제(MemeDeletedEvent)와 같이, 커밋된 뒤에만 파일을 지운다. 롤백되면 파일도 남긴다 */
+    private void discardAfterCommit(String filename) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    thumbnailStorage.delete(filename);
+                } catch (RuntimeException e) {
+                    log.warn("썸네일 삭제 실패 filename={}", filename, e);
+                }
+            }
+        });
     }
 }

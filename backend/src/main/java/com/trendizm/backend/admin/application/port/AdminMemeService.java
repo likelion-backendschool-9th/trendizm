@@ -4,6 +4,8 @@ import com.trendizm.backend.admin.application.dto.AdminMemeStats;
 import com.trendizm.backend.admin.application.dto.AdminMemeSummary;
 import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
+import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
 
 /** 관리자 밈 등록 관리. 조회는 lookup의 MemeAdminService, AI 판단 보조는 aianalysis가 한다. 숨김·경고는 AdminModerationService */
 public interface AdminMemeService {
@@ -21,4 +23,13 @@ public interface AdminMemeService {
 
     /** 기존 문서 AI 검토 채우기. AiAnalysisService.backfillMemes와 같다 */
     AiAnalysisBackfillResult backfillAi(Long afterId, int limit);
+
+    /** 출처 제목 변경. MemeAdminService.changeTitle과 같다 */
+    MemeAdminSummary changeTitle(Long memeId, String title);
+
+    /** 썸네일 지우기. MemeAdminService.removeThumbnail과 같다 */
+    MemeAdminSummary removeThumbnail(Long memeId);
+
+    /** 썸네일 다시 받기. MemeAdminService.refreshThumbnail과 같다 */
+    MemeThumbnailRefreshResult refreshThumbnail(Long memeId);
 }

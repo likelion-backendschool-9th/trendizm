@@ -4,6 +4,7 @@ import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.MemeActivityCounts;
 import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
+import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
 import java.util.Collection;
 import java.util.Map;
 
@@ -29,4 +30,23 @@ public interface MemeAdminService {
 
     /** 회원별 활동 수(관리자 회원 관리). 받은 회원 id는 활동이 없어도 모두 결과에 있다 */
     Map<Long, MemeActivityCounts> getActivityCounts(Collection<Long> memberIds);
+
+    /**
+     * 출처 제목을 바꾼다. 앞뒤 공백은 지우고, 비우면 null. 단어와 출처 주소는 바꾸지 않는다.
+     * 숨긴 문서와 경고 문서도 된다. 지운 문서나 없는 문서는 MEME_NOT_FOUND.
+     */
+    MemeAdminSummary changeTitle(Long memeId, String title);
+
+    /**
+     * 썸네일을 비운다. 파일은 커밋된 뒤에 지운다. 이미 없으면 그대로 둔다.
+     * 숨긴 문서와 경고 문서도 된다. 지운 문서나 없는 문서는 MEME_NOT_FOUND.
+     */
+    MemeAdminSummary removeThumbnail(Long memeId);
+
+    /**
+     * 출처에서 썸네일을 다시 받아 요청이 끝날 때까지 기다린다.
+     * 받았으면 새 파일로 바꾸고 예전 파일은 커밋된 뒤에 지운다. 못 받았으면 예전 파일을 두고 found는 false.
+     * 받는 사이 문서가 지워졌으면 새 파일을 지우고 MEME_NOT_FOUND.
+     */
+    MemeThumbnailRefreshResult refreshThumbnail(Long memeId);
 }
