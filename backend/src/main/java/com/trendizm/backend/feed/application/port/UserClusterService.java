@@ -7,7 +7,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * 회원 클러스터(알고리즘 키워드) 검색·조회·설정. 로그인 회원만 부른다(SecurityConfig).
+ * 회원의 알고리즘 클러스터 검색·조회·설정. 로그인 회원만 부른다(SecurityConfig).
  * 피드 화면의 키워드 목록(getPreviewClusters)만 로그인 없이도 부른다.
  * user_clusters는 회원이 누른 피드로 계산한다(FeedClickService). 회원이 여기서 직접 바꿀 수도 있지만, 그 뒤 클릭을 반영하면
  * 최근에 누른 피드로 처음부터 다시 계산해 덮어쓴다. 그래서 직접 넣은 클러스터는 빠지고 지운 클러스터는 돌아올 수 있다.

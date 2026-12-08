@@ -7,7 +7,7 @@ import Icon from "@/components/Icon";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type PageResponse } from "@/lib/api/types";
 
-// 클러스터(알고리즘 키워드) 검색과 설정(/mypage/clusters).
+// 알고리즘 클러스터 검색과 설정(/mypage/clusters).
 // - 검색: 공개 클러스터를 이름 일부로 찾는다(GET /api/feeds/clusters?q=&page=, 50개씩).
 // - 설정: 내 클러스터(GET /api/feeds/clusters/me)를 고친 뒤 '적용'을 누르면 목록을 통째로 보낸다(PUT, 최대 200개).
 //   적용하기 전까지는 화면에서만 바뀐다.

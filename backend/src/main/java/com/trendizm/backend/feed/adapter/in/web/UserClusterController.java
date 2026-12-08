@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 회원 클러스터(알고리즘 키워드) 검색과 설정. 키워드 목록(GET /preview)만 빼고 로그인이 필요하다(SecurityConfig).
+ * 회원의 알고리즘 클러스터 검색과 설정. 키워드 목록(GET /preview)만 빼고 로그인이 필요하다(SecurityConfig).
  * 클러스터 설정 화면(/mypage/clusters)과 피드 화면의 키워드 목록이 쓴다. 설정한 뒤 피드를 누르면 클릭으로 다시 계산해 덮어쓴다
  * (UserClusterService 주석).
  */

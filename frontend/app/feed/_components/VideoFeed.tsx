@@ -47,7 +47,7 @@ export default function VideoFeed({ variant }: { variant: Variant }) {
       <section>
         <header className={`page-head ${styles.head}`}>
           <div className={styles.titleRow}>
-            <h1 className="page-title">알고리즘 키워드</h1>
+            <h1 className="page-title">알고리즘 클러스터</h1>
             <Suspense fallback={<SettingsButton />}>
               <KeywordSettings />
             </Suspense>

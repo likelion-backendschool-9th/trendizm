@@ -34,7 +34,7 @@ export type FeedPlatformInfo = { slug: string; label: string };
 /** 플랫폼 slug → 화면에 보일 이름 */
 export type PlatformLabels = Record<string, string>;
 
-/** 클러스터(알고리즘 키워드) 하나(ClusterResponse) */
+/** 알고리즘 클러스터 하나(ClusterResponse) */
 export type Cluster = { id: number; name: string; isPublic: boolean };
 
 /** 내 클러스터 하나(UserClusterSummary). relevance는 연관도(1~100, 클수록 우선) */
