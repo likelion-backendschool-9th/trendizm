@@ -33,12 +33,13 @@ export default async function RatingDetailSection({ params, sentiment }: RatingD
     throw error;
   }
 
-  const [reviews, asGuest, myReview] = await Promise.all([
+  const [reviews, asGuest, myReview, saveStatus] = await Promise.all([
     fetchAsViewer<PageResponse<RatingReviewItem>>(
       `/api/ratings/${id}/reviews?sentiment=${sentiment}&sort=latest&page=0&size=${REVIEW_PAGE_SIZE}`,
     ),
     renderedAsGuest(),
     fetchMine<RatingReviewItem>(`/api/ratings/${id}/reviews/me`),
+    fetchAsViewer<{ saved: boolean }>(`/api/ratings/${id}/saved`),
   ]);
 
   return (
@@ -51,6 +52,7 @@ export default async function RatingDetailSection({ params, sentiment }: RatingD
         reviews={reviews}
         myReview={myReview}
         asGuest={asGuest}
+        saved={saveStatus.saved}
       />
     </>
   );
