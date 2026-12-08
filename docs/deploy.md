@@ -270,7 +270,7 @@ sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml up 
 
 10분 넘는 영상은 전체를 보지 않는다. 앞 3분 안에 영상 속 미리보기 구간("미리보기", "영상 요약" 같은 안내나 본편 장면을 짧게 이어 붙인 구간)이 있으면 그 구간까지만 보고, 없으면 게시물 제목·설명만 보고 판단한다. 무엇을 근거로 했는지는 결과 폴더 `analysis.json`의 `basis`(`video`·`preview`·`description`)에 남고, 미리보기로 봤으면 그 근거(`preview_evidence`)와 끝 시각(`preview_end`)도 남는다. 판단은 Gemini가 해서 가끔 틀린다(연출한 도입부나 제목 화면을 미리보기로 보는 등).
 
-실제로 든 토큰·요금은 결과 폴더의 `summary.json`에 남는다. 처리하지 못한 영상(비공개·삭제·사진 게시물 등)은 `errors.json`에 이유가 있고, 다음 수집 때 다시 시도한다. Gemini 분석 결과는 `cache/feed_analysis_cache.json`에 따로 남아서, 중간에 멈춰 다시 실행해도 이미 분석한 영상은 다시 분석하지 않는다. `TRENDIZM_AI_ENABLED` 스위치와 관계없이 Gemini 키만 있으면 돈다.
+실제로 든 토큰·요금은 결과 폴더의 `summary.json`에 남는다. 처리하지 못한 영상(비공개·삭제·사진 게시물 등)은 `errors.json`에 이유가 있고, 다음 수집 때 다시 시도한다. Gemini 분석 결과는 `cache/feed_analysis_cache.jsonl`에 영상마다 한 줄씩 덧붙여 남아서, 중간에 멈춰 다시 실행해도 이미 분석한 영상은 다시 분석하지 않는다. `TRENDIZM_AI_ENABLED` 스위치와 관계없이 Gemini 키만 있으면 돈다.
 
 첫 배포 전에 운영 DB의 `feeds`가 비어 있는지 확인한다. 이번 배포에서 `feeds`에 NOT NULL 칼럼이 생기는데, `ddl-auto: update`는 행이 있는 테이블에 NOT NULL 칼럼을 추가하지 못한다(로그에 오류만 남고 앱은 뜬다).
 
@@ -285,6 +285,8 @@ sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER"
 sudo -u trendizm mkdir -p /home/trendizm/python/feed /home/trendizm/python/cache
 sudo -u trendizm cp python/feed/feed_pipeline.py /home/trendizm/python/feed/
 sudo -u trendizm cp <other_sources.py 경로> /home/trendizm/python/feed/
+#    other_sources.py는 저장소에 없어 리뷰를 거치지 않으므로, 복사한 파일이 검토한 파일과 같은지 해시로 확인한다(아래 값과 같아야 한다)
+sha256sum /home/trendizm/python/feed/other_sources.py
 # 2. cache는 백엔드 컨테이너(uid 100)가 결과를 쓴다. compose.prod.yaml이 이 폴더만 쓰기 가능으로 다시 연결한다.
 #    d:u:trendizm은 컨테이너가 만든 결과 폴더를 trendizm 계정도 정리할 수 있게 한다
 sudo setfacl -m u:100:rwx,d:u:100:rwx,d:u:trendizm:rwx /home/trendizm/python/cache
@@ -297,6 +299,10 @@ sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml up 
 sudo -u trendizm sh -c "docker exec trendizm-backend-1 unzip -p /app/app.jar BOOT-INF/classes/db/feed-clusters.sql \
   | docker exec -i trendizm-postgres-1 sh -c 'psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\"'"
 ```
+
+`other_sources.py`는 `RANKING_PLATFORM_KEY`를 받아 백엔드 컨테이너 안에서 실행되는데 저장소에 없어 PR 리뷰를 거치지 않는다. 그래서 검토한 파일의 SHA-256을 아래에 남기고, 배포할 때 위 `sha256sum` 결과와 비교한다. 다르면 배포하지 않는다. 파일을 바꾸면 다시 검토한 뒤 이 값을 고친다.
+
+- `other_sources.py` SHA-256 (2026-12-08): `a011a565ad9d149af4c34e3ce08cc19bdc513819f840db6e7b684491200b7ffd`
 
 클러스터 초기값은 로그인 회원의 피드 목록에 회원이 고른 취향과 이름이 같은 클러스터의 피드를 함께 보여 주는 데 쓴다. 새 클러스터는 모두 비공개라서, 모든 사람의 피드 목록에 보이려면 관리자가 공개로 바꿔야 한다. 공개 클러스터가 하나도 없으면 피드 목록은 503 `FEED_NOT_OPEN`이다.
 
@@ -322,8 +328,10 @@ await (await fetch('/api/admin/feeds/clusters?public=false&query=' + encodeURICo
 
 로그인 회원이 피드를 누르면 Redis에 모았다가(같은 피드를 2초 안에 다시 누른 것은 세지 않는다), 5분 동안 누르지 않으면 피드 페이지를 떠났다고 보고 DB(`feed_clicks`)에 옮긴 뒤 그 회원의 관심 클러스터(`user_clusters`)를 다시 계산한다. 1분마다 확인하고, 회원이 피드 목록 첫 페이지를 다시 열 때도 바로 반영한다. Redis는 AOF로 저장하므로 백엔드나 Redis를 다시 띄워도 반영 전 클릭이 남는다.
 
+개인화 목록은 회원 클러스터 중 열린 클러스터(공개 클러스터와 회원 취향과 이름이 같은 클러스터)만 쓴다. 누른 피드로 계산하면 아직 공개하지 않은 클러스터도 회원 클러스터에 들어오는데, 공개하기 전에는 목록에 쓰이지 않고, 관리자가 클러스터를 닫으면 바로 모든 회원의 개인화 목록에서도 빠진다. 클릭 기록(`feed_clicks`)은 마지막으로 누른 지 90일이 지나면 매일 새벽 4시 40분에 지우고, 탈퇴 회원을 익명화할 때 그 회원의 `feed_clicks`·`user_clusters`를 지운다.
+
 - 파이프라인이 기다리는 시간은 `trendizm.feed.pipeline.timeout`(기본 6시간)이다. 넘기면 Python에 SIGTERM을 보내 Instagram·TikTok 호출 코드가 시작한 실행을 중단하고 실패로 남긴다.
-- 백엔드를 다시 띄우면 진행 중이던 수집은 멈춘다(상태는 IDLE로 돌아간다). 그때까지 분석한 결과는 `feed_analysis_cache.json`에 남아 있다.
+- 백엔드를 다시 띄우면 진행 중이던 수집은 멈춘다(상태는 IDLE로 돌아간다). 그때까지 분석한 결과는 `feed_analysis_cache.jsonl`에 남아 있다.
 - 결과 폴더는 지우지 않는다. 영상 파일은 분석이 끝나면 지우고, 썸네일과 CSV만 남는다.
 
 피드 썸네일 폴더(`/home/trendizm/images/feeds`)에는 `feeds.thumbnail`에 없는 파일이 남을 수 있다(썸네일을 복사한 뒤 피드 저장이 실패한 경우 등). `/api/admin/feeds/thumbnails/cleanup`을 GET으로 부르면 폴더에 파일은 있는데 `feeds.thumbnail`에는 없는 파일을 알려 주고(지우지 않는다), POST로 부르면 그 파일을 지운다. 숨긴 피드의 썸네일은 지우지 않는다. 피드 수집 중에는 둘 다 409 `FEED_COLLECT_RUNNING`이다.

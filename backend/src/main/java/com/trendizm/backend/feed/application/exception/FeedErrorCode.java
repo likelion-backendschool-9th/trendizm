@@ -13,6 +13,9 @@ public enum FeedErrorCode implements ErrorCode {
      */
     FEED_CLUSTER_NOT_FOUND(HttpStatus.BAD_REQUEST, "없는 클러스터가 들어 있습니다."),
 
+    /** 관리자 피드 숨김·풀기: 없는 피드 */
+    FEED_NOT_FOUND(HttpStatus.NOT_FOUND, "피드를 찾을 수 없습니다."),
+
     /** 피드 목록: type이 long·short가 아님 */
     FEED_INVALID_TYPE(HttpStatus.BAD_REQUEST, "피드 종류는 long 또는 short여야 합니다."),
 

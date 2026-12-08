@@ -70,7 +70,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * - 썸네일 정리(찾기·지우기)는 수집과 같이 돌지 않는다. 시작(startCollect)과 정리가 같은 잠금(synchronized)을 쓰고,
  *   수집이 돌고 있으면 정리는 409다. 수집은 썸네일을 복사한 뒤 피드를 저장해서, 같이 돌면 저장 직전의 파일을 지울 수 있다.
  * - 상태는 메모리에만 둔다. 서버를 다시 켜면 IDLE로 돌아가고, 진행 중이던 작업은 멈춘다. 파이프라인은 SIGTERM을 받으면
- *   Instagram·TikTok 호출 코드가 시작한 실행을 중단한다. Gemini 분석 결과는 파이프라인이 따로 보관해(python/cache/feed_analysis_cache.json)
+ *   Instagram·TikTok 호출 코드가 시작한 실행을 중단한다. Gemini 분석 결과는 파이프라인이 따로 보관해(python/cache/feed_analysis_cache.jsonl)
  *   다시 실행하면 그 영상은 다시 분석하지 않는다.
  * - 작업 스레드는 프록시를 거치지 않고 run()을 부르므로 클래스의 readOnly 트랜잭션이 걸리지 않는다. 파이프라인 실행 중에는
  *   DB 연결을 잡지 않고, 조회는 저장소 메서드의 트랜잭션으로, 저장은 줄마다 transactionTemplate으로 한다.

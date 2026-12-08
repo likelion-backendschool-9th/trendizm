@@ -371,9 +371,7 @@ public class RankingServiceImpl implements RankingService {
 
     @Override
     public List<RankingLinkSource> getAllLinks() {
-        return linkRepository.findAllByOrderByIdDesc().stream()
-                .map(RankingLinkSource::from)
-                .toList();
+        return linkRepository.findAllSources();
     }
 
     /** CSV 한 줄의 카테고리를 찾는 키. 카테고리는 플랫폼마다 따로 있다 */

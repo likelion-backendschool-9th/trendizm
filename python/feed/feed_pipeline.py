@@ -23,8 +23,9 @@
 - analysis.json: 영상마다 Gemini가 뽑은 요소(이름과 연관도)와 한 줄 요약, 판단 근거 basis(검토용)
 - errors.json: 처리하지 못한 영상과 단계, 이유
 - summary.json: 개수, Gemini 토큰, 긴 영상의 미리보기 유무 수, Instagram·TikTok 호출 코드가 남긴 사용량(sources), X API 요청 수
-Gemini 분석 결과는 python/cache/feed_analysis_cache.json에도 남긴다. 중간에 멈춰 다시 실행하면 이미 분석한 영상은
-다시 분석하지 않는다(요금이 다시 나가지 않는다). 연관도가 없는 예전 형식(이름 목록)으로 보관한 결과는 다시 분석한다.
+Gemini 분석 결과는 python/cache/feed_analysis_cache.jsonl에도 영상마다 한 줄씩 덧붙여 남긴다. 중간에 멈춰 다시 실행하면
+이미 분석한 영상은 다시 분석하지 않는다(요금이 다시 나가지 않는다). 연관도가 없는 예전 형식(이름 목록)으로 보관한 결과는 다시 분석한다.
+예전 보관 파일(feed_analysis_cache.json, JSON 하나)만 있으면 처음 실행할 때 그 내용으로 새 파일을 만든다(예전 파일은 그대로 둔다).
 
 플랫폼별 영상 정보와 영상
 - YouTube: YouTube Data API videos.list(키 PLATFORM_YOUTUBE_DATA_API_KEY, 50개씩). 가로세로는 player의
@@ -85,7 +86,8 @@ from pathlib import Path
 KST = timezone(timedelta(hours=9))
 PYTHON_DIR = Path(__file__).resolve().parent.parent
 CACHE_DIR = PYTHON_DIR / "cache"
-ANALYSIS_CACHE = CACHE_DIR / "feed_analysis_cache.json"
+ANALYSIS_CACHE = CACHE_DIR / "feed_analysis_cache.jsonl"
+LEGACY_ANALYSIS_CACHE = CACHE_DIR / "feed_analysis_cache.json"
 
 GEMINI_KEY_ENV = "GEMINI_API_KEY"
 SOURCES_KEY_ENV = "RANKING_PLATFORM_KEY"
@@ -605,14 +607,53 @@ class Run:
 
     @staticmethod
     def _load_cache():
+        """분석 보관 파일(JSONL, 한 줄에 {"key": 영상 키, "entry": 결과})을 읽는다. 같은 키가 여러 줄이면 뒤 줄을 쓴다.
+        쓰다가 멈춰 끝 줄이 덜 쓰였거나 깨진 줄은 건너뛰고, 그 뒤에 덧붙인 줄이 이어 붙지 않게 파일을 한 키에 한 줄로 다시 쓴다.
+        다시 분석해 같은 키가 쌓여 줄 수가 키 수의 2배를 넘어도 다시 쓴다. 파일이 없고 예전 형식만 있으면 그 내용으로 만든다"""
+        cache = {}
+        lines = 0
+        rewrite = False
         try:
             with open(ANALYSIS_CACHE, encoding="utf-8") as f:
+                for line in f:
+                    lines += 1
+                    try:
+                        record = json.loads(line)
+                    except ValueError:
+                        rewrite = True
+                        continue
+                    if not line.endswith("\n"):
+                        rewrite = True
+                    if isinstance(record, dict) and isinstance(record.get("key"), str):
+                        cache[record["key"]] = record.get("entry")
+        except FileNotFoundError:
+            cache = Run._load_legacy_cache()
+            rewrite = bool(cache)
+        except (OSError, ValueError) as e:
+            log("분석 결과 보관 파일을 읽지 못해 새로 시작합니다: %s" % e)
+            return {}
+        if rewrite or lines > 2 * len(cache):
+            try:
+                temporary = ANALYSIS_CACHE.with_name(ANALYSIS_CACHE.name + ".tmp")
+                with open(temporary, "w", encoding="utf-8") as f:
+                    for key, entry in cache.items():
+                        f.write(cache_line(key, entry))
+                os.replace(temporary, ANALYSIS_CACHE)
+            except OSError as e:
+                log("분석 결과 보관 파일을 다시 쓰지 못했습니다: %s" % e)
+        return cache
+
+    @staticmethod
+    def _load_legacy_cache():
+        """예전 형식의 보관 파일(영상 키 → 결과인 JSON 하나). 없거나 읽지 못하면 빈 dict"""
+        try:
+            with open(LEGACY_ANALYSIS_CACHE, encoding="utf-8") as f:
                 cache = json.load(f)
             return cache if isinstance(cache, dict) else {}
         except FileNotFoundError:
             return {}
         except (OSError, ValueError) as e:
-            log("분석 결과 보관 파일을 읽지 못해 새로 시작합니다: %s" % e)
+            log("예전 분석 결과 보관 파일을 읽지 못했습니다: %s" % e)
             return {}
 
     def cached_analysis(self, item):
@@ -627,13 +668,14 @@ class Run:
         return {**entry, "clusters": clusters}
 
     def save_analysis(self, item, entry):
-        """분석 결과를 보관 파일에 바로 쓴다(임시 파일에 쓰고 바꿔 끼워서 중간에 멈춰도 파일이 깨지지 않는다)"""
+        """분석 결과를 보관 파일 끝에 한 줄 덧붙인다. 파일 전체를 다시 쓰지 않아서 결과가 쌓여도 한 번에 쓰는 양이 같고,
+        잠금은 덧붙이는 동안만 잡는다. 쓰다가 멈춰 끝 줄이 깨지면 다음 실행이 그 줄만 건너뛴다(_load_cache)"""
+        key = cache_key(item)
+        line = cache_line(key, entry)
         with self.lock:
-            self.cache[cache_key(item)] = entry
-            temporary = ANALYSIS_CACHE.with_name(ANALYSIS_CACHE.name + ".tmp")
-            with open(temporary, "w", encoding="utf-8") as f:
-                json.dump(self.cache, f, ensure_ascii=False)
-            os.replace(temporary, ANALYSIS_CACHE)
+            self.cache[key] = entry
+            with open(ANALYSIS_CACHE, "a", encoding="utf-8") as f:
+                f.write(line)
 
     def prompt_clusters(self):
         with self.lock:
@@ -682,6 +724,11 @@ class Run:
 
 def cache_key(item):
     return "%s:%s" % (item["platform"], item["externalId"])
+
+
+def cache_line(key, entry):
+    """분석 보관 파일(ANALYSIS_CACHE)의 한 줄. json.dumps는 줄바꿈을 이스케이프해서 결과 하나가 꼭 한 줄이다"""
+    return json.dumps({"key": key, "entry": entry}, ensure_ascii=False) + "\n"
 
 
 # ---------------------------------------------------------------- Instagram·TikTok 호출 코드

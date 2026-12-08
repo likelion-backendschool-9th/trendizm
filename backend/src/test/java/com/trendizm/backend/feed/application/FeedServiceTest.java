@@ -12,6 +12,8 @@ import static org.mockito.Mockito.verify;
 import com.trendizm.backend.feed.application.dto.FeedCursorPage;
 import com.trendizm.backend.feed.application.dto.FeedResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
+import com.trendizm.backend.feed.application.port.ClusterService;
+import com.trendizm.backend.feed.application.port.FeedAdminService;
 import com.trendizm.backend.feed.application.port.FeedClickService;
 import com.trendizm.backend.feed.application.port.FeedService;
 import com.trendizm.backend.feed.application.port.FeedType;
@@ -44,7 +46,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 
 /**
- * 피드 조회. 목록은 개인화 목록(회원 클러스터 점수순)과 공개 목록(공개 + 취향 이름이 같은 클러스터, 게시일 최신순)을 섞는다.
+ * 피드 조회. 목록은 개인화 목록(열린 회원 클러스터 점수순)과 공개 목록(공개 + 취향 이름이 같은 클러스터, 게시일 최신순)을 섞는다.
+ * 열린 클러스터는 공개 클러스터와 취향 이름이 같은 클러스터다. 회원 클러스터 중 열리지 않은 클러스터는 개인화에 쓰지 않는다.
  * 목록 조회는 트랜잭션을 열지 않고(NOT_SUPPORTED), 처음부터 부르면 클릭 반영이 따로 트랜잭션을 열어 커밋한다.
  * 그래서 @Transactional을 붙이지 않고 데이터를 커밋한 뒤, 테스트가 끝나면 테이블을 비운다.
  * 취향 값(다른 도메인)은 mock이고, 기본은 고른 값 없음이다.
@@ -52,7 +55,9 @@ import org.springframework.test.context.jdbc.Sql;
  * - 클러스터: 맛집(공개), 우주(공개), 방어(비공개), 게임(비공개)
  * - A 12-01 맛집(90)·우주(50)·방어(40) / B 12-02 방어(80) / C 12-03 09:00 맛집(70) / H 12-03 09:00 맛집(30), C보다 id가 크다
  *   / D 12-04 맛집, 숨김 / E 게시일 없음, 우주(60) / F 12-05 클러스터 없음 / G 12-06 게임(100)
- * - 회원 USER의 클러스터: 방어(100), 우주(50). 개인화 점수(회원 연관도 × 피드 연관도의 합): A 6500, B 8000, E 3000
+ * - 회원 USER의 클러스터: 방어(100, 비공개), 우주(50). 취향이 없으면 열린 회원 클러스터는 우주뿐이라
+ *   개인화 점수(회원 연관도 × 피드 연관도의 합)는 E 3000, A 2500이고 B는 개인화 목록에 없다.
+ *   취향에 방어가 있으면 방어도 열려서 B 8000, A 6500, E 3000이다
  */
 @SpringBootTest
 @Sql(statements = {"DELETE FROM feed_clicks", "DELETE FROM user_clusters", "DELETE FROM feed_clusters",
@@ -65,6 +70,8 @@ class FeedServiceTest {
     private static final LocalDateTime EPOCH = LocalDateTime.of(1970, 1, 1, 0, 0);
 
     @Autowired private FeedService feedService;
+    @Autowired private FeedAdminService feedAdminService;
+    @Autowired private ClusterService clusterService;
     @Autowired private FeedClickService feedClickService;
     @Autowired private FeedRepository feedRepository;
     @Autowired private ClusterRepository clusterRepository;
@@ -103,8 +110,7 @@ class FeedServiceTest {
         e = feed("E", null, link(space, 60));
         f = feed("F", LocalDateTime.of(2026, 12, 5, 9, 0));
         g = feed("G", LocalDateTime.of(2026, 12, 6, 9, 0), link(game, 100));
-        // 숨김 처리는 아직 엔티티 메서드가 없어 쿼리로 바꾼다
-        jdbcTemplate.update("UPDATE feeds SET status = 'HIDDEN' WHERE id = ?", d);
+        feedAdminService.changeVisibility(d, true);
 
         userClusterRepository.save(UserCluster.create(USER, yellowtail, 100));
         userClusterRepository.save(UserCluster.create(USER, space, 50));
@@ -169,10 +175,27 @@ class FeedServiceTest {
 
         FeedCursorPage result = feedService.getFeeds(USER, null, null, 20);
 
-        // 공개 목록: 공개(맛집·우주) + 취향(게임) 중 회원 클러스터(방어·우주)에 이어진 A·E는 뺀다 → G, H, C
-        // 개인화 목록: B 8000, A 6500, E 3000. 회원 클러스터 2개면 몫이 0.7 × 2/50이라 20칸 중 1칸(마지막)이다
-        assertThat(ids(result)).containsExactly(g, h, c, b, a, e);
+        // 공개 목록: 공개(맛집·우주) + 취향(게임) 중 열린 회원 클러스터(우주)에 이어진 A·E는 뺀다 → G, H, C
+        // 개인화 목록: E 3000, A 2500. 열린 회원 클러스터 1개면 몫이 0.7 × 1/50이라 20칸 중 0칸이다
+        assertThat(ids(result)).containsExactly(g, h, c, e, a);
         assertThat(result.nextCursor()).isNull();
+    }
+
+    @Test
+    @DisplayName("회원 클러스터라도 열리지 않은 클러스터(비공개, 취향과 이름이 다름)는 개인화에 쓰지 않는다. 관리자가 닫으면 개인화에서도 빠지고, 그 피드는 다른 열린 클러스터로 공개 목록에 나온다")
+    void 열린_회원_클러스터만() {
+        // 방어(비공개)에만 이어진 B는 나오지 않는다. 개인화: E 3000, A 2500
+        assertThat(ids(feedService.getFeeds(USER, null, null, 20))).containsExactly(h, c, e, a);
+
+        clusterService.closeClusters(List.of(space));
+
+        // 열린 회원 클러스터가 없어 공개 목록(맛집)만이다. 우주에만 이어진 E는 빠지고, A는 맛집으로 나온다
+        assertThat(ids(feedService.getFeeds(USER, null, null, 20))).containsExactly(h, c, a);
+
+        given(memberService.findProfileValues(USER, PreferenceQuestions.CODES)).willReturn(List.of("방어"));
+
+        // 취향과 이름이 같은 방어는 비공개여도 열린 클러스터다. 개인화: B 8000, A 4000
+        assertThat(ids(feedService.getFeeds(USER, null, null, 20))).containsExactly(h, c, b, a);
     }
 
     @Test
@@ -197,19 +220,22 @@ class FeedServiceTest {
         given(memberService.findProfileValues(USER, PreferenceQuestions.CODES)).willReturn(List.of("게임"));
         jdbcTemplate.update("UPDATE feeds SET format = 'LONG' WHERE id IN (?, ?)", a, e);
 
-        // 롱폼: 개인화 A 6500, E 3000. 공개 목록의 롱폼(A·E)은 회원 클러스터에 이어져 빠진다
-        assertThat(ids(feedService.getFeeds(USER, FeedType.LONG, null, 20))).containsExactly(a, e);
-        // 숏폼: 공개 G, H, C 다음 개인화 B 8000
-        assertThat(ids(feedService.getFeeds(USER, FeedType.SHORT, null, 20))).containsExactly(g, h, c, b);
+        // 롱폼: 개인화 E 3000, A 2500. 공개 목록의 롱폼(A·E)은 열린 회원 클러스터(우주)에 이어져 빠진다
+        assertThat(ids(feedService.getFeeds(USER, FeedType.LONG, null, 20))).containsExactly(e, a);
+        // 숏폼: 공개 G, H, C. 개인화 목록의 숏폼은 없다(B는 비공개 클러스터에만 이어졌다)
+        assertThat(ids(feedService.getFeeds(USER, FeedType.SHORT, null, 20))).containsExactly(g, h, c);
     }
 
     @Test
-    @DisplayName("회원 클러스터가 50개 이상이면 개인화 목록이 70%다. 두 목록을 고르게 섞고, 커서에 두 목록의 위치를 모두 담는다")
+    @DisplayName("열린 회원 클러스터가 50개 이상이면 개인화 목록이 70%다. 두 목록을 고르게 섞고, 커서에 두 목록의 위치를 모두 담는다")
     void 로그인_섞기() {
-        // 피드에 이어지지 않은 클러스터로 회원 클러스터를 50개로 채운다(점수에는 영향이 없다)
-        for (long i = 0; i < 48; i++) {
-            userClusterRepository.save(UserCluster.create(USER, 1_000_000L + i, 1));
+        // 취향에 방어를 넣어 방어도 열고, 피드에 이어지지 않은 공개 클러스터로 열린 회원 클러스터를 50개로 채운다(점수에는 영향이 없다)
+        given(memberService.findProfileValues(USER, PreferenceQuestions.CODES)).willReturn(List.of("방어"));
+        for (int i = 0; i < 48; i++) {
+            userClusterRepository.save(UserCluster.create(USER, cluster("빈 클러스터 " + i, true), 1));
         }
+        // 없는 클러스터를 가리키는 줄은 세지 않는다
+        userClusterRepository.save(UserCluster.create(USER, 9_999_999L, 1));
 
         // size 2면 개인화 몫은 round(1.4) = 1칸: 공개, 개인화 순
         FeedCursorPage first = feedService.getFeeds(USER, null, null, 2);
@@ -250,13 +276,14 @@ class FeedServiceTest {
         assertThat(userClusterRepository.findByUserId(CLICKER))
                 .extracting(UserCluster::getClusterId, UserCluster::getRelevance)
                 .containsExactlyInAnyOrder(tuple(yellowtail, 100), tuple(food, 75), tuple(space, 42));
-        // 개인화 점수: A 90×75 + 50×42 + 40×100 = 12850, B 8000, C 5250, E 2520, H 2250. 공개 목록은 모두 개인화 목록에 있어서 빈다
-        assertThat(ids(first)).containsExactly(a, b);
+        // 개인화 점수(열린 맛집·우주만): A 90×75 + 50×42 = 8850, C 5250, E 2520, H 2250.
+        // B는 비공개 클러스터(방어)에만 이어져 나오지 않는다. 공개 목록은 모두 개인화 목록에 있어서 빈다
+        assertThat(ids(first)).containsExactly(a, c);
 
         feedClickService.recordClick(CLICKER, g);
         FeedCursorPage second = feedService.getFeeds(CLICKER, null, first.nextCursor(), 10);
 
-        assertThat(ids(second)).containsExactly(c, e, h);
+        assertThat(ids(second)).containsExactly(e, h);
         assertThat(clickCache.peek(CLICKER)).hasSize(1);
     }
 

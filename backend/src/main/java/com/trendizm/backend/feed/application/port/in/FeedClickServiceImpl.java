@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -35,10 +36,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 피드 클릭 모으기와 반영(FeedClickService 주석).
- * 반영은 회원마다 짧은 트랜잭션 하나다(transactionTemplate). 그래서 공개 메서드는 트랜잭션을 열지 않는다(NOT_SUPPORTED).
+ * 반영은 회원마다 짧은 트랜잭션 하나다(transactionTemplate). 그래서 클릭을 받고 반영하는 메서드는 트랜잭션을 열지 않는다(NOT_SUPPORTED).
  * 열면 클릭 하나를 받을 때도 DB 연결을 잡고, 반영 트랜잭션이 바깥 읽기 전용 트랜잭션에 묶여 저장되지 않는다.
  * 같은 회원의 반영이 동시에 돌 수 있다(1분 확인과 페이지 진입). Redis에서 꺼내는 일은 한쪽만 받지만, 앞의 반영이 끝나기 전에
  * 다음 클릭을 꺼내 반영할 수는 있어서, 새 줄은 insertIfAbsent로 넣고 있는 줄은 잠가서 더한다.
+ * 줄을 잠그고 넣는 순서는 id 순(feed_clicks는 피드 id, user_clusters는 클러스터 id)으로 일정하게 해서, 두 반영이 서로 상대가
+ * 잡은 줄을 기다리지 않게 한다.
  */
 @Slf4j
 @Service
@@ -57,6 +60,9 @@ public class FeedClickServiceImpl implements FeedClickService {
 
     /** 1분 확인 한 번에 반영하는 최대 회원 수. 남은 회원은 다음 확인 때 반영한다 */
     static final int FLUSH_BATCH = 500;
+
+    /** 클릭 기록(feed_clicks) 보관 기간. 마지막으로 누른 시각부터 센다 */
+    static final Duration RETENTION = Duration.ofDays(90);
 
     /** 반영한 피드가 이 상태일 때만 센다. 숨긴 피드(HIDDEN)와 없는 피드의 클릭은 버린다 */
     private static final FeedStatus COUNTED = FeedStatus.PUBLIC;
@@ -95,6 +101,25 @@ public class FeedClickServiceImpl implements FeedClickService {
         return flushed;
     }
 
+    /**
+     * 익명화 트랜잭션에 참여한다(@Transactional). Redis의 클릭은 꺼내 버린다. 익명화가 취소돼도 되돌리지 않지만,
+     * 지울 회원의 반영 전 클릭이라 잃어도 된다
+     */
+    @Override
+    @Transactional
+    public void deleteRecordsOf(Long userId) {
+        clickCache.take(userId, null);
+        feedClickRepository.deleteAllOfUser(userId);
+        userClusterRepository.deleteAllOfUser(userId);
+    }
+
+    @Override
+    @Transactional
+    public int deleteExpiredClicks() {
+        LocalDateTime before = LocalDateTime.ofInstant(clock.instant().minus(RETENTION), ZoneId.systemDefault());
+        return feedClickRepository.deleteLastClickedBefore(before);
+    }
+
     /** 꺼낸 클릭을 반영한다. 반영하지 못하면 Redis에 되돌린다. 반영했으면 true */
     private boolean flush(Long userId, List<CachedFeedClick> clicks) {
         if (clicks.isEmpty()) {
@@ -116,7 +141,10 @@ public class FeedClickServiceImpl implements FeedClickService {
                         clicks.stream().map(CachedFeedClick::feedId).toList(), COUNTED).stream()
                 .map(Feed::getId)
                 .collect(Collectors.toSet());
-        List<CachedFeedClick> valid = clicks.stream().filter(click -> counted.contains(click.feedId())).toList();
+        List<CachedFeedClick> valid = clicks.stream()
+                .filter(click -> counted.contains(click.feedId()))
+                .sorted(Comparator.comparing(CachedFeedClick::feedId))
+                .toList();
         if (valid.isEmpty()) {
             return;
         }
@@ -173,7 +201,7 @@ public class FeedClickServiceImpl implements FeedClickService {
                         .thenComparing(Comparator.naturalOrder()))
                 .limit(UserCluster.MAX_PER_USER)
                 .toList();
-        Map<Long, Integer> target = new HashMap<>();
+        Map<Long, Integer> target = new TreeMap<>(); // 클러스터 id 순으로 넣는다(클래스 주석)
         if (!ranked.isEmpty()) {
             double top = scores.get(ranked.getFirst());
             ranked.forEach(clusterId -> target.put(clusterId, relevance(scores.get(clusterId), top)));

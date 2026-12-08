@@ -24,8 +24,8 @@ public interface ClusterRepository {
     /** 이름이 names 중 하나와 글자 그대로 같은 클러스터. 없는 이름은 빠진다 */
     List<Cluster> findByNameIn(Collection<String> names);
 
-    /** 공개 클러스터 전부 */
-    List<Cluster> findByIsPublicTrue();
+    /** 공개 클러스터가 하나라도 있으면 true */
+    boolean existsByIsPublicTrue();
 
     /** 이름에 name이 들어간 클러스터(대소문자 무시, %·_는 글자 그대로). 최근에 만든 것부터 */
     Page<Cluster> findByNameContainingIgnoreCaseOrderByIdDesc(String name, Pageable pageable);

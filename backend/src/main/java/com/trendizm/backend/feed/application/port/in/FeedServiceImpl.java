@@ -20,12 +20,10 @@ import com.trendizm.backend.feed.domain.enums.FeedFormat;
 import com.trendizm.backend.feed.domain.enums.FeedStatus;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.member.application.port.MemberService;
-import java.time.LocalDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.EnumSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,10 +44,10 @@ public class FeedServiceImpl implements FeedService {
     /** 일반 조회에 나오는 상태. 관리자가 숨긴 피드(HIDDEN)는 뺀다 */
     private static final FeedStatus SHOWN = FeedStatus.PUBLIC;
 
-    /** 개인화 목록의 최대 몫. 회원 클러스터가 FULL_SHARE_CLUSTERS개 이상이면 이만큼이다 */
+    /** 개인화 목록의 최대 몫. 열린 회원 클러스터가 FULL_SHARE_CLUSTERS개 이상이면 이만큼이다 */
     static final double MAX_PERSONAL_SHARE = 0.7;
 
-    /** 개인화 몫이 최대가 되는 회원 클러스터 수. 적으면 그 비율만큼 줄인다 */
+    /** 개인화 몫이 최대가 되는 열린 회원 클러스터 수. 적으면 그 비율만큼 줄인다 */
     static final int FULL_SHARE_CLUSTERS = 50;
 
     private final FeedRepository feedRepository;
@@ -69,22 +67,21 @@ public class FeedServiceImpl implements FeedService {
         FeedCursor position = FeedCursor.parse(cursor)
                 .orElseThrow(() -> new BusinessException(FeedErrorCode.FEED_INVALID_CURSOR));
         Set<FeedFormat> formats = formatsOf(type);
-        List<Long> publicClusterIds = clusterRepository.findByIsPublicTrue().stream().map(Cluster::getId).toList();
-        if (publicClusterIds.isEmpty()) {
+        if (!clusterRepository.existsByIsPublicTrue()) {
             throw new BusinessException(FeedErrorCode.FEED_NOT_OPEN);
         }
         if (viewerId != null && cursor == null) {
             feedClickService.flushClicks(viewerId);
         }
-        long userClusterCount = viewerId == null ? 0 : userClusterRepository.countByUserId(viewerId);
-        Set<Long> openClusterIds = new LinkedHashSet<>(publicClusterIds);
-        openClusterIds.addAll(preferenceClusterIds(viewerId));
+        List<Long> preferenceClusterIds = preferenceClusterIds(viewerId);
+        long userClusterCount = viewerId == null ? 0
+                : userClusterRepository.countOpenByUserId(viewerId, preferenceClusterIds);
 
         // 한쪽이 모자라면 다른 쪽으로 채우므로 양쪽 다 size개까지 쓸 수 있다. 하나 더 읽어 다음이 있는지 안다
         PageRequest fetch = PageRequest.of(0, size + 1);
         Deque<FeedScore> personal = new ArrayDeque<>(userClusterCount == 0 ? List.of()
-                : findPersonal(viewerId, formats, position.personal(), fetch));
-        Deque<Feed> open = new ArrayDeque<>(findOpen(openClusterIds, userClusterCount == 0 ? null : viewerId,
+                : findPersonal(viewerId, preferenceClusterIds, formats, position.personal(), fetch));
+        Deque<Feed> open = new ArrayDeque<>(findOpen(preferenceClusterIds, userClusterCount == 0 ? null : viewerId,
                 formats, position.open(), fetch));
         Map<Long, Feed> personalFeeds = personal.isEmpty() ? Map.of()
                 : feedRepository.findByIdInAndStatus(personal.stream().map(FeedScore::feedId).toList(), SHOWN).stream()
@@ -106,7 +103,7 @@ public class FeedServiceImpl implements FeedService {
                 }
             } else {
                 Feed next = open.poll();
-                lastOpen = new OpenKey(sortPublishedAt(next), next.getId());
+                lastOpen = new OpenKey(next.getSortPublishedAt(), next.getId());
                 content.add(FeedResponse.from(next));
             }
         }
@@ -130,39 +127,37 @@ public class FeedServiceImpl implements FeedService {
         };
     }
 
-    private List<FeedScore> findPersonal(Long viewerId, Set<FeedFormat> formats, PersonalKey after,
-                                         PageRequest fetch) {
+    private List<FeedScore> findPersonal(Long viewerId, List<Long> preferenceClusterIds, Set<FeedFormat> formats,
+                                         PersonalKey after, PageRequest fetch) {
         return after == null
-                ? feedRepository.findPersonalFeedScores(viewerId, SHOWN, formats, Long.MAX_VALUE,
-                        FeedRepository.FIRST_PAGE_PUBLISHED_AT, Long.MAX_VALUE, FeedRepository.OLDEST, fetch)
-                : feedRepository.findPersonalFeedScores(viewerId, SHOWN, formats, after.score(), after.publishedAt(),
-                        after.id(), FeedRepository.OLDEST, fetch);
+                ? feedRepository.findPersonalFeedScores(viewerId, preferenceClusterIds, SHOWN, formats, Long.MAX_VALUE,
+                        FeedRepository.FIRST_PAGE_PUBLISHED_AT, Long.MAX_VALUE, fetch)
+                : feedRepository.findPersonalFeedScores(viewerId, preferenceClusterIds, SHOWN, formats, after.score(),
+                        after.publishedAt(), after.id(), fetch);
     }
 
-    /** excludeUserId가 null이면 빼는 피드가 없다(비로그인이거나 회원 클러스터가 없음) */
-    private List<Feed> findOpen(Set<Long> clusterIds, Long excludeUserId, Set<FeedFormat> formats, OpenKey after,
-                                PageRequest fetch) {
+    /** excludeUserId가 null이면 빼는 피드가 없다(비로그인이거나 열린 회원 클러스터가 없음) */
+    private List<Feed> findOpen(List<Long> preferenceClusterIds, Long excludeUserId, Set<FeedFormat> formats,
+                                OpenKey after, PageRequest fetch) {
         Long exclude = excludeUserId == null ? FeedRepository.NO_USER : excludeUserId;
         return after == null
-                ? feedRepository.findOpenFeeds(clusterIds, exclude, SHOWN, formats,
-                        FeedRepository.FIRST_PAGE_PUBLISHED_AT, Long.MAX_VALUE, FeedRepository.OLDEST, fetch)
-                : feedRepository.findOpenFeeds(clusterIds, exclude, SHOWN, formats, after.publishedAt(), after.id(),
-                        FeedRepository.OLDEST, fetch);
+                ? feedRepository.findOpenFeeds(preferenceClusterIds, exclude, SHOWN, formats,
+                        FeedRepository.FIRST_PAGE_PUBLISHED_AT, Long.MAX_VALUE, fetch)
+                : feedRepository.findOpenFeeds(preferenceClusterIds, exclude, SHOWN, formats, after.publishedAt(),
+                        after.id(), fetch);
     }
 
-    /** 회원 취향(PreferenceQuestions)에서 고른 값과 이름이 글자 그대로 같은 클러스터. 비로그인이면 없다 */
+    /**
+     * 회원 취향(PreferenceQuestions)에서 고른 값과 이름이 글자 그대로 같은 클러스터.
+     * 비로그인이거나 없으면 FeedRepository.NO_CLUSTERS다(쿼리의 IN 조건이 비지 않게)
+     */
     private List<Long> preferenceClusterIds(Long viewerId) {
         if (viewerId == null) {
-            return List.of();
+            return FeedRepository.NO_CLUSTERS;
         }
         List<String> values = memberService.findProfileValues(viewerId, PreferenceQuestions.CODES);
-        if (values.isEmpty()) {
-            return List.of();
-        }
-        return clusterRepository.findByNameIn(values).stream().map(Cluster::getId).toList();
-    }
-
-    private static LocalDateTime sortPublishedAt(Feed feed) {
-        return feed.getPublishedAt() == null ? FeedRepository.OLDEST : feed.getPublishedAt();
+        List<Long> ids = values.isEmpty() ? List.of()
+                : clusterRepository.findByNameIn(values).stream().map(Cluster::getId).toList();
+        return ids.isEmpty() ? FeedRepository.NO_CLUSTERS : ids;
     }
 }

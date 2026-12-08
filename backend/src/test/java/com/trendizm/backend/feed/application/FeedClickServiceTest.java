@@ -25,6 +25,7 @@ import com.trendizm.backend.feed.domain.enums.FeedFormat;
 import com.trendizm.backend.feed.domain.enums.FeedPlatform;
 import com.trendizm.backend.feed.domain.enums.FeedStatus;
 import com.trendizm.backend.feed.support.InMemoryFeedClickCache;
+import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +47,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * 피드 클릭 모으기와 반영. 시각을 정하려고 서비스를 직접 만든다(테스트 Clock, 이 테스트만 쓰는 메모리 클릭 모음).
  * 스프링 빈을 쓰지 않아 반영 트랜잭션이 테스트 트랜잭션에 참여하고, 테스트가 끝나면 롤백된다.
+ * 익명화는 리스너가 부르는 스프링 빈으로 확인한다(익명화 트랜잭션에 참여해서 이것도 롤백된다).
  * 데이터(괄호는 피드의 연관도): A 맛집(90)·방어(40) / B 방어(80) / C 우주(50) / HIDDEN 우주(100), 숨김
  */
 @SpringBootTest
@@ -61,6 +64,9 @@ class FeedClickServiceTest {
     @Autowired private ClusterRepository clusterRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private EntityManager entityManager;
+    @Autowired private ApplicationEventPublisher eventPublisher;
+    /** 스프링 빈(익명화 리스너가 부르는 서비스)이 쓰는 클릭 모음 */
+    @Autowired private InMemoryFeedClickCache springClickCache;
 
     private final InMemoryFeedClickCache cache = new InMemoryFeedClickCache();
     private final MutableClock clock = new MutableClock(T0);
@@ -204,6 +210,43 @@ class FeedClickServiceTest {
                 .containsExactlyInAnyOrder(tuple(a, 1), tuple(b, 1));
         assertThat(service.flushIdleClicks()).isEqualTo(1);
         assertThat(clicks(USER)).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("보관 기간(마지막으로 누른 지 90일)이 지난 클릭 기록만 지운다. 회원 클러스터는 그대로 둔다")
+    void 보관_기간() {
+        long other = 12L;
+        feedClickRepository.save(FeedClick.create(USER, a, 1, local(T0.minus(Duration.ofDays(91))), T0));
+        feedClickRepository.save(FeedClick.create(USER, b, 3, local(T0.minus(Duration.ofDays(89))), T0));
+        feedClickRepository.save(FeedClick.create(other, c, 1, local(T0.minus(Duration.ofDays(90)).minusSeconds(1)), T0));
+        userClusterRepository.save(UserCluster.create(USER, food, 100));
+
+        assertThat(service.deleteExpiredClicks()).isEqualTo(2);
+
+        assertThat(clicks(USER)).extracting(FeedClick::getFeedId).containsExactly(b);
+        assertThat(clicks(other)).isEmpty();
+        assertThat(userClusters(USER)).containsExactly(tuple(food, 100));
+    }
+
+    @Test
+    @DisplayName("탈퇴 회원 익명화 이벤트를 받으면 그 회원의 반영 전 클릭(Redis), 클릭 기록, 회원 클러스터를 지운다. 다른 회원 것은 남는다")
+    void 익명화() {
+        long anonymized = 911L;
+        long other = 912L;
+        feedClickRepository.save(FeedClick.create(anonymized, a, 1, local(T0), T0));
+        feedClickRepository.save(FeedClick.create(other, a, 1, local(T0), T0));
+        userClusterRepository.save(UserCluster.create(anonymized, food, 100));
+        userClusterRepository.save(UserCluster.create(other, food, 100));
+        springClickCache.record(anonymized, b, T0, Duration.ofSeconds(2), 200);
+
+        // 익명화와 같은 트랜잭션에서 바로 처리된다(커밋을 기다리지 않는다)
+        eventPublisher.publishEvent(new MemberAnonymizedEvent(anonymized));
+
+        assertThat(clicks(anonymized)).isEmpty();
+        assertThat(userClusters(anonymized)).isEmpty();
+        assertThat(springClickCache.peek(anonymized)).isEmpty();
+        assertThat(clicks(other)).hasSize(1);
+        assertThat(userClusters(other)).hasSize(1);
     }
 
     private FeedClickService service(FeedRepository feeds) {

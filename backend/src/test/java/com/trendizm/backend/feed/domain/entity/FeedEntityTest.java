@@ -40,6 +40,36 @@ class FeedEntityTest {
     }
 
     @Test
+    @DisplayName("정렬용 게시일은 게시일과 같고, 게시일을 모르면 UNKNOWN_PUBLISHED_AT(1970-01-01)이다")
+    void 정렬용_게시일() {
+        LocalDateTime publishedAt = LocalDateTime.of(2026, 12, 6, 15, 30);
+        Feed known = Feed.create(FeedPlatform.x, "1", FeedFormat.LONG, "제목", null, null, "https://x.com/i/status/1",
+                null, null, publishedAt);
+        Feed unknown = Feed.create(FeedPlatform.x, "2", FeedFormat.LONG, "제목", null, null, "https://x.com/i/status/2",
+                null, null, null);
+
+        assertThat(known.getSortPublishedAt()).isEqualTo(publishedAt);
+        assertThat(unknown.getPublishedAt()).isNull();
+        assertThat(unknown.getSortPublishedAt()).isEqualTo(Feed.UNKNOWN_PUBLISHED_AT)
+                .isEqualTo(LocalDateTime.of(1970, 1, 1, 0, 0));
+    }
+
+    @Test
+    @DisplayName("피드를 숨기면 HIDDEN, 풀면 PUBLIC이다. 같은 상태로 다시 바꿔도 그대로다")
+    void 피드_숨기기() {
+        Feed feed = create("제목");
+
+        feed.hide();
+        feed.hide();
+        assertThat(feed.getStatus()).isEqualTo(FeedStatus.HIDDEN);
+        assertThat(feed.isHidden()).isTrue();
+
+        feed.show();
+        assertThat(feed.getStatus()).isEqualTo(FeedStatus.PUBLIC);
+        assertThat(feed.isHidden()).isFalse();
+    }
+
+    @Test
     @DisplayName("썸네일은 파일명만 받는다. /나 \\가 들어간 주소·경로이거나 비었거나 500자를 넘으면 IllegalArgumentException")
     void 피드_썸네일() {
         assertThat(withThumbnail("20261206-153000-feeds-youtube-a.jpg").getThumbnail())

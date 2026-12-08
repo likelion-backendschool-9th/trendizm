@@ -30,4 +30,15 @@ public interface JpaUserClusterRepository extends JpaRepository<UserCluster, Lon
     @Modifying
     @Query("delete from UserCluster uc where uc.userId = :userId and uc.clusterId in :clusterIds")
     int deleteByUserIdAndClusterIdIn(@Param("userId") Long userId, @Param("clusterIds") Collection<Long> clusterIds);
+
+    @Override
+    @Query("select count(uc) from UserCluster uc join Cluster c on c.id = uc.clusterId"
+            + " where uc.userId = :userId and (c.isPublic = true or c.id in :preferenceClusterIds)")
+    long countOpenByUserId(@Param("userId") Long userId,
+                           @Param("preferenceClusterIds") Collection<Long> preferenceClusterIds);
+
+    @Override
+    @Modifying(clearAutomatically = true)
+    @Query("delete from UserCluster uc where uc.userId = :userId")
+    int deleteAllOfUser(@Param("userId") Long userId);
 }

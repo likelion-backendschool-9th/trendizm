@@ -15,11 +15,11 @@ import java.util.regex.Pattern;
  */
 public record FeedCursor(PersonalKey personal, OpenKey open) {
 
-    /** 개인화 목록에서 마지막으로 보여 준 피드: 점수, 정렬에 쓴 게시일(없으면 OLDEST), id */
+    /** 개인화 목록에서 마지막으로 보여 준 피드: 점수, 정렬용 게시일(Feed.sortPublishedAt), id */
     public record PersonalKey(long score, LocalDateTime publishedAt, long id) {
     }
 
-    /** 공개 목록에서 마지막으로 보여 준 피드: 정렬에 쓴 게시일(없으면 OLDEST), id */
+    /** 공개 목록에서 마지막으로 보여 준 피드: 정렬용 게시일(Feed.sortPublishedAt), id */
     public record OpenKey(LocalDateTime publishedAt, long id) {
     }
 

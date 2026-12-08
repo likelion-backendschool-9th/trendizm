@@ -23,6 +23,12 @@ public interface UserClusterRepository {
     long countByUserId(Long userId);
 
     /**
+     * 그 회원의 클러스터 중 열린 클러스터(공개이거나 preferenceClusterIds 중 하나)의 수. 개인화 목록에 쓰이는 회원 클러스터 수다.
+     * preferenceClusterIds는 비어 있으면 안 된다(FeedRepository.NO_CLUSTERS). 구현은 JpaUserClusterRepository의 @Query
+     */
+    long countOpenByUserId(Long userId, Collection<Long> preferenceClusterIds);
+
+    /**
      * 회원과 클러스터를 잇는다. 이미 있으면 아무것도 하지 않는다(동시에 불러도 한 줄만 생긴다).
      * @return 추가한 행 수 (0 또는 1)
      */
@@ -30,4 +36,7 @@ public interface UserClusterRepository {
 
     /** 그 회원의 클러스터 중 clusterIds(비어 있으면 안 된다)를 지운다. 구현은 JpaUserClusterRepository의 @Query */
     int deleteByUserIdAndClusterIdIn(Long userId, Collection<Long> clusterIds);
+
+    /** 그 회원의 클러스터를 모두 지우고 지운 수를 준다(탈퇴 회원 익명화). 구현은 JpaUserClusterRepository의 @Query */
+    int deleteAllOfUser(Long userId);
 }

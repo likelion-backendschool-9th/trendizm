@@ -1,5 +1,6 @@
 package com.trendizm.backend.ranking.adapter.out.persistence;
 
+import com.trendizm.backend.ranking.application.dto.RankingLinkSource;
 import com.trendizm.backend.ranking.application.port.out.external.RankedLink;
 import com.trendizm.backend.ranking.application.port.out.RankingLinkRepository;
 import com.trendizm.backend.ranking.domain.entity.TrendRanking;
@@ -12,6 +13,15 @@ import org.springframework.data.repository.query.Param;
 
 /** RankingLinkRepository(out 포트)의 메서드를 Spring Data가 구현한다. 서비스는 RankingLinkRepository만 안다. */
 public interface JpaRankingLinkRepository extends JpaRepository<TrendRankingLink, Long>, RankingLinkRepository {
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.ranking.application.dto.RankingLinkSource(
+                l.title, l.url, l.description, l.publishedAt)
+            from TrendRankingLink l
+            order by l.id desc
+            """)
+    List<RankingLinkSource> findAllSources();
 
     @Override
     default List<RankedLink> findRankedLinks() {

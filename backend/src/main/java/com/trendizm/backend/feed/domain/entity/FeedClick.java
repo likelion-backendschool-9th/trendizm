@@ -22,11 +22,15 @@ import lombok.NoArgsConstructor;
  * - id: UUID v7(앞 48비트가 밀리초 시각이라 만든 순서대로 정렬된다). 그 피드의 클릭을 처음 반영할 때 만든다
  * - lastClickedAt: 마지막으로 누른 시각(서버가 클릭 요청을 받은 시각)
  * - clickCount: 누른 횟수. 같은 피드를 2초 안에 다시 누르면 세지 않는다
+ * 마지막으로 누른 지 90일이 지난 줄은 지우고, 탈퇴 회원을 익명화할 때 그 회원의 줄을 모두 지운다(FeedClickServiceImpl).
  */
 @Entity
 @Table(name = "feed_clicks",
         uniqueConstraints = @UniqueConstraint(name = "uk_feed_clicks_user_feed", columnNames = {"user_id", "feed_id"}),
-        indexes = @Index(name = "idx_feed_clicks_user_clicked", columnList = "user_id, last_clicked_at"))
+        indexes = {
+                @Index(name = "idx_feed_clicks_user_clicked", columnList = "user_id, last_clicked_at"),
+                @Index(name = "idx_feed_clicks_clicked", columnList = "last_clicked_at")
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class FeedClick {

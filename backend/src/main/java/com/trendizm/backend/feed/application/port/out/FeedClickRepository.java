@@ -22,9 +22,18 @@ public interface FeedClickRepository {
      */
     int insertIfAbsent(UUID id, Long userId, Long feedId, LocalDateTime lastClickedAt, int clickCount);
 
-    /** 회원이 누른 피드 중 feedIds(비어 있으면 안 된다)의 줄을 잠가서 가져온다. 구현은 JpaFeedClickRepository의 @Query */
+    /**
+     * 회원이 누른 피드 중 feedIds(비어 있으면 안 된다)의 줄을 피드 id 순으로 잠가서 가져온다. 잠그는 순서를 일정하게 해서
+     * 같은 회원의 반영 두 개가 서로 기다리지 않게 한다. 구현은 JpaFeedClickRepository의 @Query
+     */
     List<FeedClick> findByUserIdAndFeedIdInForUpdate(Long userId, Collection<Long> feedIds);
 
     /** 회원이 최근에 누른 피드부터 pageable 크기만큼 */
     List<FeedClick> findByUserIdOrderByLastClickedAtDesc(Long userId, Pageable pageable);
+
+    /** 회원의 클릭 기록을 모두 지우고 지운 수를 준다(탈퇴 회원 익명화). 구현은 JpaFeedClickRepository의 @Query */
+    int deleteAllOfUser(Long userId);
+
+    /** 마지막으로 누른 시각이 before보다 이른 줄을 지우고 지운 수를 준다(보관 기간). INDEX(last_clicked_at)로 찾는다 */
+    int deleteLastClickedBefore(LocalDateTime before);
 }

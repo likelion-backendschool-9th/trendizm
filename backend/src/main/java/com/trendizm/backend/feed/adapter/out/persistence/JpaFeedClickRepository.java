@@ -33,7 +33,17 @@ public interface JpaFeedClickRepository extends JpaRepository<FeedClick, UUID>, 
 
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select c from FeedClick c where c.userId = :userId and c.feedId in :feedIds")
+    @Query("select c from FeedClick c where c.userId = :userId and c.feedId in :feedIds order by c.feedId")
     List<FeedClick> findByUserIdAndFeedIdInForUpdate(@Param("userId") Long userId,
                                                      @Param("feedIds") Collection<Long> feedIds);
+
+    @Override
+    @Modifying(clearAutomatically = true)
+    @Query("delete from FeedClick c where c.userId = :userId")
+    int deleteAllOfUser(@Param("userId") Long userId);
+
+    @Override
+    @Modifying(clearAutomatically = true)
+    @Query("delete from FeedClick c where c.lastClickedAt < :before")
+    int deleteLastClickedBefore(@Param("before") LocalDateTime before);
 }
