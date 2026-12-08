@@ -1,28 +1,29 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import HomeItems, { HomeItemsSkeleton } from "@/app/_home/HomeItems";
+import HomeLatestMemes, { HomeLatestMemesFallback } from "@/app/_home/HomeLatestMemes";
 import HomePopular from "@/app/_home/HomePopular";
 import HomeRanking, { HomeRankingSkeleton } from "@/app/_home/HomeRanking";
 import HomeRatings, { HomeRatingsSkeleton } from "@/app/_home/HomeRatings";
 import HomeSearch from "@/app/_home/HomeSearch";
-import { LONG_VIDEOS, SHORT_VIDEOS, TODAY, type HomeVideo } from "@/app/_home/sample";
+import { LONG_VIDEOS, SHORT_VIDEOS, type HomeVideo } from "@/app/_home/sample";
 import styles from "@/app/page.module.css";
 import Icon from "@/components/Icon";
 
 // 메인페이지. 검색이 맨 위에 있고, 그 아래는 서비스별로 독립된 블록이다.
-//   1. 밈 검색(검색 상자 + 많이 찾는 밈) / 오늘의 소식
+//   1. 밈 검색(검색 상자 + 많이 찾는 밈) / 최근 밈
 //   2. 플랫폼별 트렌드 순위(세 플랫폼의 TOP 3)
 //   3. 트렌드 아이템(질문 줄) / 호·불호 평점(비율 막대 줄)
 //   4. 피드(롱폼 2 + 숏폼 2)
-// 많이 찾는 밈·순위·아이템·평점은 백엔드에서 불러온다(<Suspense> 안. 한 블록이 실패해도 그 블록만 안내로 바뀐다).
-// 오늘의 소식·피드는 API가 생길 때까지 예시 데이터를 쓴다(app/_home/sample.ts).
+// 많이 찾는 밈·순위·아이템·평점·최근 밈은 백엔드에서 불러온다(<Suspense> 안. 한 블록이 실패해도 그 블록만 안내로 바뀐다).
+// 피드는 API가 생길 때까지 예시 데이터를 쓴다(app/_home/sample.ts).
 // 모양은 공용 클래스(styles/components-b.css의 b-*)가 정하고, 배치는 page.module.css에 있다.
 
 export default function HomePage() {
   return (
     <main className="b-page b-page-wide">
       <div className={`b-wrap ${styles.home}`}>
-        {/* 1. 밈 검색 + 오늘의 소식 */}
+        {/* 1. 밈 검색 + 최근 밈 */}
         <section className={styles.hero}>
           <div>
             <p className="b-eyebrow">밈 검색 · 단어부터 링크까지, 맥락을 한눈에</p>
@@ -37,21 +38,9 @@ export default function HomePage() {
               </Suspense>
             </div>
           </div>
-          <aside className={styles.today} aria-label="오늘의 소식">
-            <span className={`num ${styles.todayDate}`}>TODAY · {TODAY.date}</span>
-            <ul className={styles.todayList}>
-              {TODAY.news.map((news) => (
-                <li key={news.tag}>
-                  <span className={`b-tag b-tag-${news.tone}`}>{news.tag}</span>
-                  <span>
-                    {news.before}
-                    <b>{news.strong}</b>
-                    {news.after}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </aside>
+          <Suspense fallback={<HomeLatestMemesFallback />}>
+            <HomeLatestMemes />
+          </Suspense>
         </section>
 
         {/* 2. 플랫폼별 트렌드 순위 */}

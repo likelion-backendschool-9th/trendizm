@@ -114,11 +114,62 @@
   border-left: 1px solid var(--b-line);
 }
 
-.todayDate {
-  color: var(--b-ink-3);
-  font-size: var(--b-fs-meta);
+.todayHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.todayTitle {
+  color: var(--b-ink);
+  font-size: var(--b-fs-small);
   font-weight: 600;
-  letter-spacing: 0.06em;
+}
+
+.todayNote {
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+}
+
+.todayRow {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: inherit;
+}
+
+.todayText {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.todayText b {
+  color: var(--b-ink);
+  font-weight: 600;
+}
+
+.todaySkelTag,
+.todaySkelLine {
+  height: 20px;
+  border-radius: 5px;
+  background: var(--b-bg-3);
+}
+
+.todaySkelTag {
+  flex: none;
+  width: 36px;
+}
+
+.todaySkelLine {
+  flex: 1;
+  min-width: 0;
 }
 
 .todayList {
