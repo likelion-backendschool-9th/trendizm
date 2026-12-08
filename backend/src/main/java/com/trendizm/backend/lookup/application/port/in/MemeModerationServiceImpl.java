@@ -69,27 +69,28 @@ public class MemeModerationServiceImpl implements MemeModerationService {
     /** 상태가 실제로 바뀌면 신뢰도 상위 의견이 달라질 수 있어서 MemeOpinionsChangedEvent를 발행한다 */
     @Override
     @Transactional
-    public void changeInterpretationVisibility(Long interpretationId, boolean hidden, String reason) {
+    public boolean changeInterpretationVisibility(Long interpretationId, boolean hidden, String reason) {
         ModerationReason moderationReason = hidden ? parseReason(reason) : null;
-        // 작성자가 지운 의견은 숨김 해제로 되살릴 수 없다
+        // 작성자가 지운 의견은 숨김 해제로 되살릴 수 없다. 작성자·문서 id는 바뀌지 않는 값이라 잠그지 않고 읽는다
         MemeInterpretation interpretation = interpretationRepository.findById(interpretationId)
                 .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
-        boolean changed = interpretation.isHidden() != hidden;
-        if (changed) {
-            interpretationRepository.changeStatus(interpretationId,
-                    hidden ? MemeInterpretationStatus.HIDDEN : MemeInterpretationStatus.PUBLIC);
-        }
         if (hidden) {
+            // 신고를 먼저 닫는다(잠금 순서: 신고 → 대상, 자동 숨김과 같음)
             accuseService.closeOpenAccuses(MemeInterpretation.TABLE_NAME, interpretation.getId(), "hidden");
-            if (changed) {
-                publishModerated(MemeInterpretation.TABLE_NAME, interpretation.getId(), interpretation.getUserId(),
-                        interpretation.getMemeId(), "hidden", moderationReason);
-            }
+        }
+        // 바뀌었는지는 위에서 읽은 값이 아니라 UPDATE 결과로 정한다. 신고 잠금을 기다리는 사이 다른 처리(자동 숨김 등)가
+        // 먼저 숨겼으면 0행이라, 작성자 알림과 이벤트가 두 번 나가지 않는다(평점 후기와 같은 방식)
+        boolean changed = interpretationRepository.changeStatus(interpretationId,
+                hidden ? MemeInterpretationStatus.HIDDEN : MemeInterpretationStatus.PUBLIC) == 1;
+        if (hidden && changed) {
+            publishModerated(MemeInterpretation.TABLE_NAME, interpretation.getId(), interpretation.getUserId(),
+                    interpretation.getMemeId(), "hidden", moderationReason);
         }
         if (changed) {
             eventPublisher.publishEvent(new MemeOpinionsChangedEvent(interpretation.getMemeId()));
         }
+        return changed;
     }
 
     /** 변경 감지로 저장한다. 같은 단어 문서 수는 출처 수만큼이라 많지 않다 */
@@ -107,8 +108,10 @@ public class MemeModerationServiceImpl implements MemeModerationService {
         }
         for (Meme meme : memes) {
             if (warn) {
-                meme.warn();
+                // 신고를 먼저 닫는다. 다음 문서의 신고를 조회할 때 자동 flush로 앞 문서의 변경이 먼저 나가므로,
+                // warn()을 앞에 두면 두 번째 문서부터 "문서 → 신고" 순서가 된다(잠금 순서: 신고 → 대상)
                 accuseService.closeOpenAccuses(Meme.TABLE_NAME, meme.getId(), "warned");
+                meme.warn();
             } else {
                 meme.unwarn();
             }
@@ -121,16 +124,21 @@ public class MemeModerationServiceImpl implements MemeModerationService {
      */
     @Override
     @Transactional
-    public void changeMemeVisibility(Long memeId, boolean hidden, String reason) {
+    public boolean changeMemeVisibility(Long memeId, boolean hidden, String reason) {
         ModerationReason moderationReason = hidden ? parseReason(reason) : null;
+        if (hidden) {
+            // 신고를 먼저 닫는다(잠금 순서: 신고 → 대상, 자동 숨김과 같음). 문서가 없으면 아래에서 예외로 롤백되어 신고는 그대로다
+            accuseService.closeOpenAccuses(Meme.TABLE_NAME, memeId, "hidden");
+        }
+        // 신고를 닫은 뒤 문서를 잠가 읽어 최신 상태로 바뀌었는지 판단한다. 그사이 다른 처리(자동 숨김 등)가 먼저 숨겼으면
+        // 바뀌지 않은 것으로 보고 작성자 알림·이벤트를 다시 내지 않는다(질문 글과 같은 방식).
         // 만든 사람이 지운 문서는 숨김 해제로 되살릴 수 없다
-        Meme meme = memeRepository.findById(memeId)
+        Meme meme = memeRepository.findByIdForUpdate(memeId)
                 .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
         boolean changed = meme.isHidden() != hidden;
         if (hidden) {
             meme.hide();
-            accuseService.closeOpenAccuses(Meme.TABLE_NAME, meme.getId(), "hidden");
             if (changed) {
                 publishModerated(Meme.TABLE_NAME, meme.getId(), meme.getUserId(), meme.getId(), "hidden",
                         moderationReason);
@@ -141,6 +149,7 @@ public class MemeModerationServiceImpl implements MemeModerationService {
         if (changed) {
             eventPublisher.publishEvent(new MemeVisibilityChangedEvent(meme.getId()));
         }
+        return changed;
     }
 
     @Override

@@ -147,26 +147,28 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional
     public Optional<Long> changeQuestionVisibility(Long questionId, boolean visible) {
+        if (!visible) {
+            // 신고를 먼저 닫는다(잠금 순서: 신고 → 대상, 자동 숨김과 같음). 글이 없으면 아래에서 예외로 롤백되어 신고는 그대로다
+            accuseService.closeOpenAccuses(ItemQuestion.TABLE_NAME, questionId, "hidden");
+        }
         ItemQuestion question = questionRepository.findByIdForUpdate(questionId)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_QUESTION_NOT_FOUND));
         boolean newlyHidden = !visible && question.isPublic();
         question.changeStatus(visible ? ItemQuestionStatus.PUBLIC : ItemQuestionStatus.HIDDEN);
-        if (!visible) {
-            accuseService.closeOpenAccuses(ItemQuestion.TABLE_NAME, question.getId(), "hidden");
-        }
         return newlyHidden ? Optional.of(question.getUserId()) : Optional.empty();
     }
 
     @Override
     @Transactional
     public Optional<Long> changeRecommendationVisibility(Long recommendationId, boolean visible) {
+        if (!visible) {
+            // 신고를 먼저 닫는다(잠금 순서: 신고 → 대상, 자동 숨김과 같음). 글이 없으면 아래에서 예외로 롤백되어 신고는 그대로다
+            accuseService.closeOpenAccuses(Item.TABLE_NAME, recommendationId, "hidden");
+        }
         Item item = itemRepository.findByIdForUpdate(recommendationId)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
         boolean newlyHidden = !visible && item.isPublic();
         item.changeStatus(visible ? ItemStatus.PUBLIC : ItemStatus.HIDDEN);
-        if (!visible) {
-            accuseService.closeOpenAccuses(Item.TABLE_NAME, item.getId(), "hidden");
-        }
         return newlyHidden ? Optional.of(item.getUserId()) : Optional.empty();
     }
 

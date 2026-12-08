@@ -46,9 +46,10 @@ public interface MemeInterpretationRepository {
 
     /**
      * 관리자가 숨기거나 푼다. 엔티티로 바꾸면 updated_at도 바뀌어 고치지 않은 의견에 "(수정됨)"이 붙으므로 쿼리로 바꾼다.
-     * 작성자가 지운 의견은 바꾸지 않는다
+     * 작성자가 지운 의견과 이미 그 상태인 의견은 바꾸지 않는다. 바뀐 행 수(0 또는 1)를 돌려준다.
+     * 신고 잠금을 기다린 뒤 이 결과로 바뀌었는지 판단하므로, 그사이 다른 처리가 먼저 숨겼으면 0이다
      */
-    void changeStatus(Long id, MemeInterpretationStatus status);
+    int changeStatus(Long id, MemeInterpretationStatus status);
 
     /** 문서 id별 공개 의견 수. 공개 의견이 없는 문서는 결과에 없다 */
     List<CountByKey> countPublicGroupByMemeId(Collection<Long> memeIds);
