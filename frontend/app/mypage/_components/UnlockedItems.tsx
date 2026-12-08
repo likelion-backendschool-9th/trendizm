@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "@/app/mypage/_components/UnlockedItems.module.css";
 import { formatDate, formatPrice } from "@/app/item/_lib/format";
 import Icon from "@/components/Icon";
@@ -59,12 +59,27 @@ export default function UnlockedItems() {
     };
   }, []);
 
+  /** 더 보기로 붙인 첫 줄. 붙인 뒤 여기로 초점을 옮겨, 마지막 페이지라 버튼이 사라져도 키보드로 이어서 읽게 한다 */
+  const focusAfterLoad = useRef<number | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    const id = focusAfterLoad.current;
+    if (id === null) return;
+    focusAfterLoad.current = null;
+    listRef.current?.querySelector<HTMLLIElement>(`[data-id="${id}"]`)?.focus();
+  }, [items]);
+
   async function loadMore() {
+    // 버튼을 disabled로 끄면 키보드 초점이 페이지 처음으로 빠져서, aria-disabled로 알리고 여기서 막는다
+    if (loadingMore) return;
     setLoadingMore(true);
+    setFailed(false);
     try {
       const next = await apiFetch<PageResponse<UnlockedItem>>(
         `/api/items/unlocked/me?page=${page + 1}&size=${PAGE_SIZE}`,
       );
+      focusAfterLoad.current = next.content[0]?.unlockId ?? null;
       setItems((current) => [...(current ?? []), ...next.content]);
       setPage(next.page);
       setHasNext(next.hasNext);
@@ -97,9 +112,9 @@ export default function UnlockedItems() {
   }
   return (
     <>
-      <ul className={`card list-divided ${styles.list}`}>
+      <ul ref={listRef} className={`card list-divided ${styles.list}`}>
         {items.map((item) => (
-          <li key={item.unlockId} className={styles.row}>
+          <li key={item.unlockId} data-id={item.unlockId} tabIndex={-1} className={styles.row}>
             <span className={styles.thumb}>
               {item.available && isWebUrl(item.imageUrl) ? (
                 // 사용자가 입력한 외부 이미지 주소라 next/image의 허용 도메인 설정을 쓸 수 없다(아이템 상세와 같다)
@@ -121,6 +136,10 @@ export default function UnlockedItems() {
                       {[item.seller, item.price !== null ? formatPrice(item.price) : null].filter(Boolean).join(" · ")}
                     </span>
                   )}
+                  {/* 어느 질문의 추천인지. 모바일에서도 보이게 글로 둔다 */}
+                  {item.questionTitle && (
+                    <span className={`truncate ${styles.question}`}>질문: {item.questionTitle}</span>
+                  )}
                 </>
               ) : (
                 <>
@@ -137,7 +156,6 @@ export default function UnlockedItems() {
                 <Link
                   href={`/item/${item.questionId}#recommendation-${item.itemId}`}
                   className="btn btn-secondary btn-sm"
-                  title={item.questionTitle ?? undefined}
                 >
                   질문 보러가기
                 </Link>
@@ -151,9 +169,19 @@ export default function UnlockedItems() {
           </li>
         ))}
       </ul>
-      {failed && <p className={`card ${styles.state}`}>더 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
+      {/* 오류 안내는 role="alert"(STYLEGUIDE.md) */}
+      {failed && (
+        <p role="alert" className={`card ${styles.state}`}>
+          더 불러오지 못했어요. 잠시 후 다시 시도해 주세요.
+        </p>
+      )}
       {hasNext && (
-        <button type="button" className={`btn btn-secondary ${styles.more}`} onClick={loadMore} disabled={loadingMore}>
+        <button
+          type="button"
+          className={`btn btn-secondary ${styles.more}`}
+          onClick={loadMore}
+          aria-disabled={loadingMore || undefined}
+        >
           {loadingMore ? "불러오는 중..." : "더 보기"}
         </button>
       )}

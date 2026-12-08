@@ -1,4 +1,4 @@
-/* 열어본 아이템 목록. 한 줄: 이미지 · 아이템 이름과 연 날짜(판매처·가격) · 질문 보러가기·상품 보러가기 */
+/* 열어본 아이템 목록. 한 줄: 이미지 · 아이템 이름과 연 날짜(판매처·가격, 질문 제목) · 질문 보러가기·상품 보러가기 */
 
 .list {
   overflow: hidden;
@@ -52,6 +52,11 @@
 
 .sub {
   color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.question {
+  color: var(--color-text-tertiary);
   font-size: var(--text-sm);
 }
 
