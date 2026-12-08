@@ -6,6 +6,72 @@
   gap: 48px;
 }
 
+/* ── 0. 서비스 소개 안내 띠 (HomeIntroBanner, #247) ── */
+
+/* 보라 연한 바탕에 한 줄, 오른쪽에 링크와 닫기. 한 줄짜리라 아래 구역과의 간격을 .home의 gap(48px)보다 줄인다 */
+.introBanner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: -20px;
+  padding: 6px 6px 6px 16px;
+  border-radius: var(--b-r-2);
+  background: var(--b-purple-50);
+}
+
+.introIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--b-purple);
+}
+
+.introText {
+  flex: 1;
+  min-width: 0;
+  color: var(--b-ink);
+  font-size: var(--b-fs-small);
+}
+
+.introLink {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--b-purple);
+  font-size: var(--b-fs-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.introLink:hover {
+  text-decoration: underline;
+}
+
+/* 닫기는 b-ib(34px). 손가락으로 누르는 화면에서는 40px로 키운다(터치 영역 36px 이상) */
+.introClose {
+  flex: none;
+  color: var(--b-ink-2);
+}
+
+@media (pointer: coarse) {
+  .introClose {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* 휴대폰: 아이콘을 빼서 글 자리를 넓힌다. 글이 두 줄로 접혀도 링크·닫기는 오른쪽에 그대로 둔다 */
+@media (max-width: 767px) {
+  .introIcon {
+    display: none;
+  }
+
+  .introBanner {
+    margin-bottom: -12px;
+    padding-left: 14px;
+  }
+}
+
 /* ── 1. 밈 검색 + 오늘의 소식 ── */
 
 .hero {

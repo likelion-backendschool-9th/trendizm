@@ -14,6 +14,7 @@ import {
   StartDemo,
 } from "@/app/intro/_components/demos";
 import Icon from "@/components/Icon";
+import { markIntroSeen } from "@/lib/introSeen";
 
 type Slide = {
   title: string;
@@ -87,6 +88,11 @@ const SLIDES: Slide[] = [
 const SWIPE_MIN = 50;
 
 export default function IntroSlides() {
+  // 소개 화면을 열었으면 홈의 안내 띠(HomeIntroBanner)는 더 보이지 않게 한다(#247)
+  useEffect(() => {
+    markIntroSeen();
+  }, []);
+
   const [index, setIndex] = useState(0);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const slide = SLIDES[index];
