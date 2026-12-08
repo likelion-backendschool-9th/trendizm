@@ -31,7 +31,6 @@ export default function PolicyBody({ document, variant = "default", headingLevel
           )}
         </section>
       ))}
-      <p className={styles.date}>시행일: {document.effectiveDate}</p>
     </div>
   );
 }

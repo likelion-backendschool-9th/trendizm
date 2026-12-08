@@ -38,12 +38,8 @@ export type PolicyDocument = {
   href: string;
   /** 제목 아래 한 줄 설명 */
   summary: string;
-  /** 시행일. 화면에 그대로 보인다 */
-  effectiveDate: string;
   sections: PolicySection[];
 };
-
-const EFFECTIVE_DATE = "2026년 12월 7일";
 
 /** 운영 주체와 연락처가 정해지기 전까지 문서에 보이는 문구 */
 const CONTACT_PENDING = "운영 주체와 연락처는 확정되는 대로 이 문서에 적어 알려 드립니다.";
@@ -52,7 +48,6 @@ export const TERMS: PolicyDocument = {
   slug: "terms",
   ...POLICY_LINKS.terms,
   summary: "trendizm을 이용할 때 지켜야 할 기본 약속입니다.",
-  effectiveDate: EFFECTIVE_DATE,
   sections: [
     {
       title: "제1조 목적",
@@ -128,7 +123,7 @@ export const TERMS: PolicyDocument = {
     {
       title: "제11조 약관의 변경",
       paragraphs: [
-        "약관을 바꾸면 시행일과 바뀐 내용을 시행 전에 화면으로 알립니다. 바뀐 약관에 동의하지 않으면 탈퇴할 수 있습니다.",
+        "약관을 바꾸면 바뀐 내용을 미리 화면으로 알립니다. 바뀐 약관에 동의하지 않으면 탈퇴할 수 있습니다.",
         CONTACT_PENDING,
       ],
     },
@@ -139,7 +134,6 @@ export const PRIVACY_POLICY: PolicyDocument = {
   slug: "privacy",
   ...POLICY_LINKS.privacy,
   summary: "어떤 정보를 왜 받고, 어디에 쓰고, 언제 지우는지 알려 드립니다.",
-  effectiveDate: EFFECTIVE_DATE,
   sections: [
     {
       title: "1. 받는 정보",
@@ -211,7 +205,7 @@ export const PRIVACY_POLICY: PolicyDocument = {
       title: "8. 개인정보 보호책임자와 변경",
       paragraphs: [
         CONTACT_PENDING,
-        "이 처리방침을 바꾸면 시행일과 바뀐 내용을 시행 전에 화면으로 알립니다.",
+        "이 처리방침을 바꾸면 바뀐 내용을 미리 화면으로 알립니다.",
       ],
     },
   ],
@@ -221,7 +215,6 @@ export const OPERATION_POLICY: PolicyDocument = {
   slug: "policy",
   ...POLICY_LINKS.policy,
   summary: "함께 쓰는 공간을 지키기 위한 게시물·신고·이용 제한 기준입니다.",
-  effectiveDate: EFFECTIVE_DATE,
   sections: [
     {
       title: "1. 올리면 안 되는 게시물",
@@ -282,7 +275,6 @@ export const MARKETING_CONSENT: PolicyDocument = {
   title: "마케팅 정보 수신 동의",
   href: POLICY_LINKS.privacy.href,
   summary: "동의하지 않아도 서비스를 이용할 수 있습니다.",
-  effectiveDate: EFFECTIVE_DATE,
   sections: [
     {
       title: "보내는 정보",

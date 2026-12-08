@@ -27,10 +27,6 @@
   list-style: disc;
 }
 
-.date {
-  padding-top: var(--space-4);
-}
-
 /* 기본 모양: 정책 화면(/terms, /privacy-policy, /policy) */
 .default {
   color: var(--color-text);
@@ -41,14 +37,8 @@
   font-size: var(--text-lg);
 }
 
-.default .list,
-.default .date {
+.default .list {
   color: var(--color-text-secondary);
-}
-
-.default .date {
-  border-top: 1px solid var(--color-border);
-  font-size: var(--text-sm);
 }
 
 /* b 모양: 회원가입 약관 "보기" 팝업 */
@@ -62,12 +52,6 @@
   font-size: var(--b-fs-title);
 }
 
-.b .list,
-.b .date {
+.b .list {
   color: var(--b-ink-2);
-}
-
-.b .date {
-  border-top: 1px solid var(--b-line);
-  font-size: var(--b-fs-meta);
 }
