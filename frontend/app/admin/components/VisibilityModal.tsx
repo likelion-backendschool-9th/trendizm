@@ -19,12 +19,12 @@ export type VisibilityTarget = {
  * 숨김 API(PUT {api}/{id}/visibility)와 숨길 때 알림을 받는 사람(owner)을 묶는다.
  * - 회원이 쓴 대상(밈 문서, 질문 글): owner가 꼭 있어야 하고, 숨길 때 알림에 들어갈 사유를 골라야 한다.
  *   백엔드도 사유가 없으면 400으로 거절하므로, 빠뜨리면 빌드(타입 검사)에서 막는다. 예: "글쓴이", "문서를 만든 회원"
- * - 관리자가 등록한 평점 콘텐츠: 알릴 사람이 없어 owner 없이 사유 칸 없이 숨긴다
+ * - 관리자가 등록한 평점 콘텐츠, 수집된 피드: 알릴 사람이 없어 owner 없이 사유 칸 없이 숨긴다
  * 새 숨김 API를 쓰려면 여기에 경로를 추가한다
  */
 type VisibilityApi =
   | { api: "/api/admin/moderation/memes" | "/api/admin/moderation/item-questions"; owner: string }
-  | { api: "/api/admin/ratings/contents"; owner?: never };
+  | { api: "/api/admin/ratings/contents" | "/api/admin/feeds"; owner?: never };
 
 type VisibilityModalProps<T> = VisibilityApi & {
   /** 숨기거나 숨김을 풀 대상. null이면 닫혀 있다 */
@@ -41,7 +41,14 @@ type VisibilityModalProps<T> = VisibilityApi & {
 
 // 관리자 숨김·숨김 해제 확인 팝업(밈 등록 관리, 트렌드 아이템 관리, 호불호 평점 관리).
 // 대상을 쓴 회원이 있으면 숨길 때 그 회원에게 알림이 가므로 사유를 직접 골라야 한다.
-export default function VisibilityModal<T>({
+// 성공하면 submitting을 끄지 않고 닫는다. 같은 팝업을 다시 열 때 버튼이 계속 꺼지지 않게 대상이 바뀔 때마다 폼을 새로 만든다.
+export default function VisibilityModal<T>(props: VisibilityModalProps<T>) {
+  const info = props.target === null ? null : props.describe(props.target);
+  const resetKey = info === null ? "closed" : `${info.id}:${info.hidden}`;
+  return <VisibilityModalForm key={resetKey} {...props} />;
+}
+
+function VisibilityModalForm<T>({
   target,
   api,
   noun,

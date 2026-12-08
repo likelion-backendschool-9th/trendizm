@@ -28,6 +28,8 @@ type PaginationProps = {
    * 예: 주소에 문서 id가 없어도 지금 보는 문서의 다음 페이지로 가게 { meme: "3" }
    */
   params?: Record<string, string>;
+  /** 페이지 번호를 넣을 쿼리 이름. 한 화면에 목록이 둘이면 서로 다른 이름을 쓴다. 기본은 page */
+  pageKey?: string;
 };
 
 // 한 번에 이어서 보여 줄 페이지 번호 개수
@@ -58,6 +60,7 @@ function PaginationLinks({
   variant = "a",
   classNames,
   params,
+  pageKey = "page",
   query: currentQuery,
 }: PaginationProps & { query: string }) {
   if (totalPages < 1) {
@@ -80,6 +83,7 @@ function PaginationLinks({
       <PageLink
         itemClass={classes.item}
         query={query}
+        pageKey={pageKey}
         page={currentPage - 1}
         disabled={currentPage <= 1}
         label="이전 페이지"
@@ -89,21 +93,28 @@ function PaginationLinks({
 
       {start > 1 && (
         <>
-          <PageLink itemClass={classes.item} query={query} page={1}>
+          <PageLink itemClass={classes.item} query={query} pageKey={pageKey} page={1}>
             1
           </PageLink>
           {start > 2 && <Gap itemClass={classes.item} />}
         </>
       )}
       {pages.map((page) => (
-        <PageLink key={page} itemClass={classes.item} query={query} page={page} current={page === currentPage}>
+        <PageLink
+          key={page}
+          itemClass={classes.item}
+          query={query}
+          pageKey={pageKey}
+          page={page}
+          current={page === currentPage}
+        >
           {page}
         </PageLink>
       ))}
       {end < totalPages && (
         <>
           {end < totalPages - 1 && <Gap itemClass={classes.item} />}
-          <PageLink itemClass={classes.item} query={query} page={totalPages}>
+          <PageLink itemClass={classes.item} query={query} pageKey={pageKey} page={totalPages}>
             {totalPages}
           </PageLink>
         </>
@@ -112,6 +123,7 @@ function PaginationLinks({
       <PageLink
         itemClass={classes.item}
         query={query}
+        pageKey={pageKey}
         page={currentPage + 1}
         disabled={currentPage >= totalPages}
         label="다음 페이지"
@@ -130,16 +142,17 @@ function mergeQuery(query: string, params: Record<string, string>) {
   return merged.toString();
 }
 
-// 지금 쿼리를 복사한 뒤 page만 바꾼다. ?tag=a&tag=b처럼 반복되는 키도 유지된다.
-function pageHref(query: string, page: number) {
+// 지금 쿼리를 복사한 뒤 페이지 번호만 바꾼다. ?tag=a&tag=b처럼 반복되는 키도 유지된다.
+function pageHref(query: string, page: number, pageKey: string) {
   const params = new URLSearchParams(query);
-  params.set("page", String(page));
+  params.set(pageKey, String(page));
   return `?${params}`;
 }
 
 function PageLink({
   itemClass,
   query,
+  pageKey,
   page,
   current = false,
   disabled = false,
@@ -149,6 +162,7 @@ function PageLink({
   itemClass: string;
   // 지금 주소의 쿼리 문자열 (? 없이)
   query: string;
+  pageKey: string;
   page: number;
   current?: boolean;
   disabled?: boolean;
@@ -167,7 +181,7 @@ function PageLink({
 
   return (
     <Link
-      href={pageHref(query, page)}
+      href={pageHref(query, page, pageKey)}
       aria-label={label}
       aria-current={current ? "page" : undefined}
       className={itemClass}

@@ -232,6 +232,7 @@ export function AdminTable({
 // 꺼졌거나 막힌 상태만 모양을 달리한다. 나머지(공개 중, 활성, 게시 중, 노출 등)는 기본 배지다.
 const STATUS_BADGE: Record<string, string> = {
   숨김: "badge badge-outline",
+  비공개: "badge badge-outline",
   "이용 제한": "badge badge-danger",
   "취소 필요": "badge badge-danger",
   "환불 중": "badge badge-outline",
