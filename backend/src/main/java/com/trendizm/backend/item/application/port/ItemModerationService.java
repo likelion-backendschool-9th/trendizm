@@ -1,7 +1,9 @@
 package com.trendizm.backend.item.application.port;
 
+import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.item.application.dto.ItemAccuseTarget;
 import com.trendizm.backend.item.application.dto.ItemActivityCounts;
+import com.trendizm.backend.item.application.dto.ItemMemberActivity;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -39,4 +41,19 @@ public interface ItemModerationService {
 
     /** 회원별 활동 수(관리자 회원 관리). 받은 회원 id는 활동이 없어도 모두 결과에 있다 */
     Map<Long, ItemActivityCounts> getActivityCounts(Collection<Long> memberIds);
+
+    /** 회원이 쓴 질문 글. 최근 순(작성 시각, 같으면 id 내림차순). 숨긴 글도 넣는다 */
+    PageResponse<ItemMemberActivity> getMemberQuestions(Long memberId, int page, int size);
+
+    /**
+     * 회원이 등록한 추천 아이템. 최근 순(작성 시각, 같으면 id 내림차순). 숨긴 아이템도 넣는다.
+     * 질문 제목은 그 페이지를 한 번에 읽는다
+     */
+    PageResponse<ItemMemberActivity> getMemberRecommendations(Long memberId, int page, int size);
+
+    /**
+     * 회원이 쓴 아이템 댓글·대댓글. 최근 순(작성 시각, 같으면 id 내림차순). 지운 댓글은 뺀다.
+     * 질문 제목은 그 페이지를 한 번에 읽는다
+     */
+    PageResponse<ItemMemberActivity> getMemberComments(Long memberId, int page, int size);
 }

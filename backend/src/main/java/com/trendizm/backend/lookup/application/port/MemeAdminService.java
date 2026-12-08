@@ -4,6 +4,7 @@ import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.MemeActivityCounts;
 import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
+import com.trendizm.backend.lookup.application.dto.MemeMemberActivity;
 import java.util.Collection;
 import java.util.Map;
 
@@ -29,4 +30,16 @@ public interface MemeAdminService {
 
     /** 회원별 활동 수(관리자 회원 관리). 받은 회원 id는 활동이 없어도 모두 결과에 있다 */
     Map<Long, MemeActivityCounts> getActivityCounts(Collection<Long> memberIds);
+
+    /**
+     * 회원이 쓴 밈 의견. 최근 순(작성 시각, 같으면 id 내림차순). 숨긴 의견은 넣고 지운 의견은 뺀다.
+     * 대상 이름(밈 단어)은 그 페이지를 한 번에 읽는다
+     */
+    PageResponse<MemeMemberActivity> getMemberOpinions(Long memberId, int page, int size);
+
+    /**
+     * 회원이 쓴 밈 댓글·대댓글. 최근 순(작성 시각, 같으면 id 내림차순). 지운 댓글은 뺀다.
+     * 대상 이름(밈 단어)은 그 페이지를 한 번에 읽는다
+     */
+    PageResponse<MemeMemberActivity> getMemberComments(Long memberId, int page, int size);
 }

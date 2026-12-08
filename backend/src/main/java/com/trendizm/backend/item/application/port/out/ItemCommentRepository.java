@@ -46,4 +46,10 @@ public interface ItemCommentRepository {
 
     /** 회원이 쓴 댓글 수(대댓글 포함, 삭제한 댓글 제외). 마이페이지 활동 요약. INDEX(user_id)로 센다 */
     long countByUserIdAndDeletedAtIsNull(Long userId);
+
+    /**
+     * 회원이 쓴 댓글·대댓글(삭제한 것 제외). 정렬은 pageable로 준다.
+     * 개수는 countGroupByUserId와 같은 조건이다
+     */
+    Page<ItemComment> findByUserIdAndDeletedAtIsNull(Long userId, Pageable pageable);
 }

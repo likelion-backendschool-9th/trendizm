@@ -69,4 +69,7 @@ public interface RatingRepository {
 
     /** 작성자 id별 후기 수(숨긴 후기 포함). 하나도 없는 회원은 결과에 없다 */
     List<ReviewCount> countGroupByUserId(Collection<Long> userIds);
+
+    /** 회원이 쓴 후기(숨긴 후기 포함). 정렬은 pageable로 준다. 개수는 countGroupByUserId와 같은 조건이다 */
+    Page<Rating> findByUserId(Long userId, Pageable pageable);
 }

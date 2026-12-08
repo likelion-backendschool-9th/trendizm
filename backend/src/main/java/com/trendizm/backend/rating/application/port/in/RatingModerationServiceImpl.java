@@ -1,6 +1,8 @@
 package com.trendizm.backend.rating.application.port.in;
 
+import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.rating.application.dto.RatingAccuseTarget;
+import com.trendizm.backend.rating.application.dto.RatingMemberActivity;
 import com.trendizm.backend.rating.application.port.RatingModerationService;
 import com.trendizm.backend.rating.application.port.out.RatingContentRepository;
 import com.trendizm.backend.rating.application.port.out.RatingRepository;
@@ -13,6 +15,9 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class RatingModerationServiceImpl implements RatingModerationService {
+
+    private static final Sort LATEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt", "id");
 
     private final RatingRepository ratingRepository;
     private final RatingContentRepository contentRepository;
@@ -49,6 +56,22 @@ public class RatingModerationServiceImpl implements RatingModerationService {
     public Map<Long, Long> getReviewCounts(Collection<Long> memberIds) {
         return memberIds.isEmpty() ? Map.of() : ratingRepository.countGroupByUserId(memberIds).stream()
                 .collect(Collectors.toMap(ReviewCount::userId, ReviewCount::count));
+    }
+
+    /** 후기 목록과 그 페이지의 콘텐츠를 한 번에 읽는다 */
+    @Override
+    public PageResponse<RatingMemberActivity> getMemberReviews(Long memberId, int page, int size) {
+        Page<Rating> reviews = ratingRepository.findByUserId(memberId, PageRequest.of(page, size, LATEST_FIRST));
+        List<Long> contentIds = reviews.getContent().stream().map(Rating::getContentId).distinct().toList();
+        Map<Long, RatingContent> contents = contentIds.isEmpty() ? Map.of() : contentRepository.findByIdIn(contentIds)
+                .stream().collect(Collectors.toMap(RatingContent::getId, Function.identity()));
+        return PageResponse.from(reviews, review -> {
+            RatingContent content = contents.get(review.getContentId());
+            boolean hidden = !review.isPublic();
+            return new RatingMemberActivity(review.getId(), review.getCreatedAt(), review.getTitle(), review.getBody(),
+                    hidden, review.getContentId(), content == null ? "" : content.getTitle(),
+                    !hidden && content != null && content.isPublic());
+        });
     }
 
     /** 후기 자신의 숨김을 먼저 본다(관리자가 풀 수 있는 쪽) */

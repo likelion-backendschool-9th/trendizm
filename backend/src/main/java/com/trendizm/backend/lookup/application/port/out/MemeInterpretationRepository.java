@@ -56,4 +56,10 @@ public interface MemeInterpretationRepository {
 
     /** 작성자 id별 의견 수(숨긴 의견 포함). 하나도 없는 회원은 결과에 없다 */
     List<CountByKey> countGroupByUserId(Collection<Long> userIds);
+
+    /**
+     * 회원이 쓴 의견(숨긴 의견 포함, 작성자가 지운 의견 제외). 정렬은 pageable로 준다.
+     * 개수는 countGroupByUserId와 같은 조건이다
+     */
+    Page<MemeInterpretation> findByUserIdAndDeletedAtIsNull(Long userId, Pageable pageable);
 }
