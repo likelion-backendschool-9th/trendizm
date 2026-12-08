@@ -10,7 +10,9 @@ import { hasAdLabel, isAdminMarked } from "@/app/item/_lib/adDisclosure";
 import { formatPrice } from "@/app/item/_lib/format";
 import type { ItemRecommendation } from "@/app/item/_lib/types";
 import BModal from "@/components/BModal";
+import { useBToast } from "@/components/BToast";
 import Icon from "@/components/Icon";
+import BlockButton from "@/app/item/[id]/_components/BlockButton";
 import ReportButton from "@/components/ReportButton";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
@@ -42,6 +44,8 @@ export default function Recommendations({
   const shown = recommendations.map((item) => ({ ...item, ...likeOverrides[item.id] }));
   const [message, setMessage] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  /** 추천 카드에서 차단하면 그 카드가 빠지므로, 차단 알림은 카드 밖(이 목록)에서 띄운다 */
+  const [toast, showToast] = useBToast();
 
   /** 확인 팝업에서 "사용하기"를 누르면 포인트를 쓰고 연다 */
   async function unlock(item: ItemRecommendation) {
@@ -164,6 +168,7 @@ export default function Recommendations({
                   item={item}
                   liking={likingIds.has(item.id)}
                   onToggleLike={() => toggleLike(item)}
+                  onBlocked={showToast}
                 />
               )}
             </li>
@@ -205,6 +210,7 @@ export default function Recommendations({
           {confirming?.unlockPrice}P를 쓰면 이름·가격·판매처와 추천 이유를 볼 수 있어요. 한 번 연 아이템은 다시 결제하지 않아요.
         </p>
       </BModal>
+      {toast}
     </section>
   );
 }
@@ -271,10 +277,12 @@ function OpenCard({
   item,
   liking,
   onToggleLike,
+  onBlocked,
 }: {
   item: ItemRecommendation;
   liking: boolean;
   onToggleLike: () => void;
+  onBlocked: (message: string) => void;
 }) {
   return (
     <>
@@ -331,6 +339,13 @@ function OpenCard({
               <Icon name="thumb-up" size={16} />
               추천해요 <span className="num">{item.likeCount}</span>
             </button>
+          )}
+          {!item.mine && (
+            <BlockButton
+              nickname={item.authorNickname}
+              path={`/api/items/recommendations/${item.id}/block-author`}
+              onBlocked={onBlocked}
+            />
           )}
           {!item.mine && (
             <ReportButton

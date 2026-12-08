@@ -30,6 +30,7 @@ public class ItemNotificationListener {
     /**
      * 답글이면 부모 댓글 작성자에게 답글 알림을 보낸다. 질문 작성자에게는 새 댓글 알림을 보내되,
      * 질문 작성자가 곧 부모 댓글 작성자면 답글 알림 하나만 보낸다(같은 일로 알림 두 개가 가지 않게).
+     * 받는 사람이 댓글 쓴 회원을 차단했으면 item이 그 자리를 null로 보내므로 건너뛴다.
      */
     @TransactionalEventListener
     public void onCommentAdded(ItemCommentAddedEvent event) {
@@ -38,7 +39,7 @@ public class ItemNotificationListener {
             dispatcher.notifyLater(CreateNotificationCommand.itemActivity(NotificationType.ITEM_REPLY, parentAuthor,
                     event.commenterId(), event.questionId(), event.questionTitle(), 1));
         }
-        if (!event.questionAuthorId().equals(parentAuthor)) {
+        if (event.questionAuthorId() != null && !event.questionAuthorId().equals(parentAuthor)) {
             dispatcher.notifyLater(CreateNotificationCommand.itemActivity(NotificationType.ITEM_COMMENT,
                     event.questionAuthorId(), event.commenterId(), event.questionId(), event.questionTitle(), 1));
         }

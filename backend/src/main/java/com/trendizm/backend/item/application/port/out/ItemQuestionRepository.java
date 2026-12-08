@@ -39,6 +39,15 @@ public interface ItemQuestionRepository {
     Page<ItemQuestion> findByStatusAndSubcategory(ItemQuestionStatus status, ItemSubcategory subcategory,
                                                   Pageable pageable);
 
+    /** 공개 목록에서 차단한 회원의 글을 뺀다(보는 사람이 차단한 회원이 있을 때만 쓴다). userIds는 비우지 않는다 */
+    Page<ItemQuestion> findByStatusAndUserIdNotIn(ItemQuestionStatus status, Collection<Long> userIds, Pageable pageable);
+
+    Page<ItemQuestion> findByStatusAndCategoryAndUserIdNotIn(ItemQuestionStatus status, ItemCategory category,
+                                                             Collection<Long> userIds, Pageable pageable);
+
+    Page<ItemQuestion> findByStatusAndSubcategoryAndUserIdNotIn(ItemQuestionStatus status, ItemSubcategory subcategory,
+                                                                Collection<Long> userIds, Pageable pageable);
+
     /** 이전 글: id가 더 작은 것 중 가장 큰 것 */
     Optional<ItemQuestion> findFirstByStatusAndIdLessThanOrderByIdDesc(ItemQuestionStatus status, Long id);
 

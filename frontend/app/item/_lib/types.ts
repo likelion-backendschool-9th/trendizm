@@ -73,6 +73,8 @@ export type ItemQuestion = {
   curiousCount: number;
   /** 보는 사람이 "나도 궁금해요"를 눌렀는지 (로그인하지 않았으면 false) */
   curiousByMe: boolean;
+  /** 보는 사람이 이 글의 작성자를 차단했는지. 화면은 본문을 가리고 "그래도 보기"를 둔다 */
+  authorBlocked: boolean;
 };
 
 /** GET /api/items/{id}/adjacent 이전/다음 글. previous는 먼저 올라온 글, next는 나중에 올라온 글 (없으면 null) */
@@ -99,6 +101,8 @@ export type ItemComment = {
   /** 보는 사람이 이 댓글을 이미 신고했는지 (처리된 신고 포함) */
   accusedByMe: boolean;
   deleted: boolean;
+  /** 보는 사람이 차단한 회원의 댓글이면 true. content·authorNickname이 null이다 */
+  blocked: boolean;
   createdAt: string;
   updatedAt: string;
   replies: ItemComment[];
