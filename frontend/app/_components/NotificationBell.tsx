@@ -261,7 +261,9 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
   }
 
   // 펼칠 때, 그리고 펼친 채로 새 알림이 오면(SSE를 받을 때마다 version이 오른다) 첫 페이지를 부른다.
-  // [더 보기]로 지난 알림을 읽던 중이면 새 알림만 맨 위에 끼워 넣어 읽던 자리를 지킨다.
+  // [더 보기]로 지난 알림을 읽던 중이면 받은 첫 페이지를 맨 위에 두고, 이미 보이던 알림은 같은 id만 빼고 그 아래에 남겨
+  // 읽던 자리를 지킨다. 새 알림만 끼워 넣으면 안 된다. 같은 해석의 동의는 새 알림을 만들지 않고 이미 있는 알림의
+  // 수·시각을 바꿔 맨 위로 올리므로(백엔드 refreshUnreadByTypeName), 그 알림이 예전 자리·예전 수로 남는다(#291).
   // 새 알림이 10개를 넘어 이어지지 않으면(겹치는 알림이 없음) 중간이 빌 수 있어 첫 10개로 다시 채운다
   useEffect(() => {
     if (!open) return;
@@ -273,10 +275,10 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
         setError(false);
         const current = itemsRef.current;
         if (current && cursor.current.page > 0) {
-          const shown = new Set(current.map((item) => item.id));
-          const fresh = first.content.filter((item) => !shown.has(item.id));
-          if (fresh.length < first.content.length) {
-            setItems([...fresh, ...current]);
+          const firstIds = new Set(first.content.map((item) => item.id));
+          const rest = current.filter((item) => !firstIds.has(item.id));
+          if (rest.length < current.length) {
+            setItems([...first.content, ...rest]);
             return;
           }
         }
