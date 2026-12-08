@@ -10,6 +10,7 @@ import { PROGRESS_SUBCATEGORIES } from "@/app/rating/_lib/categories";
 import { extraLabels, formatDate, formatScore } from "@/app/rating/_lib/format";
 import type { RatingAudience, RatingContentDetail, RatingReviewItem, Sentiment } from "@/app/rating/_lib/types";
 import Icon from "@/components/Icon";
+import SaveButton from "@/components/SaveButton";
 import { serverFetch } from "@/lib/api/server";
 import type { PageResponse } from "@/lib/api/types";
 
@@ -21,6 +22,8 @@ type RatingDetailProps = {
   myReview: RatingReviewItem | null;
   /** 액세스 토큰 없이(로그인하지 않은 사람 기준으로) 그렸는지. 재발급 뒤 값이 바뀌면 후기 영역을 새로 그린다 */
   asGuest: boolean;
+  /** 보는 사람이 이 콘텐츠를 저장했는지(로그인하지 않았으면 false) */
+  saved: boolean;
 };
 
 const SENTIMENT_NAME: Record<Sentiment, string> = { like: "좋아요", dislike: "싫어요" };
@@ -39,6 +42,7 @@ export default function RatingDetail({
   reviews,
   myReview,
   asGuest,
+  saved,
 }: RatingDetailProps) {
   const extras = extraLabels(content.extra);
   const count = sentiment === "like" ? content.stats.likeCount : content.stats.dislikeCount;
@@ -73,6 +77,9 @@ export default function RatingDetail({
             <div className={styles.titleRow}>
               <h1 className="b-h-page">{content.title}</h1>
               {content.ageRating !== null && <AgeBadge age={content.ageRating} />}
+              <span className={styles.save}>
+                <SaveButton path={`/api/ratings/${content.id}/saved`} saved={saved} />
+              </span>
             </div>
             <p className={styles.meta}>
               <span className="b-tag">{content.status.label}</span>
