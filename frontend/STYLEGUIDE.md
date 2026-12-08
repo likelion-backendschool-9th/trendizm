@@ -54,6 +54,7 @@
 | `components/Logo.tsx` | 로고 |
 | `components/Modal.tsx`, `components/BModal.tsx` | 모달(기본 묶음 화면 / b 묶음 화면) |
 | `components/ReportButton.tsx`, `components/ReportModal.tsx` | 신고 버튼과 신고 모달 |
+| `components/SaveButton.tsx` | 상세 화면의 저장 버튼(b 묶음 화면) |
 | `components/BToast.tsx` | 짧은 알림(토스트) |
 | `components/Pagination.tsx` | 페이지 번호 |
 | `public/assets/logo/mark.svg` | 로고 마크 |

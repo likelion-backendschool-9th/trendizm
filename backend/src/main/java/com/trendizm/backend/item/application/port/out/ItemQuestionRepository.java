@@ -29,6 +29,9 @@ public interface ItemQuestionRepository {
     /** 관리자 신고 목록에 붙일 질문 글. 숨긴 글도 준다 */
     List<ItemQuestion> findByIdIn(Collection<Long> ids);
 
+    /** 저장한 콘텐츠 목록에 붙일 질문 글. 주어진 상태(공개)인 글만 준다 */
+    List<ItemQuestion> findByIdInAndStatus(Collection<Long> ids, ItemQuestionStatus status);
+
     Page<ItemQuestion> findByStatus(ItemQuestionStatus status, Pageable pageable);
 
     Page<ItemQuestion> findByStatusAndCategory(ItemQuestionStatus status, ItemCategory category, Pageable pageable);

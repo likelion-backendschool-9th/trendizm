@@ -26,6 +26,9 @@ public interface RatingContentRepository {
     /** 관리자 신고 목록에 붙일 콘텐츠. 숨긴 콘텐츠도 준다 */
     List<RatingContent> findByIdIn(Collection<Long> ids);
 
+    /** 저장한 콘텐츠 목록에 붙일 콘텐츠. 주어진 공개 상태인 콘텐츠만 준다 */
+    List<RatingContent> findByIdInAndVisibility(Collection<Long> ids, RatingContentVisibility visibility);
+
     Page<RatingContent> findByVisibility(RatingContentVisibility visibility, Pageable pageable);
 
     Page<RatingContent> findByVisibilityAndStatus(RatingContentVisibility visibility, RatingContentStatus status,

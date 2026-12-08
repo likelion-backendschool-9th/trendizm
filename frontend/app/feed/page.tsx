@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import VideoFeed from "@/app/feed/_components/VideoFeed";
 import { KEYWORDS, LONG_VIDEOS, SHORT_VIDEOS } from "@/app/feed/_lib/sample";
 
@@ -10,6 +11,10 @@ import { KEYWORDS, LONG_VIDEOS, SHORT_VIDEOS } from "@/app/feed/_lib/sample";
 const SHORT_PREVIEW_COUNT = 14;
 /** 롱폼: 최대 4칸 × 4줄 */
 const LONG_PREVIEW_COUNT = 16;
+
+export const metadata: Metadata = {
+  title: "트렌드 피드",
+};
 
 export default function FeedPage() {
   return (

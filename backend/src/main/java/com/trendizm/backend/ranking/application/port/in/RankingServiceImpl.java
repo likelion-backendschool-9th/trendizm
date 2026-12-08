@@ -7,6 +7,7 @@ import com.trendizm.backend.ranking.application.dto.RankingImportResult;
 import com.trendizm.backend.ranking.application.dto.RankingImportResult.MergedKeyword;
 import com.trendizm.backend.ranking.application.dto.RankingImportResult.SkippedRow;
 import com.trendizm.backend.ranking.application.dto.RankingLinkResponse;
+import com.trendizm.backend.ranking.application.dto.RankingLinkSource;
 import com.trendizm.backend.ranking.application.dto.RankingResponse;
 import com.trendizm.backend.ranking.application.dto.RankingServerCsv;
 import com.trendizm.backend.ranking.application.dto.RankingSnapshot;
@@ -366,6 +367,11 @@ public class RankingServiceImpl implements RankingService {
             throw new BusinessException(RankingErrorCode.RANKING_CSV_TOO_LARGE);
         }
         return new RankingServerCsv(file.folder(), file.filename(), new String(file.content(), StandardCharsets.UTF_8));
+    }
+
+    @Override
+    public List<RankingLinkSource> getAllLinks() {
+        return linkRepository.findAllSources();
     }
 
     /** CSV 한 줄의 카테고리를 찾는 키. 카테고리는 플랫폼마다 따로 있다 */

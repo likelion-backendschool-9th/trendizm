@@ -60,8 +60,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 
 /**
- * 외부 접속(SafeHttpClient: 이미지)과 Instagram 썸네일 파이프라인(LinkThumbnailPipeline: Python·수집 서비스)은
- * 목으로 바꾼다. 실제 사이트와 수집 서비스에는 접속하지 않는다. 파이프라인 실행은 PythonLinkThumbnailPipelineTest에서 따로 검사한다.
+ * 외부 접속(SafeHttpClient: 이미지)과 Instagram 썸네일 파이프라인(LinkThumbnailPipeline: Python·외부 API)은
+ * 목으로 바꾼다. 실제 사이트와 외부 API에는 접속하지 않는다. 파이프라인 실행은 PythonLinkThumbnailPipelineTest에서 따로 검사한다.
  * 이미지는 받은 주소를 담은 가짜 JPEG(앞 3바이트만 JPEG)다. 업로드 이미지 폴더는 임시 폴더로 바꾼다.
  * 갱신은 서비스의 작업 스레드에서 돌므로 @Transactional을 붙이지 않고(테스트 트랜잭션의 데이터는 다른 스레드에서 보이지 않는다)
  * 작업이 끝나기를 기다린 뒤 검사하고, 테스트가 끝나면 테이블을 비운다.

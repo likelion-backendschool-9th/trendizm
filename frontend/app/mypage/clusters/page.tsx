@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import styles from "@/app/mypage/clusters/page.module.css";
 import Icon, { type IconName } from "@/components/Icon";
 
@@ -77,6 +78,10 @@ const CLUSTER_ACTIONS: { label: string; icon: IconName; className: string }[] = 
   { label: "삭제", icon: "trash", className: "btn btn-danger" },
   { label: "적용", icon: "check", className: `btn btn-primary ${styles.apply}` },
 ];
+
+export const metadata: Metadata = {
+  title: "클러스터 설정",
+};
 
 export default function ClustersPage() {
   return (

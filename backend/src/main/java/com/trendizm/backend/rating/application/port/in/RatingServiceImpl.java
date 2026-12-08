@@ -45,6 +45,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -113,6 +114,22 @@ public class RatingServiceImpl implements RatingService {
     }
 
     @Override
+    public List<RatingContentSummaryResponse> getPublicContents(List<Long> contentIds) {
+        if (contentIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, RatingContent> found = contentRepository
+                .findByIdInAndVisibility(contentIds, RatingContentVisibility.PUBLIC).stream()
+                .collect(Collectors.toMap(RatingContent::getId, Function.identity()));
+        List<RatingContent> contents = contentIds.stream().distinct().map(found::get).filter(Objects::nonNull).toList();
+        Map<Long, SentimentStats> stats = statsByContentId(contents.stream().map(RatingContent::getId).toList());
+        return contents.stream()
+                .map(content -> RatingContentSummaryResponse.from(content)
+                        .withStats(stats.getOrDefault(content.getId(), SentimentStats.EMPTY)))
+                .toList();
+    }
+
+    @Override
     public RatingContentResponse getContent(Long contentId) {
         return toResponse(getPublicContent(contentId));
     }
@@ -145,13 +162,15 @@ public class RatingServiceImpl implements RatingService {
     @Override
     @Transactional
     public Optional<Long> changeReviewVisibility(Long reviewId, boolean visible) {
-        boolean changed = ratingRepository.updateStatus(reviewId, visible ? RatingStatus.PUBLIC : RatingStatus.HIDDEN) == 1;
-        // 바뀐 행이 없으면 없는 후기이거나 이미 그 상태다. 작성자는 바뀌지 않는 값이라 잠그지 않고 읽어도 된다
+        // 없는 후기인지 먼저 본다. 작성자는 바뀌지 않는 값이라 잠그지 않고 한 번만 읽는다
         Long authorId = ratingRepository.findById(reviewId).map(Rating::getUserId)
                 .orElseThrow(() -> new BusinessException(RatingErrorCode.RATING_REVIEW_NOT_FOUND));
         if (!visible) {
+            // 신고를 먼저 닫는다(잠금 순서: 신고 → 대상, 자동 숨김과 같음)
             accuseService.closeOpenAccuses(Rating.TABLE_NAME, reviewId, "hidden");
         }
+        // 바뀐 행이 없으면 이미 그 상태다(다른 처리가 먼저 숨김)
+        boolean changed = ratingRepository.updateStatus(reviewId, visible ? RatingStatus.PUBLIC : RatingStatus.HIDDEN) == 1;
         return changed && !visible ? Optional.of(authorId) : Optional.empty();
     }
 
