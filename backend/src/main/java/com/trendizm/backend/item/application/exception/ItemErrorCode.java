@@ -37,7 +37,9 @@ public enum ItemErrorCode implements ErrorCode {
     /** 내가 등록한 추천 아이템에 "추천해요"를 누른 경우 */
     ITEM_LIKE_OWN_ITEM(HttpStatus.BAD_REQUEST, "내가 등록한 아이템은 추천할 수 없습니다."),
     /** 잠금 해제하지 않은 추천 아이템을 신고한 경우 (내용을 보지 않고 신고할 수 없다) */
-    ITEM_ACCUSE_NOT_UNLOCKED(HttpStatus.FORBIDDEN, "열어 본 아이템만 신고할 수 있습니다.");
+    ITEM_ACCUSE_NOT_UNLOCKED(HttpStatus.FORBIDDEN, "열어 본 아이템만 신고할 수 있습니다."),
+    /** 내 질문 글에 "나도 궁금해요"를 누른 경우 */
+    ITEM_CURIOUS_OWN_QUESTION(HttpStatus.BAD_REQUEST, "내 질문에는 나도 궁금해요를 누를 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;

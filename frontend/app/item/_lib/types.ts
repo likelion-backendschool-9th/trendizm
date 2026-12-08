@@ -55,6 +55,10 @@ export type ItemQuestion = {
   createdAt: string;
   /** 조회수. 상세를 불러올 때마다 1 오른다 */
   viewCount: number;
+  /** "나도 궁금해요" 수 */
+  curiousCount: number;
+  /** 보는 사람이 "나도 궁금해요"를 눌렀는지 (로그인하지 않았으면 false) */
+  curiousByMe: boolean;
 };
 
 /** GET /api/items/{id}/adjacent 이전/다음 글. previous는 먼저 올라온 글, next는 나중에 올라온 글 (없으면 null) */
