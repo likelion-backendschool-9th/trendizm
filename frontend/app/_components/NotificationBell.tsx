@@ -41,7 +41,7 @@ type NotificationItem = {
   occurredAt: string;
 };
 
-type NotificationPage = { content: NotificationItem[] };
+type NotificationPage = { content: NotificationItem[]; page: number; hasNext: boolean };
 type UnreadCount = { count: number };
 
 const STREAM_PATH = "/api/notifications/stream";
@@ -226,16 +226,25 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
   /** 목록을 불러온 시각. "5분 전" 같은 표시의 기준이다 */
   const [loadedAt, setLoadedAt] = useState(0);
   const [error, setError] = useState(false);
+  /** 마지막으로 불러온 페이지와 그다음이 있는지. 목록 끝의 [더 보기]로 10개씩 이어 붙인다(#269) */
+  const [page, setPage] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // 펼칠 때, 그리고 펼친 채로 새 알림이 오면(SSE를 받을 때마다 version이 오른다) 목록을 다시 부른다
+  // 펼칠 때, 그리고 펼친 채로 새 알림이 오면(SSE를 받을 때마다 version이 오른다) 첫 페이지부터 다시 부른다.
+  // [더 보기]로 붙인 뒤에 새 알림이 오면 첫 10개로 돌아간다(새 알림이 맨 위에 보이게)
   useEffect(() => {
     if (!open) return;
     let active = true;
-    apiFetch<NotificationPage>(`/api/notifications?size=${LIST_SIZE}`)
-      .then((page) => {
+    apiFetch<NotificationPage>(`/api/notifications?page=0&size=${LIST_SIZE}`)
+      .then((first) => {
         if (!active) return;
-        setItems(page.content);
+        setItems(first.content);
+        setPage(0);
+        setHasNext(first.hasNext);
+        setMoreError(false);
         setLoadedAt(Date.now());
         setError(false);
       })
@@ -265,6 +274,24 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
+
+  /** 다음 10개를 이어 붙인다. 그사이 새 알림이 와서 한 칸씩 밀렸으면 이미 보이는 알림은 빼고 붙인다 */
+  function loadMore() {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    setMoreError(false);
+    apiFetch<NotificationPage>(`/api/notifications?page=${page + 1}&size=${LIST_SIZE}`)
+      .then((next) => {
+        setItems((current) => {
+          const shown = new Set((current ?? []).map((item) => item.id));
+          return [...(current ?? []), ...next.content.filter((item) => !shown.has(item.id))];
+        });
+        setPage(next.page);
+        setHasNext(next.hasNext);
+      })
+      .catch(() => setMoreError(true))
+      .finally(() => setLoadingMore(false));
+  }
 
   function openNotification(item: NotificationItem) {
     setOpen(false);
@@ -309,7 +336,7 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
           ) : items === null ? (
             <p className={styles.status}>불러오는 중…</p>
           ) : items.length === 0 ? (
-            <p className={styles.status}>새 알림이 없습니다.</p>
+            <p className={styles.status}>알림이 없습니다.</p>
           ) : (
             <ul className={styles.list}>
               {items.map((item) => (
@@ -331,6 +358,14 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
                   </button>
                 </li>
               ))}
+              {hasNext && (
+                <li className={styles.more}>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={loadMore} disabled={loadingMore}>
+                    {loadingMore ? "불러오는 중…" : moreError ? "다시 시도" : "더 보기"}
+                  </button>
+                  {moreError && <span className="sr-only">알림을 더 불러오지 못했습니다.</span>}
+                </li>
+              )}
             </ul>
           )}
         </div>
