@@ -133,13 +133,8 @@
   margin-top: var(--space-4);
 }
 
-.activityPages button.pagination-item {
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.activityPages button.pagination-item:hover {
+/* 전역 hover는 a.pagination-item에만 있다. 버튼에도 같은 hover를 주고, 지금 페이지의 검은 배경은 그대로 둔다 */
+.activityPages button:global(.pagination-item):not([aria-current]):hover {
   background: var(--color-bg-muted);
   color: var(--color-text);
 }

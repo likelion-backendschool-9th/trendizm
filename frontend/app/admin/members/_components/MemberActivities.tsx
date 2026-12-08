@@ -97,6 +97,8 @@ export default function MemberActivities({ memberId }: { memberId: number }) {
   }
 
   function movePage(next: number) {
+    // 지금 페이지를 다시 누르면 비우지 않는다. 비우면 다시 받지 않아 "불러오는 중..."에 멈춘다
+    if (next === page) return;
     setPage(next);
     setOpenId(null);
     setList(null);
@@ -109,7 +111,15 @@ export default function MemberActivities({ memberId }: { memberId: number }) {
       {countsFailed ? (
         <p className="field-hint">
           활동을 불러오지 못했어요.{" "}
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCountsAttempt((value) => value + 1)}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              // 실패 안내를 먼저 지워 다시 받는 동안 "불러오는 중..."을 보인다(또 실패하면 안내가 다시 뜬다)
+              setCountsFailed(false);
+              setCountsAttempt((value) => value + 1);
+            }}
+          >
             다시 시도
           </button>
         </p>
@@ -135,7 +145,14 @@ export default function MemberActivities({ memberId }: { memberId: number }) {
           ) : listFailed ? (
             <p className="field-hint">
               활동을 불러오지 못했어요.{" "}
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setListAttempt((value) => value + 1)}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setListFailed(false);
+                  setListAttempt((value) => value + 1);
+                }}
+              >
                 다시 시도
               </button>
             </p>
