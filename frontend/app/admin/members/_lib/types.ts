@@ -175,4 +175,6 @@ export type AdminMemberActivity = {
   /** 밈 단어, 질문 제목, 평점 콘텐츠 제목 */
   targetName: string;
   openable: boolean;
+  /** 평점 후기만 "like"·"dislike"(사용자 화면의 탭). 다른 종류는 null */
+  sentiment: "like" | "dislike" | null;
 };

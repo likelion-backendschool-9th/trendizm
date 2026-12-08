@@ -173,15 +173,15 @@ function preview(row: AdminMemberActivity) {
 }
 
 /**
- * 사용자 화면 주소. 밈은 그 문서, 아이템은 질문 글, 평점은 콘텐츠의 좋아요 탭이다.
- * /rating/{id} 페이지는 없고 콘텐츠 상세는 /rating/{id}/like다.
+ * 사용자 화면 주소. 밈은 그 문서, 아이템은 질문 글, 평점은 콘텐츠에서 그 후기가 있는 탭이다.
+ * /rating/{id} 페이지는 없고, 좋아요 후기는 /rating/{id}/like, 싫어요 후기는 /rating/{id}/dislike에 있다.
  */
 function userHref(row: AdminMemberActivity) {
   if (row.kind === "meme-opinion" || row.kind === "meme-comment") {
     return lookupHref(row.targetName, { meme: row.targetId });
   }
   if (row.kind === "rating-review") {
-    return `/rating/${row.targetId}/like`;
+    return `/rating/${row.targetId}/${row.sentiment ?? "like"}`;
   }
   return `/item/${row.targetId}`;
 }
