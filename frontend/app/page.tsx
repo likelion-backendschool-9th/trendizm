@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import HomeIntroBanner from "@/app/_home/HomeIntroBanner";
 import HomeItems, { HomeItemsSkeleton } from "@/app/_home/HomeItems";
 import HomeLatestMemes from "@/app/_home/HomeLatestMemes";
 import HomePopular from "@/app/_home/HomePopular";
@@ -24,9 +23,6 @@ export default function HomePage() {
   return (
     <main className="b-page b-page-wide">
       <div className={`b-wrap ${styles.home}`}>
-        {/* 처음 온 사람에게만 서비스 소개 안내 한 줄(#247). 닫으면 다시 안 보인다 */}
-        <HomeIntroBanner />
-
         {/* 1. 밈 검색 + 최근 밈 */}
         <section className={styles.hero}>
           <div>

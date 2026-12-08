@@ -1,0 +1,63 @@
+/* 서비스 소개 안내 바(IntroNotice, #247). 헤더 위에 화면 폭 전체로 한 줄 둔다. */
+/* 보라 연한 바탕에 한 줄, 오른쪽에 링크와 닫기. 좌우 여백은 헤더와 같게 맞춘다. */
+
+.notice {
+  border-bottom: 1px solid var(--b-line);
+  background: var(--b-purple-50);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px var(--header-gutter);
+  padding-right: calc(var(--header-gutter) - 10px);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--b-purple);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  color: var(--b-ink);
+  font-size: var(--b-fs-small);
+}
+
+.link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--b-purple);
+  font-size: var(--b-fs-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* 닫기는 b-ib(34px). 손가락으로 누르는 화면에서는 40px로 키운다(터치 영역 36px 이상) */
+.close {
+  flex: none;
+  color: var(--b-ink-2);
+}
+
+@media (pointer: coarse) {
+  .close {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* 휴대폰: 아이콘을 빼서 글 자리를 넓힌다. 글이 두 줄로 접혀도 링크·닫기는 오른쪽에 그대로 둔다 */
+@media (max-width: 767px) {
+  .icon {
+    display: none;
+  }
+}

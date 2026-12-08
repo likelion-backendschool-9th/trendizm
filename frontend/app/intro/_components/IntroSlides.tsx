@@ -88,7 +88,7 @@ const SLIDES: Slide[] = [
 const SWIPE_MIN = 50;
 
 export default function IntroSlides() {
-  // 소개 화면을 열었으면 홈의 안내 띠(HomeIntroBanner)는 더 보이지 않게 한다(#247)
+  // 소개 화면을 열었으면 홈의 안내 바(app/_components/IntroNotice.tsx)는 더 보이지 않게 한다(#247)
   useEffect(() => {
     markIntroSeen();
   }, []);
