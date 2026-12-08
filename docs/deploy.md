@@ -44,13 +44,15 @@ Settings → Environments → `production` (Deployment branches: `develop`만)�
 
 - `DEPLOY_SSH_KEY`: 배포 전용 개인키 전체
 - `DEPLOY_KNOWN_HOSTS`: `cloud.newlecture.com ssh-ed25519 ...` (서버의 `/etc/ssh/ssh_host_ed25519_key.pub`로 만든 값. 가짜 서버 접속 방지)
+  - SSH 포트가 바뀌어도 그대로 둔다. 22번이 아닌 포트로 접속할 때 ssh는 `[cloud.newlecture.com]:<포트>` 항목을 먼저 찾고, 없으면 이 항목으로 확인한다.
+- `DEPLOY_SSH_PORT`: 서버 SSH 포트 번호. 22번이 아니고, 저장소에는 번호를 적지 않는다.
 
 저장소 Secrets가 아니라 Environment Secrets에 둔다. 저장소 Secrets는 아무 브랜치의 워크플로나 읽을 수 있다.
 
 ## 서버 접속
 
 ```bash
-ssh <개인 계정>@cloud.newlecture.com          # 22번이 막힌 회선(SK 등)은 -p 23
+ssh -p <SSH 포트> <개인 계정>@cloud.newlecture.com   # 포트는 GitHub secret DEPLOY_SSH_PORT와 같은 번호
 sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml ps
 sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml logs --tail 50 backend
 ```
