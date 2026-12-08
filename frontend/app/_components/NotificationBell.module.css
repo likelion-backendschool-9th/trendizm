@@ -50,14 +50,22 @@
   text-align: center;
 }
 
+/* 휴대폰을 가로로 돌리면 화면이 낮아 창이 화면 밖으로 나가지 않게 화면 높이에 맞춘다 */
 .list {
-  max-height: 380px;
+  max-height: min(380px, 60dvh);
   overflow-y: auto;
   border-top: 1px solid var(--color-border);
 }
 
 .list > li + li {
   border-top: 1px solid var(--color-border);
+}
+
+/* 목록 끝의 [더 보기](#269). 다음 페이지가 있을 때만 보인다 */
+.more {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-2) var(--space-4);
 }
 
 .item {

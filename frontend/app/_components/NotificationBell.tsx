@@ -41,7 +41,7 @@ type NotificationItem = {
   occurredAt: string;
 };
 
-type NotificationPage = { content: NotificationItem[] };
+type NotificationPage = { content: NotificationItem[]; page: number; hasNext: boolean };
 type UnreadCount = { count: number };
 
 const STREAM_PATH = "/api/notifications/stream";
@@ -226,18 +226,64 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
   /** 목록을 불러온 시각. "5분 전" 같은 표시의 기준이다 */
   const [loadedAt, setLoadedAt] = useState(0);
   const [error, setError] = useState(false);
+  /** 그다음 페이지가 있는지. 목록 끝의 [더 보기]로 10개씩 이어 붙인다(#269) */
+  const [hasNext, setHasNext] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  /**
+   * 마지막으로 받은 페이지와, 목록을 첫 10개로 다시 채울 때마다 오르는 번호. 화면에 그리지 않아 ref로 둔다.
+   * [더 보기]를 기다리는 사이 목록이 첫 10개로 돌아갔으면(번호가 바뀜) 늦게 온 응답을 버린다. 붙이면 중간 알림이 빠진다
+   */
+  const cursor = useRef({ generation: 0, page: 0 });
+  /** 지금 보이는 목록. 새 알림을 맨 위에 끼워 넣을지 정할 때 읽는다 */
+  const itemsRef = useRef<NotificationItem[] | null>(null);
+  /** [더 보기]로 붙인 뒤 초점을 옮길 알림(새로 붙은 첫 알림). 버튼이 사라져도 키보드로 이어서 읽게 한다 */
+  const focusAfterLoad = useRef<number | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
-  // 펼칠 때, 그리고 펼친 채로 새 알림이 오면(SSE를 받을 때마다 version이 오른다) 목록을 다시 부른다
+  useEffect(() => {
+    itemsRef.current = items;
+    const id = focusAfterLoad.current;
+    if (id !== null) {
+      focusAfterLoad.current = null;
+      listRef.current?.querySelector<HTMLButtonElement>(`[data-id="${id}"]`)?.focus();
+    }
+  }, [items]);
+
+  /** 창을 닫는다. 다시 열면 처음 10개부터 새로 받도록 목록과 페이지를 비운다 */
+  function closePanel() {
+    setOpen(false);
+    setItems(null);
+    setHasNext(false);
+    setMoreError(false);
+    cursor.current = { generation: cursor.current.generation + 1, page: 0 };
+  }
+
+  // 펼칠 때, 그리고 펼친 채로 새 알림이 오면(SSE를 받을 때마다 version이 오른다) 첫 페이지를 부른다.
+  // [더 보기]로 지난 알림을 읽던 중이면 새 알림만 맨 위에 끼워 넣어 읽던 자리를 지킨다.
+  // 새 알림이 10개를 넘어 이어지지 않으면(겹치는 알림이 없음) 중간이 빌 수 있어 첫 10개로 다시 채운다
   useEffect(() => {
     if (!open) return;
     let active = true;
-    apiFetch<NotificationPage>(`/api/notifications?size=${LIST_SIZE}`)
-      .then((page) => {
+    apiFetch<NotificationPage>(`/api/notifications?page=0&size=${LIST_SIZE}`)
+      .then((first) => {
         if (!active) return;
-        setItems(page.content);
         setLoadedAt(Date.now());
         setError(false);
+        const current = itemsRef.current;
+        if (current && cursor.current.page > 0) {
+          const shown = new Set(current.map((item) => item.id));
+          const fresh = first.content.filter((item) => !shown.has(item.id));
+          if (fresh.length < first.content.length) {
+            setItems([...fresh, ...current]);
+            return;
+          }
+        }
+        cursor.current = { generation: cursor.current.generation + 1, page: 0 };
+        setItems(first.content);
+        setHasNext(first.hasNext);
+        setMoreError(false);
       })
       .catch(() => active && setError(true));
     return () => {
@@ -250,12 +296,12 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
     if (!open) return;
     function onPointerDown(event: PointerEvent) {
       if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false);
+        closePanel();
       }
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setOpen(false);
+        closePanel();
       }
     }
     document.addEventListener("pointerdown", onPointerDown);
@@ -266,8 +312,36 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
     };
   }, [open]);
 
+  /**
+   * 다음 10개를 이어 붙이고, 새로 붙은 첫 알림으로 초점을 옮긴다.
+   * 그사이 새 알림이 와서 한 칸씩 밀렸으면 이미 보이는 알림은 빼고 붙인다
+   */
+  function loadMore() {
+    // 버튼을 disabled로 끄면 키보드 초점이 페이지 처음으로 빠져서, aria-disabled로 알리고 여기서 막는다
+    if (loadingMore) return;
+    const { generation, page } = cursor.current;
+    setLoadingMore(true);
+    setMoreError(false);
+    apiFetch<NotificationPage>(`/api/notifications?page=${page + 1}&size=${LIST_SIZE}`)
+      .then((next) => {
+        // 기다리는 사이 첫 10개로 돌아갔으면 붙이지 않는다(붙이면 중간 알림이 빠진다). 버튼이 다시 "더 보기"가 된다
+        if (cursor.current.generation !== generation) return;
+        cursor.current.page = next.page;
+        const current = itemsRef.current ?? [];
+        const shown = new Set(current.map((item) => item.id));
+        const added = next.content.filter((item) => !shown.has(item.id));
+        focusAfterLoad.current = added[0]?.id ?? null;
+        setItems([...current, ...added]);
+        setHasNext(next.hasNext);
+      })
+      .catch(() => {
+        if (cursor.current.generation === generation) setMoreError(true);
+      })
+      .finally(() => setLoadingMore(false));
+  }
+
   function openNotification(item: NotificationItem) {
-    setOpen(false);
+    closePanel();
     if (!item.read) {
       // 읽음 처리를 기다리지 않고 바로 이동한다(서버가 느려도 이동은 바로). 실패해도 이동은 하고,
       // 로그인 화면으로 보내지 않는다. 안 읽은 수는 읽음 처리가 끝나면 서버가 SSE로 다시 보내 준다
@@ -291,7 +365,7 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
         aria-label={badge ? `알림, 안 읽은 알림 ${unreadCount}개` : "알림"}
         aria-haspopup="true"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => (open ? closePanel() : setOpen(true))}
       >
         <Icon name="bell" />
         {badge && (
@@ -309,14 +383,15 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
           ) : items === null ? (
             <p className={styles.status}>불러오는 중…</p>
           ) : items.length === 0 ? (
-            <p className={styles.status}>새 알림이 없습니다.</p>
+            <p className={styles.status}>알림이 없습니다.</p>
           ) : (
-            <ul className={styles.list}>
+            <ul ref={listRef} className={styles.list}>
               {items.map((item) => (
                 <li key={item.id}>
                   <button
                     type="button"
                     className={styles.item}
+                    data-id={item.id}
                     data-unread={item.read ? undefined : ""}
                     onClick={() => openNotification(item)}
                   >
@@ -331,6 +406,24 @@ export default function NotificationBell({ unread }: { unread: UnreadState }) {
                   </button>
                 </li>
               ))}
+              {hasNext && (
+                <li className={styles.more}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={loadMore}
+                    aria-disabled={loadingMore || undefined}
+                  >
+                    {loadingMore ? "불러오는 중…" : moreError ? "다시 시도" : "더 보기"}
+                  </button>
+                  {/* 오류 안내는 role="alert"(STYLEGUIDE.md) */}
+                  {moreError && (
+                    <span role="alert" className="sr-only">
+                      알림을 더 불러오지 못했습니다.
+                    </span>
+                  )}
+                </li>
+              )}
             </ul>
           )}
         </div>
