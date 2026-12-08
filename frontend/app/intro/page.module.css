@@ -21,10 +21,23 @@
   gap: 28px;
 }
 
+/* 왼쪽에 제목 묶음, 오른쪽 위에 "건너뛰기"(홈으로) */
 .head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.headText {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+}
+
+.skip {
+  flex: none;
 }
 
 @media (max-width: 767px) {
