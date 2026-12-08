@@ -1,12 +1,18 @@
 // 로그인한 회원 정보(헤더 표시용). 백엔드 GET /api/auth/me에 access_token 쿠키를 Bearer 헤더로 붙여 전달한다.
 // - 쿠키가 하나도 없으면 백엔드를 부르지 않고 바로 401을 준다(비로그인 방문자가 페이지마다 백엔드를 부르지 않게).
+//   로그인 여부만 알고 싶은 요청(OPTIONAL_AUTH_HEADER, lib/api/loginCheck.ts)에는 401 대신 200 null을 준다(#267).
+//   비로그인 방문자의 브라우저에 401과 재발급 요청이 쌓이지 않게 하기 위해서다.
 // - 여기서는 재발급하지 않는다. 401이면 apiFetch가 /api/auth/reissue로 재발급하고 다시 부른다(탭 동시 재발급도 거기서 처리한다).
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS_TOKEN_COOKIE, BACKEND_URL, backendUnavailable, REFRESH_TOKEN_COOKIE } from "@/lib/api/bff";
+import { OPTIONAL_AUTH_HEADER } from "@/lib/api/optionalAuth";
 
 export async function GET(request: NextRequest) {
   const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
   if (!accessToken && !request.cookies.has(REFRESH_TOKEN_COOKIE)) {
+    if (request.headers.get(OPTIONAL_AUTH_HEADER) === "1") {
+      return NextResponse.json(null, { headers: { "Cache-Control": "no-store" } });
+    }
     return NextResponse.json(
       { code: "UNAUTHORIZED", message: "로그인이 필요합니다." },
       { status: 401, headers: { "Cache-Control": "no-store" } },
