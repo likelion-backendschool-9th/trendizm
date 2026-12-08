@@ -5,6 +5,8 @@ import com.trendizm.backend.item.domain.enums.ItemStatus;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /** 추천 아이템(items) 저장소. 구현체는 adapter/out/persistence/JpaItemRepository (Spring Data가 자동 구현) */
 public interface ItemRepository {
@@ -40,4 +42,7 @@ public interface ItemRepository {
 
     /** 작성자 id별 추천 아이템 수(숨긴 아이템 포함). 하나도 없는 회원은 결과에 없다 */
     List<CountByKey> countGroupByUserId(Collection<Long> userIds);
+
+    /** 회원이 등록한 추천 아이템(숨긴 것 포함)을 페이지로. 정렬은 pageable로 준다 */
+    Page<Item> findByUserId(Long userId, Pageable pageable);
 }

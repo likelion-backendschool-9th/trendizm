@@ -48,6 +48,9 @@ public interface ItemQuestionRepository {
     /** 작성자 id별 질문 글 수(숨긴 글 포함). 하나도 없는 회원은 결과에 없다 */
     List<CountByKey> countGroupByUserId(Collection<Long> userIds);
 
+    /** 회원이 쓴 질문 글(숨긴 글 포함). 정렬은 pageable로 준다. 개수는 countGroupByUserId와 같은 조건이다 */
+    Page<ItemQuestion> findByUserId(Long userId, Pageable pageable);
+
     /** 관리자 목록. 숨긴 글도 statuses에 넣으면 준다 */
     Page<ItemQuestion> findByStatusIn(Collection<ItemQuestionStatus> statuses, Pageable pageable);
 

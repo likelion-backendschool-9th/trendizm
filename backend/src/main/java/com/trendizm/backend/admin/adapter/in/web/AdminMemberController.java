@@ -2,6 +2,8 @@ package com.trendizm.backend.admin.adapter.in.web;
 
 import com.trendizm.backend.admin.adapter.in.web.dto.ReleaseSanctionRequest;
 import com.trendizm.backend.admin.adapter.in.web.dto.SanctionMemberRequest;
+import com.trendizm.backend.admin.application.dto.AdminMemberActivity;
+import com.trendizm.backend.admin.application.dto.AdminMemberActivityCounts;
 import com.trendizm.backend.admin.application.dto.AdminMemberSummary;
 import com.trendizm.backend.admin.application.dto.AdminReceivedAccuses;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
@@ -76,6 +78,33 @@ public class AdminMemberController {
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
         return memberService.getReceivedAccuses(memberId, page, size);
+    }
+
+    /**
+     * 회원 한 명의 활동 수. 회원 목록의 작성 글·댓글·평점과 같은 기준이다.
+     * 예: GET /api/admin/members/3/activities/counts
+     */
+    @GetMapping("/{memberId}/activities/counts")
+    public AdminMemberActivityCounts getActivityCounts(@PathVariable Long memberId) {
+        return memberService.getActivityCounts(memberId);
+    }
+
+    /**
+     * 그 종류의 활동 한 페이지. kind는 meme-opinion, meme-comment, item-question, item-recommendation,
+     * item-comment, rating-review. 예: GET /api/admin/members/3/activities?kind=meme-opinion&page=0&size=10
+     */
+    @GetMapping("/{memberId}/activities")
+    public PageResponse<AdminMemberActivity> getActivities(
+            @PathVariable Long memberId,
+            @RequestParam String kind,
+            // page * size가 int 범위를 넘으면 Spring Data가 예외를 던져 500이 된다
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "page는 0 이상이어야 합니다.")
+            @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
+            @RequestParam(defaultValue = "10")
+            @Min(value = 1, message = "size는 1 이상이어야 합니다.")
+            @Max(value = 50, message = "size는 50 이하여야 합니다.") int size) {
+        return memberService.getActivities(memberId, kind, page, size);
     }
 
     /** 회원의 제재 이력(최근 것부터)과 위반 횟수 */

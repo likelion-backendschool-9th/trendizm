@@ -5,6 +5,7 @@ import com.trendizm.backend.lookup.application.dto.MemeActivityCounts;
 import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
 import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
+import com.trendizm.backend.lookup.application.dto.MemeMemberActivity;
 import java.util.Collection;
 import java.util.Map;
 
@@ -32,7 +33,7 @@ public interface MemeAdminService {
     Map<Long, MemeActivityCounts> getActivityCounts(Collection<Long> memberIds);
 
     /**
-     * 출처 제목을 바꾼다. 앞뒤 공백은 지우고, 비우면 null. 단어와 출처 주소는 바꾸지 않는다.
+     * 출처 제목을 바꾼다. 앞뒤 공백은 지우고, 비우거나 보이지 않는 글자만 있으면 null. 단어와 출처 주소는 바꾸지 않는다.
      * 숨긴 문서와 경고 문서도 된다. 지운 문서나 없는 문서는 MEME_NOT_FOUND.
      */
     MemeAdminSummary changeTitle(Long memeId, String title);
@@ -49,4 +50,16 @@ public interface MemeAdminService {
      * 받는 사이 문서가 지워졌으면 새 파일을 지우고 MEME_NOT_FOUND.
      */
     MemeThumbnailRefreshResult refreshThumbnail(Long memeId);
+
+    /**
+     * 회원이 쓴 밈 의견. 최근 순(작성 시각, 같으면 id 내림차순). 숨긴 의견은 넣고 지운 의견은 뺀다.
+     * 대상 이름(밈 단어)은 그 페이지를 한 번에 읽는다
+     */
+    PageResponse<MemeMemberActivity> getMemberOpinions(Long memberId, int page, int size);
+
+    /**
+     * 회원이 쓴 밈 댓글·대댓글. 최근 순(작성 시각, 같으면 id 내림차순). 지운 댓글은 뺀다.
+     * 대상 이름(밈 단어)은 그 페이지를 한 번에 읽는다
+     */
+    PageResponse<MemeMemberActivity> getMemberComments(Long memberId, int page, int size);
 }
