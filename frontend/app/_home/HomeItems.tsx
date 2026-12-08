@@ -42,7 +42,7 @@ export default async function HomeItems() {
               <div className={`b-meta ${styles.qaMeta}`}>
                 <span>{question.subcategory.label}</span>
                 <span className="b-dot" />
-                <span className="num">{answerLabel(question.recommendationCount)}</span>
+                <span className="num">{answerLabel(question.recommendationCount, question.solved)}</span>
                 <span className="b-dot" />
                 <span className="num">댓글 {question.commentCount}</span>
               </div>

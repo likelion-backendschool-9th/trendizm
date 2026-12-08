@@ -250,6 +250,38 @@ class ItemServiceTest {
     }
 
     @Test
+    @DisplayName("질문자가 해결 표시를 하면 상세와 목록에 solved = true로 보이고, 다시 풀 수 있다. 같은 요청을 두 번 해도 오류가 없다")
+    void 해결_표시() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        assertThat(itemService.getQuestion(questionId, null).solved()).isFalse();
+
+        itemService.changeSolved(questionId, asker, true);
+        itemService.changeSolved(questionId, asker, true);
+        assertThat(itemService.getQuestion(questionId, null).solved()).isTrue();
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content())
+                .filteredOn(summary -> summary.id().equals(questionId))
+                .singleElement()
+                .extracting(ItemQuestionSummaryResponse::solved)
+                .isEqualTo(true);
+
+        itemService.changeSolved(questionId, asker, false);
+        itemService.changeSolved(questionId, asker, false);
+        assertThat(itemService.getQuestion(questionId, null).solved()).isFalse();
+    }
+
+    @Test
+    @DisplayName("질문자가 아니면 ITEM_SOLVE_FORBIDDEN, 없거나 숨긴 글이면 ITEM_QUESTION_NOT_FOUND")
+    void 해결_표시_거절() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+
+        assertError(() -> itemService.changeSolved(questionId, recommender, true), ItemErrorCode.ITEM_SOLVE_FORBIDDEN);
+        assertError(() -> itemService.changeSolved(UNKNOWN_MEMBER, asker, true), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
+
+        itemService.changeQuestionVisibility(questionId, false);
+        assertError(() -> itemService.changeSolved(questionId, asker, true), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
+    }
+
+    @Test
     @DisplayName("질문자가 찾는 조건은 적은 칸만 앞뒤 공백을 지워 저장하고, 보이는 글자가 없는 칸(NBSP·폭 없는 공백 포함)은 null이다. 조건 없이 쓴 글은 모두 null이다")
     void 찾는_조건() {
         Long withConditions = itemService.createQuestion(new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING,

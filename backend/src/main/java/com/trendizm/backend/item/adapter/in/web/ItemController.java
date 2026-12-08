@@ -150,6 +150,20 @@ public class ItemController {
         itemService.unmarkCurious(itemId, userId);
     }
 
+    /** 질문자가 해결됐다고 표시한다. 질문자가 아니면 403 */
+    @PostMapping("/{itemId}/solved")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markSolved(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.changeSolved(itemId, userId, true);
+    }
+
+    /** 해결 표시를 푼다. 질문자가 아니면 403 */
+    @DeleteMapping("/{itemId}/solved")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unmarkSolved(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.changeSolved(itemId, userId, false);
+    }
+
     @PostMapping("/comments/{commentId}/likes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void likeComment(@PathVariable Long commentId, @AuthenticationPrincipal(expression = "id") Long userId) {

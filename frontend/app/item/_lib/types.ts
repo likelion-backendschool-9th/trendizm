@@ -15,6 +15,8 @@ export type ItemQuestionSummary = {
   recommendationCount: number;
   createdAt: string;
   viewCount: number;
+  /** 질문자가 해결 표시를 했는지 */
+  solved: boolean;
   /** 추천 많은 순 추천 아이템 최대 5개. 항상 잠긴 미리보기라 아이템 정보는 없다 */
   topRecommendations: ItemPreview[];
 };
@@ -65,6 +67,8 @@ export type ItemQuestion = {
   viewCount: number;
   /** 질문자가 찾는 조건. 적지 않은 칸은 null */
   conditions: ItemQuestionConditions;
+  /** 질문자가 해결 표시를 했는지 */
+  solved: boolean;
   /** "나도 궁금해요" 수 */
   curiousCount: number;
   /** 보는 사람이 "나도 궁금해요"를 눌렀는지 (로그인하지 않았으면 false) */
