@@ -1,51 +1,84 @@
-/* 서비스 소개 안내 바(IntroNotice, #247). 헤더 위에 화면 폭 전체로 한 줄 둔다. */
-/* 보라 연한 바탕에 한 줄, 오른쪽에 링크와 닫기. 좌우 여백은 헤더와 같게 맞춘다. */
+/* 서비스 소개 안내 알림(IntroNotice, #247). 잠깐 떴다 사라진다. 헤더 자리에 좌우를 채워 겹쳐 뜬다(데스크톱은 한 줄). */
+/* 보라 바탕에 흰 글자, 왼쪽 아이콘·가운데 글과 링크·오른쪽 닫기, 맨 아래에 남은 시간 막대. */
 
 .notice {
-  border-bottom: 1px solid var(--b-line);
-  background: var(--b-purple-50);
+  position: fixed;
+  top: 8px;
+  right: var(--header-gutter);
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(380px, calc(100vw - var(--header-gutter) * 2));
+  padding: 14px 8px 18px 16px;
+  overflow: hidden;
+  border-radius: var(--b-r-2);
+  background: var(--b-purple);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  color: #fff;
+  animation: intro-in 0.32s ease-out;
 }
 
-.inner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px var(--header-gutter);
-  padding-right: calc(var(--header-gutter) - 10px);
+.notice[data-leaving] {
+  animation: intro-out 0.24s ease-in forwards;
 }
 
 .icon {
   display: inline-flex;
   flex: none;
-  color: var(--b-purple);
+  margin-top: 1px;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--b-fs-body);
+  font-weight: 700;
 }
 
 .text {
-  flex: 1;
-  min-width: 0;
-  color: var(--b-ink);
+  margin-top: 2px;
   font-size: var(--b-fs-small);
+  opacity: 0.92;
 }
 
 .link {
   display: inline-flex;
-  flex: none;
   align-items: center;
   gap: 2px;
-  color: var(--b-purple);
+  margin-top: 8px;
+  color: #fff;
   font-size: var(--b-fs-small);
-  font-weight: 600;
-  white-space: nowrap;
+  font-weight: 700;
 }
 
 .link:hover {
   text-decoration: underline;
 }
 
-/* 닫기는 b-ib(34px). 손가락으로 누르는 화면에서는 40px로 키운다(터치 영역 36px 이상) */
+/* 닫기는 34px. 손가락으로 누르는 화면에서는 40px로 키운다(터치 영역 36px 이상) */
 .close {
+  display: inline-flex;
   flex: none;
-  color: var(--b-ink-2);
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-top: -6px;
+  border-radius: var(--b-r-2);
+  color: #fff;
+}
+
+.close:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.close:focus-visible,
+.link:focus-visible {
+  outline-color: #fff;
 }
 
 @media (pointer: coarse) {
@@ -55,9 +88,78 @@
   }
 }
 
-/* 휴대폰: 아이콘을 빼서 글 자리를 넓힌다. 글이 두 줄로 접혀도 링크·닫기는 오른쪽에 그대로 둔다 */
+/* 남은 시간 막대. 꽉 찬 상태에서 줄어들고, 알림 위에 마우스·초점이 있으면 멈춘다 */
+.progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: rgb(255 255 255 / 0.55);
+  transform-origin: left;
+  animation: intro-progress var(--intro-ms) linear forwards;
+}
+
+.progress[data-paused] {
+  animation-play-state: paused;
+}
+
+/* 휴대폰: 좌우 여백만 두고 폭을 채운다. 글이 두 줄이라 헤더보다 조금 길게 내려온다 */
 @media (max-width: 767px) {
-  .icon {
-    display: none;
+  .notice {
+    right: var(--header-gutter);
+    left: var(--header-gutter);
+    width: auto;
+  }
+}
+
+/* 데스크톱: 헤더 높이 안에 좌우를 채워 한 줄로 띄운다 */
+@media (min-width: 768px) {
+  .notice {
+    top: 6px;
+    left: var(--header-gutter);
+    align-items: center;
+    width: auto;
+    min-height: calc(var(--header-height) - 12px);
+    padding-block: 0;
+  }
+
+  .body {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .text {
+    margin-top: 0;
+  }
+
+  .link {
+    margin-top: 0;
+    margin-left: auto;
+  }
+
+  .close {
+    margin-top: 0;
+  }
+}
+
+@keyframes intro-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes intro-out {
+  to {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes intro-progress {
+  to {
+    transform: scaleX(0);
   }
 }

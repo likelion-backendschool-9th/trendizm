@@ -6,10 +6,9 @@ import { useEffect, useState } from "react";
 import styles from "@/app/_components/SiteHeader.module.css";
 import NotificationBell, { useUnreadCount } from "@/app/_components/NotificationBell";
 import { isStandalonePath, isUnder, SITE_MENU } from "@/app/_components/siteMenu";
+import { useLoginMember } from "@/app/_components/useLoginMember";
 import Icon from "@/components/Icon";
 import Logo from "@/components/Logo";
-import { apiFetch } from "@/lib/api/client";
-import type { LoginMember } from "@/lib/api/types";
 import { logout } from "@/lib/logout";
 
 // 와이어프레임: 공통 · 헤더 (header)
@@ -21,24 +20,6 @@ import { logout } from "@/lib/logout";
 // 와이어프레임에 없던 것: 알림(종 아이콘). WBS 11.2·11.6으로 추가된 기능이고 로그인했을 때만 보인다(NotificationBell.tsx).
 // 모바일 헤더는 왼쪽에 홈 버튼(로고 마크), 오른쪽에 로그인/로그아웃을 둔다. 화면 위에 붙어 있다가 아래로 내리면 숨고 위로 올리면 다시 나온다.
 // 데스크톱 헤더는 화면 폭을 다 쓰고, 그 아래 왼쪽에 사이드바(SiteSidebar.tsx)가 붙는다. 크기·여백은 SiteHeader.module.css 머리말 참고.
-
-/** undefined: 확인 중, null: 로그인 안 함 */
-type LoginState = LoginMember | null | undefined;
-
-function useLoginMember(): LoginState {
-  const [member, setMember] = useState<LoginState>(undefined);
-  useEffect(() => {
-    let active = true;
-    // 401이면 apiFetch가 한 번 재발급해 보고, 그래도 안 되면 로그인 안 한 것으로 본다(로그인 화면으로 보내지 않는다)
-    apiFetch<LoginMember>("/api/auth/me", { redirectOnUnauthorized: false })
-      .then((found) => active && setMember(found))
-      .catch(() => active && setMember(null));
-    return () => {
-      active = false;
-    };
-  }, []);
-  return member;
-}
 
 /** 로그아웃은 미리 불러오기(prefetch)로 실행되지 않게 링크가 아닌 버튼 + POST로 둔다. */
 function LogoutButton({ className = "" }: { className?: string }) {

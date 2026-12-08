@@ -32,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* /admin과 /intro(서비스 소개) 아래에서는 헤더·사이드바·푸터가 스스로 숨는다(siteMenu.ts의 isStandalonePath). */}
         {/* 셋 다 현재 주소(usePathname)를 읽는다. /lookup/[slug]처럼 주소가 요청 때 정해지는 */}
         {/* 페이지에서는 미리 그릴 수 없어서 Suspense로 감싸 요청 시점에 그리게 한다. */}
-        {/* 홈에 처음 온 사람에게만 헤더 위에 서비스 소개 안내 바를 띄운다(#247). 주소를 읽어서 같이 Suspense로 감싼다 */}
+        {/* 홈에 처음 온 사람에게만 서비스 소개 안내 알림을 잠깐 띄운다(#247). 주소를 읽어서 같이 Suspense로 감싼다 */}
         <Suspense fallback={null}>
           <IntroNotice />
         </Suspense>
