@@ -15,6 +15,19 @@ const POLL_MS = 10_000;
 const CONFIRM_TEXT =
   "약 2시간 걸리고 Gemini 비용이 약 $7 듭니다. 챗봇·AI 판단 보조와 Gemini 키를 함께 써서, 사용자가 적은 새벽에 시작하는 것을 권장합니다.";
 
+/**
+ * 진행 상황을 다시 받는다. 수집은 2시간쯤 걸려서 그사이 로그인이 풀릴 수 있다.
+ * 401이면 로그인 화면으로 넘기지 않고(redirectOnUnauthorized: false) "signed-out"을 준다(#246 리뷰).
+ * 그 밖의 실패는 null(다음 주기에 다시 받는다)
+ */
+async function loadStatus(): Promise<FeedCollectProgress | "signed-out" | null> {
+  try {
+    return await apiFetch<FeedCollectProgress>("/api/admin/feeds/status", { redirectOnUnauthorized: false });
+  } catch (caught) {
+    return caught instanceof ApiError && caught.status === 401 ? "signed-out" : null;
+  }
+}
+
 // 수집 시작·진행과 썸네일 정리. 수집은 확인 팝업에서만 시작하고, 진행 중이면 10초마다 상태를 다시 받는다.
 export default function CollectPanel({ initial }: { initial: FeedCollectProgress }) {
   const [progress, setProgress] = useState(initial);
@@ -27,25 +40,27 @@ export default function CollectPanel({ initial }: { initial: FeedCollectProgress
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [thumbGuide, setThumbGuide] = useState("");
+  /** 상태를 다시 받다가 로그인이 풀렸으면 true. 다시 받기를 멈추고 안내만 둔다 */
+  const [signedOut, setSignedOut] = useState(false);
+
 
   useEffect(() => {
-    if (progress.state !== "RUNNING") return;
+    if (progress.state !== "RUNNING" || signedOut) return;
     let ignore = false;
     const timer = window.setInterval(() => {
-      apiFetch<FeedCollectProgress>("/api/admin/feeds/status").then(
-        (next) => {
-          if (!ignore) setProgress(next);
-        },
-        () => {
-          // 다음 주기에 다시 받는다
-        },
-      );
+      // 다른 탭을 보고 있으면 이번 주기는 건너뛴다. 돌아오면 다음 주기에 받는다
+      if (document.hidden) return;
+      void loadStatus().then((result) => {
+        if (ignore) return;
+        if (result === "signed-out") setSignedOut(true);
+        else if (result) setProgress(result);
+      });
     }, POLL_MS);
     return () => {
       ignore = true;
       window.clearInterval(timer);
     };
-  }, [progress.state]);
+  }, [progress.state, signedOut]);
 
   async function start() {
     setStarting(true);
@@ -57,6 +72,12 @@ export default function CollectPanel({ initial }: { initial: FeedCollectProgress
     } catch (caught) {
       setGuide(caught instanceof ApiError ? caught.message : "수집을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.");
       setConfirmOpen(false);
+      // 다른 관리자나 다른 탭이 먼저 시작했다. 지금 상태를 받아 진행 화면·다시 받기·"수집 중" 버튼을 켠다(#246 리뷰)
+      if (caught instanceof ApiError && caught.status === 409) {
+        const result = await loadStatus();
+        if (result === "signed-out") setSignedOut(true);
+        else if (result) setProgress(result);
+      }
     } finally {
       setStarting(false);
     }
@@ -115,6 +136,11 @@ export default function CollectPanel({ initial }: { initial: FeedCollectProgress
         {guide && (
           <p role="status" className={styles.guide}>
             {guide}
+          </p>
+        )}
+        {signedOut && (
+          <p role="status" className={styles.guide}>
+            로그인이 풀려 진행 상황을 받지 못했어요. 다시 로그인한 뒤 이 화면을 새로 고쳐 주세요.
           </p>
         )}
         <dl className={styles.times}>

@@ -41,14 +41,9 @@ type VisibilityModalProps<T> = VisibilityApi & {
 
 // 관리자 숨김·숨김 해제 확인 팝업(밈 등록 관리, 트렌드 아이템 관리, 호불호 평점 관리).
 // 대상을 쓴 회원이 있으면 숨길 때 그 회원에게 알림이 가므로 사유를 직접 골라야 한다.
-// 성공하면 submitting을 끄지 않고 닫는다. 같은 팝업을 다시 열 때 버튼이 계속 꺼지지 않게 대상이 바뀔 때마다 폼을 새로 만든다.
-export default function VisibilityModal<T>(props: VisibilityModalProps<T>) {
-  const info = props.target === null ? null : props.describe(props.target);
-  const resetKey = info === null ? "closed" : `${info.id}:${info.hidden}`;
-  return <VisibilityModalForm key={resetKey} {...props} />;
-}
-
-function VisibilityModalForm<T>({
+// 닫을 때(취소·Esc·처리 성공)는 늘 close()를 거쳐 사유·오류·처리 중 상태를 비운다. 그래야 같은 팝업을 다시 열 때 버튼이 꺼진 채 남지 않는다.
+// 팝업을 key로 새로 만들어 지우면 <dialog>가 close() 없이 사라져 키보드 초점이 누른 버튼으로 돌아오지 않는다(#246 리뷰).
+export default function VisibilityModal<T>({
   target,
   api,
   noun,
@@ -66,6 +61,13 @@ function VisibilityModalForm<T>({
   const hiding = info !== null && !info.hidden;
   const needsReason = hiding && owner !== undefined;
 
+  function close() {
+    setReason("");
+    setError(null);
+    setSubmitting(false);
+    onClose();
+  }
+
   async function submit() {
     if (target === null || info === null) return;
     setSubmitting(true);
@@ -75,7 +77,7 @@ function VisibilityModalForm<T>({
         method: "PUT",
         body: !hiding ? { hidden: false } : needsReason ? { hidden: true, reason } : { hidden: true },
       });
-      onClose();
+      close();
       onDone(target);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
@@ -86,7 +88,7 @@ function VisibilityModalForm<T>({
   return (
     <Modal
       open={info !== null}
-      onClose={onClose}
+      onClose={close}
       // 닫으면 실패했을 때 오류를 볼 수 없다
       busy={submitting}
       title={
@@ -96,7 +98,7 @@ function VisibilityModalForm<T>({
       }
       actions={
         <>
-          <button type="button" className="btn btn-secondary" disabled={submitting} onClick={onClose}>
+          <button type="button" className="btn btn-secondary" disabled={submitting} onClick={close}>
             취소
           </button>
           <button

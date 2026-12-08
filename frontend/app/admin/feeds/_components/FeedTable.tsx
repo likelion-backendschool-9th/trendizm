@@ -56,7 +56,15 @@ export default function FeedTable({ feeds, empty }: { feeds: PageResponse<AdminF
             feed.thumbnailUrl ? (
               // 업로드 폴더의 파일이라 next/image 대신 img를 쓴다
               // eslint-disable-next-line @next/next/no-img-element
-              <img key="thumb" src={feed.thumbnailUrl} alt="" className={styles.thumb} />
+              <img
+                key="thumb"
+                src={feed.thumbnailUrl}
+                alt=""
+                // 64×36으로 보이는데 파일은 평균 140KB쯤이라, 화면 아래 줄은 스크롤할 때 받는다(#246 리뷰)
+                loading="lazy"
+                decoding="async"
+                className={styles.thumb}
+              />
             ) : (
               <span key="thumb" className={styles.noThumb}>
                 없음

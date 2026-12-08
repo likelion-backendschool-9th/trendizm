@@ -206,14 +206,20 @@ async function FeedSection({ state }: { state: FeedScreenQuery }) {
 
 async function ClusterSection({ state }: { state: FeedScreenQuery }) {
   let clusters: PageResponse<AdminCluster>;
-  let publicClusters: PageResponse<AdminCluster>;
+  // 공개 클러스터 수(경고용). 필터가 "공개"이고 검색어가 없으면 본 목록과 같은 요청이라 다시 부르지 않는다(#246 리뷰)
+  let publicCount: number;
+  const sameAsPublicList = state.open === "public" && state.cq === "";
   try {
-    [clusters, publicClusters] = await Promise.all([
+    const [list, publicList] = await Promise.all([
       serverFetch<PageResponse<AdminCluster>>(`/api/admin/feeds/clusters?${clusterListQuery(state)}`, {
         withAuth: true,
       }),
-      serverFetch<PageResponse<AdminCluster>>("/api/admin/feeds/clusters?public=true&page=0", { withAuth: true }),
+      sameAsPublicList
+        ? null
+        : serverFetch<PageResponse<AdminCluster>>("/api/admin/feeds/clusters?public=true&page=0", { withAuth: true }),
     ]);
+    clusters = list;
+    publicCount = (publicList ?? list).totalElements;
   } catch (error) {
     return adminLoadError(error, feedScreenHref(state, { open: "all", cq: "" }));
   }
@@ -223,7 +229,7 @@ async function ClusterSection({ state }: { state: FeedScreenQuery }) {
       <AdminHeading description={`한 페이지에 ${CLUSTER_PAGE_SIZE}개씩 보여요. 한 번에 100개까지 바꿀 수 있어요.`}>
         클러스터
       </AdminHeading>
-      {publicClusters.totalElements === 0 && (
+      {publicCount === 0 && (
         <p role="alert" className={styles.warning}>
           공개 클러스터가 없어 회원 피드 목록이 점검 중으로 보입니다
         </p>
