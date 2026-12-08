@@ -43,6 +43,20 @@ public interface FeedRepository {
     /** 상태가 status인 피드(관리자 목록). 정렬은 pageable로 정한다 */
     Page<Feed> findByStatus(FeedStatus status, Pageable pageable);
 
+    /** 피드 수. 관리자 현황의 전체 */
+    long count();
+
+    /** 상태가 status인 피드 수. 관리자 현황의 공개·숨김 */
+    long countByStatus(FeedStatus status);
+
+    /**
+     * 관리자 목록. statuses·formats·platforms는 비어 있으면 안 된다(거르지 않으려면 허용 값 전부).
+     * keyword가 빈 문자열이면 검색하지 않는다. 있으면 제목·게시자 이름에 그 글자가 있는 피드(대소문자 무시, %·_는 글자 그대로).
+     * 정렬은 pageable로 정한다. 구현은 JpaFeedRepository의 @Query
+     */
+    Page<Feed> findForAdmin(Collection<FeedStatus> statuses, Collection<FeedFormat> formats,
+                            Collection<FeedPlatform> platforms, String keyword, Pageable pageable);
+
     // 아래 두 목록은 피드 ↔ 클러스터(feed_clusters)를 거쳐 걸러서 메서드 이름으로 쓸 수 없다. 구현은 JpaFeedRepository의 @Query.
     // 커서(keyset) 방식이다. after* 값으로 받은 피드 바로 다음부터 pageable 크기만큼 준다(pageable은 첫 페이지만 쓴다).
     // 처음부터 볼 때는 afterScore Long.MAX_VALUE, afterPublishedAt FIRST_PAGE_PUBLISHED_AT, afterId Long.MAX_VALUE를 넘긴다.

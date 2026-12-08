@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.trendizm.backend.activity.application.port.ActivityService;
 import com.trendizm.backend.admin.application.port.AdminAccuseService;
+import com.trendizm.backend.admin.application.port.AdminFeedService;
 import com.trendizm.backend.admin.application.port.AdminItemService;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
 import com.trendizm.backend.admin.application.port.AdminMemeService;
@@ -114,6 +115,7 @@ class SecurityConfigTest {
     private RequestMappingHandlerMapping handlerMapping;
 
     @MockitoBean private AdminAccuseService adminAccuseService;
+    @MockitoBean private AdminFeedService adminFeedService;
     @MockitoBean private AdminItemService adminItemService;
     @MockitoBean private AdminMemberService adminMemberService;
     @MockitoBean private AdminMemeService adminMemeService;
