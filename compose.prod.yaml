@@ -102,16 +102,20 @@ services:
       TRENDIZM_MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       # 비밀번호 재설정 메일에 넣는 링크의 사이트 주소. 요청의 Host 헤더로 만들지 않으려고 설정으로 둔다(.env에 없으면 운영 주소)
       TRENDIZM_MAIL_SITE_URL: ${SITE_URL:-https://trendizm.newlecture.com}
-      # Python 폴더(저장소 루트의 python/과 같은 구조). 저장소에 없어서 서버 폴더를 아래 볼륨으로 연결한다(docs/deploy.md)
-      # - ranking/{플랫폼}/: 순위 썸네일 파이프라인(.py)
-      # - cache/ranking_{플랫폼}_{YYYYMMDD}_{HHmmss}/: 수집 결과 CSV(관리자 화면의 '서버에서 최신 스냅샷 가져오기')
+      # Python 폴더(저장소 루트의 python/과 같은 구조). 서버 폴더를 아래 볼륨으로 연결한다(docs/deploy.md)
+      # - ranking/{플랫폼}/: 순위 썸네일 파이프라인(.py). 저장소에 없다
+      # - feed/feed_pipeline.py: 피드 수집 파이프라인. 저장소의 python/feed/feed_pipeline.py를 복사해 둔다
+      # - cache/ranking_{플랫폼}_{YYYYMMDD}_{HHmmss}/: 순위 수집 결과 CSV(관리자 화면의 '서버에서 최신 스냅샷 가져오기')
+      # - cache/feeds_{YYYYMMDD}_{HHmmss}/: 피드 수집 결과(feed.csv, 썸네일). 피드 수집 파이프라인이 쓴다
       TRENDIZM_PYTHON_PIPELINE_DIR: /data/python
-      # 순위 썸네일 파이프라인(Python)에 넘기는 키. 서버 .env의 같은 이름. 백엔드가 설정으로 읽어 그 플랫폼의 파이프라인에만 넘긴다.
-      # 없으면 그 플랫폼의 썸네일 받아오기는 시작해도 실패로 남는다
-      # - RANKING_PLATFORM_KEY: 기타 플랫폼 서비스 키
+      # Python 파이프라인에 넘기는 키. 서버 .env의 같은 이름. 백엔드가 설정으로 읽어 그 키를 쓰는 파이프라인에만 넘긴다.
+      # 없으면 그 플랫폼의 썸네일 받아오기·피드 수집은 시작해도 실패로 남는다
+      # - RANKING_PLATFORM_KEY: 기타 플랫폼 서비스 키(피드 수집의 Instagram·TikTok 호출 코드도 쓴다)
       # - PLATFORM_YOUTUBE_DATA_API_KEY: YouTube Data API 키
+      # - PLATFORM_X_BEARER_TOKEN: X API 토큰(피드 수집만). Gemini 키는 위의 TRENDIZM_GEMINI_API_KEY를 같이 쓴다
       RANKING_PLATFORM_KEY: ${RANKING_PLATFORM_KEY:-}
       PLATFORM_YOUTUBE_DATA_API_KEY: ${PLATFORM_YOUTUBE_DATA_API_KEY:-}
+      PLATFORM_X_BEARER_TOKEN: ${PLATFORM_X_BEARER_TOKEN:-}
       # 포트원(PG) 충전. 서버 .env의 PG_PORTONE_*. API 시크릿이 비어 있으면 충전 주문을 만들지 않고(503),
       # 웹훅 시크릿이 비어 있으면 웹훅을 모두 거절한다
       TRENDIZM_PORTONE_API_SECRET: ${PG_PORTONE_SECRET:-}
@@ -126,6 +130,8 @@ services:
       - /home/trendizm/files:/data/files
       # Python 폴더(파이프라인 .py, 수집 결과 CSV). 읽기만 한다
       - /home/trendizm/python:/data/python:ro
+      # 그중 cache만 쓸 수 있게 다시 연결한다. 피드 수집 파이프라인이 결과 폴더(feeds_...)와 Gemini 분석 보관 파일을 쓴다(docs/deploy.md)
+      - /home/trendizm/python/cache:/data/python/cache
     depends_on:
       postgres:
         condition: service_healthy

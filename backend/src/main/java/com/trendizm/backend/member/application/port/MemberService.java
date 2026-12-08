@@ -88,6 +88,13 @@ public interface MemberService {
     List<MemberProfileValueCount> countProfileValues(Collection<Long> memberIds, Collection<String> attributes);
 
     /**
+     * 회원 한 명이 항목(attributes, 예: hobbies·interests)에서 고른 값. 선택지 이름 그대로이고 먼저 저장한 값부터, 같은 값은 한 번만.
+     * 답하지 않았거나 "선택 안 함"류만 고른 항목은 값이 없다. 없는 회원, 탈퇴한 회원은 빈 목록이다.
+     * 예: 피드 공개 목록에 회원 취향과 이름이 같은 클러스터의 피드를 함께 보여 줄 때
+     */
+    List<String> findProfileValues(Long memberId, Collection<String> attributes);
+
+    /**
      * 회원을 등록하고 id를 돌려준다.
      * 이메일이 이미 있으면 DUPLICATE_EMAIL, 닉네임이 이미 있으면 DUPLICATE_NICKNAME,
      * 동시에 같은 값으로 가입해 DB에서 막히면 DUPLICATE_MEMBER
