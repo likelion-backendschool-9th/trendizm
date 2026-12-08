@@ -278,6 +278,22 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     @Transactional
+    public void changeSolved(Long questionId, Long userId, boolean solved) {
+        ItemQuestion question = questionRepository.findByIdForUpdate(questionId)
+                .filter(ItemQuestion::isPublic)
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_QUESTION_NOT_FOUND));
+        if (!question.getUserId().equals(userId)) {
+            throw new BusinessException(ItemErrorCode.ITEM_SOLVE_FORBIDDEN);
+        }
+        if (solved) {
+            question.markSolved(LocalDateTime.now());
+        } else {
+            question.unmarkSolved();
+        }
+    }
+
+    @Override
+    @Transactional
     public void likeComment(Long commentId, Long userId) {
         getVisibleCommentForUpdate(commentId);
         commentLikeRepository.insertIfAbsent(commentId, userId);

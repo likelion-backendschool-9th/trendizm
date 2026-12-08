@@ -2,7 +2,7 @@ import Link from "next/link";
 import CategoryNav from "@/app/item/_components/CategoryNav";
 import styles from "@/app/item/_components/ItemList.module.css";
 import RecommendationCarousel from "@/app/item/_components/RecommendationCarousel";
-import { answerLabel, formatDate } from "@/app/item/_lib/format";
+import { answerLabel, answerTagClass, formatDate } from "@/app/item/_lib/format";
 import type { ItemQuestionSummary } from "@/app/item/_lib/types";
 import Icon from "@/components/Icon";
 import Pagination from "@/components/Pagination";
@@ -73,9 +73,9 @@ export default function ItemList({ cate, subcate, questions }: ItemListProps) {
                 <div className={styles.main}>
                   <div className={styles.tags}>
                     <span className="b-tag">{question.subcategory.label}</span>
-                    {/* 추천이 있으면 민트, 아직 없으면(답변 대기중) 보라 */}
-                    <span className={`b-tag ${question.recommendationCount > 0 ? "b-tag-m" : "b-tag-p"}`}>
-                      {answerLabel(question.recommendationCount)}
+                    {/* 해결됨은 민트, 답변 대기중은 보라 */}
+                    <span className={answerTagClass(question.recommendationCount, question.solved)}>
+                      {answerLabel(question.recommendationCount, question.solved)}
                     </span>
                   </div>
                   <h2 className={styles.title}>

@@ -16,6 +16,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.DynamicUpdate;
+import java.time.LocalDateTime;
 import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -88,6 +89,9 @@ public class ItemQuestion extends BaseTimeEntity {
     @Column(length = CONDITION_MAX_LENGTH)
     private String wantedMaterial;
 
+    /** 질문자가 해결됐다고 표시한 시각. null이면 아직 해결되지 않았다(질문자가 다시 풀 수 있다) */
+    private LocalDateTime solvedAt;
+
     /** 찾는 조건 한 칸의 최대 글자 수 */
     public static final int CONDITION_MAX_LENGTH = 30;
 
@@ -123,6 +127,22 @@ public class ItemQuestion extends BaseTimeEntity {
 
     public boolean isPublic() {
         return status == ItemQuestionStatus.PUBLIC;
+    }
+
+    public boolean isSolved() {
+        return solvedAt != null;
+    }
+
+    /** 질문자가 해결됐다고 표시한다. 이미 해결이면 처음 표시한 시각을 그대로 둔다 */
+    public void markSolved(LocalDateTime now) {
+        if (solvedAt == null) {
+            solvedAt = Objects.requireNonNull(now, "now");
+        }
+    }
+
+    /** 해결 표시를 푼다 */
+    public void unmarkSolved() {
+        solvedAt = null;
     }
 
     /** 관리자 숨김·숨김 해제 */
