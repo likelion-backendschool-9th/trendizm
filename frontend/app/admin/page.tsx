@@ -70,7 +70,8 @@ async function Dashboard() {
     serverFetch<PageResponse<AdminRatingContent>>(`/api/admin/ratings/contents?size=${RECENT_SIZE}`, {
       withAuth: true,
     }),
-    // 피드도 목록 한 번으로 전체 개수(숨긴 피드 포함)와 최근 저장한 목록을 함께 받는다
+    // 피드는 현황 API(/api/admin/feeds/stats)도 있지만, 목록의 totalElements가 같은 수(숨긴 피드 포함 전체)라
+    // 요청을 하나 줄이려고 목록 한 번으로 전체 개수와 최근 저장한 목록을 함께 받는다
     serverFetch<PageResponse<AdminFeed>>(`/api/admin/feeds?size=${RECENT_SIZE}`, { withAuth: true }),
   ]);
   // 서버에 닿지 못한 오류(status 0)와 예상하지 못한 오류는 다른 관리자 화면처럼 그대로 던진다(app/error.tsx).
@@ -164,8 +165,8 @@ async function Dashboard() {
               name: feed.title,
               // 다른 카드처럼 숨긴 피드에는 " · 숨김"을 붙인다(목록은 숨긴 피드도 함께 받는다)
               meta: `${platformLabel(feed.platform)}${feed.hidden ? " · 숨김" : ""}`,
-              // 목록은 최근 저장한 순인데 날짜는 게시일이라, 순서 기준으로 읽히지 않게 "게시"를 붙인다. 없으면 비운다
-              date: feed.publishedAt ? `게시 ${formatDate(feed.publishedAt)}` : "",
+              // 피드 관리 화면(FeedTable)과 같이 목록은 최근 저장한 순, 날짜 칸은 게시일이다. 게시일이 없으면 비운다
+              date: feed.publishedAt ? formatDate(feed.publishedAt) : "",
             }))}
           />
         </div>
