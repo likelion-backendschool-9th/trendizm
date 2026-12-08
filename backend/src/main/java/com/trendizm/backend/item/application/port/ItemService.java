@@ -11,6 +11,7 @@ import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
 import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.ItemUnlockedResponse;
 import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
 import java.util.List;
 import java.util.Optional;
@@ -132,6 +133,12 @@ public interface ItemService {
      * 보는 사람이 등록했거나 열람한 아이템은 열린 상태, 나머지는 잠긴 상태다
      */
     List<ItemResponse> getRecommendations(Long questionId, Long viewerId);
+
+    /**
+     * 내가 연 추천 아이템(마이페이지 열어본 아이템). 최근에 연 것부터.
+     * 아이템이나 질문 글이 숨겨졌으면 available = false로 남기고 내용은 주지 않는다
+     */
+    PageResponse<ItemUnlockedResponse> getMyUnlocks(Long userId, int page, int size);
 
     /** 추천 아이템 등록. 해당 없음을 다른 광고 표시와 함께 고르면 ITEM_AD_DISCLOSURE_CONFLICT */
     ItemResponse createRecommendation(CreateItemCommand command);

@@ -15,6 +15,11 @@ const MENU: MypageMenuItem[] = [
         href: "/mypage/recent",
         description: "최근에 본 밈 문서를 최신순으로 모아봅니다.",
       },
+      {
+        label: "열어본 아이템",
+        href: "/mypage/unlocked",
+        description: "100P로 열어 본 추천 아이템을 다시 봅니다.",
+      },
     ],
   },
   {

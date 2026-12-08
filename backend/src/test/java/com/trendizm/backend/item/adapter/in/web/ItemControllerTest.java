@@ -172,6 +172,7 @@ class ItemControllerTest {
         mockMvc.perform(post("/api/items/comments/1/likes")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/items/comments/1/likes")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/items/1/curious")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/items/unlocked/me")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/items/1/curious")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/items/1/solved")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/items/1/solved")).andExpect(status().isUnauthorized());

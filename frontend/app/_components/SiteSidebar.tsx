@@ -25,11 +25,10 @@ type SidebarLink = {
 
 // 내 공간: 마이페이지·저장한 콘텐츠 + 보관함 항목(열어본 아이템, 내 포인트, 최근 본 밈)
 // 저장한 밈은 따로 두지 않고 저장한 콘텐츠의 "밈" 탭(/mypage/saved?type=meme)에서 본다(#229).
-// TODO(mypage): 열어본 아이템 화면이 생기면 href를 넣는다.
 const MY_LINKS: SidebarLink[] = [
   { label: "마이페이지", icon: "user", href: "/mypage" },
   { label: "저장한 콘텐츠", icon: "bookmark", href: "/mypage/saved" },
-  { label: "열어본 아이템", icon: "unlock" },
+  { label: "열어본 아이템", icon: "unlock", href: "/mypage/unlocked" },
   { label: "내 포인트", icon: "point", href: "/mypage/points" },
   { label: "최근 본 밈", icon: "clock", href: "/mypage/recent" },
 ];

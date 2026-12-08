@@ -7,6 +7,7 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.item.application.dto.CreateItemCommand;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.ItemUnlockedResponse;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
@@ -79,6 +80,33 @@ class ItemUnlockServiceTest {
                 .singleElement().extracting(PointHistoryResponse::type).isEqualTo("UNLOCK");
         assertThat(pointService.getHistories(recommender, PointHistoryFilter.EARN, 0, 20).content())
                 .singleElement().extracting(PointHistoryResponse::type).isEqualTo("EARN");
+    }
+
+    @Test
+    @DisplayName("열어본 아이템은 내가 연 것만 최근 연 순으로 보이고, 아이템이 숨겨지면 볼 수 없는 아이템으로 남는다")
+    void 열어본_아이템() {
+        Long second = itemService.createRecommendation(new CreateItemCommand(questionId, recommender, "두꺼운 양말", null,
+                null, List.of(), "도톰해요", null, null, List.of(ItemAdDisclosure.NONE))).id();
+        itemService.unlockRecommendation(itemId, viewer);
+        itemService.unlockRecommendation(second, viewer);
+
+        List<ItemUnlockedResponse> mine = itemService.getMyUnlocks(viewer, 0, 10).content();
+        assertThat(mine).extracting(ItemUnlockedResponse::itemId).containsExactly(second, itemId);
+        ItemUnlockedResponse first = mine.get(1);
+        assertThat(first.available()).isTrue();
+        assertThat(first.title()).isEqualTo("포근 양말");
+        assertThat(first.linkUrl()).isEqualTo("https://shop.test/a");
+        assertThat(first.questionId()).isEqualTo(questionId);
+        assertThat(first.questionTitle()).isEqualTo("양말 추천해주세요");
+        assertThat(first.paidPoints()).isEqualTo(100);
+        assertThat(itemService.getMyUnlocks(asker, 0, 10).content()).isEmpty();
+
+        itemService.changeRecommendationVisibility(itemId, false);
+        ItemUnlockedResponse hidden = itemService.getMyUnlocks(viewer, 0, 10).content().get(1);
+        assertThat(hidden.available()).isFalse();
+        assertThat(hidden.title()).isNull();
+        assertThat(hidden.linkUrl()).isNull();
+        assertThat(hidden.paidPoints()).isEqualTo(100);
     }
 
     @Test
