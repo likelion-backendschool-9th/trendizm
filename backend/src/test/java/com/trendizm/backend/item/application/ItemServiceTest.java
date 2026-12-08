@@ -11,6 +11,7 @@ import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
 import com.trendizm.backend.item.application.dto.ItemCommentResponse;
+import com.trendizm.backend.item.application.dto.ItemQuestionConditions;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
@@ -246,6 +247,19 @@ class ItemServiceTest {
 
         assertError(() -> itemService.likeComment(UNKNOWN_MEMBER, asker), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
         assertError(() -> itemService.likeComment(commentId, asker), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("질문자가 찾는 조건은 적은 칸만 앞뒤 공백을 지워 저장하고, 비운 칸은 null이다. 조건 없이 쓴 글은 모두 null이다")
+    void 찾는_조건() {
+        Long withConditions = itemService.createQuestion(new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING,
+                "양말 추천해주세요", "따뜻한 양말을 찾아요",
+                new ItemQuestionConditions(" 세련된 ", "화이트", "  ", null))).id();
+
+        ItemQuestionConditions saved = itemService.getQuestion(withConditions, null).conditions();
+        assertThat(saved).isEqualTo(new ItemQuestionConditions("세련된", "화이트", null, null));
+        assertThat(itemService.getQuestion(question(ItemSubcategory.CLOTHING), null).conditions())
+                .isEqualTo(ItemQuestionConditions.EMPTY);
     }
 
     @Test

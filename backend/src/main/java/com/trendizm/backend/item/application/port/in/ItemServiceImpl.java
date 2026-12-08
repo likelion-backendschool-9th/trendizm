@@ -12,6 +12,7 @@ import com.trendizm.backend.item.application.dto.ItemCommentAddedEvent;
 import com.trendizm.backend.item.application.dto.ItemCommentResponse;
 import com.trendizm.backend.item.application.dto.ItemPreviewResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
+import com.trendizm.backend.item.application.dto.ItemQuestionConditions;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
 import com.trendizm.backend.item.application.dto.ItemRecommendationAddedEvent;
@@ -141,8 +142,11 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional
     public ItemQuestionResponse createQuestion(CreateItemQuestionCommand command) {
+        ItemQuestionConditions conditions = command.conditions() == null
+                ? ItemQuestionConditions.EMPTY : command.conditions();
         ItemQuestion question = questionRepository.save(ItemQuestion.create(
-                command.userId(), command.subcategory(), command.title(), command.content()));
+                command.userId(), command.subcategory(), command.title(), command.content(),
+                conditions.style(), conditions.color(), conditions.feel(), conditions.material()));
         return toResponse(question, command.userId());
     }
 

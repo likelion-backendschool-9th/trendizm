@@ -74,17 +74,49 @@ public class ItemQuestion extends BaseTimeEntity {
     @Column(nullable = false)
     private int viewCount;
 
-    private ItemQuestion(Long userId, ItemSubcategory subcategory, String title, String content) {
+    /** 질문자가 찾는 조건(선택). 질문 등록 때 적고, 비우면 null이다 */
+    @Column(length = CONDITION_MAX_LENGTH)
+    private String wantedStyle;
+
+    @Column(length = CONDITION_MAX_LENGTH)
+    private String wantedColor;
+
+    @Column(length = CONDITION_MAX_LENGTH)
+    private String wantedFeel;
+
+    @Column(length = CONDITION_MAX_LENGTH)
+    private String wantedMaterial;
+
+    /** 찾는 조건 한 칸의 최대 글자 수 */
+    public static final int CONDITION_MAX_LENGTH = 30;
+
+    private ItemQuestion(Long userId, ItemSubcategory subcategory, String title, String content,
+                         String wantedStyle, String wantedColor, String wantedFeel, String wantedMaterial) {
         this.userId = Objects.requireNonNull(userId, "userId");
         this.subcategory = Objects.requireNonNull(subcategory, "subcategory");
         this.category = subcategory.getCategory();
         this.title = Objects.requireNonNull(title, "title");
         this.content = Objects.requireNonNull(content, "content");
         this.status = ItemQuestionStatus.PUBLIC;
+        this.wantedStyle = blankToNull(wantedStyle);
+        this.wantedColor = blankToNull(wantedColor);
+        this.wantedFeel = blankToNull(wantedFeel);
+        this.wantedMaterial = blankToNull(wantedMaterial);
     }
 
     public static ItemQuestion create(Long userId, ItemSubcategory subcategory, String title, String content) {
-        return new ItemQuestion(userId, subcategory, title, content);
+        return create(userId, subcategory, title, content, null, null, null, null);
+    }
+
+    /** 찾는 조건(스타일·색상·느낌·재질)을 함께 적는다. 빈 칸은 null로 둔다 */
+    public static ItemQuestion create(Long userId, ItemSubcategory subcategory, String title, String content,
+                                      String wantedStyle, String wantedColor, String wantedFeel, String wantedMaterial) {
+        return new ItemQuestion(userId, subcategory, title, content,
+                wantedStyle, wantedColor, wantedFeel, wantedMaterial);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
     }
 
     public boolean isPublic() {

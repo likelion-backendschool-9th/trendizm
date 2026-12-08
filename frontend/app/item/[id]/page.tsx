@@ -26,7 +26,7 @@ import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 // 와이어프레임: 트렌드 아이템 - 상세페이지 (item/[id]) - 수정본. 본문 + 오른쪽 보조 영역으로 놓는다.
 // 질문 글, 추천 아이템(잠금 해제·등록), 댓글(작성·답글·공감), 같은 소분류의 다른 질문을 보여 준다.
 // 조회수, 공유(링크 복사), 신고(모달), 이전/다음 글, 댓글 공감순 정렬을 함께 보여 준다.
-// TODO(item): 저장·차단(ERD 추가 후), 질문자가 찾는 조건(질문 등록 때 선택), 해결 상태(기준 정한 뒤).
+// TODO(item): 저장·차단(ERD 추가 후), 해결 상태(기준 정한 뒤).
 
 const COMMENT_PAGE_SIZE = 10;
 const SIMILAR_SIZE = 5;
@@ -66,6 +66,13 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
     serverFetch<ItemAdjacentQuestions>(`/api/items/${id}/adjacent`),
     renderedAsGuest(),
   ]);
+  // 질문자가 적은 찾는 조건만 보인다. 하나도 없으면 칸을 그리지 않는다
+  const conditions = [
+    { label: "스타일", value: question.conditions.style },
+    { label: "색상", value: question.conditions.color },
+    { label: "느낌", value: question.conditions.feel },
+    { label: "재질", value: question.conditions.material },
+  ].filter((condition): condition is { label: string; value: string } => condition.value !== null);
   const similarQuestions = similar.content
     .filter((other) => other.id !== question.id)
     .slice(0, SIMILAR_SIZE);
@@ -195,7 +202,21 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
             </Link>
           </div>
 
-          <aside className="b-aside">
+          <aside className={`b-aside ${styles.aside}`}>
+            {conditions.length > 0 && (
+              <section>
+                <h2>질문자가 찾는 조건</h2>
+                <dl className={styles.conditions}>
+                  {conditions.map(({ label, value }) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+
             <section>
               <h2>{question.subcategory.label}의 다른 질문</h2>
               {similarQuestions.length === 0 ? (
