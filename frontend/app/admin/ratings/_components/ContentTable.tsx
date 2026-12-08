@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { formatCount } from "@/app/admin/_lib/format";
 import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/components/AdminParts";
+import { useRefreshFocus } from "@/app/admin/components/useRefreshFocus";
 import VisibilityModal from "@/app/admin/components/VisibilityModal";
 import { VISIBILITY_LABELS, type AdminRatingContent } from "@/app/admin/ratings/_lib/types";
 import Pagination from "@/components/Pagination";
@@ -21,6 +22,9 @@ export default function ContentTable({
 }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
+  const actionRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const emptyRef = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [changing, setChanging] = useState<AdminRatingContent | null>(null);
   // 팝업을 열 때마다 늘린다. 팝업의 key로 써서 열 때만 새로 만든다(오류를 처음 상태로).
@@ -30,6 +34,7 @@ export default function ContentTable({
   const detailRef = useRef<HTMLDivElement>(null);
   // 처음이거나, 고른 콘텐츠가 목록에서 빠지면(공개만 보다가 숨긴 경우) 첫 번째 콘텐츠를 보인다
   const selected = contents.content.find((content) => content.id === selectedId) ?? contents.content.at(0);
+  const armFocus = useRefreshFocus(refreshing, selected?.id, actionRef, titleRef, emptyRef);
 
   // "보기"를 눌렀는데 선택한 콘텐츠가 화면 밖이면 보이게 옮긴다
   useEffect(() => {
@@ -40,6 +45,7 @@ export default function ContentTable({
 
   function afterChange(content: AdminRatingContent) {
     setNotice(`‘${content.title}’ 콘텐츠${content.visibility === "hidden" ? "의 숨김을 해제했어요" : "를 숨겼어요"}`);
+    armFocus(content.id);
     startRefresh(() => router.refresh());
   }
 
@@ -47,7 +53,9 @@ export default function ContentTable({
     return (
       <div>
         <AdminNotice>{notice}</AdminNotice>
-        {empty}
+        <div ref={emptyRef} tabIndex={-1}>
+          {empty}
+        </div>
       </div>
     );
   }
@@ -84,6 +92,7 @@ export default function ContentTable({
         <AdminNotice>{notice}</AdminNotice>
         <AdminDetail
           title={`선택한 콘텐츠 · ${selected.title}`}
+          titleRef={titleRef}
           rows={[
             { label: "분류", value: `${selected.categoryLabel} / ${selected.subcategoryLabel}` },
             { label: "진행 상태", value: selected.statusLabel },
@@ -105,6 +114,7 @@ export default function ContentTable({
             {
               label: hidden ? "숨김 해제" : "숨김",
               disabled: refreshing,
+              buttonRef: actionRef,
               onClick: () => {
                 setChanging(selected);
                 setOpened((count) => count + 1);

@@ -15,6 +15,7 @@ export default function MemberDetail({
   suspended,
   onChangeSuspended,
   statusRef,
+  titleRef,
   busy,
   onSave,
 }: {
@@ -22,8 +23,10 @@ export default function MemberDetail({
   /** 계정 상태 선택에서 고른 값. 저장하기 전에는 member.suspended와 다를 수 있다 */
   suspended: boolean;
   onChangeSuspended: (suspended: boolean) => void;
-  /** 팝업을 닫은 뒤 초점을 돌려줄 계정 상태 선택 */
+  /** 팝업을 취소로 닫은 뒤 초점을 돌려줄 계정 상태 선택 */
   statusRef: Ref<HTMLSelectElement>;
+  /** 그 회원이 목록에서 빠졌을 때 초점을 받는 상세 제목 */
+  titleRef: Ref<HTMLHeadingElement>;
   /** 저장한 뒤 목록을 다시 받는 중인지 */
   busy: boolean;
   /** 바꾼 상태(지금과 반대)로 저장하려고 할 때 */
@@ -35,6 +38,7 @@ export default function MemberDetail({
   return (
     <AdminDetail
       title={`선택한 회원 · ${member.nickname}`}
+      titleRef={titleRef}
       rows={[
         { label: "이메일", value: member.email },
         {
