@@ -64,6 +64,14 @@ function useScrollingDown(): boolean {
   return down;
 }
 
+/**
+ * 프로필 동그라미에 넣을 닉네임 첫 글자. slice(0, 1)은 이모지(서로게이트 쌍)를 반쪽만 잘라 깨지므로
+ * 글자(코드 포인트) 단위로 자른다. 예: "😀진엽" → "😀"
+ */
+function firstLetter(nickname: string): string {
+  return Array.from(nickname)[0] ?? "";
+}
+
 export default function SiteHeader() {
   const pathname = usePathname();
   const member = useLoginMember();
@@ -92,7 +100,7 @@ export default function SiteHeader() {
                 <NotificationBell unread={unread} />
                 <Link href="/mypage" className={styles.member}>
                   <span className="avatar avatar-sm" aria-hidden="true">
-                    {member.nickname.slice(0, 1)}
+                    {firstLetter(member.nickname)}
                   </span>
                   <span className={`truncate ${styles.nickname}`}>{member.nickname}</span>
                 </Link>
@@ -122,7 +130,7 @@ export default function SiteHeader() {
               <NotificationBell unread={unread} />
               <Link href="/mypage" aria-label="마이페이지" className={styles.mobileMember}>
                 <span className="avatar avatar-sm" aria-hidden="true">
-                  {member.nickname.slice(0, 1)}
+                  {firstLetter(member.nickname)}
                 </span>
               </Link>
               <LogoutButton />
