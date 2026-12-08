@@ -3,6 +3,7 @@ package com.trendizm.backend.save.adapter.in.web;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.save.application.dto.SaveStatus;
+import com.trendizm.backend.save.application.dto.SavedCount;
 import com.trendizm.backend.save.application.dto.SaveTarget;
 import com.trendizm.backend.save.application.dto.SavedContentQuery;
 import com.trendizm.backend.save.application.dto.SavedContentResponse;
@@ -26,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
  * - 호불호 평점 콘텐츠: /api/ratings/{ratingId}/saved
  * - 밈 문서: /api/lookup/memes/{memeId}/saved
  * GET은 공개 경로라 로그인하지 않아도 부를 수 있고 그때는 false다. PUT(저장)·DELETE(해제)는 로그인이 필요하다.
- * 세 가지 모두 { saved } 를 돌려준다. 내 저장 목록은 /api/saves/me (로그인 필요)
+ * 세 가지 모두 { saved } 를 돌려준다. 내 저장 목록은 /api/saves/me, 저장한 수는 /api/saves/me/count (둘 다 로그인 필요)
  */
 @RestController
 @RequiredArgsConstructor
@@ -112,5 +113,11 @@ public class SaveController {
                 : SaveTargetContent.fromSlug(type.strip())
                         .orElseThrow(() -> new BusinessException(SaveErrorCode.SAVE_INVALID_TYPE));
         return saveService.getMySaves(new SavedContentQuery(userId, parsedType, page, size));
+    }
+
+    /** 내가 저장한 수(숨겨지거나 지워진 대상 포함). 예: GET /api/saves/me/count → { "count": 5 } */
+    @GetMapping("/api/saves/me/count")
+    public SavedCount countMySaves(@AuthenticationPrincipal(expression = "id") Long userId) {
+        return saveService.countMine(userId);
     }
 }

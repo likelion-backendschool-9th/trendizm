@@ -16,7 +16,6 @@ import { ApiError, toApiPage, type PageResponse } from "@/lib/api/types";
 
 // 저장한 콘텐츠 목록(#229). GET /api/saves/me?type=&page=&size= 를 부른다(최근 저장한 순).
 // 걸러 보기(?type=)와 페이지(?page=)는 주소에 둔다. 저장 해제는 각 콘텐츠의 /saved 주소에 DELETE를 보낸다.
-// 밈 저장 버튼은 2차에 붙인다(#229). 그때까지 "밈" 걸러 보기는 두지 않고, 밈은 "전체"에서만 보인다.
 
 const PAGE_SIZE = 10;
 
@@ -24,6 +23,7 @@ const FILTERS: { slug: SavedType | null; label: string }[] = [
   { slug: null, label: "전체" },
   { slug: "item", label: SAVED_TYPE_LABELS.item },
   { slug: "rating", label: SAVED_TYPE_LABELS.rating },
+  { slug: "meme", label: SAVED_TYPE_LABELS.meme },
 ];
 
 /** 저장 해제 주소. 저장 버튼(components/SaveButton)과 같은 주소다 */

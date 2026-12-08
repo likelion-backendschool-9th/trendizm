@@ -2,6 +2,7 @@ package com.trendizm.backend.save.application.port;
 
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.save.application.dto.SaveStatus;
+import com.trendizm.backend.save.application.dto.SavedCount;
 import com.trendizm.backend.save.application.dto.SaveTarget;
 import com.trendizm.backend.save.application.dto.SavedContentQuery;
 import com.trendizm.backend.save.application.dto.SavedContentResponse;
@@ -23,6 +24,9 @@ public interface SaveService {
 
     /** 내 저장 목록 (최근 저장한 순). 숨겨졌거나 지워진 대상은 available = false로 남는다 */
     PageResponse<SavedContentResponse> getMySaves(SavedContentQuery query);
+
+    /** 내가 저장한 수. 목록과 같은 기준이라 숨겨지거나 지워진 대상도 센다 */
+    SavedCount countMine(Long userId);
 
     /** 회원의 저장 기록을 모두 지운다. 탈퇴 30일 뒤 익명화할 때 부른다(MemberAnonymizedEvent) */
     void deleteAllOf(Long userId);

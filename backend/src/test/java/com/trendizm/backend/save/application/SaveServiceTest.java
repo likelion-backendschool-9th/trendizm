@@ -184,6 +184,18 @@ class SaveServiceTest {
     }
 
     @Test
+    @DisplayName("내가 저장한 수는 숨겨진 대상까지 세고, 다른 회원의 저장은 세지 않는다")
+    void 저장한_수() {
+        saveService.save(item(saver));
+        saveService.save(rating(saver));
+        saveService.save(item(other));
+        itemService.changeQuestionVisibility(questionId, false);
+
+        assertThat(saveService.countMine(saver).count()).isEqualTo(2);
+        assertThat(saveService.countMine(other).count()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("탈퇴 회원이 익명화되면 그 회원의 저장 기록만 지운다")
     void 익명화되면_저장_기록을_지운다() {
         saveService.save(item(saver));
