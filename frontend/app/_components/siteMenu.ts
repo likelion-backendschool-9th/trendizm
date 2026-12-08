@@ -21,7 +21,7 @@ export const SITE_MENU: SiteMenuItem[] = [
     description: "검색해도 안 나오는 밈의 뜻과 출처",
   },
   {
-    label: "플랫폼 트렌드",
+    label: "트렌드 순위",
     short: "트렌드",
     href: "/ranking",
     icon: "trend",

@@ -90,7 +90,7 @@ function reloadable(entry: BoardEntry): boolean {
 /** 플랫폼 하나의 카테고리 목록(GET /api/admin/rankings/tabs?platform=, 미분류 포함). 카테고리는 플랫폼마다 따로 있다 */
 type CategoryEntry = { state: "ready"; categories: RankingCategory[] } | { state: "error"; message: string };
 
-// 관리자 · 플랫폼 트렌드 관리 (admin/ranking)
+// 관리자 · 플랫폼별 트렌드 순위 관리 (admin/ranking)
 // 와이어프레임에는 없는 화면이다. 내용을 모두 브라우저에서 불러오고 고치므로 클라이언트 컴포넌트다.
 // - 왼쪽(2/3): 플랫폼·카테고리를 골라 가장 최근 1~10위와 관련 링크를 한눈에 보고 고치는 편집판.
 //   위쪽 '적용'은 편집판 전체를 저장하고(applyBoard), 링크 줄의 체크 버튼은 그 링크만 바로 저장한다(applyLink).
@@ -482,8 +482,8 @@ export default function AdminRankingPage() {
 
   return (
     <AdminPage
-      title="플랫폼 트렌드 관리"
-      current="플랫폼 트렌드 관리"
+      title="플랫폼별 트렌드 순위 관리"
+      current="플랫폼별 트렌드 순위 관리"
       description="플랫폼별 트렌드 순위의 수집 결과를 반영하고, 가장 최근 순위와 관련 링크를 관리합니다."
     >
       {!tabs && tabsError && (

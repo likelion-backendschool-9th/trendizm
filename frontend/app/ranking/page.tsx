@@ -6,7 +6,7 @@ import type { RankingTabs } from "@/app/ranking/_lib/types";
 import { serverFetch } from "@/lib/api/server";
 
 export const metadata: Metadata = {
-  title: "플랫폼 트렌드",
+  title: "플랫폼별 트렌드 순위",
 };
 
 // /ranking은 첫 번째 플랫폼 주소로 보낸다. 플랫폼은 백엔드(GET /api/rankings/tabs)에서 받는다.
