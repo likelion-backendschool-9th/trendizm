@@ -13,6 +13,7 @@ import jakarta.annotation.PreDestroy;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -84,17 +85,20 @@ public class MemeThumbnailServiceImpl implements MemeThumbnailService {
         });
     }
 
-    /** 지운 문서의 이미지 파일을 지운다. 실패해도 문서는 이미 지워졌으므로 기록만 한다 */
+    /**
+     * 지운 문서의 이미지 파일을 지운다. 실패해도 문서는 이미 지워졌으므로 기록만 한다.
+     * 금방 끝나는 로컬 파일 작업이라 썸네일 받기용 전용 실행기(느린 외부 접속, 넘치면 버림) 뒤에 세우지 않고 공용 @Async로 한다.
+     * 전용 실행기에 넣으면 대기열이 차거나 서버를 끌 때 지우기가 사라져, 아무도 지우지 않는 파일이 남는다
+     */
+    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void onMemeDeleted(MemeDeletedEvent event) {
-        executor.execute(() -> {
-            try {
-                thumbnailStorage.delete(event.thumbnail());
-            } catch (RuntimeException e) {
-                log.warn("썸네일 삭제 실패 memeId={} thumbnail={}", event.memeId(), event.thumbnail(), e);
-            }
-        });
+        try {
+            thumbnailStorage.delete(event.thumbnail());
+        } catch (RuntimeException e) {
+            log.warn("썸네일 삭제 실패 memeId={} thumbnail={}", event.memeId(), event.thumbnail(), e);
+        }
     }
 
     @Override

@@ -29,8 +29,10 @@ class SafeHttpClientTimeoutTest {
     void 느린_스트림() {
         SafeHttpClient client = client(Duration.ofMillis(200), Duration.ofMillis(500));
         long start = System.nanoTime();
+        // 닫힌 스트림은 "closed"를 던지지만, 시간 초과면 로그로 구별되게 "본문 읽기 시간 초과"로 바꿔 던진다
         assertThatThrownBy(() -> client.readBody(slowStream(), 100, Duration.ofMillis(200)))
-                .isInstanceOf(IOException.class);
+                .isInstanceOf(IOException.class)
+                .hasMessage("본문 읽기 시간 초과");
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
     }
 
@@ -83,10 +85,11 @@ class SafeHttpClientTimeoutTest {
     }
 
     @Test
-    @DisplayName("헤더만 보내고 본문을 전혀 보내지 않으면 다음 바이트를 기다리지 않고 제한 시간 근처에서 상태 0으로 끝난다")
+    @DisplayName("헤더만 보내고 본문을 전혀 보내지 않아도 다음 바이트를 기다리지 않고 제한 시간에 상태 0으로 끝난다")
     void 멈춘_본문() throws Exception {
         // 1초에 1바이트(느린_본문)는 다음 바이트가 오면 끝나서, 스트림을 닫아도 막힌 읽기가 깨지지 않는 경우를 잡지 못한다.
-        // 본문을 30초 동안 하나도 보내지 않아, 타이머가 스트림을 닫는 것만으로 읽기가 끝나는지 본다
+        // 본문을 30초 동안 하나도 보내지 않아, 타이머가 스트림을 닫는 것만으로 읽기가 끝나는지 본다.
+        // 기준을 5초로 넉넉히 둔다(HttpClient 첫 준비 시간이 들어가 부하가 있으면 1초를 넘는다). 닫아도 안 끊기면 30초라 그래도 잡힌다
         withServer(server -> {
             server.createContext("/stall", exchange -> {
                 exchange.sendResponseHeaders(200, 0);
@@ -103,7 +106,7 @@ class SafeHttpClientTimeoutTest {
                     .fetch("http://127.0.0.1:" + port + "/stall", "*/*", 100);
             assertThat(response.status()).isZero();
             assertThat(response.fetched()).isNull();
-            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(1));
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
         });
     }
 

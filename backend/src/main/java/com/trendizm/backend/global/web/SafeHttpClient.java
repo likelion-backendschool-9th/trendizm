@@ -15,9 +15,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
@@ -37,7 +36,7 @@ import org.springframework.stereotype.Component;
  * 실패하면 예외 대신 empty·상태 0을 준다. 여러 스레드에서 함께 써도 된다(HttpClient는 스레드에 안전하다).
  * 한계: 검사할 때와 실제 접속할 때 DNS를 따로 조회해서, 그 사이 응답을 바꾸는 공격(DNS 리바인딩)은 막지 못한다.
  * 시연용 범위라 받아들였다. 운영한다면 내부망으로 나가는 길이 막힌 별도 네트워크에서 실행한다.
- * 쓰는 곳: 밈 문서 썸네일(lookup HttpWebImageClient), 순위 관련 링크 썸네일(ranking MetaTagThumbnailFinder)
+ * 쓰는 곳: 밈 문서 썸네일(lookup HttpWebImageClient), 순위 관련 링크 썸네일(ranking HttpThumbnailImageDownloader)
  */
 @Slf4j
 @Component
@@ -52,12 +51,21 @@ public class SafeHttpClient {
     /** 크롤러인 척하지 않고 우리 서비스 이름을 밝힌다 */
     private static final String USER_AGENT = "Mozilla/5.0 (compatible; trendizm-thumbnail/1.0)";
     private static final String HTML_ACCEPT = "text/html,application/xhtml+xml";
-    /** 본문 읽기 시간 제한. 요청마다 스레드를 만들지 않으려고 클래스에 데몬 스레드를 하나만 둔다 */
-    private static final ScheduledExecutorService TIMER = Executors.newSingleThreadScheduledExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "safe-http-body-timeout");
-        thread.setDaemon(true);
-        return thread;
-    });
+    /**
+     * 본문 읽기 시간 제한. 요청마다 스레드를 만들지 않으려고 클래스에 데몬 스레드를 하나만 둔다.
+     * 정상으로 끝나 취소한 타이머는 바로 대기열에서 뺀다(기본값은 원래 예약 시각까지 남겨 두어, 연달아 받으면 쌓인다)
+     */
+    private static final ScheduledThreadPoolExecutor TIMER = createTimer();
+
+    private static ScheduledThreadPoolExecutor createTimer() {
+        ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1, runnable -> {
+            Thread thread = new Thread(runnable, "safe-http-body-timeout");
+            thread.setDaemon(true);
+            return thread;
+        });
+        timer.setRemoveOnCancelPolicy(true);
+        return timer;
+    }
 
     private final HttpClient client;
     private final Predicate<URI> allowed;
@@ -209,16 +217,21 @@ public class SafeHttpClient {
             timedOut.set(true);
             closeQuietly(body);
         }, limit.toMillis(), TimeUnit.MILLISECONDS);
+        // 시간 초과로 스트림을 닫으면 JDK가 IOException(closed)을 던지거나 EOF처럼 끝난다. 어느 쪽이든
+        // "본문 읽기 시간 초과"로 바꿔 던져, 로그(send의 "외부 접속 실패")만 보고 시간 초과인지 알 수 있게 한다
         try {
             byte[] bytes = body.readNBytes(maxBytes + 1);
-            // 스트림을 닫아 읽기가 끝난 것처럼 보여도(EOF) 시간 초과면 받은 일부를 성공으로 치지 않는다
-            if (timedOut.get()) {
-                throw new IOException("본문 읽기 시간 초과");
+            if (!timedOut.get()) {
+                return bytes;
             }
-            return bytes;
+        } catch (IOException e) {
+            if (!timedOut.get()) {
+                throw e;
+            }
         } finally {
             timer.cancel(false);
         }
+        throw new IOException("본문 읽기 시간 초과");
     }
 
     /** 지금 시각부터 deadline까지 남은 시간. 한 번의 요청 한도(requestTimeout)를 넘기지 않는다. 남은 시간이 없으면 null */
