@@ -9,7 +9,7 @@ export async function generateMetadata({ params }: PageProps<"/ranking/[platform
   const { platform } = await params;
   const tabs = await fetchTabs(platform);
   const label = tabs?.platforms.find((item) => item.slug === platform)?.label;
-  return { title: label ? `${label} · 플랫폼 트렌드` : "플랫폼 트렌드" };
+  return { title: label ? `${label} · 플랫폼별 트렌드 순위` : "플랫폼별 트렌드 순위" };
 }
 
 // 플랫폼만 고른 주소는 그 플랫폼의 첫 번째 카테고리로 보낸다. 예: /ranking/instagram → /ranking/instagram/challenge

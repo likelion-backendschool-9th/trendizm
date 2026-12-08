@@ -29,7 +29,7 @@ import org.springframework.test.context.jdbc.Sql;
  * 알림은 커밋 뒤 알림 전용 스레드에서 만들어지므로 @Transactional을 붙이지 않고, 테스트가 끝나면 테이블을 비운다.
  */
 @SpringBootTest
-@Sql(statements = {"DELETE FROM notifications", "DELETE FROM item_comments", "DELETE FROM point_lots", "DELETE FROM point_histories",
+@Sql(statements = {"DELETE FROM notifications", "DELETE FROM item_user_blocks", "DELETE FROM item_comments", "DELETE FROM point_lots", "DELETE FROM point_histories",
         "DELETE FROM point_wallets", "DELETE FROM item_unlocks", "DELETE FROM items", "DELETE FROM item_questions",
         "DELETE FROM users"},
         executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
@@ -126,6 +126,36 @@ class ItemActivityNotificationFlowTest {
         assertThat(toParent.getFirst().type()).isEqualTo("item-reply");
         assertThat(toParent.getFirst().targetId()).isEqualTo(questionId);
         assertThat(toParent.getFirst().message()).isEqualTo("‘겨울 양말 추천해주세요’ 질문에 쓴 댓글에 답글이 달렸어요.");
+    }
+
+    @Test
+    @DisplayName("질문 작성자가 차단한 회원이 댓글·추천을 달면 질문 작성자에게 알리지 않는다")
+    void 차단한_회원의_댓글과_추천() {
+        Long first = comment(recommender, null);
+        awaitNotifications();
+        itemService.blockCommentAuthor(first, asker);
+
+        comment(recommender, null);
+        recommend(recommender);
+        awaitNotifications();
+
+        assertThat(notificationsOf(asker)).extracting(NotificationResponse::type).containsExactly("item-comment");
+    }
+
+    @Test
+    @DisplayName("부모 댓글 작성자가 차단한 회원이 답글을 달면 답글 알림은 없고, 차단하지 않은 질문 작성자에게는 댓글 알림이 간다")
+    void 차단한_회원의_답글() {
+        Long parent = comment(viewer, null);
+        Long blockedComment = comment(recommender, null);
+        awaitNotifications();
+        itemService.blockCommentAuthor(blockedComment, viewer);
+
+        comment(recommender, parent);
+        awaitNotifications();
+
+        assertThat(notificationsOf(viewer)).isEmpty();
+        assertThat(notificationsOf(asker)).extracting(NotificationResponse::type)
+                .containsExactly("item-comment", "item-comment", "item-comment");
     }
 
     @Test

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/components/AdminParts";
+import { useRefreshFocus } from "@/app/admin/components/useRefreshFocus";
 import { formatCount, formatDateTime } from "@/app/admin/_lib/format";
 import ReasonModal from "@/app/admin/points/_components/ReasonModal";
 import {
@@ -28,6 +29,11 @@ export default function ChargeTable({
 }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
+  // 환불·취소 뒤 상세를 다시 받을 때까지 버튼을 확정할 수 없다. 그 전에는 초점을 옮기지 않는다
+  const [detailSettling, setDetailSettling] = useState(false);
+  const actionRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const emptyRef = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<AdminPointChargeDetail | null>(null);
   const [detailError, setDetailError] = useState("");
@@ -41,6 +47,14 @@ export default function ChargeTable({
   const [resolvingUi, setResolvingUi] = useState(false);
   const detailRef = useRef<HTMLDivElement>(null);
   const selected = charges.content.find((charge) => charge.id === selectedId) ?? charges.content.at(0);
+  // 목록이 비면 상세 요청이 없어 기다림이 안 끝난다. 그때는 안내로 바로 옮긴다
+  const armFocus = useRefreshFocus(
+    refreshing || (detailSettling && selected !== undefined),
+    selected?.id,
+    actionRef,
+    titleRef,
+    emptyRef,
+  );
 
   useEffect(() => {
     if (selectedId !== null) {
@@ -69,15 +83,19 @@ export default function ChargeTable({
           setDetailError(error instanceof ApiError ? error.message : "충전 정보를 불러오지 못했습니다.");
         }
       },
-    );
+    ).finally(() => {
+      if (!ignore) setDetailSettling(false);
+    });
     return () => {
       ignore = true;
     };
   }, [selectedChargeId, version]);
 
-  function afterChange(message: string) {
+  function afterChange(message: string, chargeId: number) {
     setNotice(message);
+    setDetailSettling(true);
     setVersion((current) => current + 1);
+    armFocus(chargeId);
     startRefresh(() => router.refresh());
   }
 
@@ -90,7 +108,7 @@ export default function ChargeTable({
     setDetailError("");
     try {
       await apiFetch(`/api/admin/points/charges/${charge.id}/resolve`, { method: "POST" });
-      afterChange(`‘${charge.orderId}’ 주문을 포트원에서 다시 확인했습니다.`);
+      afterChange(`‘${charge.orderId}’ 주문을 포트원에서 다시 확인했습니다.`, charge.id);
     } catch (error) {
       setDetailError(error instanceof ApiError ? error.message : "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
@@ -103,7 +121,9 @@ export default function ChargeTable({
     return (
       <div>
         <AdminNotice>{notice}</AdminNotice>
-        {empty}
+        <div ref={emptyRef} tabIndex={-1}>
+          {empty}
+        </div>
       </div>
     );
   }
@@ -146,6 +166,7 @@ export default function ChargeTable({
         {current || detailError ? (
           <AdminDetail
             title="선택한 충전"
+            titleRef={titleRef}
             rows={
               current
                 ? [
@@ -196,6 +217,7 @@ export default function ChargeTable({
               {
                 label: action.label,
                 variant: "primary",
+                buttonRef: actionRef,
                 // 지급한 충전에서 돌려줄 포인트가 없으면(0) 보내도 거절되므로 끈다. 결제 취소는 포트원에서 이미 취소된
                 // 결제를 닫는 데도 쓰여서 0이어도 켠다
                 disabled:
@@ -227,7 +249,11 @@ export default function ChargeTable({
         chargeId={target?.id ?? null}
         onClose={() => setTarget(null)}
         onDone={() =>
-          target && afterChange(`‘${target.orderId}’ 주문을 ${target.mode === "void" ? "결제 취소" : "환불"}했습니다.`)
+          target &&
+          afterChange(
+            `‘${target.orderId}’ 주문을 ${target.mode === "void" ? "결제 취소" : "환불"}했습니다.`,
+            target.id,
+          )
         }
         // 실패해도 상태가 바뀌었을 수 있다(포트원 연결 실패면 환불 중으로 남는다). 목록·상세·현황을 다시 받는다
         onFailed={() => {

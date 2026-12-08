@@ -19,7 +19,8 @@ import { markIntroSeen } from "@/lib/introSeen";
 type Slide = {
   title: string;
   description: string;
-  link: { label: string; href: string; prefetch?: false };
+  /** 그 기능 화면으로 가는 버튼. 없으면 다음 슬라이드로 넘기는 "사용법 보기" 버튼을 둔다(첫 장) */
+  link?: { label: string; href: string; prefetch?: false };
   Demo: () => React.ReactNode;
 };
 
@@ -29,7 +30,6 @@ const SLIDES: Slide[] = [
     title: "요즘 뜨는 밈과 트렌드를 한곳에서",
     description:
       "모르는 밈의 뜻과 출처를 찾고, 플랫폼마다 뭐가 뜨는지 보고, 요즘 물건을 서로 물어보는 곳이에요.",
-    link: { label: "홈으로", href: "/" },
     Demo: IntroDemo,
   },
   {
@@ -95,6 +95,18 @@ export default function IntroSlides() {
 
   const [index, setIndex] = useState(0);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  /** 장마다 있는 큰 버튼("사용법 보기" 또는 "써 보기" 링크) */
+  const ctaRef = useRef<HTMLAnchorElement & HTMLButtonElement>(null);
+  /** 첫 장 "사용법 보기"로 넘겼으면, 다음 장이 그려진 뒤 그 장의 큰 버튼으로 초점을 옮긴다 */
+  const focusCtaNext = useRef(false);
+
+  // 누른 "사용법 보기"(button)가 다음 장에서 링크로 바뀌며 사라지면 초점이 body로 빠진다. 그래서 새 큰 버튼으로 옮긴다
+  useEffect(() => {
+    if (focusCtaNext.current) {
+      focusCtaNext.current = false;
+      ctaRef.current?.focus();
+    }
+  }, [index]);
   const slide = SLIDES[index];
   const last = SLIDES.length - 1;
 
@@ -167,14 +179,31 @@ export default function IntroSlides() {
             {slide.title}
           </h2>
           <p className={styles.desc}>{slide.description}</p>
-          <Link
-            href={slide.link.href}
-            prefetch={slide.link.prefetch}
-            className={`b-btn b-btn-pri ${styles.cta}`}
-          >
-            {slide.link.label}
-            <Icon name="arrow-right" size={16} strokeWidth={2} />
-          </Link>
+          {/* 첫 장은 아직 아무것도 안 봤으니 소개를 끝내지 않고 다음 장으로 넘긴다. 나가는 길은 위의 "건너뛰기"다 */}
+          {slide.link ? (
+            <Link
+              ref={ctaRef}
+              href={slide.link.href}
+              prefetch={slide.link.prefetch}
+              className={`b-btn b-btn-pri ${styles.cta}`}
+            >
+              {slide.link.label}
+              <Icon name="arrow-right" size={16} strokeWidth={2} />
+            </Link>
+          ) : (
+            <button
+              ref={ctaRef}
+              type="button"
+              className={`b-btn b-btn-pri ${styles.cta}`}
+              onClick={() => {
+                focusCtaNext.current = true;
+                go(index + 1);
+              }}
+            >
+              사용법 보기
+              <Icon name="arrow-right" size={16} strokeWidth={2} />
+            </button>
+          )}
         </div>
 
         <div className={styles.controls}>

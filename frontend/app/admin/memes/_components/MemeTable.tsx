@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/components/AdminParts";
+import { useRefreshFocus } from "@/app/admin/components/useRefreshFocus";
 import VisibilityModal from "@/app/admin/components/VisibilityModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
@@ -35,6 +36,9 @@ export default function MemeTable({
 }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
+  const actionRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const emptyRef = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [changing, setChanging] = useState<AdminMeme | null>(null);
   // 팝업을 열 때마다 늘린다. 팝업의 key로 써서 열 때만 새로 만든다(사유·오류를 처음 상태로).
@@ -46,6 +50,7 @@ export default function MemeTable({
   const detailRef = useRef<HTMLDivElement>(null);
   // 처음이거나, 고른 문서가 목록에서 빠지면(공개 중만 보다가 숨긴 경우) 첫 번째 문서를 보인다
   const selected = memes.content.find((meme) => meme.id === selectedId) ?? memes.content.at(0);
+  const armFocus = useRefreshFocus(refreshing, selected?.id, actionRef, titleRef, emptyRef);
 
   // "보기"를 눌렀는데 선택한 밈이 화면 밖이면 보이게 옮긴다
   useEffect(() => {
@@ -56,6 +61,7 @@ export default function MemeTable({
 
   function afterChange(meme: AdminMeme) {
     setNotice(`‘${meme.word}’ 문서${meme.status === "hidden" ? "의 숨김을 해제했어요" : "를 숨겼어요"}`);
+    armFocus(meme.id);
     startRefresh(() => router.refresh());
   }
 
@@ -80,7 +86,9 @@ export default function MemeTable({
     return (
       <div>
         <AdminNotice>{notice}</AdminNotice>
-        {empty}
+        <div ref={emptyRef} tabIndex={-1}>
+          {empty}
+        </div>
       </div>
     );
   }
@@ -117,6 +125,7 @@ export default function MemeTable({
         <AdminNotice>{notice}</AdminNotice>
         <AdminDetail
           title={`선택한 밈 · ${selected.word}`}
+          titleRef={titleRef}
           rows={[
             {
               label: "원문 URL",
@@ -169,6 +178,7 @@ export default function MemeTable({
             {
               label: selected.status === "hidden" ? "숨김 해제" : "숨김",
               disabled: refreshing,
+              buttonRef: actionRef,
               onClick: () => {
                 setChanging(selected);
                 setOpened((count) => count + 1);

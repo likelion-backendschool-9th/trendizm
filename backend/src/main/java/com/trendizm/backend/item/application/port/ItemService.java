@@ -1,5 +1,6 @@
 package com.trendizm.backend.item.application.port;
 
+import com.trendizm.backend.item.application.dto.ItemBlockResponse;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.item.application.dto.CreateItemCommand;
 import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
@@ -100,6 +101,25 @@ public interface ItemService {
      * 없거나 숨긴 글이면 ITEM_QUESTION_NOT_FOUND, 질문자가 아니면 ITEM_SOLVE_FORBIDDEN
      */
     void changeSolved(Long questionId, Long userId, boolean solved);
+
+    /**
+     * 질문 글·댓글·추천 아이템의 작성자를 차단한다(트렌드 아이템 안에서만). 이미 차단했으면 그대로 둔다.
+     * 없는 대상이면 각 대상의 NOT_FOUND, 내 글이면 ITEM_BLOCK_SELF
+     */
+    void blockQuestionAuthor(Long questionId, Long userId);
+
+    void blockCommentAuthor(Long commentId, Long userId);
+
+    void blockRecommendationAuthor(Long recommendationId, Long userId);
+
+    /** 내 차단 목록(최근 것부터) */
+    List<ItemBlockResponse> getBlocks(Long userId);
+
+    /** 내 차단 하나를 푼다. 없거나 남의 차단이면 ITEM_BLOCK_NOT_FOUND */
+    void unblock(Long blockId, Long userId);
+
+    /** 회원이 한 차단을 모두 지운다. 탈퇴 익명화 때 부른다 */
+    void clearBlocks(Long userId);
 
     /** 이미 공감했으면 아무것도 하지 않는다 */
     void likeComment(Long commentId, Long userId);

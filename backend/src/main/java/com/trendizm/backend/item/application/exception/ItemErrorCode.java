@@ -41,7 +41,11 @@ public enum ItemErrorCode implements ErrorCode {
     /** 내 질문 글에 "나도 궁금해요"를 누른 경우 */
     ITEM_CURIOUS_OWN_QUESTION(HttpStatus.BAD_REQUEST, "내 질문에는 나도 궁금해요를 누를 수 없습니다."),
     /** 질문자가 아닌 회원이 해결 표시를 바꾸려는 경우 */
-    ITEM_SOLVE_FORBIDDEN(HttpStatus.FORBIDDEN, "질문한 사람만 해결 상태를 바꿀 수 있습니다.");
+    ITEM_SOLVE_FORBIDDEN(HttpStatus.FORBIDDEN, "질문한 사람만 해결 상태를 바꿀 수 있습니다."),
+    /** 내 글에서 작성자 차단을 누른 경우 */
+    ITEM_BLOCK_SELF(HttpStatus.BAD_REQUEST, "나를 차단할 수 없습니다."),
+    /** 없거나 남의 차단을 풀려는 경우 */
+    ITEM_BLOCK_NOT_FOUND(HttpStatus.NOT_FOUND, "차단 내역을 찾을 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;

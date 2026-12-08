@@ -13,8 +13,8 @@ export async function generateMetadata({ params }: PageProps<"/ranking/[platform
   const tabs = await fetchTabs(platform);
   const label = tabs?.platforms.find((item) => item.slug === platform)?.label;
   const categoryTitle = tabs?.categories.find((item) => item.slug === category)?.title;
-  if (!label) return { title: "플랫폼 트렌드" };
-  return { title: categoryTitle ? `${categoryTitle} · ${label} · 플랫폼 트렌드` : `${label} · 플랫폼 트렌드` };
+  if (!label) return { title: "플랫폼별 트렌드 순위" };
+  return { title: categoryTitle ? `${categoryTitle} · ${label} · 플랫폼별 트렌드 순위` : `${label} · 플랫폼별 트렌드 순위` };
 }
 
 // 플랫폼·카테고리의 가장 최근 순위. 예: /ranking/instagram/challenge

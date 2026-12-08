@@ -49,7 +49,7 @@ class ItemControllerTest {
 
     private static final ItemQuestionResponse QUESTION = new ItemQuestionResponse(1L,
             ItemCategoryInfo.of(ItemCategory.FASHION), ItemCategoryInfo.of(ItemSubcategory.CLOTHING),
-            "양말 추천해주세요", "내용", "질문자", false, false, 0, 0, LocalDateTime.now(), LocalDateTime.now(), 3, ItemQuestionConditions.EMPTY, false, 0, false);
+            "양말 추천해주세요", "내용", "질문자", false, false, 0, 0, LocalDateTime.now(), LocalDateTime.now(), 3, ItemQuestionConditions.EMPTY, false, 0, false, false);
 
     @Autowired
     private MockMvc mockMvc;
@@ -175,6 +175,11 @@ class ItemControllerTest {
         mockMvc.perform(delete("/api/items/1/curious")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/items/1/solved")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/items/1/solved")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/items/1/block-author")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/items/comments/1/block-author")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/items/recommendations/1/block-author")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/items/blocks")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/items/blocks/1")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/items/1/recommendations").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"adDisclosures\":[\"none\"],\"title\":\"양말\",\"description\":\"설명\"}"))
                 .andExpect(status().isUnauthorized());
