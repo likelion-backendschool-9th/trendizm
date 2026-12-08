@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import HomeItems, { HomeItemsSkeleton } from "@/app/_home/HomeItems";
-import HomeLatestMemes, { HomeLatestMemesFallback } from "@/app/_home/HomeLatestMemes";
+import HomeLatestMemes from "@/app/_home/HomeLatestMemes";
 import HomePopular from "@/app/_home/HomePopular";
 import HomeRanking, { HomeRankingSkeleton } from "@/app/_home/HomeRanking";
 import HomeRatings, { HomeRatingsSkeleton } from "@/app/_home/HomeRatings";
@@ -38,9 +38,8 @@ export default function HomePage() {
               </Suspense>
             </div>
           </div>
-          <Suspense fallback={<HomeLatestMemesFallback />}>
-            <HomeLatestMemes />
-          </Suspense>
+          {/* <Suspense>는 HomeLatestMemes 안에 있다 */}
+          <HomeLatestMemes />
         </section>
 
         {/* 2. 플랫폼별 트렌드 순위 */}

@@ -162,6 +162,13 @@
   background: var(--b-bg-3);
 }
 
+.todaySkelTitle {
+  width: 88px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--b-bg-3);
+}
+
 .todaySkelTag {
   flex: none;
   width: 36px;
