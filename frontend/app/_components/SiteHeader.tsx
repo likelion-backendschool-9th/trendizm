@@ -105,8 +105,9 @@ export default function SiteHeader() {
                   </span>
                   <span className={`truncate ${styles.nickname}`}>{member.nickname}</span>
                 </Link>
+                {/* 관리자 화면은 로그인 정보로 그리는 동적 화면이라 미리 받아 둘 이득이 없고, prefetch마다 proxy가 권한 확인 요청을 한 번 더 보낸다 */}
                 {member.role === "ADMIN" && (
-                  <Link href="/admin" className={`btn btn-ghost btn-sm btn-pill ${styles.accountButton}`}>
+                  <Link href="/admin" prefetch={false} className={`btn btn-ghost btn-sm btn-pill ${styles.accountButton}`}>
                     <Icon name="shield" size={16} />
                     관리자 페이지
                   </Link>
@@ -141,7 +142,7 @@ export default function SiteHeader() {
                 </span>
               </Link>
               {member.role === "ADMIN" && (
-                <Link href="/admin" aria-label="관리자 페이지" className="btn btn-ghost btn-icon btn-pill">
+                <Link href="/admin" prefetch={false} aria-label="관리자 페이지" className="btn btn-ghost btn-icon btn-pill">
                   <Icon name="shield" />
                 </Link>
               )}
