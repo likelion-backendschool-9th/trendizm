@@ -127,9 +127,19 @@
     margin-right: calc(var(--space-3) * -1);
   }
 
-  /* 테두리가 있는 로그인 버튼은 당기지 않는다 */
-  .mobileAccount > a {
+  /* 테두리가 있는 로그인 버튼은 당기지 않는다(맨 끝에 오는 링크는 로그인 버튼뿐이다) */
+  .mobileAccount > a:last-child {
     margin-right: var(--space-3);
+  }
+
+  /* 마이페이지(프로필 글자). 알림 버튼과 같은 40px 누르는 자리 */
+  .mobileMember {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-full);
   }
 }
 
