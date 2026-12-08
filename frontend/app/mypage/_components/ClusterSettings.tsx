@@ -18,6 +18,8 @@ import { ApiError, type PageResponse } from "@/lib/api/types";
 const MAX_CLUSTERS = 200;
 /** 검색어 최대 길이. 백엔드 검색(q)과 같다 */
 const QUERY_MAX_LENGTH = 50;
+/** 이름으로 추가할 때 같은 이름을 찾아볼 검색 페이지 수(한 페이지 50개). 요청이 끝없이 이어지지 않게 막는다 */
+const NAME_LOOKUP_MAX_PAGES = 10;
 /** 끌어 옮기는 데이터 종류. 글자(text/plain)로 두면 입력칸에 놓을 때 이름이 들어가 버려서 따로 둔다 */
 const DRAG_TYPE = "application/x-trendizm-cluster";
 
@@ -47,6 +49,31 @@ function sameIds(a: Item[], b: Item[]) {
 function errorText(error: unknown, fallback: string) {
   // 400은 백엔드가 이유를 알려 준다(없는 클러스터, 검색어 길이 등)
   return error instanceof ApiError && error.status === 400 ? error.message : fallback;
+}
+
+/** 이름으로 찾은 결과. missing: 그 이름의 클러스터가 없다. tooMany: 찾아본 페이지에는 없었는데 결과가 더 남았다 */
+type NameLookup = { status: "found"; item: Item } | { status: "missing" | "tooMany" };
+
+/**
+ * 이름이 똑같은(대소문자 무시) 공개 클러스터를 찾는다.
+ * 검색은 이름 일부로 찾아 최근에 만든 것부터 50개씩 주므로, 그 글자가 들어간 클러스터가 많으면 같은 이름이 뒤 페이지에 있다.
+ * 찾을 때까지 다음 페이지를 이어서 본다(NAME_LOOKUP_MAX_PAGES까지)
+ */
+async function findByName(name: string): Promise<NameLookup> {
+  const target = name.toLowerCase();
+  for (let page = 0; page < NAME_LOOKUP_MAX_PAGES; page++) {
+    const result = await apiFetch<PageResponse<Cluster>>(
+      `/api/feeds/clusters?${new URLSearchParams({ q: name, page: String(page) })}`,
+    );
+    const found = result.content.find((cluster) => cluster.name.toLowerCase() === target);
+    if (found) {
+      return { status: "found", item: toItem(found) };
+    }
+    if (!result.hasNext) {
+      return { status: "missing" };
+    }
+  }
+  return { status: "tooMany" };
 }
 
 export default function ClusterSettings() {
@@ -187,22 +214,28 @@ export default function ClusterSettings() {
     let byName: Item | null = null;
     if (typed) {
       setAdding(true);
+      let lookup: NameLookup;
       try {
-        // 이름 일부로 찾는 검색에서 이름이 똑같은 것(대소문자 무시)을 고른다. 첫 페이지(최근에 만든 50개)에서 찾는다
-        const result = await apiFetch<PageResponse<Cluster>>(`/api/feeds/clusters?${new URLSearchParams({ q: typed })}`);
-        byName = result.content.find((cluster) => cluster.name.toLowerCase() === typed.toLowerCase()) ?? null;
+        lookup = await findByName(typed);
       } catch (error) {
         setMessage({ tone: "error", text: errorText(error, "클러스터를 찾지 못했어요. 잠시 후 다시 시도해 주세요.") });
         return;
       } finally {
         setAdding(false);
       }
-      if (!byName) {
-        setMessage({ tone: "error", text: `'${typed}' 클러스터가 없어요. 위에서 검색해 골라 주세요.` });
+      if (lookup.status !== "found") {
+        setMessage({
+          tone: "error",
+          text:
+            lookup.status === "missing"
+              ? `'${typed}' 클러스터가 없어요. 위에서 검색해 골라 주세요.`
+              : `'${typed}'이(가) 들어간 클러스터가 많아 찾지 못했어요. 위에서 검색해 골라 주세요.`,
+        });
         return;
       }
+      byName = lookup.item;
     }
-    if (addItems(byName ? [...pickedResults, toItem(byName)] : pickedResults)) {
+    if (addItems(byName ? [...pickedResults, byName] : pickedResults)) {
       setSelectedResults(new Set());
       setName("");
     }
