@@ -27,6 +27,7 @@ import com.trendizm.backend.member.application.port.MemberAdminService;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.rating.application.dto.RatingMemberActivity;
 import com.trendizm.backend.rating.application.port.RatingModerationService;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -131,7 +132,7 @@ public class AdminMemberServiceImpl implements AdminMemberService {
                 page.page(), page.size(), page.totalElements(), page.totalPages(), page.hasNext());
     }
 
-    private static AdminMemberActivity activity(MemberActivityKind kind, long id, java.time.LocalDateTime createdAt,
+    private static AdminMemberActivity activity(MemberActivityKind kind, long id, LocalDateTime createdAt,
                                                 String title, String content, boolean hidden, long targetId,
                                                 String targetName, boolean openable) {
         return new AdminMemberActivity(kind.slug(), id, createdAt, title, content, hidden, targetId, targetName, openable);

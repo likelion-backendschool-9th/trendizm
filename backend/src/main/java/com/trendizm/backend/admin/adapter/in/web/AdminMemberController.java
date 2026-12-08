@@ -91,7 +91,7 @@ public class AdminMemberController {
 
     /**
      * 그 종류의 활동 한 페이지. kind는 meme-opinion, meme-comment, item-question, item-recommendation,
-     * item-comment, rating-review. 예: GET /api/admin/members/3/activities?kind=meme-opinion&amp;page=0&amp;size=10
+     * item-comment, rating-review. 예: GET /api/admin/members/3/activities?kind=meme-opinion&page=0&size=10
      */
     @GetMapping("/{memberId}/activities")
     public PageResponse<AdminMemberActivity> getActivities(
