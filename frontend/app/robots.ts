@@ -20,6 +20,10 @@ export default function robots(): MetadataRoute.Robots {
         "/withdrawn",
         "/item/new",
         "/lookup/*/new",
+        // 정책 화면은 팀 확인 전까지 수집하지 않게 한다(#253)
+        "/terms",
+        "/privacy-policy",
+        "/policy",
       ],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
