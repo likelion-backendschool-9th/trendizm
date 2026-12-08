@@ -46,7 +46,7 @@ public interface FeedRepository {
     // 아래 두 목록은 피드 ↔ 클러스터(feed_clusters)를 거쳐 걸러서 메서드 이름으로 쓸 수 없다. 구현은 JpaFeedRepository의 @Query.
     // 커서(keyset) 방식이다. after* 값으로 받은 피드 바로 다음부터 pageable 크기만큼 준다(pageable은 첫 페이지만 쓴다).
     // 처음부터 볼 때는 afterScore Long.MAX_VALUE, afterPublishedAt FIRST_PAGE_PUBLISHED_AT, afterId Long.MAX_VALUE를 넘긴다.
-    // 게시일은 정렬용 게시일(Feed.sortPublishedAt, 모르면 Feed.UNKNOWN_PUBLISHED_AT)로 정렬하고 비교한다.
+    // 게시일은 정렬용 게시일(Feed.getSortPublishedAt, 모르면 Feed.UNKNOWN_PUBLISHED_AT)로 정렬하고 비교한다.
     // 형식이 formats(비어 있으면 안 된다) 중 하나인 피드만 준다. 모두 보려면 FeedFormat 전부를 넘긴다.
     // 열린 클러스터: 공개 클러스터(clusters.public = true)와 preferenceClusterIds(회원 취향과 이름이 같은 클러스터).
     // preferenceClusterIds는 비어 있으면 안 된다. 없으면 없는 클러스터 id(NO_CLUSTERS)를 넘긴다.

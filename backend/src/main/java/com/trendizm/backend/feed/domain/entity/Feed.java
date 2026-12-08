@@ -10,7 +10,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
@@ -26,20 +25,22 @@ import org.hibernate.annotations.ColumnDefault;
  * 같은 플랫폼의 같은 영상(platform, externalId)은 한 번만 저장한다(중복 수집 방지).
  * 임베드 주소는 저장하지 않고 platform과 externalId로 만든다.
  * 영상의 요소(클러스터)는 feed_clusters로 이어진다(FeedCluster).
- * 목록은 (status, sortPublishedAt, id) 인덱스로 게시일 최신순으로 읽는다(idx_feeds_status_sort). format은 인덱스에 넣지 않는다.
- * 넣으면 형식을 모두 보는 기본 목록(format in (LONG, SHORT))이 인덱스 순서를 못 써서 피드 전체를 정렬한다
- * (PostgreSQL 17, 피드 20만 건 확인). 한 형식만 볼 때는 인덱스 순서대로 읽으며 형식을 거른다.
+ * 목록은 게시일 최신순이고, 게시일을 모르는 피드는 UNKNOWN_PUBLISHED_AT으로 보아 맨 뒤에 둔다
+ * (JpaFeedRepository의 coalesce(publishedAt, 1970-01-01)). 정렬용 칼럼과 인덱스는 따로 두지 않는다.
+ * 피드 수가 적어(2026-12 로컬 약 2천 건) 페이지마다 정렬해도 빠르다. 많아지면 SQL로 정렬 인덱스를 만든다.
  */
 @Entity
 @Table(name = "feeds",
         uniqueConstraints = @UniqueConstraint(name = "uk_feeds_platform_external_id",
-                columnNames = {"platform", "external_id"}),
-        indexes = @Index(name = "idx_feeds_status_sort", columnList = "status, sort_published_at, id"))
+                columnNames = {"platform", "external_id"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Feed {
 
-    /** 게시일을 모르는 피드의 정렬용 게시일(sortPublishedAt). 모든 게시일보다 일러서 목록 맨 뒤로 간다 */
+    /**
+     * 게시일을 모르는 피드를 정렬할 때 쓰는 게시일(getSortPublishedAt). 모든 게시일보다 일러서 목록 맨 뒤로 간다.
+     * JpaFeedRepository 쿼리의 1970-01-01과 같은 값이다
+     */
     public static final LocalDateTime UNKNOWN_PUBLISHED_AT = LocalDateTime.of(1970, 1, 1, 0, 0);
 
     /** 영상 ID 최대 길이 (칼럼 varchar(64)) */
@@ -108,13 +109,6 @@ public class Feed {
     /** 게시일(한국 시각). 모르면 null */
     private LocalDateTime publishedAt;
 
-    /**
-     * 목록 정렬용 게시일. publishedAt과 같고, 모르면 UNKNOWN_PUBLISHED_AT이다. NULL이 없어 정렬과 커서 비교에 인덱스를 쓸 수 있다
-     * (coalesce(publishedAt, …)로 정렬하면 인덱스를 못 써서 페이지마다 피드 전체를 정렬한다)
-     */
-    @Column(nullable = false)
-    private LocalDateTime sortPublishedAt;
-
     /** 공개 상태. 기본값(DEFAULT 'PUBLIC')은 DB에서 직접 넣는 행을 위해 둔다 */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
@@ -147,8 +141,12 @@ public class Feed {
         }
         this.viewCount = viewCount;
         this.publishedAt = publishedAt;
-        this.sortPublishedAt = publishedAt == null ? UNKNOWN_PUBLISHED_AT : publishedAt;
         this.status = FeedStatus.PUBLIC;
+    }
+
+    /** 목록 정렬과 커서에 쓰는 게시일. publishedAt과 같고, 모르면 UNKNOWN_PUBLISHED_AT이다(칼럼은 없다) */
+    public LocalDateTime getSortPublishedAt() {
+        return publishedAt == null ? UNKNOWN_PUBLISHED_AT : publishedAt;
     }
 
     /**
