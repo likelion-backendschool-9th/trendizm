@@ -19,7 +19,8 @@ import { markIntroSeen } from "@/lib/introSeen";
 type Slide = {
   title: string;
   description: string;
-  link: { label: string; href: string; prefetch?: false };
+  /** 그 기능 화면으로 가는 버튼. 없으면 다음 슬라이드로 넘기는 "사용법 보기" 버튼을 둔다(첫 장) */
+  link?: { label: string; href: string; prefetch?: false };
   Demo: () => React.ReactNode;
 };
 
@@ -29,7 +30,6 @@ const SLIDES: Slide[] = [
     title: "요즘 뜨는 밈과 트렌드를 한곳에서",
     description:
       "모르는 밈의 뜻과 출처를 찾고, 플랫폼마다 뭐가 뜨는지 보고, 요즘 물건을 서로 물어보는 곳이에요.",
-    link: { label: "홈으로", href: "/" },
     Demo: IntroDemo,
   },
   {
@@ -167,14 +167,22 @@ export default function IntroSlides() {
             {slide.title}
           </h2>
           <p className={styles.desc}>{slide.description}</p>
-          <Link
-            href={slide.link.href}
-            prefetch={slide.link.prefetch}
-            className={`b-btn b-btn-pri ${styles.cta}`}
-          >
-            {slide.link.label}
-            <Icon name="arrow-right" size={16} strokeWidth={2} />
-          </Link>
+          {/* 첫 장은 아직 아무것도 안 봤으니 소개를 끝내지 않고 다음 장으로 넘긴다. 나가는 길은 위의 "건너뛰기"다 */}
+          {slide.link ? (
+            <Link
+              href={slide.link.href}
+              prefetch={slide.link.prefetch}
+              className={`b-btn b-btn-pri ${styles.cta}`}
+            >
+              {slide.link.label}
+              <Icon name="arrow-right" size={16} strokeWidth={2} />
+            </Link>
+          ) : (
+            <button type="button" className={`b-btn b-btn-pri ${styles.cta}`} onClick={() => go(index + 1)}>
+              사용법 보기
+              <Icon name="arrow-right" size={16} strokeWidth={2} />
+            </button>
+          )}
         </div>
 
         <div className={styles.controls}>
