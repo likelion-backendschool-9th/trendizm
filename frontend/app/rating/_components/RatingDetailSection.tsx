@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import RatingDetail from "@/app/rating/_components/RatingDetail";
 import type { RatingContentDetail, RatingReviewItem, Sentiment } from "@/app/rating/_lib/types";
 import RefreshAfterReissue from "@/components/RefreshAfterReissue";
+import { fetchSaved } from "@/lib/api/saveStatus";
 import { serverFetch } from "@/lib/api/server";
 import { ApiError, type PageResponse } from "@/lib/api/types";
 import { fetchAsViewer, fetchMine, renderedAsGuest } from "@/lib/api/viewer";
@@ -33,12 +34,13 @@ export default async function RatingDetailSection({ params, sentiment }: RatingD
     throw error;
   }
 
-  const [reviews, asGuest, myReview] = await Promise.all([
+  const [reviews, asGuest, myReview, saved] = await Promise.all([
     fetchAsViewer<PageResponse<RatingReviewItem>>(
       `/api/ratings/${id}/reviews?sentiment=${sentiment}&sort=latest&page=0&size=${REVIEW_PAGE_SIZE}`,
     ),
     renderedAsGuest(),
     fetchMine<RatingReviewItem>(`/api/ratings/${id}/reviews/me`),
+    fetchSaved(`/api/ratings/${id}/saved`),
   ]);
 
   return (
@@ -51,6 +53,7 @@ export default async function RatingDetailSection({ params, sentiment }: RatingD
         reviews={reviews}
         myReview={myReview}
         asGuest={asGuest}
+        saved={saved}
       />
     </>
   );

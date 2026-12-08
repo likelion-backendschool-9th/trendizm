@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { formatCount, formatDate } from "@/app/admin/_lib/format";
@@ -33,6 +34,10 @@ const MEME_STATUS_SUFFIX: Record<AdminMeme["status"], string> = {
 
 /** 한 칸의 결과. 불러오지 못했으면 rows·value 대신 failed */
 type Loaded<T> = { ok: true; value: T } | { ok: false };
+
+export const metadata: Metadata = {
+  title: "대시보드 · 관리자",
+};
 
 export default function AdminDashboardPage() {
   return (

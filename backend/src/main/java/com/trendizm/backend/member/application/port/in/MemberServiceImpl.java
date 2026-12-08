@@ -3,6 +3,7 @@ package com.trendizm.backend.member.application.port.in;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.CommonErrorCode;
 import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
+import com.trendizm.backend.member.application.dto.MemberContact;
 import com.trendizm.backend.member.application.dto.MemberCredentials;
 import com.trendizm.backend.member.application.dto.MemberInfo;
 import com.trendizm.backend.member.application.dto.MemberProfile;
@@ -39,6 +40,8 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -53,6 +56,9 @@ public class MemberServiceImpl implements MemberService {
 
     /** countProfileValues·findNotWithdrawnMemberIds가 쿼리 하나에 넘기는 회원 id 수 */
     static final int PROFILE_COUNT_CHUNK = 1_000;
+
+    /** 닉네임·이메일 검색으로 돌려주는 회원 id 상한. 충전 목록 검색이 회원 id를 무제한으로 넘기지 않게 한다 */
+    static final int MAX_KEYWORD_MATCHES = 100;
 
     /** 다른 도메인에 넘기는 사용자화 정보 질문 (findProfiles) */
     private static final List<String> PROFILE_CODES = List.of(
@@ -143,6 +149,26 @@ public class MemberServiceImpl implements MemberService {
                 .collect(Collectors.toMap(MemberInfo::id, Function.identity()));
     }
 
+    @Override
+    public Map<Long, MemberContact> getMemberContacts(Collection<Long> memberIds) {
+        if (memberIds.isEmpty()) {
+            return Map.of();
+        }
+        return memberRepository.findAllById(memberIds).stream()
+                .map(MemberContact::from)
+                .collect(Collectors.toMap(MemberContact::id, Function.identity()));
+    }
+
+    @Override
+    public List<Long> findIdsByNicknameOrEmail(String keyword, int limit) {
+        if (keyword == null || keyword.isBlank()) {
+            return List.of();
+        }
+        int capped = Math.min(Math.max(limit, 1), MAX_KEYWORD_MATCHES);
+        return memberRepository.findIdsByNicknameOrEmail(keyword,
+                PageRequest.of(0, capped, Sort.by(Sort.Direction.DESC, "id")));
+    }
+
     /** 회원 id를 PROFILE_COUNT_CHUNK개씩 나눠 조회한다(countProfileValues와 같은 이유: 쿼리 하나의 파라미터 수 제한) */
     @Override
     public List<Long> findNotWithdrawnMemberIds(Collection<Long> memberIds) {
@@ -209,6 +235,18 @@ public class MemberServiceImpl implements MemberService {
         List<MemberProfileValueCount> result = new ArrayList<>();
         counts.forEach((key, count) -> result.add(new MemberProfileValueCount(key.get(0), key.get(1), count)));
         return result;
+    }
+
+    /** 탈퇴한 회원은 값이 남아 있어도(익명화 전 30일) 빈 목록이다. 여러 항목에서 같은 이름을 골랐으면(예: 취미·관심사의 게임) 한 번만 */
+    @Override
+    public List<String> findProfileValues(Long memberId, Collection<String> attributes) {
+        if (attributes.isEmpty()) {
+            return List.of();
+        }
+        return profileValueRepository.findActiveProfileValues(List.of(memberId), attributes).stream()
+                .map(ProfileValueRow::value)
+                .distinct()
+                .toList();
     }
 
     @Override

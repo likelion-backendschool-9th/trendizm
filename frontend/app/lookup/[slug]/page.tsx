@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import styles from "@/app/lookup/[slug]/page.module.css";
@@ -6,6 +7,7 @@ import OpinionCard from "@/app/lookup/_components/OpinionCard";
 import OtherSources from "@/app/lookup/_components/OtherSources";
 import SourceCard from "@/app/lookup/_components/SourceCard";
 import WarningGate from "@/app/lookup/_components/WarningGate";
+import { wordFromSlug } from "@/app/lookup/_lib/metadata";
 import { first, readListPosition } from "@/app/lookup/_lib/searchParams";
 import { OPINION_SORTS, type Meme, type MemeOpinion } from "@/app/lookup/_lib/types";
 import Pagination from "@/components/Pagination";
@@ -33,6 +35,11 @@ import { lookupHref, newOpinionHref, opinionHref, withHttps, type OpinionSort } 
 const OPINION_PAGE_SIZE = 10;
 /** 한 번에 불러오는 같은 단어의 문서 수 */
 const MEME_SIZE = 20;
+
+export async function generateMetadata({ params }: PageProps<"/lookup/[slug]">): Promise<Metadata> {
+  const word = wordFromSlug((await params).slug);
+  return { title: word ? `"${word}" 뜻 · 밈 검색` : "밈 검색" };
+}
 
 export default function LookupResultPage({ params, searchParams }: PageProps<"/lookup/[slug]">) {
   return (

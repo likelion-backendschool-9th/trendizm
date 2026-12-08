@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import QuestionForm from "@/app/item/new/_components/QuestionForm";
 import styles from "@/app/item/new/page.module.css";
+
+export const metadata: Metadata = {
+  title: "질문하기 · 트렌드 아이템",
+};
 
 // 트렌드 아이템 질문하기. 로그인하지 않았으면 폼이 로그인 화면으로 보낸다.
 // /item/[id]보다 이 고정 경로가 먼저 맞는다.

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { firstParam } from "@/app/admin/_lib/params";
@@ -40,6 +41,10 @@ const CATEGORY_FILTERS = [
 ];
 
 type Props = PageProps<"/admin/ratings">;
+
+export const metadata: Metadata = {
+  title: "호불호 평점 콘텐츠 · 관리자",
+};
 
 export default function AdminRatingsPage({ searchParams }: Props) {
   return (

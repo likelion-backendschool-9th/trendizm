@@ -3,6 +3,7 @@ package com.trendizm.backend.auth.adapter.out.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
@@ -12,13 +13,18 @@ import com.trendizm.backend.admin.application.port.AdminItemService;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
 import com.trendizm.backend.admin.application.port.AdminMemeService;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
+import com.trendizm.backend.admin.application.port.AdminPointService;
 import com.trendizm.backend.admin.application.port.AdminRatingService;
 import com.trendizm.backend.auth.application.port.AuthService;
 import com.trendizm.backend.auth.application.port.EmailVerificationService;
 import com.trendizm.backend.auth.application.port.PasswordResetService;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import com.trendizm.backend.chat.application.port.ChatService;
+import com.trendizm.backend.feed.application.port.ClusterService;
+import com.trendizm.backend.feed.application.port.FeedClickService;
+import com.trendizm.backend.feed.application.port.FeedCollectService;
 import com.trendizm.backend.feed.application.port.FeedService;
+import com.trendizm.backend.feed.application.port.UserClusterService;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
@@ -39,6 +45,7 @@ import com.trendizm.backend.ranking.application.port.RankingService;
 import com.trendizm.backend.ranking.application.port.RankingThumbnailService;
 import com.trendizm.backend.rating.application.port.RatingAccuseService;
 import com.trendizm.backend.rating.application.port.RatingService;
+import com.trendizm.backend.save.application.port.SaveService;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -70,7 +77,9 @@ class SecurityConfigTest {
             Map.entry("/api/auth", true),
             Map.entry("/api/activity/popular-searches", true),
             Map.entry("/api/activity/me", false),
-            Map.entry("/api/feeds", true),
+            // 피드는 목록(GET /api/feeds)만 공개하고 그 아래 경로는 로그인이 필요하다. 목록 공개는 피드_목록만_로그인_없이_본다에서 검사한다
+            Map.entry("/api/feeds", false),
+            Map.entry("/api/feeds/clusters", false),
             Map.entry("/api/items", true),
             Map.entry("/api/lookup/comments", true),
             Map.entry("/api/lookup/interpretations", true),
@@ -82,10 +91,13 @@ class SecurityConfigTest {
             Map.entry("/api/points", false),
             Map.entry("/api/members/me", false),
             Map.entry("/api/mypage", false),
+            Map.entry("/api/saves", false),
             Map.entry("/api/admin/accuses", false),
+            Map.entry("/api/admin/feeds", false),
             Map.entry("/api/admin/items", false),
             Map.entry("/api/admin/lookup", false),
             Map.entry("/api/admin/members", false),
+            Map.entry("/api/admin/points", false),
             Map.entry("/api/admin/memes", false),
             Map.entry("/api/admin/moderation", false),
             Map.entry("/api/admin/ratings", false),
@@ -108,11 +120,16 @@ class SecurityConfigTest {
     @MockitoBean private AdminMemberService adminMemberService;
     @MockitoBean private AdminMemeService adminMemeService;
     @MockitoBean private AdminModerationService adminModerationService;
+    @MockitoBean private AdminPointService adminPointService;
     @MockitoBean private AdminRatingService adminRatingService;
     @MockitoBean private AuthService authService;
     @MockitoBean private EmailVerificationService emailVerificationService;
     @MockitoBean private PasswordResetService passwordResetService;
     @MockitoBean private FeedService feedService;
+    @MockitoBean private FeedClickService feedClickService;
+    @MockitoBean private FeedCollectService feedCollectService;
+    @MockitoBean private ClusterService clusterService;
+    @MockitoBean private UserClusterService userClusterService;
     @MockitoBean private ItemService itemService;
     @MockitoBean private ItemAccuseService itemAccuseService;
     @MockitoBean private MemeService memeService;
@@ -136,6 +153,7 @@ class SecurityConfigTest {
     @MockitoBean private MemberService memberService;
     @MockitoBean private MypageService mypageService;
     @MockitoBean private ActivityService activityService;
+    @MockitoBean private SaveService saveService;
 
     @Test
     @DisplayName("모든 API 경로의 공개 여부가 정해져 있다")
@@ -240,6 +258,35 @@ class SecurityConfigTest {
                 .andReturn().getResponse().getStatus();
         assertThat(restore).as("POST /api/auth/restore는 공개라 401·403이면 안 되는데 %d 응답", restore)
                 .isNotIn(401, 403);
+    }
+
+    @Test
+    @DisplayName("피드 목록만 로그인 없이 보고, 클릭 기록, 회원 클러스터 검색·설정, 관리자 피드 API(클러스터 목록, 썸네일 정리)는 로그인을 요구한다")
+    void 피드_목록만_로그인_없이_본다() throws Exception {
+        int list = mockMvc.perform(get("/api/feeds")).andReturn().getResponse().getStatus();
+        assertThat(list).as("GET /api/feeds는 공개라 401·403이면 안 되는데 %d 응답", list).isNotIn(401, 403);
+        int typed = mockMvc.perform(get("/api/feeds").param("type", "short")).andReturn().getResponse().getStatus();
+        assertThat(typed).as("GET /api/feeds?type=short는 공개라 401·403이면 안 되는데 %d 응답", typed).isNotIn(401, 403);
+        int click = mockMvc.perform(post("/api/feeds/1/clicks")).andReturn().getResponse().getStatus();
+        assertThat(click).as("POST /api/feeds/1/clicks는 로그인 없이 막혀야 하는데 %d 응답", click).isEqualTo(401);
+
+        int search = mockMvc.perform(get("/api/feeds/clusters").param("q", "축구")).andReturn().getResponse().getStatus();
+        assertThat(search).as("GET /api/feeds/clusters는 로그인 없이 막혀야 하는데 %d 응답", search).isEqualTo(401);
+        int mine = mockMvc.perform(get("/api/feeds/clusters/me")).andReturn().getResponse().getStatus();
+        assertThat(mine).as("GET /api/feeds/clusters/me는 로그인 없이 막혀야 하는데 %d 응답", mine).isEqualTo(401);
+        int replace = mockMvc.perform(put("/api/feeds/clusters/me").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"clusterIds\":[]}")).andReturn().getResponse().getStatus();
+        assertThat(replace).as("PUT /api/feeds/clusters/me는 로그인 없이 막혀야 하는데 %d 응답", replace).isEqualTo(401);
+
+        int clusters = mockMvc.perform(get("/api/admin/feeds/clusters")).andReturn().getResponse().getStatus();
+        assertThat(clusters).as("GET /api/admin/feeds/clusters는 로그인 없이 막혀야 하는데 %d 응답", clusters)
+                .isEqualTo(401);
+        for (HttpMethod method : List.of(HttpMethod.GET, HttpMethod.POST)) {
+            int cleanup = mockMvc.perform(request(method, "/api/admin/feeds/thumbnails/cleanup"))
+                    .andReturn().getResponse().getStatus();
+            assertThat(cleanup).as("%s /api/admin/feeds/thumbnails/cleanup은 로그인 없이 막혀야 하는데 %d 응답", method,
+                    cleanup).isEqualTo(401);
+        }
     }
 
     @Test

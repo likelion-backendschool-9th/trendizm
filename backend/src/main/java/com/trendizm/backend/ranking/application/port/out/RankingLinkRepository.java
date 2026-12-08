@@ -1,5 +1,6 @@
 package com.trendizm.backend.ranking.application.port.out;
 
+import com.trendizm.backend.ranking.application.dto.RankingLinkSource;
 import com.trendizm.backend.ranking.application.port.out.external.RankedLink;
 import com.trendizm.backend.ranking.domain.entity.TrendRankingLink;
 import java.util.Collection;
@@ -15,6 +16,12 @@ public interface RankingLinkRepository {
     List<TrendRankingLink> findByRankingIdInOrderBySortOrderAscIdAsc(Collection<Long> rankingIds);
 
     Optional<TrendRankingLink> findById(Long id);
+
+    /**
+     * 링크 전부의 게시물 정보(제목·주소·설명·게시일). 최근에 저장한 링크부터(id 내림차순).
+     * 엔티티 대신 필요한 칼럼만 읽는다. 구현은 JpaRankingLinkRepository의 @Query
+     */
+    List<RankingLinkSource> findAllSources();
 
     /** id로 여러 링크를 가져온다. 없는 id는 결과에 빠진다 */
     List<TrendRankingLink> findByIdIn(Collection<Long> ids);

@@ -1,0 +1,65 @@
+package com.trendizm.backend.feed.adapter.in.web;
+
+import com.trendizm.backend.feed.adapter.in.web.dto.UserClustersRequest;
+import com.trendizm.backend.feed.application.dto.ClusterResponse;
+import com.trendizm.backend.feed.application.dto.UserClusterSummary;
+import com.trendizm.backend.feed.application.port.UserClusterService;
+import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.global.validation.TextPattern;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 회원 클러스터(알고리즘 키워드) 검색과 설정. 모두 로그인이 필요하다(SecurityConfig).
+ * 클러스터 설정 화면(/mypage/clusters)과 피드 화면의 키워드 목록이 쓴다. 설정한 뒤 피드를 누르면 클릭으로 다시 계산해 덮어쓴다
+ * (UserClusterService 주석).
+ */
+@RestController
+@RequestMapping("/api/feeds/clusters")
+@RequiredArgsConstructor
+public class UserClusterController {
+
+    private final UserClusterService userClusterService;
+
+    /** 공개 클러스터 검색. 이름에 q가 들어간 것(대소문자 무시), 최근에 만든 것부터 50개씩 */
+    @GetMapping
+    public PageResponse<ClusterResponse> searchClusters(
+            @RequestParam
+            @NotBlank(message = "검색어를 입력해 주세요.")
+            @Size(max = 50, message = "검색어는 50자 이하여야 합니다.")
+            @Pattern(regexp = TextPattern.NO_CONTROL, message = "검색어에 쓸 수 없는 문자가 들어 있습니다.") String q,
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "page는 0 이상이어야 합니다.")
+            @Max(value = 1_000_000, message = "page가 너무 큽니다.") int page) {
+        return userClusterService.searchClusters(q, page);
+    }
+
+    /** 내 클러스터. 연관도 높은 순 */
+    @GetMapping("/me")
+    public List<UserClusterSummary> getMyClusters(@AuthenticationPrincipal(expression = "id") Long userId) {
+        return userClusterService.getMyClusters(userId);
+    }
+
+    /**
+     * 내 클러스터를 보낸 목록으로 바꾸고(적용), 바꾼 목록을 돌려준다.
+     * 새로 넣는 클러스터가 없거나 공개 클러스터가 아니면 400 FEED_CLUSTER_NOT_FOUND이고 아무것도 바꾸지 않는다
+     */
+    @PutMapping("/me")
+    public List<UserClusterSummary> replaceMyClusters(@AuthenticationPrincipal(expression = "id") Long userId,
+                                                       @Valid @RequestBody UserClustersRequest request) {
+        return userClusterService.replaceMyClusters(userId, request.clusterIds());
+    }
+}

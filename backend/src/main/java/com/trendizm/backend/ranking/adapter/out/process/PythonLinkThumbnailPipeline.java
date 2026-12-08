@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 플랫폼의 썸네일 파이프라인(Platform.getSnapshotPipeline(), Python 파일)을 실행한다.
  * - 파일은 {trendizm.python.pipeline.dir}/ranking/{플랫폼 slug}/{파일 이름}이다. 예: ../python/ranking/youtube/youtube_ranking_links_snapshots.py
  *   폴더 기본값(../python)은 실행 위치(backend/) 기준이고, 저장소 루트의 python/을 가리킨다.
- *   python/은 저장소에 넣지 않는다(.gitignore). 운영은 서버 /home/trendizm/python을 /data/python으로 연결하고
+ *   python/ranking은 저장소에 넣지 않는다(.gitignore). 운영은 서버 /home/trendizm/python을 /data/python으로 연결하고
  *   환경 변수 TRENDIZM_PYTHON_PIPELINE_DIR로 그 경로를 준다(compose.prod.yaml). 같은 폴더의 cache/는 LocalRankingSnapshotFiles가 읽는다.
  * - 명령은 trendizm.ranking.pipeline.python(기본 python3)이다. Windows는 python이나 py로 바꾼다.
  * - 셸을 거치지 않고 "{명령} -I -X utf8 {파일}"로 실행한다. -I는 스크립트 폴더·현재 폴더의 다른 .py와 PYTHON* 환경 변수를
@@ -47,8 +47,8 @@ import tools.jackson.databind.json.JsonMapper;
  *   Python에는 그 키 하나만 넘기고, 백엔드의 다른 환경 변수(DB 비밀번호, JWT 키, 다른 플랫폼의 키 등)는 물려주지 않는다.
  *   python/은 저장소 밖에서 고치는 파일이라 리뷰를 거치지 않기 때문이다. python 명령은 백엔드의 PATH로 찾으므로 PATH는 넘기지 않아도 된다.
  * - 시간 제한(trendizm.ranking.pipeline.timeout, 기본 30분)을 넘기거나 작업 스레드가 인터럽트되면(서버 종료) 먼저 SIGTERM(destroy)을
- *   보내 Python이 수집 서비스의 실행을 중단할 시간을 주고, TERMINATE_GRACE 안에 끝나지 않으면 강제 종료(destroyForcibly)한다.
- *   강제 종료(SIGKILL)는 Python이 받지 못해 수집 서비스의 실행이 계속 돈다.
+ *   보내 Python이 외부 API로 시작한 실행을 중단할 시간을 주고, TERMINATE_GRACE 안에 끝나지 않으면 강제 종료(destroyForcibly)한다.
+ *   강제 종료(SIGKILL)는 Python이 받지 못해 외부 API로 시작한 실행이 계속 돈다.
  * - 시작할 때 Platform에 적힌 파일이 있는지 확인하고, 없으면 경고 로그만 남긴다. 저장소에 없는 파일이라 CI와 파일을 받지 않은
  *   팀원 환경에는 없기 때문이다. 없는 채로 실행하면 IllegalStateException이고, 서비스는 그 플랫폼의 링크를 실패로 남긴다.
  *   python 명령이 있는지는 실행할 때 드러난다.
@@ -57,7 +57,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class PythonLinkThumbnailPipeline implements LinkThumbnailPipeline {
 
-    /** SIGTERM을 보낸 뒤 Python이 수집 서비스의 실행을 중단하고 끝나기를 기다리는 시간. 지나면 강제 종료한다 */
+    /** SIGTERM을 보낸 뒤 Python이 외부 API로 시작한 실행을 중단하고 끝나기를 기다리는 시간. 지나면 강제 종료한다 */
     static final Duration TERMINATE_GRACE = Duration.ofSeconds(5);
 
     /** 표준 출력(결과 JSON)의 최대 크기. 게시물 수백 건이면 수백 KB다 */
@@ -180,7 +180,7 @@ public class PythonLinkThumbnailPipeline implements LinkThumbnailPipeline {
         }
     }
 
-    /** SIGTERM(destroy)을 보내 Python이 수집 서비스의 실행을 중단할 시간을 주고, TERMINATE_GRACE 안에 끝나지 않으면 강제 종료한다 */
+    /** SIGTERM(destroy)을 보내 Python이 외부 API로 시작한 실행을 중단할 시간을 주고, TERMINATE_GRACE 안에 끝나지 않으면 강제 종료한다 */
     private static void terminate(Process process) {
         process.destroy();
         try {

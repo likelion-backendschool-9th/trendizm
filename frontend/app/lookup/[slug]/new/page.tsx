@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import OpinionForm from "@/app/lookup/[slug]/new/_components/OpinionForm";
 import styles from "@/app/lookup/[slug]/page.module.css";
+import { wordFromSlug } from "@/app/lookup/_lib/metadata";
 import { first } from "@/app/lookup/_lib/searchParams";
 import type { Meme } from "@/app/lookup/_lib/types";
 import { serverFetch } from "@/lib/api/server";
@@ -14,6 +16,11 @@ import { lookupHref } from "@/lib/lookupLinks";
 // - ?meme=3: 있는 문서에 쓴다(결과 화면의 "의견 쓰기").
 // - 없으면 출처를 함께 받는다. 그 단어·출처의 문서가 없으면 의견과 함께 만들어진다("첫 의견 남기기", "다른 출처로 의견 쓰기").
 //   ?url=은 사이트 주소와 함께 검색했을 때 미리 채울 주소다.
+
+export async function generateMetadata({ params }: PageProps<"/lookup/[slug]/new">): Promise<Metadata> {
+  const word = wordFromSlug((await params).slug);
+  return { title: word ? `"${word}" 의견 쓰기 · 밈 검색` : "의견 쓰기 · 밈 검색" };
+}
 
 export default function NewOpinionPage({ params, searchParams }: PageProps<"/lookup/[slug]/new">) {
   return (

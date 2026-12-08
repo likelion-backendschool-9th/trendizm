@@ -1,4 +1,4 @@
-"""PythonLinkThumbnailPipelineTest용 가짜 파이프라인. 실제 파일(python/ranking/instagram)과 이름만 같고 수집 서비스에 접속하지 않는다.
+"""PythonLinkThumbnailPipelineTest용 가짜 파이프라인. 실제 파일(python/ranking/instagram)과 이름만 같고 외부 API에 접속하지 않는다.
 
 입력({"urls": [...]})의 첫 주소에 따라 동작이 바뀐다.
 - https://fake/exit: 표준 오류에 쓰고 종료 코드 3
