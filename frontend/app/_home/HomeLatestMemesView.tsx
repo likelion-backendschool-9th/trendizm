@@ -5,14 +5,15 @@ import { useEffect, useState } from "react";
 import styles from "@/app/page.module.css";
 import Icon from "@/components/Icon";
 import { apiFetch } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/types";
 import { lookupHref } from "@/lib/lookupLinks";
 
 // 서버가 그린 최근 등록 밈과 로그인 쿠키가 있는지(signedIn)를 받는다.
-// - 쿠키가 없으면(비로그인) 최근 등록 목록을 그대로 보이고 아무것도 부르지 않는다.
 // - 쿠키가 있으면 처음부터 빈 칸으로 그리고, 최근 본 밈을 바로 부른다(로그인 확인 /api/auth/me를 따로 부르지 않는다).
 //   최근 등록 목록이 잠깐 보였다가 바뀌지 않고, 빈 칸 → 최근 본 밈으로 한 번만 바뀐다.
-// - 401·403이면(토큰 만료 뒤 재발급 실패 등) 비로그인으로 보고 최근 등록 목록을 보인다.
+// - 쿠키가 없으면 최근 등록 목록을 먼저 보이고 /api/auth/me로 로그인을 확인한다. 액세스 토큰 쿠키는 토큰 수명(30분)이
+//   지나면 사라져서, 쉬다 온 회원도 여기로 온다. 리프레시 토큰이 있으면 apiFetch가 재발급하고(헤더와 한 번으로 묶인다)
+//   최근 본 밈으로 바꾼다. 진짜 비로그인은 Next 서버가 백엔드를 부르지 않고 바로 401을 줘서 최근 등록 목록이 그대로 남는다.
+// - 최근 본 밈을 불러오지 못하면(401·403 포함) 서버가 받아 둔 최근 등록 목록을 보인다.
 
 const RECENT_PATH = "/api/activity/me/recent-memes?size=3";
 const EMPTY_VIEWED = "아직 본 밈이 없어요. 요즘 등록된 밈부터 볼까요?";
@@ -27,8 +28,7 @@ export type HomeMeme = {
 type View =
   | { kind: "latest" }
   | { kind: "loading" }
-  | { kind: "recent"; memes: HomeMeme[] }
-  | { kind: "error" };
+  | { kind: "recent"; memes: HomeMeme[] };
 
 export default function HomeLatestMemesView({
   latest,
@@ -42,24 +42,20 @@ export default function HomeLatestMemesView({
   const [view, setView] = useState<View>(signedIn ? { kind: "loading" } : { kind: "latest" });
 
   useEffect(() => {
-    if (!signedIn) {
-      return;
-    }
     let active = true;
-    apiFetch<HomeMeme[]>(RECENT_PATH, { redirectOnUnauthorized: false }).then(
-      (memes) => {
-        if (active) setView({ kind: "recent", memes });
-      },
-      (error: unknown) => {
-        if (!active) return;
-        // 토큰이 만료됐고 재발급도 안 되면 비로그인으로 보고 최근 등록 목록을 보인다
-        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-          setView({ kind: "latest" });
-          return;
-        }
-        setView({ kind: "error" });
-      },
-    );
+    // 쿠키가 없으면 로그인부터 확인한다(위 설명). 실패하면 최근 등록 목록을 그대로 둔다
+    const checked = signedIn ? Promise.resolve() : apiFetch("/api/auth/me", { redirectOnUnauthorized: false });
+    checked
+      .then(() => apiFetch<HomeMeme[]>(RECENT_PATH, { redirectOnUnauthorized: false }))
+      .then(
+        (memes) => {
+          if (active) setView({ kind: "recent", memes });
+        },
+        () => {
+          // 최근 본 밈을 못 받으면 서버가 받아 둔 최근 등록 목록을 보인다(비로그인으로 그린 화면은 이미 그 목록이다)
+          if (active) setView({ kind: "latest" });
+        },
+      );
     return () => {
       active = false;
     };
@@ -68,9 +64,6 @@ export default function HomeLatestMemesView({
   if (view.kind === "loading") {
     // 최근 본 밈은 최대 3개라 3줄 자리를 둔다
     return <MemeBox title="최근 본 밈" busy rows={3} memes={[]} />;
-  }
-  if (view.kind === "error") {
-    return <MemeBox title="최근 본 밈" message="지금은 불러오지 못했어요." memes={[]} />;
   }
   if (view.kind === "recent") {
     if (view.memes.length === 0) {
