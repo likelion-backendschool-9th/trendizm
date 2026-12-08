@@ -42,7 +42,7 @@ export default async function HomeItems() {
               <div className={`b-meta ${styles.qaMeta}`}>
                 <span>{question.subcategory.label}</span>
                 <span className="b-dot" />
-                <span className="num">{answerLabel(question.recommendationCount)}</span>
+                <span className="num">{answerLabel(question.recommendationCount, question.solved)}</span>
                 <span className="b-dot" />
                 <span className="num">댓글 {question.commentCount}</span>
               </div>
@@ -53,7 +53,7 @@ export default async function HomeItems() {
                     잠금 · 100P로 보기
                   </span>
                 ) : (
-                  <span className="b-mut">첫 추천을 기다리고 있어요</span>
+                  <span className="b-mut">{question.solved ? "해결된 질문이에요" : "첫 추천을 기다리고 있어요"}</span>
                 )}
               </p>
             </div>

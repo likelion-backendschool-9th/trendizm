@@ -19,12 +19,12 @@ export type VisibilityTarget = {
  * 숨김 API(PUT {api}/{id}/visibility)와 숨길 때 알림을 받는 사람(owner)을 묶는다.
  * - 회원이 쓴 대상(밈 문서, 질문 글): owner가 꼭 있어야 하고, 숨길 때 알림에 들어갈 사유를 골라야 한다.
  *   백엔드도 사유가 없으면 400으로 거절하므로, 빠뜨리면 빌드(타입 검사)에서 막는다. 예: "글쓴이", "문서를 만든 회원"
- * - 관리자가 등록한 평점 콘텐츠: 알릴 사람이 없어 owner 없이 사유 칸 없이 숨긴다
+ * - 관리자가 등록한 평점 콘텐츠, 수집된 피드: 알릴 사람이 없어 owner 없이 사유 칸 없이 숨긴다
  * 새 숨김 API를 쓰려면 여기에 경로를 추가한다
  */
 type VisibilityApi =
   | { api: "/api/admin/moderation/memes" | "/api/admin/moderation/item-questions"; owner: string }
-  | { api: "/api/admin/ratings/contents"; owner?: never };
+  | { api: "/api/admin/ratings/contents" | "/api/admin/feeds"; owner?: never };
 
 type VisibilityModalProps<T> = VisibilityApi & {
   /** 숨기거나 숨김을 풀 대상. null이면 닫혀 있다 */
@@ -41,6 +41,8 @@ type VisibilityModalProps<T> = VisibilityApi & {
 
 // 관리자 숨김·숨김 해제 확인 팝업(밈 등록 관리, 트렌드 아이템 관리, 호불호 평점 관리).
 // 대상을 쓴 회원이 있으면 숨길 때 그 회원에게 알림이 가므로 사유를 직접 골라야 한다.
+// 닫을 때(취소·Esc·처리 성공)는 늘 close()를 거쳐 사유·오류·처리 중 상태를 비운다. 그래야 같은 팝업을 다시 열 때 버튼이 꺼진 채 남지 않는다.
+// 팝업을 key로 새로 만들어 지우면 <dialog>가 close() 없이 사라져 키보드 초점이 누른 버튼으로 돌아오지 않는다(#246 리뷰).
 export default function VisibilityModal<T>({
   target,
   api,
@@ -59,6 +61,13 @@ export default function VisibilityModal<T>({
   const hiding = info !== null && !info.hidden;
   const needsReason = hiding && owner !== undefined;
 
+  function close() {
+    setReason("");
+    setError(null);
+    setSubmitting(false);
+    onClose();
+  }
+
   async function submit() {
     if (target === null || info === null) return;
     setSubmitting(true);
@@ -68,7 +77,7 @@ export default function VisibilityModal<T>({
         method: "PUT",
         body: !hiding ? { hidden: false } : needsReason ? { hidden: true, reason } : { hidden: true },
       });
-      onClose();
+      close();
       onDone(target);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
@@ -79,7 +88,7 @@ export default function VisibilityModal<T>({
   return (
     <Modal
       open={info !== null}
-      onClose={onClose}
+      onClose={close}
       // 닫으면 실패했을 때 오류를 볼 수 없다
       busy={submitting}
       title={
@@ -89,7 +98,7 @@ export default function VisibilityModal<T>({
       }
       actions={
         <>
-          <button type="button" className="btn btn-secondary" disabled={submitting} onClick={onClose}>
+          <button type="button" className="btn btn-secondary" disabled={submitting} onClick={close}>
             취소
           </button>
           <button

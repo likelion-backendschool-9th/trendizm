@@ -6,10 +6,11 @@ import Comments from "@/app/item/[id]/_components/Comments";
 import Recommendations from "@/app/item/[id]/_components/Recommendations";
 import CuriousButton from "@/app/item/[id]/_components/CuriousButton";
 import ShareButton from "@/app/item/[id]/_components/ShareButton";
+import SolveButton from "@/app/item/[id]/_components/SolveButton";
 import styles from "@/app/item/[id]/page.module.css";
 import ItemLoading from "@/app/item/_components/ItemLoading";
 import { findCategory } from "@/app/item/_lib/categories";
-import { answerLabel, formatDate } from "@/app/item/_lib/format";
+import { answerLabel, answerTagClass, formatDate } from "@/app/item/_lib/format";
 import type {
   ItemAdjacentQuestions,
   ItemComment,
@@ -30,7 +31,8 @@ import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 // 질문 글, 추천 아이템(잠금 해제·등록), 댓글(작성·답글·공감), 같은 소분류의 다른 질문을 보여 준다.
 // 조회수, 공유(링크 복사), 신고(모달), 이전/다음 글, 댓글 공감순 정렬을 함께 보여 준다.
 // 저장 버튼은 공유·신고 옆에 둔다(#229).
-// TODO(item): 차단(ERD 추가 후), 해결 상태(기준 정한 뒤).
+// 해결 상태는 질문한 사람이 직접 표시하고 풀 수 있다(SolveButton).
+// TODO(item): 차단(ERD 추가 후).
 
 const COMMENT_PAGE_SIZE = 10;
 const SIMILAR_SIZE = 5;
@@ -115,9 +117,9 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
             <article className={styles.question}>
               <div className={styles.tags}>
                 <span className="b-tag">{question.subcategory.label}</span>
-                {/* 추천이 있으면 민트, 아직 없으면(답변 대기중) 보라 */}
-                <span className={`b-tag ${question.recommendationCount > 0 ? "b-tag-m" : "b-tag-p"}`}>
-                  {answerLabel(question.recommendationCount)}
+                {/* 해결됨은 민트, 답변 대기중은 보라 */}
+                <span className={answerTagClass(question.recommendationCount, question.solved)}>
+                  {answerLabel(question.recommendationCount, question.solved)}
                 </span>
               </div>
               <h1 className="b-h-page">{question.title}</h1>
@@ -152,6 +154,8 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
                   </a>
                 </div>
                 <div className={styles.tools}>
+                  {/* 해결 표시는 질문한 사람만 바꿀 수 있다 */}
+                  {question.mine && <SolveButton questionId={question.id} solved={question.solved} />}
                   <SaveButton path={`/api/items/${question.id}/saved`} saved={saved} />
                   <ShareButton title={question.title} />
                   {/* 내가 쓴 글은 신고할 수 없다 */}
@@ -238,7 +242,7 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
                       <Link href={`/item/${other.id}`} className={styles.similarLink}>
                         <b>{other.title}</b>
                         <span className={styles.similarMeta}>
-                          {answerLabel(other.recommendationCount)} · 댓글 {other.commentCount}
+                          {answerLabel(other.recommendationCount, other.solved)} · 댓글 {other.commentCount}
                         </span>
                       </Link>
                     </li>

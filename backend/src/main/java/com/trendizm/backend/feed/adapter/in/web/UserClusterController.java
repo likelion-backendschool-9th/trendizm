@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 회원 클러스터(알고리즘 키워드) 검색과 설정. 모두 로그인이 필요하다(SecurityConfig).
+ * 회원의 알고리즘 클러스터 검색과 설정. 키워드 목록(GET /preview)만 빼고 로그인이 필요하다(SecurityConfig).
  * 클러스터 설정 화면(/mypage/clusters)과 피드 화면의 키워드 목록이 쓴다. 설정한 뒤 피드를 누르면 클릭으로 다시 계산해 덮어쓴다
  * (UserClusterService 주석).
  */
@@ -31,6 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/feeds/clusters")
 @RequiredArgsConstructor
 public class UserClusterController {
+
+    /** 비로그인 요청이면 principal이 문자열 "anonymousUser"라서 null로 바꾼다(FeedController와 같다) */
+    private static final String OPTIONAL_USER_ID = "#this == 'anonymousUser' ? null : id";
 
     private final UserClusterService userClusterService;
 
@@ -45,6 +48,16 @@ public class UserClusterController {
             @Min(value = 0, message = "page는 0 이상이어야 합니다.")
             @Max(value = 1_000_000, message = "page가 너무 큽니다.") int page) {
         return userClusterService.searchClusters(q, page);
+    }
+
+    /**
+     * 피드 화면의 키워드 목록(로그인 없이도 허용). 최대 30개.
+     * 로그인 회원은 내 클러스터(연관도 순), 비로그인이거나 클러스터가 없는 회원은 공개 피드가 많이 이어진 공개 클러스터다
+     */
+    @GetMapping("/preview")
+    public List<ClusterResponse> getPreviewClusters(
+            @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
+        return userClusterService.getPreviewClusters(viewerId);
     }
 
     /** 내 클러스터. 연관도 높은 순 */

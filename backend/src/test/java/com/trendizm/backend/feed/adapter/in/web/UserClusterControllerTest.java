@@ -26,7 +26,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** 회원 클러스터 검색(GET /api/feeds/clusters)과 내 클러스터 조회·설정(GET·PUT /api/feeds/clusters/me) */
+/**
+ * 회원 클러스터 검색(GET /api/feeds/clusters), 키워드 목록(GET /api/feeds/clusters/preview),
+ * 내 클러스터 조회·설정(GET·PUT /api/feeds/clusters/me)
+ */
 @WebMvcTest(UserClusterController.class)
 @Import(SecurityConfig.class)
 class UserClusterControllerTest {
@@ -62,6 +65,22 @@ class UserClusterControllerTest {
                     .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         }
         verifyNoInteractions(userClusterService);
+    }
+
+    @Test
+    @DisplayName("키워드 목록은 로그인 없이도 부르고, 비로그인이면 null, 로그인 회원이면 그 id를 넘긴다")
+    void 키워드_목록() throws Exception {
+        given(userClusterService.getPreviewClusters(null)).willReturn(List.of(new ClusterResponse(3L, "캠핑", true)));
+        given(userClusterService.getPreviewClusters(7L)).willReturn(List.of(new ClusterResponse(1L, "축구", false)));
+
+        mockMvc.perform(get("/api/feeds/clusters/preview"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(3))
+                .andExpect(jsonPath("$[0].name").value("캠핑"));
+        mockMvc.perform(get("/api/feeds/clusters/preview").with(user(LOGIN_USER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].name").value("축구"));
     }
 
     @Test

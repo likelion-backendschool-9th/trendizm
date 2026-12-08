@@ -95,6 +95,12 @@ public interface ItemService {
     /** "나도 궁금해요" 취소. 누르지 않았으면 아무것도 하지 않는다 */
     void unmarkCurious(Long questionId, Long userId);
 
+    /**
+     * 질문자가 해결됐다고 표시한다(solved = true) 또는 푼다(false). 이미 그 상태면 그대로 둔다.
+     * 없거나 숨긴 글이면 ITEM_QUESTION_NOT_FOUND, 질문자가 아니면 ITEM_SOLVE_FORBIDDEN
+     */
+    void changeSolved(Long questionId, Long userId, boolean solved);
+
     /** 이미 공감했으면 아무것도 하지 않는다 */
     void likeComment(Long commentId, Long userId);
 
