@@ -1,0 +1,28 @@
+.notice:not(:empty) {
+  margin-bottom: var(--space-3);
+  color: var(--color-text);
+}
+
+.thumbBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* 썸네일 미리보기. 상세 카드(MemeTable)도 이 클래스를 쓴다 */
+.thumb {
+  display: block;
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.thumbActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
