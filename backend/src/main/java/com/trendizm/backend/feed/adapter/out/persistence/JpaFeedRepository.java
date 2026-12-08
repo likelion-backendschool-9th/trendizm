@@ -2,6 +2,7 @@ package com.trendizm.backend.feed.adapter.out.persistence;
 
 import com.trendizm.backend.feed.application.port.out.FeedRepository;
 import com.trendizm.backend.feed.application.port.out.FeedScore;
+import com.trendizm.backend.feed.application.port.out.FeedStatusCount;
 import com.trendizm.backend.feed.domain.entity.Feed;
 import com.trendizm.backend.feed.domain.enums.FeedFormat;
 import com.trendizm.backend.feed.domain.enums.FeedPlatform;
@@ -70,6 +71,11 @@ public interface JpaFeedRepository extends JpaRepository<Feed, Long>, FeedReposi
     @Override
     @Query("select f.thumbnail from Feed f where f.thumbnail is not null")
     List<String> findAllThumbnails();
+
+    @Override
+    @Query("select new com.trendizm.backend.feed.application.port.out.FeedStatusCount(f.status, count(f))"
+            + " from Feed f group by f.status")
+    List<FeedStatusCount> countGroupByStatus();
 
     /**
      * 관리자 목록. locate는 like와 달리 %·_를 글자 그대로 찾고, 빈 keyword는 모든 피드를 준다.

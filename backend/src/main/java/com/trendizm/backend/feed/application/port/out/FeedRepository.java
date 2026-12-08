@@ -40,14 +40,8 @@ public interface FeedRepository {
     /** id가 ids 중 하나이고 상태가 status인 피드. 순서는 정하지 않는다 */
     List<Feed> findByIdInAndStatus(Collection<Long> ids, FeedStatus status);
 
-    /** 상태가 status인 피드(관리자 목록). 정렬은 pageable로 정한다 */
-    Page<Feed> findByStatus(FeedStatus status, Pageable pageable);
-
-    /** 피드 수. 관리자 현황의 전체 */
-    long count();
-
-    /** 상태가 status인 피드 수. 관리자 현황의 공개·숨김 */
-    long countByStatus(FeedStatus status);
+    /** 상태별 피드 수(관리자 현황). 피드가 없는 상태는 빠진다. 한 쿼리로 세서 숫자끼리 어긋나지 않는다 */
+    List<FeedStatusCount> countGroupByStatus();
 
     /**
      * 관리자 목록. statuses·formats·platforms는 비어 있으면 안 된다(거르지 않으려면 허용 값 전부).

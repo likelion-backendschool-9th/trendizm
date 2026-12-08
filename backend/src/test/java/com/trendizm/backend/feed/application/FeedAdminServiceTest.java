@@ -130,32 +130,55 @@ class FeedAdminServiceTest {
     }
 
     @Test
-    @DisplayName("클러스터는 연관도가 높은 순으로 최대 5개다. 한 페이지의 클러스터는 피드 수만큼 조회가 늘지 않는다")
+    @DisplayName("클러스터는 연관도가 높은 순으로 최대 5개다. 클러스터 행이 없는 연결은 빼고 남은 것 중 5개다. 한 페이지의 클러스터는 피드 수만큼 조회가 늘지 않는다")
     void 클러스터() {
-        Long feedId = feedRepository.save(Feed.create(FeedPlatform.tiktok, "T1", FeedFormat.SHORT, "클러스터", "게시", null,
-                "https://www.tiktok.com/@게시/video/T1", 8, 3L, null)).getId();
-        link(feedId, "낮은", false, 10);
-        link(feedId, "다섯", true, 50);
-        link(feedId, "넷", false, 60);
-        link(feedId, "셋", true, 70);
-        link(feedId, "둘", false, 80);
-        link(feedId, "하나", true, 90);
+        // 클러스터가 있는 피드 세 개. 피드마다 따로 읽으면 연결·이름 조회가 피드 수만큼 늘어난다
+        Long first = saveTiktok("T1");
+        link(first, "낮은", false, 10);
+        link(first, "다섯", true, 50);
+        link(first, "넷", false, 60);
+        link(first, "셋", true, 70);
+        link(first, "둘", false, 80);
+        link(first, "하나", true, 90);
+        // DB에서 클러스터 행만 지운 연결(FK가 없다). 연관도가 가장 높아도 빠지고 여섯째가 들어온다
+        feedClusterRepository.save(FeedCluster.create(first, 9_999_999L, 99));
+        Long second = saveTiktok("T2");
+        link(second, "둘째 피드", true, 40);
+        Long third = saveTiktok("T3");
+        link(third, "셋째 피드", false, 30);
 
         Statistics statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        boolean wasEnabled = statistics.isStatisticsEnabled();
         statistics.setStatisticsEnabled(true);
         statistics.clear();
+        List<FeedAdminSummary> content;
+        long statements;
+        try {
+            content = feedAdminService.getFeeds("all", "short", "tiktok", null, 0, 20).content();
+            statements = statistics.getPrepareStatementCount();
+        } finally {
+            // 같은 스프링 컨텍스트를 쓰는 다른 테스트에 켜진 채로 남지 않게 되돌린다
+            statistics.setStatisticsEnabled(wasEnabled);
+        }
 
-        FeedAdminSummary summary = feedAdminService.getFeeds("all", "short", "tiktok", null, 0, 20).content().getFirst();
-
-        assertThat(summary.clusters()).extracting(FeedAdminCluster::name, FeedAdminCluster::relevance, FeedAdminCluster::isPublic)
+        assertThat(content).extracting(FeedAdminSummary::id).containsExactly(third, second, first);
+        assertThat(content.get(2).clusters())
+                .extracting(FeedAdminCluster::name, FeedAdminCluster::relevance, FeedAdminCluster::isPublic)
                 .containsExactly(
                         tuple("하나", 90, true),
                         tuple("둘", 80, false),
                         tuple("셋", 70, true),
                         tuple("넷", 60, false),
                         tuple("다섯", 50, true));
-        // 목록 조회·개수·연결·클러스터 이름. 피드마다 다시 읽으면 이보다 많다
-        assertThat(statistics.getPrepareStatementCount()).isLessThanOrEqualTo(5);
+        assertThat(content.get(1).clusters()).extracting(FeedAdminCluster::name).containsExactly("둘째 피드");
+        assertThat(content.get(0).clusters()).extracting(FeedAdminCluster::name).containsExactly("셋째 피드");
+        // 목록 조회·개수·연결·클러스터 이름. 피드 수(3)와 상관없이 이보다 많아지지 않는다
+        assertThat(statements).isLessThanOrEqualTo(5);
+    }
+
+    private Long saveTiktok(String externalId) {
+        return feedRepository.save(Feed.create(FeedPlatform.tiktok, externalId, FeedFormat.SHORT, "클러스터 " + externalId,
+                "게시", null, "https://www.tiktok.com/@게시/video/" + externalId, 8, 3L, null)).getId();
     }
 
     @Test

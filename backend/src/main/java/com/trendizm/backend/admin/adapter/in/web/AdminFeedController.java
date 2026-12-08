@@ -35,7 +35,7 @@ public class AdminFeedController {
     /**
      * 피드 목록(최근 저장순, 숨긴 피드 포함).
      * status는 all(기본), public, hidden. format은 long·short, platform은 youtube·instagram·tiktok·x. 비우면 전체.
-     * q는 제목·게시자 이름 일부. 예: GET /api/admin/feeds?status=hidden&amp;format=short&amp;platform=youtube&amp;q=밈&amp;page=0&amp;size=20
+     * q는 제목·게시자 이름 일부. 예: GET /api/admin/feeds?status=hidden&format=short&platform=youtube&q=밈&page=0&size=20
      */
     @GetMapping
     public PageResponse<FeedAdminSummary> getFeeds(

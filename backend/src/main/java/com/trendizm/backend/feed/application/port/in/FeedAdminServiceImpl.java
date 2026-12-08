@@ -8,6 +8,7 @@ import com.trendizm.backend.feed.application.port.FeedAdminService;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
 import com.trendizm.backend.feed.application.port.out.FeedClusterRepository;
 import com.trendizm.backend.feed.application.port.out.FeedRepository;
+import com.trendizm.backend.feed.application.port.out.FeedStatusCount;
 import com.trendizm.backend.feed.domain.entity.Cluster;
 import com.trendizm.backend.feed.domain.entity.Feed;
 import com.trendizm.backend.feed.domain.entity.FeedCluster;
@@ -38,7 +39,7 @@ public class FeedAdminServiceImpl implements FeedAdminService {
 
     private static final Sort LATEST_FIRST = Sort.by(Sort.Direction.DESC, "id");
 
-    private static final List<FeedStatus> ALL_STATUSES = List.of(FeedStatus.PUBLIC, FeedStatus.HIDDEN);
+    private static final List<FeedStatus> ALL_STATUSES = List.of(FeedStatus.values());
     private static final List<FeedFormat> ALL_FORMATS = List.of(FeedFormat.values());
     private static final List<FeedPlatform> ALL_PLATFORMS = List.of(FeedPlatform.values());
 
@@ -60,8 +61,11 @@ public class FeedAdminServiceImpl implements FeedAdminService {
 
     @Override
     public FeedAdminStats getStats() {
-        return new FeedAdminStats(feedRepository.count(), feedRepository.countByStatus(FeedStatus.PUBLIC),
-                feedRepository.countByStatus(FeedStatus.HIDDEN));
+        Map<FeedStatus, Long> counts = feedRepository.countGroupByStatus().stream()
+                .collect(Collectors.toMap(FeedStatusCount::status, FeedStatusCount::count));
+        long total = counts.values().stream().mapToLong(Long::longValue).sum();
+        return new FeedAdminStats(total, counts.getOrDefault(FeedStatus.PUBLIC, 0L),
+                counts.getOrDefault(FeedStatus.HIDDEN, 0L));
     }
 
     /** 변경 감지로 저장한다 */
@@ -101,9 +105,10 @@ public class FeedAdminServiceImpl implements FeedAdminService {
         return links.stream().collect(Collectors.groupingBy(FeedCluster::getFeedId)).entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().stream()
                         .sorted(BY_RELEVANCE)
-                        .limit(CLUSTERS_PER_FEED)
+                        // 클러스터 행이 없는 연결(DB에서 직접 지운 경우)은 빼고 남은 것 중 상위 5개
                         .map(link -> toCluster(clusters.get(link.getClusterId()), link.getRelevance()))
                         .filter(Objects::nonNull)
+                        .limit(CLUSTERS_PER_FEED)
                         .toList()));
     }
 
