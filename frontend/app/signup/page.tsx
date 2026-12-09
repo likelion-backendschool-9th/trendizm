@@ -7,7 +7,7 @@ import BModal from "@/components/BModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type LoginMember } from "@/lib/api/types";
 import { isValidNicknameFormat, NICKNAME_FORMAT_MESSAGE } from "@/lib/nickname";
-import { withNext } from "@/lib/nextParam";
+import { useWithNext, withNext } from "@/lib/nextParam";
 import { POLICY_LINKS } from "@/lib/policyLinks";
 
 // 와이어프레임: 회원가입. 가운데 좁은 폼이다(styles/components-b.css의 b-authw·b-authbox).
@@ -147,6 +147,8 @@ function readValues(form: HTMLFormElement): Values {
 }
 
 export default function SignupPage() {
+  // 로그인 화면에서 ?next=를 받아 왔으면 "로그인"으로 돌아갈 때도 넘겨, 로그인 뒤 쓰려던 자리로 돌아오게 한다(#309 리뷰)
+  const loginHref = useWithNext("/login");
   const [errors, setErrors] = useState<Errors>({});
   /** 중복 확인에서 쓸 수 있다고 나온 칸. 그 칸을 고치기 시작하면 지운다 */
   const [available, setAvailable] = useState<Partial<Record<CheckedName, boolean>>>({});
@@ -589,7 +591,7 @@ export default function SignupPage() {
         </form>
 
         <p className="b-auth-alt">
-          이미 계정이 있나요? <Link href="/login">로그인</Link>
+          이미 계정이 있나요? <Link href={loginHref}>로그인</Link>
         </p>
 
         <BModal

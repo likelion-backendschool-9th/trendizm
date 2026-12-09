@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { sameOriginUrl } from "@/lib/safeRedirect";
 
 /**
@@ -19,4 +20,16 @@ export function withNext(path: string, next: string | null = currentNext()): str
 /** 끝나고 갈 주소. ?next=가 같은 사이트 주소면 그 주소(#자리 포함), 아니면 첫 화면 */
 export function nextDestination(): string {
   return sameOriginUrl(currentNext(), window.location.origin);
+}
+
+/**
+ * 화면에 그리는 링크용 withNext. 로그인 ↔ 회원가입 링크처럼 ?next=를 이어 넘길 때 쓴다.
+ * 서버에서 그릴 때는 주소창을 모르므로 path 그대로 그리고, 브라우저에서 ?next=를 붙인다
+ */
+export function useWithNext(path: string): string {
+  return useSyncExternalStore(
+    () => () => {},
+    () => withNext(path),
+    () => path,
+  );
 }
