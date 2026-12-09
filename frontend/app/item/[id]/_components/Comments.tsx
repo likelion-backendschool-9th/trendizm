@@ -11,6 +11,7 @@ import ReportModal from "@/components/ReportModal";
 import BlockConfirm from "@/app/item/_components/BlockConfirm";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type PageResponse } from "@/lib/api/types";
+import { useScrollToHash } from "@/lib/useScrollToHash";
 
 type CommentsProps = {
   questionId: number;
@@ -24,7 +25,7 @@ type CommentsProps = {
 
 // 댓글 목록(최신순·공감순, 대댓글은 오래된 순)과 작성·답글·공감.
 // 첫 페이지는 서버에서 받고, "더 보기"와 작성 후 새로 고침은 apiFetch로 직접 부른다.
-// 쓰기 요청에서 로그인하지 않았으면 apiFetch가 로그인 화면으로 보낸다.
+// 로그인하지 않았으면(asGuest) 댓글·답글 입력칸 대신 로그인 안내를 보인다. 공감·신고·차단은 누르면 apiFetch가 로그인 화면으로 보낸다.
 // 댓글·답글마다 "신고"를 두고, 신고 모달(components/ReportModal.tsx) 하나를 같이 쓴다. 내 댓글에는 신고 대신 수정·삭제가 있다.
 // 수정은 그 자리에서 입력칸으로 바뀌고, 삭제는 확인 뒤 목록을 다시 받는다(답글이 남은 댓글은 "삭제된 댓글입니다"로 남는다).
 // 이미 신고한 댓글(서버의 accusedByMe, 또는 이 화면에서 접수함)은 누를 수 없는 "신고함"으로 보인다.
@@ -36,6 +37,8 @@ export default function Comments({
   asGuest,
 }: CommentsProps) {
   const router = useRouter();
+  // 로그인 뒤 "#comments"로 돌아오면 댓글 칸으로 옮긴다(LoginPrompt anchor)
+  useScrollToHash("comments");
   const [comments, setComments] = useState(initialPage.content);
   const [page, setPage] = useState(initialPage.page);
   const [hasNext, setHasNext] = useState(initialPage.hasNext);
@@ -161,7 +164,7 @@ export default function Comments({
 
       {/* 로그인하지 않았으면 다 쓴 뒤 로그인 화면으로 넘어가며 쓴 내용이 사라지므로, 입력칸 대신 로그인을 권한다 */}
       {asGuest ? (
-        <LoginPrompt message="로그인하면 댓글을 남길 수 있어요." />
+        <LoginPrompt message="로그인하면 댓글을 남길 수 있어요." anchor="comments" />
       ) : (
         <CommentForm questionId={questionId} placeholder="궁금한 점이나 의견을 남겨 주세요" onDone={reload} />
       )}
@@ -301,7 +304,7 @@ function CommentItem({
 
       {replying && asGuest && (
         <div className={styles.replyForm}>
-          <LoginPrompt message="로그인하면 답글을 남길 수 있어요." />
+          <LoginPrompt message="로그인하면 답글을 남길 수 있어요." anchor="comments" />
         </div>
       )}
       {replying && !asGuest && (

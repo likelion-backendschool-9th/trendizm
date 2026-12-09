@@ -19,6 +19,8 @@ import LoginPrompt from "@/components/LoginPrompt";
 import ReportModal from "@/components/ReportModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type PageResponse } from "@/lib/api/types";
+import { REVIEW_REWARD_POINT } from "@/lib/points";
+import { useScrollToHash } from "@/lib/useScrollToHash";
 
 type ReviewAreaProps = {
   contentId: number;
@@ -60,6 +62,8 @@ export default function ReviewArea({
   rewardable,
 }: ReviewAreaProps) {
   const router = useRouter();
+  // 로그인 뒤 "#review-form"으로 돌아오면 후기 폼으로 옮긴다(LoginPrompt anchor)
+  useScrollToHash("review-form");
   const [sort, setSort] = useState<ReviewSort>("latest");
   const [reviews, setReviews] = useState(initialPage.content);
   const [page, setPage] = useState(initialPage.page);
@@ -302,14 +306,15 @@ export default function ReviewArea({
 
       {asGuest ? (
         // 로그인하지 않았으면 폼을 다 채운 뒤 로그인 화면으로 넘어가며 쓴 내용이 사라지므로, 먼저 로그인을 권한다
-        <section aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
+        <section id="review-form" aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
           <h2 className="b-h-sec">후기 남기기</h2>
           <LoginPrompt
             message={
               rewardable
-                ? "로그인하면 후기를 남길 수 있어요. 처음 쓰면 10P를 드려요."
+                ? `로그인하면 후기를 남길 수 있어요. 처음 쓰면 ${REVIEW_REWARD_POINT}P를 드려요.`
                 : "로그인하면 기대평을 남길 수 있어요."
             }
+            anchor="review-form"
           />
         </section>
       ) : myReview?.hiddenByAdmin ? (
@@ -449,7 +454,7 @@ function ReviewForm({
   const invalid = (name: string) => (error?.fieldMessage(name) ? true : undefined);
 
   return (
-    <section aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
+    <section id="review-form" aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
       <div>
         <h2 className="b-h-sec">{myReview ? "내 후기 수정" : "후기 남기기"}</h2>
         <p className="b-mut b-fs-small">콘텐츠마다 후기는 하나예요. 이미 쓴 후기가 있으면 수정돼요.</p>
@@ -587,7 +592,7 @@ function ReviewForm({
           {/* 보상은 처음 쓸 때 한 번만 준다. 이미 쓴 후기를 고치는 중에는 안내하지 않는다. 출시 예정 콘텐츠는 보상이 없다 */}
           {!myReview && (
             <span className="b-mut b-fs-small">
-              {rewardable ? "처음 쓰면 10P를 드려요" : "출시 전 기대평은 포인트를 드리지 않아요"}
+              {rewardable ? `처음 쓰면 ${REVIEW_REWARD_POINT}P를 드려요` : "출시 전 기대평은 포인트를 드리지 않아요"}
             </span>
           )}
           <button type="submit" className={`b-btn b-btn-pri ${styles.submit}`} disabled={submitting}>
