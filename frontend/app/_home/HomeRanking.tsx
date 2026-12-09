@@ -107,7 +107,7 @@ async function loadColumn(platform: RankingPlatform): Promise<Column> {
 function RankColumn({ platform, column }: { platform: RankingPlatform; column: Column }) {
   const { category, snapshot, failed } = column;
   const rankings = snapshot?.rankings.slice(0, TOP_COUNT) ?? [];
-  // 카테고리가 없으면 플랫폼 화면(/ranking/{platform})으로 보낸다. 그 화면이 '카테고리가 없습니다'를 보인다
+  // 카테고리가 없으면 플랫폼 화면(/ranking/{platform})으로 보낸다. 그 화면이 '순위는 준비 중입니다'를 보인다
   const boardHref = category ? `/ranking/${platform.slug}/${category.slug}` : `/ranking/${platform.slug}`;
 
   return (
@@ -123,7 +123,12 @@ function RankColumn({ platform, column }: { platform: RankingPlatform; column: C
       </div>
       {rankings.length === 0 ? (
         <p className={`b-mut b-fs-small ${styles.rankNone}`}>
-          {failed ? "순위를 불러오지 못했어요." : "아직 수집된 순위가 없어요."}
+          {failed
+            ? "순위를 불러오지 못했어요."
+            : category === null
+              ? // 카테고리가 없는 플랫폼은 아직 수집을 시작하지 않은 것이라 아래 안내와 같이 준비 중으로 알린다(Threads·X)
+                "순위는 준비 중이에요."
+              : "아직 수집된 순위가 없어요."}
         </p>
       ) : (
         <ol>
