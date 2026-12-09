@@ -1,0 +1,284 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  startTransition,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import styles from "@/app/feed/_components/VideoFeed.module.css";
+import {
+  CLUSTER_PARAM,
+  parseClusterIds,
+  withClusters,
+} from "@/app/feed/_lib/clusterFilter";
+import type { Cluster } from "@/app/feed/_lib/types";
+import Icon from "@/components/Icon";
+
+// 피드 화면의 클러스터 칩 거르기(#314). 고른 클러스터는 주소(?c=)에 두고, 바꾸면 주소만 바꾼다.
+// 그러면 서버가 그 클러스터로 거른 영상을 다시 그린다(VideoFeed의 Feeds). 칩·초기화·탭·떠 있는 버튼이 같은 값을 본다.
+// 주소가 바뀌어 서버가 다시 그릴 때까지 잠깐 걸리므로, 누른 즉시 칩이 바뀌어 보이게 고른 값을 따로 들고 있다가(pending)
+// 주소가 따라오면 버린다. 이 파일의 컴포넌트는 주소(useSearchParams)를 읽어서 <Suspense> 안에 둔다.
+
+let pending: number[] | null = null;
+const listeners = new Set<() => void>();
+
+function setPending(ids: number[] | null) {
+  pending = ids;
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function sameIds(a: readonly number[], b: readonly number[]) {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
+}
+
+/** 고른 클러스터와 바꾸는 방법 */
+function useClusterSelection() {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const raw = params.get(CLUSTER_PARAM);
+  const fromUrl = useMemo(() => parseClusterIds(raw), [raw]);
+  const waiting = useSyncExternalStore(
+    subscribe,
+    () => pending,
+    () => null,
+  );
+
+  useEffect(() => {
+    if (pending && sameIds(pending, fromUrl)) {
+      setPending(null);
+    }
+  }, [fromUrl]);
+
+  const selected = waiting ?? fromUrl;
+
+  function select(ids: number[]) {
+    setPending(ids);
+    startTransition(() =>
+      router.replace(withClusters(pathname, ids), { scroll: false }),
+    );
+  }
+
+  return {
+    selected,
+    toggle: (id: number) =>
+      select(
+        selected.includes(id)
+          ? selected.filter((each) => each !== id)
+          : [...selected, id],
+      ),
+    clear: () => select([]),
+  };
+}
+
+/** 칩 목록. 누르면 고르고 다시 누르면 푼다. 여러 개 고를 수 있고 아무것도 고르지 않으면 전체다 */
+export function ClusterChips({
+  clusters,
+  className,
+}: {
+  clusters: Cluster[];
+  className?: string;
+}) {
+  const { selected, toggle } = useClusterSelection();
+  return (
+    <ul className={className ?? styles.keywordList}>
+      {clusters.map((cluster) => (
+        <li key={cluster.id}>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={selected.includes(cluster.id)}
+            onClick={() => toggle(cluster.id)}
+          >
+            {cluster.name}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 선택 초기화. 고른 칩이 없으면 보이지 않는다 */
+export function ClusterReset() {
+  const { selected, clear } = useClusterSelection();
+  if (selected.length === 0) {
+    return null;
+  }
+  return <ResetButton onClick={clear} />;
+}
+
+function ResetButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label="선택 초기화"
+      title="선택 초기화"
+      className="btn btn-ghost btn-icon btn-pill"
+      onClick={onClick}
+    >
+      <Icon name="mop" size={21} />
+    </button>
+  );
+}
+
+/** 전체·숏폼·롱폼 탭. 고른 클러스터를 탭을 옮겨도 유지한다 */
+export function FeedTabs({
+  tabs,
+  current,
+}: {
+  tabs: readonly { variant: string; label: string; href: string }[];
+  current: string;
+}) {
+  const { selected } = useClusterSelection();
+  return (
+    <nav aria-label="영상 길이" className="segmented">
+      {tabs.map((tab) => (
+        <Link
+          key={tab.variant}
+          href={withClusters(tab.href, selected)}
+          aria-current={tab.variant === current ? "page" : undefined}
+          className="segment"
+        >
+          {tab.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** 탭의 주소. 서버에서 그릴 때(주소를 읽기 전)는 클러스터 없이 그린다 */
+export function FeedTabsFallback({
+  tabs,
+  current,
+}: {
+  tabs: readonly { variant: string; label: string; href: string }[];
+  current: string;
+}) {
+  return (
+    <nav aria-label="영상 길이" className="segmented">
+      {tabs.map((tab) => (
+        <Link
+          key={tab.variant}
+          href={tab.href}
+          aria-current={tab.variant === current ? "page" : undefined}
+          className="segment"
+        >
+          {tab.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * 오른쪽 아래에 떠 있는 클러스터 버튼. 칩 영역(이 컴포넌트를 감싼 요소)이 화면 위로 사라질 만큼 내리면 나타나고,
+ * 누르면 같은 칩 목록을 연다(데스크톱: 버튼 위 작은 창, 좁은 화면: 아래에서 올라오는 시트). 바깥을 누르거나 Esc로 닫는다
+ */
+export function ClusterFloatingButton({ clusters }: { clusters: Cluster[] }) {
+  const { selected, clear } = useClusterSelection();
+  const [shown, setShown] = useState(false);
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const markerRef = useRef<HTMLSpanElement>(null);
+  const panelId = useId();
+
+  // 칩이 화면 위쪽으로 완전히 지나갔을 때만 보인다(아래에 있어서 안 보이는 처음 화면에서는 숨긴다).
+  // 칩 영역은 id로 찾지 않고 감싼 요소를 쓴다. 탭을 오가면 Next가 이전 화면을 숨긴 채 남겨 두어 같은 id가 둘이 될 수 있다
+  useEffect(() => {
+    const anchor = markerRef.current?.parentElement;
+    if (!anchor) {
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      const passed =
+        !entry.isIntersecting && entry.boundingClientRect.bottom < 0;
+      setShown(passed);
+      if (!passed) {
+        setOpen(false);
+      }
+    });
+    observer.observe(anchor);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    function onPointerDown(event: PointerEvent) {
+      if (!wrapRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        wrapRef.current
+          ?.querySelector<HTMLButtonElement>(`.${styles.fab}`)
+          ?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const marker = <span ref={markerRef} hidden />;
+  if (!shown) {
+    return marker;
+  }
+
+  return (
+    <>
+      {marker}
+      <div ref={wrapRef} className={styles.fabWrap}>
+        {open && (
+          <div
+            id={panelId}
+            role="dialog"
+            aria-label="클러스터 선택"
+            className={styles.fabPanel}
+          >
+            <div className={styles.fabPanelHead}>
+              <p className={styles.fabPanelTitle}>알고리즘 클러스터</p>
+              {selected.length > 0 && <ResetButton onClick={clear} />}
+            </div>
+            <ClusterChips clusters={clusters} className={styles.fabChips} />
+          </div>
+        )}
+        <button
+          type="button"
+          aria-label="클러스터 선택"
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          className={styles.fab}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <Icon name={open ? "close" : "layers"} size={22} />
+          {selected.length > 0 && (
+            <span
+              className={styles.fabCount}
+              aria-label={`${selected.length}개 고름`}
+            >
+              {selected.length}
+            </span>
+          )}
+        </button>
+      </div>
+    </>
+  );
+}

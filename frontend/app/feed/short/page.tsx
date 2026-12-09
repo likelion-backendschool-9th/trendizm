@@ -6,6 +6,6 @@ export const metadata: Metadata = {
 };
 
 // 와이어프레임: 피드 (숏폼)
-export default function FeedShortPage() {
-  return <VideoFeed variant="short" />;
+export default function FeedShortPage({ searchParams }: PageProps<"/feed/short">) {
+  return <VideoFeed variant="short" searchParams={searchParams} />;
 }

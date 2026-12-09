@@ -1,7 +1,15 @@
 import Link from "next/link";
-import { Suspense, type CSSProperties } from "react";
+import { Suspense } from "react";
+import {
+  ClusterChips,
+  ClusterFloatingButton,
+  ClusterReset,
+  FeedTabs,
+  FeedTabsFallback,
+} from "@/app/feed/_components/ClusterFilter";
 import FeedGrid from "@/app/feed/_components/FeedGrid";
 import styles from "@/app/feed/_components/VideoFeed.module.css";
+import { CLUSTER_PARAM, parseClusterIds, withClusters } from "@/app/feed/_lib/clusterFilter";
 import { FEED_CLOSED_MESSAGE, toFeedVideo } from "@/app/feed/_lib/format";
 import { loadFeeds, loadKeywords, loadPlatformLabels, requestTime, type FeedLoad } from "@/app/feed/_lib/load";
 import type { FeedKind, PlatformLabels } from "@/app/feed/_lib/types";
@@ -11,8 +19,8 @@ import { renderedAsGuest } from "@/lib/api/viewer";
 
 type Variant = "all" | FeedKind;
 
-// 좁은 화면(태블릿 이하)에서 키워드를 몇 줄로 보일지. 넘치는 만큼은 좌우로 민다.
-const NARROW_KEYWORD_ROWS = 3;
+/** 페이지가 넘겨주는 주소의 쿼리. 고른 클러스터(?c=)를 읽는다 */
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 // 전체 탭에서는 숏폼을 두 줄, 롱폼을 네 줄까지만 보인다. 한 줄의 칸 수는 화면 폭에 따라 달라서(VideoFeed.module.css),
 // 가장 넓을 때 필요한 만큼 받고 넘치는 것은 CSS가 숨긴다. 나머지는 각 탭에서 본다.
@@ -41,29 +49,27 @@ const KIND_LABEL: Record<FeedKind, string> = { long: "롱폼", short: "숏폼" }
 //   키워드와 영상(전체 탭은 숏폼·롱폼도)을 동시에 불러서, 반영한 직후 한 번은 키워드나 한쪽 목록이 예전 클러스터 기준일 수 있다.
 //   다음에 그리면 맞는다. 차례로 부르면 그만큼 늦게 보여서 알려진 동작으로 둔다.
 // - 영상을 누르면 원래 게시물을 새 탭으로 연다(FeedLink).
-export default function VideoFeed({ variant }: { variant: Variant }) {
+// - 클러스터 칩을 고르면 주소(?c=)가 바뀌고, 영상은 그 클러스터로 거른 목록이다(ClusterFilter, 서버에서 거른다).
+export default function VideoFeed({ variant, searchParams }: { variant: Variant; searchParams: SearchParams }) {
   return (
     <main className="page container">
       <section>
         <header className={`page-head ${styles.head}`}>
           <div className={styles.titleRow}>
             <h1 className="page-title">알고리즘 클러스터</h1>
+            <Suspense fallback={null}>
+              <KeywordCount />
+            </Suspense>
             <Suspense fallback={<SettingsButton />}>
               <KeywordSettings />
             </Suspense>
+            <Suspense fallback={null}>
+              <ClusterReset />
+            </Suspense>
           </div>
-          <nav aria-label="영상 길이" className="segmented">
-            {TABS.map((tab) => (
-              <Link
-                key={tab.variant}
-                href={tab.href}
-                aria-current={tab.variant === variant ? "page" : undefined}
-                className="segment"
-              >
-                {tab.label}
-              </Link>
-            ))}
-          </nav>
+          <Suspense fallback={<FeedTabsFallback tabs={TABS} current={variant} />}>
+            <FeedTabs tabs={TABS} current={variant} />
+          </Suspense>
         </header>
 
         <Suspense fallback={<KeywordsSkeleton />}>
@@ -72,7 +78,7 @@ export default function VideoFeed({ variant }: { variant: Variant }) {
       </section>
 
       <Suspense fallback={<FeedsSkeleton variant={variant} />}>
-        <Feeds variant={variant} />
+        <Feeds variant={variant} searchParams={searchParams} />
       </Suspense>
     </main>
   );
@@ -120,27 +126,47 @@ function SettingsButton() {
   );
 }
 
-/* 키워드 목록은 아래로 갈수록 흐려진다.
-   줄 수는 화면 폭에 따라 바뀌므로 항목 순서가 아니라 목록 전체에 세로 그라데이션을 씌운다(.keywords의 mask). */
-async function Keywords() {
-  const keywords = await loadKeywords();
-  if (keywords.length === 0) {
+/** 제목 옆의 칩 기준과 개수. 내 클러스터면 "상위 N개", 비로그인이거나 내 클러스터가 없으면 "인기 N개" */
+async function KeywordCount() {
+  const { clusters, mine } = await loadKeywords();
+  if (clusters.length === 0) {
     return null;
   }
   return (
-    <div className={styles.keywords}>
-      <ul
-        className={styles.keywordList}
-        // 좁은 화면에서 3줄에 맞춰 한 줄에 놓을 개수. 키워드 수로 정해지는 값이라 여기서 넘긴다
-        style={{ "--keywords-per-row": Math.ceil(keywords.length / NARROW_KEYWORD_ROWS) } as CSSProperties}
-      >
-        {keywords.map((keyword) => (
-          <li key={keyword} className={`chip ${styles.keyword}`}>
-            {keyword}
-          </li>
-        ))}
-      </ul>
+    <span className={styles.keywordCount}>
+      · {mine ? "상위" : "인기"} {clusters.length}개
+    </span>
+  );
+}
+
+/** 클러스터 칩. 누르면 그 클러스터의 영상만 보인다. 칩이 화면 위로 지나가면 오른쪽 아래 버튼으로 같은 칩을 고른다 */
+async function Keywords() {
+  const { clusters } = await loadKeywords();
+  if (clusters.length === 0) {
+    return null;
+  }
+  return (
+    <div>
+      <Suspense fallback={<ChipsFallback clusters={clusters} />}>
+        <ClusterChips clusters={clusters} />
+        <ClusterFloatingButton clusters={clusters} />
+      </Suspense>
     </div>
+  );
+}
+
+/** 주소를 읽기 전(서버에서 그릴 때)의 칩. 고른 상태 없이 그린다 */
+function ChipsFallback({ clusters }: { clusters: { id: number; name: string }[] }) {
+  return (
+    <ul className={styles.keywordList}>
+      {clusters.map((cluster) => (
+        <li key={cluster.id}>
+          <button type="button" className="chip" aria-pressed={false}>
+            {cluster.name}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -149,8 +175,8 @@ const KEYWORD_SKELETON_WIDTHS = [72, 96, 60, 84, 110, 68, 90, 76, 64, 100, 80, 7
 
 function KeywordsSkeleton() {
   return (
-    <div className={styles.keywords} aria-hidden>
-      <ul className={styles.keywordList} style={{ "--keywords-per-row": 4 } as CSSProperties}>
+    <div aria-hidden>
+      <ul className={styles.keywordList}>
         {KEYWORD_SKELETON_WIDTHS.map((width, index) => (
           <li key={index} className={`skeleton ${styles.keywordSkeleton}`} style={{ width }} />
         ))}
@@ -159,14 +185,15 @@ function KeywordsSkeleton() {
   );
 }
 
-async function Feeds({ variant }: { variant: Variant }) {
+async function Feeds({ variant, searchParams }: { variant: Variant; searchParams: SearchParams }) {
   const asGuest = await renderedAsGuest();
+  const clusterIds = parseClusterIds((await searchParams)[CLUSTER_PARAM]);
 
   if (variant === "all") {
     const [labels, shorts, longs] = await Promise.all([
       loadPlatformLabels(),
-      loadFeeds("short", SHORT_PREVIEW_COUNT),
-      loadFeeds("long", LONG_PREVIEW_COUNT),
+      loadFeeds("short", SHORT_PREVIEW_COUNT, clusterIds),
+      loadFeeds("long", LONG_PREVIEW_COUNT, clusterIds),
     ]);
     if (shorts.status === "closed" || longs.status === "closed") {
       return <p className={`empty ${styles.all}`}>{FEED_CLOSED_MESSAGE}</p>;
@@ -181,7 +208,10 @@ async function Feeds({ variant }: { variant: Variant }) {
               <h2 id={`feed-${kind}`} className="section-title">
                 {KIND_LABEL[kind]}
               </h2>
-              <Link href={`/feed/${kind}`} className="section-more">
+              <Link
+                href={withClusters(`/feed/${kind}`, clusterIds)}
+                className="section-more"
+              >
                 더 보기 <Icon name="chevron-right" size={14} strokeWidth={2} />
               </Link>
             </header>
@@ -191,6 +221,7 @@ async function Feeds({ variant }: { variant: Variant }) {
               labels={labels}
               now={now}
               recordClick={!asGuest}
+              clusterIds={clusterIds}
               preview
             />
           </section>
@@ -199,11 +230,18 @@ async function Feeds({ variant }: { variant: Variant }) {
     );
   }
 
-  const [labels, load] = await Promise.all([loadPlatformLabels(), loadFeeds(variant, PAGE_SIZE)]);
+  const [labels, load] = await Promise.all([loadPlatformLabels(), loadFeeds(variant, PAGE_SIZE, clusterIds)]);
   const now = await requestTime();
   return (
     <section aria-label={`${KIND_LABEL[variant]} 피드`} className={styles.feed}>
-      <FeedList kind={variant} load={load} labels={labels} now={now} recordClick={!asGuest} />
+      <FeedList
+        kind={variant}
+        load={load}
+        labels={labels}
+        now={now}
+        recordClick={!asGuest}
+        clusterIds={clusterIds}
+      />
     </section>
   );
 }
@@ -215,6 +253,7 @@ function FeedList({
   labels,
   now,
   recordClick,
+  clusterIds,
   preview = false,
 }: {
   kind: FeedKind;
@@ -222,6 +261,7 @@ function FeedList({
   labels: PlatformLabels;
   now: number;
   recordClick: boolean;
+  clusterIds: number[];
   preview?: boolean;
 }) {
   if (load.status === "closed") {
@@ -231,19 +271,26 @@ function FeedList({
     return <p className="empty">영상을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>;
   }
   if (load.feeds.length === 0) {
-    return <p className="empty">아직 보여 줄 {KIND_LABEL[kind]} 영상이 없어요.</p>;
+    return (
+      <p className="empty">
+        {clusterIds.length > 0
+          ? `고른 클러스터의 ${KIND_LABEL[kind]} 영상이 아직 없어요.`
+          : `아직 보여 줄 ${KIND_LABEL[kind]} 영상이 없어요.`}
+      </p>
+    );
   }
   const videos = load.feeds.map((feed) => toFeedVideo(feed, labels, now));
   return (
     <FeedGrid
       // 로그인을 확인한 뒤 다시 그려 목록이 바뀌면(RefreshAfterReissue) '더보기'로 붙인 것까지 새 목록으로 바꾼다
-      key={videos.map((video) => video.id).join(",")}
+      key={`${clusterIds.join(",")}|${videos.map((video) => video.id).join(",")}`}
       kind={kind}
       videos={videos}
       nextCursor={preview ? null : load.nextCursor}
       pageSize={PAGE_SIZE}
       labels={labels}
       recordClick={recordClick}
+      clusterIds={clusterIds}
       preview={preview}
     />
   );

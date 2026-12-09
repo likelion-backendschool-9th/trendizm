@@ -19,27 +19,21 @@ header.head {
   opacity: 0.5;
 }
 
-/* ── 키워드 ── */
+/* ── 키워드(클러스터 칩) ── */
 
-/* 아래 줄로 갈수록 흐려진다. 첫 줄은 그대로 두고 그 아래부터 옅어진다 */
-.keywords {
-  -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0) 0%, rgb(0 0 0) 32%, rgb(0 0 0 / 0.3) 100%);
-  mask-image: linear-gradient(to bottom, rgb(0 0 0) 0%, rgb(0 0 0) 32%, rgb(0 0 0 / 0.3) 100%);
+/* 제목 옆의 "· 상위 10개" */
+.keywordCount {
+  margin-right: var(--space-1);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 
+/* 칩은 화면 폭에 맞춰 줄을 바꾼다. 칩이 10개까지라 폭 구간마다 배치를 바꾸지 않고 하나로 둔다(창 폭을 바꿔도 칩이 자연스럽게 따라온다) */
 .keywordList {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-/* 누르는 것이 아니라서 알약의 손가락 커서와 올림 효과를 끈다 */
-.keywordList .keyword {
-  cursor: default;
-}
-
-.keywordList .keyword:hover {
-  background: var(--color-bg-muted);
 }
 
 /* 키워드를 불러오는 동안의 알약 자리. 높이는 .chip과 같다 */
@@ -308,27 +302,6 @@ header.head {
   text-align: center;
 }
 
-/* 태블릿 이하: 키워드를 3줄로 두고 좌우로 민다. 화면 양 끝까지 밀리도록 여백만큼 바깥으로 뺀다 */
-@media (max-width: 1023px) {
-  .keywords {
-    margin-inline: calc(var(--gutter) * -1);
-    padding-inline: var(--gutter);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .keywords::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* 한 줄에 놓을 개수(--keywords-per-row)는 VideoFeed.tsx가 키워드 수로 계산해 넘긴다 */
-  .keywordList {
-    display: grid;
-    grid-template-columns: repeat(var(--keywords-per-row), max-content);
-    width: max-content;
-  }
-}
-
 @media (max-width: 767px) {
   header.head {
     margin-bottom: var(--space-4);
@@ -359,5 +332,111 @@ header.head {
 
   .more {
     margin-top: var(--space-10);
+  }
+}
+
+/* ── 오른쪽 아래 클러스터 버튼(ClusterFloatingButton) ── */
+
+.fabWrap {
+  position: fixed;
+  right: max(var(--space-6), env(safe-area-inset-right));
+  bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.fab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+  cursor: pointer;
+}
+
+.fab:hover {
+  background: var(--color-bg-subtle);
+}
+
+.fab:focus-visible {
+  outline: 2px solid var(--gray-900);
+  outline-offset: 2px;
+}
+
+/* 고른 칩 수 */
+.fabCount {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--gray-900);
+  color: var(--color-text-inverse);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  line-height: 20px;
+  text-align: center;
+}
+
+/* 버튼 위의 작은 창 */
+.fabPanel {
+  width: min(360px, calc(100vw - var(--space-6) * 2));
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+}
+
+.fabPanelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  margin-bottom: var(--space-3);
+}
+
+.fabPanelTitle {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.fabChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* 하단 고정 내비가 있는 폭(1023px 이하): 버튼은 내비 위에 두고, 창은 아래에서 올라오는 시트로 연다 */
+@media (max-width: 1023px) {
+  .fabWrap {
+    right: max(var(--space-4), env(safe-area-inset-right));
+    bottom: calc(var(--bottom-nav-height) + var(--space-4) + env(safe-area-inset-bottom));
+  }
+
+  .fabPanel {
+    position: fixed;
+    right: 0;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+    left: 0;
+    width: auto;
+    max-height: 60vh;
+    /* 아래쪽은 떠 있는 버튼(52px)이 칩을 가리지 않게 비운다 */
+    padding: var(--space-5) var(--gutter) calc(52px + var(--space-4) * 2);
+    border-width: 1px 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
 }

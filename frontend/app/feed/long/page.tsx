@@ -6,6 +6,6 @@ export const metadata: Metadata = {
 };
 
 // 와이어프레임: 피드 (롱폼)
-export default function FeedLongPage() {
-  return <VideoFeed variant="long" />;
+export default function FeedLongPage({ searchParams }: PageProps<"/feed/long">) {
+  return <VideoFeed variant="long" searchParams={searchParams} />;
 }

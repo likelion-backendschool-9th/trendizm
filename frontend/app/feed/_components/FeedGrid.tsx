@@ -4,6 +4,7 @@ import { useState } from "react";
 import styles from "@/app/feed/_components/VideoFeed.module.css";
 import FeedLink from "@/app/feed/_components/FeedLink";
 import FeedThumbnail from "@/app/feed/_components/FeedThumbnail";
+import { appendClusterParams } from "@/app/feed/_lib/clusterFilter";
 import { FEED_CLOSED_MESSAGE, FEED_NOT_OPEN, toFeedVideo } from "@/app/feed/_lib/format";
 import type { FeedCursorPage, FeedKind, FeedVideo, PlatformLabels } from "@/app/feed/_lib/types";
 import Icon from "@/components/Icon";
@@ -27,6 +28,8 @@ type FeedGridProps = {
   recordClick: boolean;
   /** 전체 탭의 칸 크기를 쓰고 줄 수를 제한한다(숏폼 두 줄, 롱폼 네 줄) */
   preview?: boolean;
+  /** 고른 클러스터. '더보기'도 같은 클러스터로 거른다 */
+  clusterIds?: readonly number[];
 };
 
 export default function FeedGrid({
@@ -37,6 +40,7 @@ export default function FeedGrid({
   labels,
   recordClick,
   preview = false,
+  clusterIds = [],
 }: FeedGridProps) {
   const [videos, setVideos] = useState(initialVideos);
   const [cursor, setCursor] = useState(initialCursor);
@@ -51,7 +55,7 @@ export default function FeedGrid({
     setLoading(true);
     setError(null);
     try {
-      const query = new URLSearchParams({ type: kind, size: String(pageSize), cursor });
+      const query = appendClusterParams(new URLSearchParams({ type: kind, size: String(pageSize), cursor }), clusterIds);
       const page = await apiFetch<FeedCursorPage>(`/api/feeds?${query}`, { redirectOnUnauthorized: false });
       const now = Date.now();
       // 이미 보이는 영상이 다시 오면 빼고 붙인다(같은 key가 두 번 생기지 않게)
