@@ -299,6 +299,11 @@ class SecurityConfigTest {
         int clusters = mockMvc.perform(get("/api/admin/feeds/clusters")).andReturn().getResponse().getStatus();
         assertThat(clusters).as("GET /api/admin/feeds/clusters는 로그인 없이 막혀야 하는데 %d 응답", clusters)
                 .isEqualTo(401);
+        for (String path : List.of("/api/admin/feeds/clusters/open-all", "/api/admin/feeds/clusters/close-all")) {
+            int bulk = mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andReturn().getResponse().getStatus();
+            assertThat(bulk).as("POST %s는 로그인 없이 막혀야 하는데 %d 응답", path, bulk).isEqualTo(401);
+        }
         for (HttpMethod method : List.of(HttpMethod.GET, HttpMethod.POST)) {
             int cleanup = mockMvc.perform(request(method, "/api/admin/feeds/thumbnails/cleanup"))
                     .andReturn().getResponse().getStatus();

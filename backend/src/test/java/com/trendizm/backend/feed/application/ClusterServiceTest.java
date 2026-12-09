@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.trendizm.backend.feed.application.dto.ClusterBulkChange;
 import com.trendizm.backend.feed.application.dto.ClusterResponse;
 import com.trendizm.backend.feed.application.dto.ClusterSummary;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
@@ -101,6 +102,55 @@ class ClusterServiceTest {
         assertThat(closed).extracting(ClusterResponse::id, ClusterResponse::isPublic)
                 .containsExactly(tuple(food, false), tuple(fish, false));
         assertThat(isPublic(food)).isFalse();
+        assertThat(isPublic(space)).isTrue();
+    }
+
+    @Test
+    @DisplayName("조건에 맞는 비공개만 공개로, 공개만 비공개로 바꾸고 이미 그 상태인 것은 개수에서 뺀다")
+    void 조건에_맞는_전체를_바꾼다() {
+        clusterService.openClusters(List.of(space));
+        Long nasa = clusterRepository.save(Cluster.create("NASA 100%")).getId();
+        Long hundred = clusterRepository.save(Cluster.create("100")).getId();
+        Long underscored = clusterRepository.save(Cluster.create("a_b")).getId();
+
+        long privateFood = clusterService.getClusters(false, "  맛 ", 0).totalElements();
+        ClusterBulkChange openedFood = clusterService.openAll(false, "  맛 ");
+        assertThat(openedFood.changed()).isEqualTo(privateFood).isEqualTo(1);
+        assertThat(isPublic(food)).isTrue();
+        assertThat(isPublic(space)).isTrue();
+        assertThat(isPublic(fish)).isFalse();
+        assertThat(clusterService.openAll(false, "맛").changed()).isZero();
+
+        ClusterBulkChange openedRest = clusterService.openAll(null, null);
+        assertThat(openedRest.changed()).isEqualTo(4);
+        assertThat(isPublic(fish)).isTrue();
+        assertThat(isPublic(nasa)).isTrue();
+        assertThat(isPublic(hundred)).isTrue();
+        assertThat(isPublic(underscored)).isTrue();
+        assertThat(clusterService.openAll(true, null).changed()).isZero();
+        assertThat(clusterService.openAll(null, "없는이름").changed()).isZero();
+
+        ClusterBulkChange closedFood = clusterService.closeAll(null, "맛");
+        assertThat(closedFood.changed()).isEqualTo(1);
+        assertThat(isPublic(food)).isFalse();
+        assertThat(isPublic(nasa)).isTrue();
+        assertThat(clusterService.closeAll(false, null).changed()).isZero();
+        assertThat(clusterService.closeAll(false, "맛").changed()).isZero();
+
+        assertThat(clusterService.closeAll(true, "nasa").changed()).isEqualTo(1);
+        assertThat(isPublic(nasa)).isFalse();
+        assertThat(isPublic(space)).isTrue();
+        // %·_는 목록과 같이 글자 그대로다. "0%"는 "NASA 100%"만, "_"는 "a_b"만 고른다
+        clusterService.closeClusters(List.of(hundred));
+        assertThat(clusterService.getClusters(null, "0%", 0).content()).extracting(ClusterSummary::id)
+                .containsExactly(nasa);
+        assertThat(clusterService.openAll(null, "0%").changed()).isEqualTo(1);
+        assertThat(isPublic(nasa)).isTrue();
+        assertThat(isPublic(hundred)).isFalse();
+        assertThat(clusterService.getClusters(null, "_", 0).content()).extracting(ClusterSummary::id)
+                .containsExactly(underscored);
+        assertThat(clusterService.closeAll(null, "_").changed()).isEqualTo(1);
+        assertThat(isPublic(underscored)).isFalse();
         assertThat(isPublic(space)).isTrue();
     }
 

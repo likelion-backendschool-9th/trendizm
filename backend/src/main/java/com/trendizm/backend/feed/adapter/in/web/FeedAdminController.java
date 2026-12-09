@@ -1,6 +1,8 @@
 package com.trendizm.backend.feed.adapter.in.web;
 
+import com.trendizm.backend.feed.adapter.in.web.dto.ClusterBulkFilterRequest;
 import com.trendizm.backend.feed.adapter.in.web.dto.ClusterIdsRequest;
+import com.trendizm.backend.feed.application.dto.ClusterBulkChange;
 import com.trendizm.backend.feed.application.dto.ClusterResponse;
 import com.trendizm.backend.feed.application.dto.ClusterSummary;
 import com.trendizm.backend.feed.application.dto.FeedCollectProgress;
@@ -109,5 +111,20 @@ public class FeedAdminController {
     @PostMapping("/clusters/close")
     public List<ClusterResponse> closeClusters(@Valid @RequestBody ClusterIdsRequest request) {
         return clusterService.closeClusters(request.clusterIds());
+    }
+
+    /**
+     * 목록과 같은 조건에 맞는 클러스터 중 비공개인 것을 모두 공개로 바꾼다. 이미 공개인 것은 바꾸지 않는다.
+     * 예: { "public": false, "query": "방어" } → { "changed": 12 }
+     */
+    @PostMapping("/clusters/open-all")
+    public ClusterBulkChange openAllClusters(@Valid @RequestBody ClusterBulkFilterRequest request) {
+        return clusterService.openAll(request.isPublic(), request.query());
+    }
+
+    /** 목록과 같은 조건에 맞는 클러스터 중 공개인 것을 모두 비공개로 바꾼다. 응답은 공개(/clusters/open-all)와 같다 */
+    @PostMapping("/clusters/close-all")
+    public ClusterBulkChange closeAllClusters(@Valid @RequestBody ClusterBulkFilterRequest request) {
+        return clusterService.closeAll(request.isPublic(), request.query());
     }
 }

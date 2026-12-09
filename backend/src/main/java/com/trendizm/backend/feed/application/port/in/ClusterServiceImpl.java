@@ -1,5 +1,6 @@
 package com.trendizm.backend.feed.application.port.in;
 
+import com.trendizm.backend.feed.application.dto.ClusterBulkChange;
 import com.trendizm.backend.feed.application.dto.ClusterResponse;
 import com.trendizm.backend.feed.application.dto.ClusterSummary;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
@@ -57,6 +58,36 @@ public class ClusterServiceImpl implements ClusterService {
     @Transactional
     public List<ClusterResponse> closeClusters(Collection<Long> clusterIds) {
         return change(clusterIds, Cluster::close);
+    }
+
+    @Override
+    @Transactional
+    public ClusterBulkChange openAll(Boolean isPublic, String query) {
+        // 공개만 고른 목록에는 비공개가 없어서 바꿀 것이 없다
+        if (Boolean.TRUE.equals(isPublic)) {
+            return new ClusterBulkChange(0);
+        }
+        return new ClusterBulkChange(clusterRepository.updatePublicByNamePattern(true, false, namePattern(query)));
+    }
+
+    @Override
+    @Transactional
+    public ClusterBulkChange closeAll(Boolean isPublic, String query) {
+        // 비공개만 고른 목록에는 공개가 없어서 바꿀 것이 없다
+        if (Boolean.FALSE.equals(isPublic)) {
+            return new ClusterBulkChange(0);
+        }
+        return new ClusterBulkChange(clusterRepository.updatePublicByNamePattern(false, true, namePattern(query)));
+    }
+
+    /**
+     * 목록 조회(findByNameContainingIgnoreCase)와 같은 패턴.
+     * Spring Data가 묶는 값처럼 %로 감싸고, \ · _ · %는 역슬래시로 이스케이프한다. 빈 검색은 전부다.
+     */
+    private static String namePattern(String query) {
+        String name = query == null ? "" : query.strip();
+        String escaped = name.replace("\\", "\\\\").replace("_", "\\_").replace("%", "\\%");
+        return "%" + escaped + "%";
     }
 
     /** 모두 있는지 먼저 확인하고 바꾼다(변경 감지로 저장). 하나라도 없으면 아무것도 바꾸지 않는다 */

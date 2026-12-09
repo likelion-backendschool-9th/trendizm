@@ -1,5 +1,6 @@
 package com.trendizm.backend.feed.application.port;
 
+import com.trendizm.backend.feed.application.dto.ClusterBulkChange;
 import com.trendizm.backend.feed.application.dto.ClusterResponse;
 import com.trendizm.backend.feed.application.dto.ClusterSummary;
 import com.trendizm.backend.global.response.PageResponse;
@@ -28,4 +29,13 @@ public interface ClusterService {
 
     /** 비공개로 바꾸고, 바꾼 클러스터를 id 순으로 돌려준다 */
     List<ClusterResponse> closeClusters(Collection<Long> clusterIds);
+
+    /**
+     * 목록과 같은 조건(isPublic, 이름 일부)에 맞는 클러스터 중 지금 비공개인 것만 공개로 바꾼다.
+     * 이미 공개인 것은 개수에 넣지 않는다. 맞는 것이 없으면 0이다.
+     */
+    ClusterBulkChange openAll(Boolean isPublic, String query);
+
+    /** 목록과 같은 조건에 맞는 클러스터 중 지금 공개인 것만 비공개로 바꾼다. 이미 비공개인 것은 개수에 넣지 않는다 */
+    ClusterBulkChange closeAll(Boolean isPublic, String query);
 }

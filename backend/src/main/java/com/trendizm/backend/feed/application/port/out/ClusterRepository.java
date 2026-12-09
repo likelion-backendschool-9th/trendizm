@@ -36,6 +36,12 @@ public interface ClusterRepository {
                                                                         Pageable pageable);
 
     /**
+     * 이름 패턴에 맞고 지금 공개 여부가 current인 클러스터만 target으로 바꾼다. 바뀐 행 수를 돌려준다.
+     * pattern은 목록 조회(ContainingIgnoreCase)와 같다. %로 감싸고, %·_·\는 이스케이프한 값이다. 대소문자는 쿼리에서 무시한다.
+     */
+    int updatePublicByNamePattern(boolean target, boolean current, String pattern);
+
+    /**
      * 공개 클러스터 중 이은 피드(상태가 status인 것)가 많은 것부터, 같으면 최근에 만든 것부터 pageable 크기만큼.
      * 그런 피드가 하나도 없는 클러스터는 빠진다. 구현은 JpaClusterRepository의 @Query
      */
