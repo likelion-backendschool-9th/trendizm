@@ -2,6 +2,7 @@ package com.trendizm.backend.global.error;
 
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -55,11 +56,16 @@ public class GlobalExceptionHandler {
         return invalidInput(errors);
     }
 
-    /** JSON 형식 오류, 필수 파라미터 누락, 타입 불일치 */
+    /**
+     * JSON 형식 오류, 필수 파라미터 누락, 타입 불일치,
+     * 쿼리를 UTF-8로 풀지 못한 경우(Tomcat의 InvalidParameterException. 예: ?q=%ED%A0%80).
+     * IllegalStateException 전체를 잡으면 다른 서버 오류까지 400이 되므로 이 예외만 잡는다.
+     */
     @ExceptionHandler({
             HttpMessageNotReadableException.class,
             MissingServletRequestParameterException.class,
-            MethodArgumentTypeMismatchException.class
+            MethodArgumentTypeMismatchException.class,
+            InvalidParameterException.class
     })
     public ResponseEntity<ErrorResponse> handleBadRequest(Exception e) {
         return respond(CommonErrorCode.INVALID_INPUT);
