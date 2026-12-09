@@ -123,6 +123,12 @@ class RatingControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("RATING_INVALID_STATUS"));
         mockMvc.perform(get("/api/ratings").param("size", "101")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/ratings").param("page", "2147483647"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        mockMvc.perform(get("/api/ratings/1/reviews").param("page", "2147483647"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         verifyNoInteractions(ratingService);
     }
 
