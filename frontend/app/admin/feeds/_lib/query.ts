@@ -114,7 +114,8 @@ export function feedListQuery(state: FeedScreenQuery): string {
   });
   if (state.format) params.set("format", state.format);
   if (state.platform) params.set("platform", state.platform);
-  if (state.sort === "published") params.set("sort", state.sort);
+  // 화면 주소(feedScreenHref)와 같은 기준: 기본값이 아니면 넘긴다
+  if (state.sort !== "collected") params.set("sort", state.sort);
   if (state.q) params.set("q", state.q);
   return params.toString();
 }

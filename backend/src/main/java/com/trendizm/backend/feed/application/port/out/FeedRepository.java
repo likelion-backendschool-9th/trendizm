@@ -56,8 +56,8 @@ public interface FeedRepository {
      * 게시일이 없으면 1970-01-01로 보아 맨 뒤이고, 같으면 id 내림차순이다(사용자 피드의 SORT_PUBLISHED_AT).
      * pageable에는 정렬을 넣지 않는다. 구현은 JpaFeedRepository의 @Query
      */
-    Page<Feed> findForAdminByPublishedAt(Collection<FeedStatus> statuses, Collection<FeedFormat> formats,
-                                         Collection<FeedPlatform> platforms, String keyword, Pageable pageable);
+    Page<Feed> findForAdminOrderByPublishedAt(Collection<FeedStatus> statuses, Collection<FeedFormat> formats,
+                                              Collection<FeedPlatform> platforms, String keyword, Pageable pageable);
 
     // 아래 두 목록은 피드 ↔ 클러스터(feed_clusters)를 거쳐 걸러서 메서드 이름으로 쓸 수 없다. 구현은 JpaFeedRepository의 @Query.
     // 커서(keyset) 방식이다. after* 값으로 받은 피드 바로 다음부터 pageable 크기만큼 준다(pageable은 첫 페이지만 쓴다).
