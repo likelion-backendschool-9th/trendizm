@@ -33,15 +33,17 @@ public class AdminFeedController {
     private final AdminFeedService feedService;
 
     /**
-     * 피드 목록(최근 저장순, 숨긴 피드 포함).
+     * 피드 목록(숨긴 피드 포함).
      * status는 all(기본), public, hidden. format은 long·short, platform은 youtube·instagram·tiktok·x. 비우면 전체.
-     * q는 제목·게시자 이름 일부. 예: GET /api/admin/feeds?status=hidden&format=short&platform=youtube&q=밈&page=0&size=20
+     * sort는 collected(기본, 최근 저장순) 또는 published(게시일 최신순). 그 밖은 400.
+     * q는 제목·게시자 이름 일부. 예: GET /api/admin/feeds?status=hidden&format=short&platform=youtube&sort=published&q=밈
      */
     @GetMapping
     public PageResponse<FeedAdminSummary> getFeeds(
             @RequestParam(defaultValue = "all") String status,
             @RequestParam(required = false) String format,
             @RequestParam(required = false) String platform,
+            @RequestParam(defaultValue = "collected") String sort,
             @RequestParam(required = false)
             @Size(max = 100, message = "검색어는 100자 이하여야 합니다.")
             @Pattern(regexp = TextPattern.NO_CONTROL, message = "검색어에 쓸 수 없는 문자가 들어 있습니다.") String q,
@@ -52,7 +54,7 @@ public class AdminFeedController {
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
-        return feedService.getFeeds(status, format, platform, q, page, size);
+        return feedService.getFeeds(status, format, platform, q, sort, page, size);
     }
 
     /** 전체·공개·숨김 피드 수 */

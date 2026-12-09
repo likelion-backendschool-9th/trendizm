@@ -18,8 +18,8 @@ public class AdminFeedServiceImpl implements AdminFeedService {
 
     @Override
     public PageResponse<FeedAdminSummary> getFeeds(String status, String format, String platform, String query,
-                                                   int page, int size) {
-        return feedAdminService.getFeeds(status, format, platform, AdminSearchKeyword.strip(query), page, size);
+                                                   String sort, int page, int size) {
+        return feedAdminService.getFeeds(status, format, platform, AdminSearchKeyword.strip(query), sort, page, size);
     }
 
     @Override

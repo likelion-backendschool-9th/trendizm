@@ -62,6 +62,11 @@ const PLATFORMS = [
   { slug: "x", label: "X" },
 ] as const;
 
+const SORTS = [
+  { slug: "collected", label: "최근 수집순" },
+  { slug: "published", label: "최근 게시순" },
+] as const;
+
 const OPENS = [
   { slug: "all", label: "전체" },
   { slug: "public", label: "공개" },
@@ -132,7 +137,13 @@ async function FeedSection({ state }: { state: FeedScreenQuery }) {
 
   return (
     <AdminStack>
-      <AdminHeading description={`최근 저장한 순이며 숨긴 피드도 포함합니다. ${FEED_PAGE_SIZE}개씩 보여요.`}>
+      <AdminHeading
+        description={
+          state.sort === "published"
+            ? `최근 게시순이며 게시일이 없으면 맨 뒤입니다. 숨긴 피드도 포함합니다. ${FEED_PAGE_SIZE}개씩 보여요.`
+            : `최근 수집순이며 숨긴 피드도 포함합니다. ${FEED_PAGE_SIZE}개씩 보여요.`
+        }
+      >
         피드 목록
       </AdminHeading>
       <AdminStats
@@ -167,6 +178,14 @@ async function FeedSection({ state }: { state: FeedScreenQuery }) {
             current: option.slug === state.platform,
           }))}
         />
+        <AdminFilters
+          label="정렬"
+          filters={SORTS.map((option) => ({
+            label: option.label,
+            href: feedScreenHref(state, { sort: option.slug }),
+            current: option.slug === state.sort,
+          }))}
+        />
         <AdminSearch
           placeholder="제목 또는 게시자"
           name="q"
@@ -177,7 +196,7 @@ async function FeedSection({ state }: { state: FeedScreenQuery }) {
         />
       </AdminToolbar>
       <FeedTable
-        key={`${state.status}|${state.format}|${state.platform}|${state.q}|${state.page}`}
+        key={`${state.status}|${state.format}|${state.platform}|${state.sort}|${state.q}|${state.page}`}
         feeds={feeds}
         empty={
           <div className="empty">

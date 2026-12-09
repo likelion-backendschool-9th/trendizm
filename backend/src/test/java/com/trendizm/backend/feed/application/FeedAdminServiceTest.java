@@ -65,17 +65,17 @@ class FeedAdminServiceTest {
     @Test
     @DisplayName("목록은 최근에 저장한 피드부터 숨긴 피드도 준다. hidden이면 숨긴 피드만, public이면 공개 피드만이다. 다른 도메인이 받도록 enum 대신 글자로 준다")
     void 목록() {
-        PageResponse<FeedAdminSummary> all = feedAdminService.getFeeds("all", null, null, null, 0, 2);
+        PageResponse<FeedAdminSummary> all = feedAdminService.getFeeds("all", null, null, null, null, 0, 2);
 
         assertThat(all.content()).extracting(FeedAdminSummary::id).containsExactly(c, b);
         assertThat(all.totalElements()).isEqualTo(3);
         assertThat(all.hasNext()).isTrue();
-        assertThat(feedAdminService.getFeeds("all", null, null, null, 1, 2).content()).extracting(FeedAdminSummary::id).containsExactly(a);
-        assertThat(feedAdminService.getFeeds("hidden", null, null, null, 0, 20).content()).extracting(FeedAdminSummary::id).containsExactly(b);
-        assertThat(feedAdminService.getFeeds("public", null, null, null, 0, 20).content()).extracting(FeedAdminSummary::id)
+        assertThat(feedAdminService.getFeeds("all", null, null, null, null, 1, 2).content()).extracting(FeedAdminSummary::id).containsExactly(a);
+        assertThat(feedAdminService.getFeeds("hidden", null, null, null, null, 0, 20).content()).extracting(FeedAdminSummary::id).containsExactly(b);
+        assertThat(feedAdminService.getFeeds("public", null, null, null, null, 0, 20).content()).extracting(FeedAdminSummary::id)
                 .containsExactly(c, a);
 
-        FeedAdminSummary first = feedAdminService.getFeeds("public", null, null, null, 0, 20).content().getLast();
+        FeedAdminSummary first = feedAdminService.getFeeds("public", null, null, null, null, 0, 20).content().getLast();
         assertThat(first.platform()).isEqualTo("instagram");
         assertThat(first.format()).isEqualTo("long");
         assertThat(first.durationSeconds()).isEqualTo(30);
@@ -121,12 +121,52 @@ class FeedAdminServiceTest {
     @Test
     @DisplayName("형식·플랫폼·상태가 허용 값이 아니면 feed가 400 오류를 던진다")
     void 잘못된_필터() {
-        assertError(() -> feedAdminService.getFeeds("PUBLIC", null, null, null, 0, 20), FeedErrorCode.FEED_INVALID_STATUS);
-        assertError(() -> feedAdminService.getFeeds("opened", null, null, null, 0, 20), FeedErrorCode.FEED_INVALID_STATUS);
-        assertError(() -> feedAdminService.getFeeds("all", "LONG", null, null, 0, 20), FeedErrorCode.FEED_INVALID_FORMAT);
-        assertError(() -> feedAdminService.getFeeds("all", "clip", null, null, 0, 20), FeedErrorCode.FEED_INVALID_FORMAT);
-        assertError(() -> feedAdminService.getFeeds("all", null, "YOUTUBE", null, 0, 20), FeedErrorCode.FEED_INVALID_PLATFORM);
-        assertError(() -> feedAdminService.getFeeds("all", null, "threads", null, 0, 20), FeedErrorCode.FEED_INVALID_PLATFORM);
+        assertError(() -> feedAdminService.getFeeds("PUBLIC", null, null, null, null, 0, 20), FeedErrorCode.FEED_INVALID_STATUS);
+        assertError(() -> feedAdminService.getFeeds("opened", null, null, null, null, 0, 20), FeedErrorCode.FEED_INVALID_STATUS);
+        assertError(() -> feedAdminService.getFeeds("all", "LONG", null, null, null, 0, 20), FeedErrorCode.FEED_INVALID_FORMAT);
+        assertError(() -> feedAdminService.getFeeds("all", "clip", null, null, null, 0, 20), FeedErrorCode.FEED_INVALID_FORMAT);
+        assertError(() -> feedAdminService.getFeeds("all", null, "YOUTUBE", null, null, 0, 20), FeedErrorCode.FEED_INVALID_PLATFORM);
+        assertError(() -> feedAdminService.getFeeds("all", null, "threads", null, null, 0, 20), FeedErrorCode.FEED_INVALID_PLATFORM);
+        assertError(() -> feedAdminService.getFeeds("all", null, null, null, "PUBLISHED", 0, 20), FeedErrorCode.FEED_INVALID_SORT);
+        assertError(() -> feedAdminService.getFeeds("all", null, null, null, "latest", 0, 20), FeedErrorCode.FEED_INVALID_SORT);
+    }
+
+    @Test
+    @DisplayName("collected는 저장 역순이 기본이다. published는 게시일 최신순이고 없으면 맨 뒤, 같으면 id 역순이다. 필터와 함께 쓰이고 페이지가 이어진다")
+    void 정렬() {
+        Long january = save("tiktok", "JAN", "1월", LocalDateTime.of(2026, 1, 1, 0, 0));
+        Long juneLow = save("instagram", "JUN1", "6월앞", LocalDateTime.of(2026, 6, 6, 12, 0));
+        Long juneHigh = save("youtube", "JUN2", "6월뒤", LocalDateTime.of(2026, 6, 6, 12, 0));
+
+        // 저장 순: a, b, c, january, juneLow, juneHigh. a만 2026-12-01이고 b·c는 게시일이 없다
+        assertThat(ids(null)).containsExactly(juneHigh, juneLow, january, c, b, a);
+        assertThat(ids("collected")).containsExactly(juneHigh, juneLow, january, c, b, a);
+        assertThat(ids("")).containsExactly(juneHigh, juneLow, january, c, b, a);
+        assertThat(ids("published")).containsExactly(a, juneHigh, juneLow, january, c, b);
+
+        assertThat(feedAdminService.getFeeds("all", null, "youtube", null, "published", 0, 20).content())
+                .extracting(FeedAdminSummary::id).containsExactly(juneHigh, c, b);
+        assertThat(feedAdminService.getFeeds("all", null, "youtube", null, "collected", 0, 20).content())
+                .extracting(FeedAdminSummary::id).containsExactly(juneHigh, c, b);
+
+        assertThat(pageIds("published", 0)).containsExactly(a, juneHigh);
+        assertThat(pageIds("published", 1)).containsExactly(juneLow, january);
+        assertThat(pageIds("published", 2)).containsExactly(c, b);
+    }
+
+    private Long save(String platform, String externalId, String title, LocalDateTime publishedAt) {
+        return feedRepository.save(Feed.create(FeedPlatform.fromSlug(platform).orElseThrow(), externalId, FeedFormat.SHORT,
+                title, "게시", null, "https://example.com/" + externalId, 8, 1L, publishedAt)).getId();
+    }
+
+    private List<Long> ids(String sort) {
+        return feedAdminService.getFeeds("all", null, null, null, sort, 0, 20).content().stream()
+                .map(FeedAdminSummary::id).toList();
+    }
+
+    private List<Long> pageIds(String sort, int page) {
+        return feedAdminService.getFeeds("all", null, null, null, sort, page, 2).content().stream()
+                .map(FeedAdminSummary::id).toList();
     }
 
     @Test
@@ -154,7 +194,7 @@ class FeedAdminServiceTest {
         List<FeedAdminSummary> content;
         long statements;
         try {
-            content = feedAdminService.getFeeds("all", "short", "tiktok", null, 0, 20).content();
+            content = feedAdminService.getFeeds("all", "short", "tiktok", null, null, 0, 20).content();
             statements = statistics.getPrepareStatementCount();
         } finally {
             // 같은 스프링 컨텍스트를 쓰는 다른 테스트에 켜진 채로 남지 않게 되돌린다
@@ -194,7 +234,7 @@ class FeedAdminServiceTest {
     }
 
     private List<String> words(String status, String format, String platform, String query) {
-        return feedAdminService.getFeeds(status, format, platform, query, 0, 20).content().stream()
+        return feedAdminService.getFeeds(status, format, platform, query, null, 0, 20).content().stream()
                 .map(FeedAdminSummary::title).toList();
     }
 

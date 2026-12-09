@@ -47,7 +47,7 @@ class AdminFeedControllerTest {
     @Test
     @DisplayName("목록 기본값은 전체·0쪽·20개이고 형식·플랫폼·검색어는 없어도 된다")
     void 목록() throws Exception {
-        when(feedService.getFeeds("all", null, null, null, 0, 20)).thenReturn(page());
+        when(feedService.getFeeds("all", null, null, null, "collected", 0, 20)).thenReturn(page());
 
         mockMvc.perform(get("/api/admin/feeds").with(ADMIN))
                 .andExpect(status().isOk())
@@ -56,25 +56,26 @@ class AdminFeedControllerTest {
                 .andExpect(jsonPath("$.content[0].hidden").value(false))
                 .andExpect(jsonPath("$.totalElements").value(1));
 
-        verify(feedService).getFeeds("all", null, null, null, 0, 20);
+        verify(feedService).getFeeds("all", null, null, null, "collected", 0, 20);
     }
 
     @Test
-    @DisplayName("필터와 검색어를 그대로 넘긴다")
+    @DisplayName("필터와 검색어와 정렬을 그대로 넘긴다")
     void 필터() throws Exception {
-        when(feedService.getFeeds("hidden", "short", "youtube", "밈", 1, 10)).thenReturn(page());
+        when(feedService.getFeeds("hidden", "short", "youtube", "밈", "published", 1, 10)).thenReturn(page());
 
         mockMvc.perform(get("/api/admin/feeds")
                         .param("status", "hidden")
                         .param("format", "short")
                         .param("platform", "youtube")
+                        .param("sort", "published")
                         .param("q", "밈")
                         .param("page", "1")
                         .param("size", "10")
                         .with(ADMIN))
                 .andExpect(status().isOk());
 
-        verify(feedService).getFeeds("hidden", "short", "youtube", "밈", 1, 10);
+        verify(feedService).getFeeds("hidden", "short", "youtube", "밈", "published", 1, 10);
     }
 
     @Test
