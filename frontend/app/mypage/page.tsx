@@ -27,7 +27,7 @@ const SETTINGS = [
   },
   { name: "알림 설정", value: "서비스 알림 관리", href: "/mypage/privacy" },
   { name: "사용자화 정보", value: "연령대 · 관심사 · 취미", href: "/mypage/further" },
-  // TODO: 고객 지원 화면이 생기면 링크 연결
+  // TODO: 고객 지원 화면이 생기면 링크 연결. 그 전까지 화살표 대신 "준비 중" 배지를 보인다(#276)
   { name: "고객 지원", value: "문의 및 도움말" },
 ];
 
@@ -90,7 +90,11 @@ export default function MypagePage() {
               <>
                 <span className={styles.settingName}>{setting.name}</span>
                 <span className={styles.settingValue}>{setting.value}</span>
-                <Icon name="chevron-right" size={16} strokeWidth={2} className={styles.settingArrow} />
+                {setting.href ? (
+                  <Icon name="chevron-right" size={16} strokeWidth={2} className={styles.settingArrow} />
+                ) : (
+                  <span className={`badge ${styles.settingSoon}`}>준비 중</span>
+                )}
               </>
             );
 
@@ -101,7 +105,7 @@ export default function MypagePage() {
                     {row}
                   </Link>
                 ) : (
-                  <div className={styles.setting}>{row}</div>
+                  <div className={styles.setting} aria-disabled="true">{row}</div>
                 )}
               </li>
             );

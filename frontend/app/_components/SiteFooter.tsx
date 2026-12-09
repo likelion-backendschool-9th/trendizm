@@ -14,7 +14,7 @@ import Logo from "@/components/Logo";
 
 const TAGLINE = "트렌드의 맥락을 발견하는 공간";
 
-// 아직 화면이 없는 링크는 href 없이 글자만 보인다.
+// 아직 화면이 없는 링크는 href 없이 글자와 "준비 중" 배지만 보인다(사이드바와 같은 표시, #276).
 // 정책 화면(이용약관·개인정보 처리방침·운영정책) 링크는 팀 확인 전까지 내린다(#253). 화면 자체는 남아 있다.
 const COLUMNS: { title: string; links: { label: string; href?: string }[] }[] = [
   {
@@ -56,7 +56,14 @@ export default function SiteFooter() {
                 <ul className={styles.links}>
                   {column.links.map((link) => (
                     <li key={link.label}>
-                      {link.href ? <Link href={link.href}>{link.label}</Link> : <span>{link.label}</span>}
+                      {link.href ? (
+                        <Link href={link.href}>{link.label}</Link>
+                      ) : (
+                        <span aria-disabled="true">
+                          {link.label}
+                          <span className={`badge ${styles.soon}`}>준비 중</span>
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
