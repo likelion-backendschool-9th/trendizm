@@ -2,9 +2,11 @@ package com.trendizm.backend.admin.application.port;
 
 import com.trendizm.backend.admin.application.dto.AdminMemeStats;
 import com.trendizm.backend.admin.application.dto.AdminMemeSummary;
+import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailRefreshResult;
 import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailRefreshResult;
+import com.trendizm.backend.lookup.application.dto.MemeAdminInterpretationResponse;
+import java.util.List;
 
 /** 관리자 밈 등록 관리. 조회는 lookup의 MemeAdminService, AI 판단 보조는 aianalysis가 한다. 숨김·경고는 AdminModerationService */
 public interface AdminMemeService {
@@ -16,6 +18,12 @@ public interface AdminMemeService {
     PageResponse<AdminMemeSummary> getMemes(String status, String keyword, int page, int size);
 
     AdminMemeStats getStats();
+
+    /**
+     * 문서의 의견(MemeAdminService.getInterpretations). 지운 의견은 빼고 숨긴 의견은 넣는다.
+     * 없거나 작성자가 지운 문서는 MEME_NOT_FOUND. 관리자가 숨긴 문서도 목록을 준다.
+     */
+    List<MemeAdminInterpretationResponse> getInterpretations(Long memeId);
 
     /** "AI 표시 지우기". AI가 표시한 결과가 없으면 AI_ANALYSIS_NOT_FOUND */
     void checkAi(Long memeId, Long adminId);

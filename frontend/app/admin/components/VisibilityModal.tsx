@@ -23,7 +23,13 @@ export type VisibilityTarget = {
  * 새 숨김 API를 쓰려면 여기에 경로를 추가한다
  */
 type VisibilityApi =
-  | { api: "/api/admin/moderation/memes" | "/api/admin/moderation/item-questions"; owner: string }
+  | {
+      api:
+        | "/api/admin/moderation/memes"
+        | "/api/admin/moderation/item-questions"
+        | "/api/admin/moderation/meme-interpretations";
+      owner: string;
+    }
   | { api: "/api/admin/ratings/contents" | "/api/admin/feeds"; owner?: never };
 
 type VisibilityModalProps<T> = VisibilityApi & {

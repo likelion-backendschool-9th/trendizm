@@ -32,6 +32,12 @@ public interface MemeInterpretationRepository {
      */
     List<MemeInterpretation> findTopByMemeIdOrderByTrust(Long memeId, Pageable pageable);
 
+    /**
+     * 관리자 의견 목록. 작성자가 지운 의견은 빼고 관리자가 숨긴 의견은 넣는다.
+     * 순서는 findByMemeIdOrderByTrust와 같다(찬성 - 반대, 같으면 최신, 같으면 id). pageable의 정렬은 쓰지 않는다.
+     */
+    List<MemeInterpretation> findByMemeIdAndDeletedAtIsNullOrderByTrust(Long memeId, Pageable pageable);
+
     /** 문서의 지우지 않은 의견(관리자가 숨긴 의견 포함). 문서를 함께 지워도 되는지 볼 때 쓴다 */
     List<MemeInterpretation> findByMemeIdAndDeletedAtIsNull(Long memeId);
 

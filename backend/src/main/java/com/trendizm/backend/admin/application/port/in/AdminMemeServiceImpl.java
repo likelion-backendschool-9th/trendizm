@@ -8,6 +8,7 @@ import com.trendizm.backend.aianalysis.application.dto.AiAnalysisResponse;
 import com.trendizm.backend.aianalysis.application.port.AiAnalysisService;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailRefreshResult;
+import com.trendizm.backend.lookup.application.dto.MemeAdminInterpretationResponse;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
 import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
 import com.trendizm.backend.lookup.application.port.MemeAdminService;
@@ -43,6 +44,11 @@ public class AdminMemeServiceImpl implements AdminMemeService {
                 .toList();
         return new PageResponse<>(content, memes.page(), memes.size(), memes.totalElements(), memes.totalPages(),
                 memes.hasNext());
+    }
+
+    @Override
+    public List<MemeAdminInterpretationResponse> getInterpretations(Long memeId) {
+        return memeAdminService.getInterpretations(memeId);
     }
 
     /**

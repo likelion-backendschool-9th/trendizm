@@ -7,6 +7,7 @@ import { AdminDetail, AdminNotice, AdminStatus, AdminTable } from "@/app/admin/c
 import { useRefreshFocus } from "@/app/admin/components/useRefreshFocus";
 import VisibilityModal from "@/app/admin/components/VisibilityModal";
 import MemeEditModal from "@/app/admin/memes/_components/MemeEditModal";
+import MemeOpinions from "@/app/admin/memes/_components/MemeOpinions";
 import editStyles from "@/app/admin/memes/_components/MemeEditModal.module.css";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
@@ -231,6 +232,13 @@ export default function MemeTable({
               },
             },
           ]}
+        />
+        <MemeOpinions
+          meme={selected}
+          onChanged={(message) => {
+            setNotice(message);
+            startRefresh(() => router.refresh());
+          }}
         />
       </div>
       <VisibilityModal
