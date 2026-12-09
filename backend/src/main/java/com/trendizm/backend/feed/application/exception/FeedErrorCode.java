@@ -38,7 +38,9 @@ public enum FeedErrorCode implements ErrorCode {
     FEED_INVALID_CURSOR(HttpStatus.BAD_REQUEST, "커서 값이 올바르지 않습니다."),
 
     /** 피드 수집: 이미 실행 중인 작업이 있음. 작업은 서버에 하나만 돈다 */
-    FEED_COLLECT_RUNNING(HttpStatus.CONFLICT, "피드 수집이 이미 진행 중입니다.");
+    FEED_COLLECT_RUNNING(HttpStatus.CONFLICT, "피드 수집이 이미 진행 중입니다."),
+    /** 전체 공개·비공개를 누른 사이 조건에 맞는 클러스터 수가 화면에서 본 수와 달라졌다(수집, 다른 관리자 등, #315 리뷰) */
+    FEED_CLUSTER_LIST_CHANGED(HttpStatus.CONFLICT, "그사이 클러스터 목록이 바뀌었습니다. 목록을 다시 확인한 뒤 골라 주세요.");
 
     private final HttpStatus status;
     private final String message;

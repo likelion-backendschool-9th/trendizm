@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.trendizm.backend.feed.application.dto.ClusterBulkChange;
 import com.trendizm.backend.feed.application.dto.ClusterResponse;
 import com.trendizm.backend.feed.application.dto.ClusterSummary;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
@@ -105,6 +106,74 @@ class ClusterServiceTest {
     }
 
     @Test
+    @DisplayName("화면에서 본 개수와 지금 개수가 다르면(그사이 클러스터가 늘었으면) FEED_CLUSTER_LIST_CHANGED이고 아무것도 바꾸지 않는다")
+    void 본_개수와_다르면_전체_변경_거절() {
+        long seen = clusterService.getClusters(false, null, 0).totalElements();
+        Long added = clusterRepository.save(Cluster.create("새로 수집된 묶음")).getId();
+
+        assertThatThrownBy(() -> clusterService.openAll(false, null, seen))
+                .isInstanceOf(BusinessException.class)
+                .extracting(error -> ((BusinessException) error).getErrorCode())
+                .isEqualTo(FeedErrorCode.FEED_CLUSTER_LIST_CHANGED);
+        assertThat(isPublic(added)).isFalse();
+        assertThat(isPublic(food)).isFalse();
+
+        // 다시 본 개수로 누르면 바뀐다. 검색어는 목록처럼 앞뒤 공백을 지우고 센다
+        assertThat(clusterService.openAll(false, null, seen + 1).changed()).isEqualTo(seen + 1);
+        assertThat(clusterService.closeAll(null, " 맛 ", clusterService.getClusters(null, "맛", 0).totalElements())
+                .changed()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("조건에 맞는 비공개만 공개로, 공개만 비공개로 바꾸고 이미 그 상태인 것은 개수에서 뺀다")
+    void 조건에_맞는_전체를_바꾼다() {
+        clusterService.openClusters(List.of(space));
+        Long nasa = clusterRepository.save(Cluster.create("NASA 100%")).getId();
+        Long hundred = clusterRepository.save(Cluster.create("100")).getId();
+        Long underscored = clusterRepository.save(Cluster.create("a_b")).getId();
+
+        long privateFood = clusterService.getClusters(false, "  맛 ", 0).totalElements();
+        ClusterBulkChange openedFood = openAllSeen(false, "  맛 ");
+        assertThat(openedFood.changed()).isEqualTo(privateFood).isEqualTo(1);
+        assertThat(isPublic(food)).isTrue();
+        assertThat(isPublic(space)).isTrue();
+        assertThat(isPublic(fish)).isFalse();
+        assertThat(openAllSeen(false, "맛").changed()).isZero();
+
+        ClusterBulkChange openedRest = openAllSeen(null, null);
+        assertThat(openedRest.changed()).isEqualTo(4);
+        assertThat(isPublic(fish)).isTrue();
+        assertThat(isPublic(nasa)).isTrue();
+        assertThat(isPublic(hundred)).isTrue();
+        assertThat(isPublic(underscored)).isTrue();
+        assertThat(openAllSeen(true, null).changed()).isZero();
+        assertThat(openAllSeen(null, "없는이름").changed()).isZero();
+
+        ClusterBulkChange closedFood = closeAllSeen(null, "맛");
+        assertThat(closedFood.changed()).isEqualTo(1);
+        assertThat(isPublic(food)).isFalse();
+        assertThat(isPublic(nasa)).isTrue();
+        assertThat(closeAllSeen(false, null).changed()).isZero();
+        assertThat(closeAllSeen(false, "맛").changed()).isZero();
+
+        assertThat(closeAllSeen(true, "nasa").changed()).isEqualTo(1);
+        assertThat(isPublic(nasa)).isFalse();
+        assertThat(isPublic(space)).isTrue();
+        // %·_는 목록과 같이 글자 그대로다. "0%"는 "NASA 100%"만, "_"는 "a_b"만 고른다
+        clusterService.closeClusters(List.of(hundred));
+        assertThat(clusterService.getClusters(null, "0%", 0).content()).extracting(ClusterSummary::id)
+                .containsExactly(nasa);
+        assertThat(openAllSeen(null, "0%").changed()).isEqualTo(1);
+        assertThat(isPublic(nasa)).isTrue();
+        assertThat(isPublic(hundred)).isFalse();
+        assertThat(clusterService.getClusters(null, "_", 0).content()).extracting(ClusterSummary::id)
+                .containsExactly(underscored);
+        assertThat(closeAllSeen(null, "_").changed()).isEqualTo(1);
+        assertThat(isPublic(underscored)).isFalse();
+        assertThat(isPublic(space)).isTrue();
+    }
+
+    @Test
     @DisplayName("없는 클러스터 id가 하나라도 있으면 FEED_CLUSTER_NOT_FOUND이고 아무것도 바꾸지 않는다")
     void 없는_클러스터() {
         assertThatThrownBy(() -> clusterService.openClusters(List.of(food, 9_999_999L)))
@@ -133,6 +202,16 @@ class ClusterServiceTest {
     }
 
     /** 변경 감지로 DB에 저장됐는지 보려고 영속성 컨텍스트를 비우고 다시 읽는다 */
+    /** 화면처럼 같은 조건의 목록 전체 개수를 보고 전체 공개한다 */
+    private ClusterBulkChange openAllSeen(Boolean isPublic, String query) {
+        return clusterService.openAll(isPublic, query, clusterService.getClusters(isPublic, query, 0).totalElements());
+    }
+
+    /** 화면처럼 같은 조건의 목록 전체 개수를 보고 전체 비공개한다 */
+    private ClusterBulkChange closeAllSeen(Boolean isPublic, String query) {
+        return clusterService.closeAll(isPublic, query, clusterService.getClusters(isPublic, query, 0).totalElements());
+    }
+
     private boolean isPublic(Long clusterId) {
         entityManager.flush();
         entityManager.clear();
