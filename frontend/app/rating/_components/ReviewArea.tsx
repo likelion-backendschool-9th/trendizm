@@ -562,8 +562,9 @@ function ReviewForm({
         </fieldset>
 
         <div className="b-toolbar">
-          <span className="b-mut b-fs-small">처음 쓰면 10P를 드려요</span>
-          <button type="submit" className="b-btn b-btn-pri" disabled={submitting}>
+          {/* 보상은 처음 쓸 때 한 번만 준다. 이미 쓴 후기를 고치는 중에는 안내하지 않는다 */}
+          {!myReview && <span className="b-mut b-fs-small">처음 쓰면 10P를 드려요</span>}
+          <button type="submit" className={`b-btn b-btn-pri ${styles.submit}`} disabled={submitting}>
             {submitting ? "저장 중..." : myReview ? "수정하기" : "등록하기"}
           </button>
         </div>
