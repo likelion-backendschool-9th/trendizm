@@ -4,6 +4,7 @@ import {
   ClusterChips,
   ClusterFloatingButton,
   ClusterReset,
+  ClusterSelectionProvider,
   FeedTabs,
   FeedTabsFallback,
 } from "@/app/feed/_components/ClusterFilter";
@@ -53,33 +54,35 @@ const KIND_LABEL: Record<FeedKind, string> = { long: "롱폼", short: "숏폼" }
 export default function VideoFeed({ variant, searchParams }: { variant: Variant; searchParams: SearchParams }) {
   return (
     <main className="page container">
-      <section>
-        <header className={`page-head ${styles.head}`}>
-          <div className={styles.titleRow}>
-            <h1 className="page-title">알고리즘 클러스터</h1>
-            <Suspense fallback={null}>
-              <KeywordCount />
+      <ClusterSelectionProvider>
+        <section>
+          <header className={`page-head ${styles.head}`}>
+            <div className={styles.titleRow}>
+              <h1 className="page-title">알고리즘 클러스터</h1>
+              <Suspense fallback={null}>
+                <KeywordCount />
+              </Suspense>
+              <Suspense fallback={<SettingsButton />}>
+                <KeywordSettings />
+              </Suspense>
+              <Suspense fallback={null}>
+                <KeywordReset />
+              </Suspense>
+            </div>
+            <Suspense fallback={<FeedTabsFallback tabs={TABS} current={variant} />}>
+              <FeedTabs tabs={TABS} current={variant} />
             </Suspense>
-            <Suspense fallback={<SettingsButton />}>
-              <KeywordSettings />
-            </Suspense>
-            <Suspense fallback={null}>
-              <KeywordReset />
-            </Suspense>
-          </div>
-          <Suspense fallback={<FeedTabsFallback tabs={TABS} current={variant} />}>
-            <FeedTabs tabs={TABS} current={variant} />
+          </header>
+
+          <Suspense fallback={<KeywordsSkeleton />}>
+            <Keywords />
           </Suspense>
-        </header>
+        </section>
 
-        <Suspense fallback={<KeywordsSkeleton />}>
-          <Keywords />
+        <Suspense fallback={<FeedsSkeleton variant={variant} />}>
+          <Feeds variant={variant} searchParams={searchParams} />
         </Suspense>
-      </section>
-
-      <Suspense fallback={<FeedsSkeleton variant={variant} />}>
-        <Feeds variant={variant} searchParams={searchParams} />
-      </Suspense>
+      </ClusterSelectionProvider>
     </main>
   );
 }

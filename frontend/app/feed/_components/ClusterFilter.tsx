@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  createContext,
   startTransition,
+  use,
   useEffect,
   useId,
   useMemo,
+  useOptimistic,
   useRef,
   useState,
-  useSyncExternalStore,
+  type ReactNode,
 } from "react";
 import styles from "@/app/feed/_components/VideoFeed.module.css";
 import {
@@ -22,24 +25,23 @@ import Icon from "@/components/Icon";
 
 // 피드 화면의 클러스터 칩 거르기(#314). 고른 클러스터는 주소(?c=)에 두고, 바꾸면 주소만 바꾼다.
 // 그러면 서버가 그 클러스터로 거른 영상을 다시 그린다(VideoFeed의 Feeds). 칩·초기화·탭·떠 있는 버튼이 같은 값을 본다.
-// 주소가 바뀌어 서버가 다시 그릴 때까지 잠깐 걸리므로, 누른 즉시 칩이 바뀌어 보이게 고른 값을 따로 들고 있다가(pending)
-// 주소가 따라오면 버린다. 이 파일의 컴포넌트는 주소(useSearchParams)를 읽어서 <Suspense> 안에 둔다.
+// 주소가 바뀌어 서버가 다시 그릴 때까지 잠깐 걸리므로, 누른 즉시 칩이 바뀌어 보이게 고른 값을 낙관적으로 먼저 보인다(useOptimistic).
+// 낙관 값은 이 화면 전체가 같이 보도록 ClusterSelectionProvider에 두고, 주소 이동(전환)이 끝나거나 취소되면 React가 버린다.
+// 그래서 칩을 누르자마자 다른 메뉴로 가도 낙관 값이 남지 않는다. 이 파일의 컴포넌트(Provider 빼고)는 주소(useSearchParams)를 읽어서
+// <Suspense> 안에 둔다.
 
-let pending: number[] | null = null;
-const listeners = new Set<() => void>();
+type OptimisticSelection = {
+  /** 이동 중일 때 먼저 보일 선택. 이동 중이 아니면 null이고 주소의 값을 쓴다 */
+  value: number[] | null;
+  set: (ids: number[]) => void;
+};
 
-function setPending(ids: number[] | null) {
-  pending = ids;
-  listeners.forEach((listener) => listener());
-}
+const OptimisticContext = createContext<OptimisticSelection>({ value: null, set: () => {} });
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-function sameIds(a: readonly number[], b: readonly number[]) {
-  return a.length === b.length && a.every((id, index) => id === b[index]);
+/** 피드 화면(VideoFeed)을 감싼다. 칩·초기화·탭·떠 있는 버튼이 같은 낙관 값을 본다 */
+export function ClusterSelectionProvider({ children }: { children: ReactNode }) {
+  const [value, set] = useOptimistic<number[] | null, number[]>(null, (_, ids) => ids);
+  return <OptimisticContext value={{ value, set }}>{children}</OptimisticContext>;
 }
 
 /**
@@ -51,30 +53,21 @@ function useClusterSelection(clusters?: readonly Cluster[]) {
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
+  const optimistic = use(OptimisticContext);
   const raw = params.get(CLUSTER_PARAM);
   const fromUrl = useMemo(
     () => parseClusterIds(raw).filter((id) => !clusters || clusters.some((cluster) => cluster.id === id)),
     [raw, clusters],
   );
-  const waiting = useSyncExternalStore(
-    subscribe,
-    () => pending,
-    () => null,
-  );
 
-  useEffect(() => {
-    if (pending && sameIds(pending, fromUrl)) {
-      setPending(null);
-    }
-  }, [fromUrl]);
-
-  const selected = waiting ?? fromUrl;
+  const selected = optimistic.value ?? fromUrl;
 
   function select(ids: number[]) {
-    setPending(ids);
-    startTransition(() =>
-      router.replace(withClusters(pathname, ids), { scroll: false }),
-    );
+    // 낙관 값은 이 전환(주소 이동과 서버가 다시 그리기)이 끝날 때까지만 보인다
+    startTransition(() => {
+      optimistic.set(ids);
+      router.replace(withClusters(pathname, ids), { scroll: false });
+    });
   }
 
   return {
