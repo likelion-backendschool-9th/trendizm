@@ -6,10 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
 import com.trendizm.backend.lookup.application.dto.CreateMemeCommentCommand;
 import com.trendizm.backend.lookup.application.dto.MemeCommentResponse;
 import com.trendizm.backend.lookup.application.dto.UpdateMemeCommentCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
+import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentLikeRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
@@ -19,6 +21,7 @@ import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
+import java.util.ArrayList;
 import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +37,9 @@ class MemeCommentServiceTest {
 
     @Autowired
     private MemeCommentService commentService;
+
+    @Autowired
+    private MemeAccuseService accuseService;
 
     @Autowired
     private MemeRepository memeRepository;
@@ -94,6 +100,23 @@ class MemeCommentServiceTest {
     }
 
     @Test
+    @DisplayName("보는 사람 기준으로 내 댓글(mine)과 이미 신고한 댓글(accusedByMe)을 알려 준다. 대댓글도 같고, 비로그인이면 모두 false")
+    void 내_댓글과_신고한_댓글() {
+        MemeCommentResponse mine = comment(reader, "내 댓글");
+        MemeCommentResponse others = comment(writer, "남의 댓글");
+        MemeCommentResponse reply = reply(mine.id(), writer, "남의 대댓글");
+        accuseService.accuseComment(new CreateMemeAccuseCommand(others.id(), reader, "hate", null));
+        accuseService.accuseComment(new CreateMemeAccuseCommand(reply.id(), reader, "hate", null));
+
+        assertThat(mine.mine()).isTrue();
+        assertThat(comments(reader)).extracting(MemeCommentResponse::mine).containsExactly(false, true);
+        assertThat(comments(reader)).extracting(MemeCommentResponse::accusedByMe).containsExactly(true, false);
+        assertThat(comments(reader).get(1).replies().get(0).accusedByMe()).isTrue();
+        assertThat(comments(writer)).noneMatch(MemeCommentResponse::accusedByMe);
+        assertThat(comments(null)).noneMatch(comment -> comment.mine() || comment.accusedByMe());
+    }
+
+    @Test
     @DisplayName("댓글은 최신순, 대댓글은 댓글마다 오래된 순으로 담고 작성자 닉네임을 붙인다")
     void 댓글_목록() {
         MemeCommentResponse first = comment(writer, "첫 댓글");
@@ -123,6 +146,32 @@ class MemeCommentServiceTest {
         assertThat(page.totalElements()).isEqualTo(3);
         assertThat(page.content()).extracting(MemeCommentResponse::id).containsExactly(first.id());
         assertThat(page.content().get(0).replies()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("이어 받기: 그사이 앞쪽 댓글이나 마지막으로 받은 댓글이 지워져도 다음 댓글을 건너뛰지 않고, 전체 수는 남은 댓글이 아닌 전체 기준이다")
+    void 댓글_이어_받기() {
+        List<Long> ids = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            ids.add(comment(writer, "댓글 " + i).id());
+        }
+        reply(ids.get(2), reader, "답글");
+        assertThat(commentService.getComments(interpretationId, null, 0, 2).content())
+                .extracting(MemeCommentResponse::id).containsExactly(ids.get(4), ids.get(3));
+
+        commentService.deleteComment(ids.get(4), writer);
+        commentService.deleteComment(ids.get(3), writer);
+        PageResponse<MemeCommentResponse> next = commentService.getCommentsBefore(interpretationId, null, ids.get(3), 2);
+
+        assertThat(next.content()).extracting(MemeCommentResponse::id).containsExactly(ids.get(2), ids.get(1));
+        assertThat(next.content().get(0).replies()).hasSize(1);
+        assertThat(next.hasNext()).isTrue();
+        assertThat(next.totalElements()).isEqualTo(3);
+
+        PageResponse<MemeCommentResponse> last = commentService.getCommentsBefore(interpretationId, null, ids.get(1), 2);
+        assertThat(last.content()).extracting(MemeCommentResponse::id).containsExactly(ids.get(0));
+        assertThat(last.hasNext()).isFalse();
+        assertThat(commentService.getCommentsBefore(otherInterpretationId, null, ids.get(4), 2).content()).isEmpty();
     }
 
     @Test

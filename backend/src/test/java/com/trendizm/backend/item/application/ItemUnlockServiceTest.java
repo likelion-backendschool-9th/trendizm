@@ -7,8 +7,10 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.item.application.dto.CreateItemCommand;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.ItemUnlockedResponse;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemService;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -54,7 +56,7 @@ class ItemUnlockServiceTest {
         questionId = itemService.createQuestion(
                 new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING, "양말 추천해주세요", "따뜻한 양말")).id();
         itemId = itemService.createRecommendation(new CreateItemCommand(questionId, recommender, "포근 양말", "무신사",
-                12000, List.of("화이트"), "정말 따뜻해요", "https://img.test/a.jpg", "https://shop.test/a")).id();
+                12000, List.of("화이트"), "정말 따뜻해요", "https://img.test/a.jpg", "https://shop.test/a", List.of(ItemAdDisclosure.NONE))).id();
         // 열람자 지갑에 300P를 넣어 둔다 (충전 기능 전이라 후기 보상으로 채운다)
         pointService.rewardForReview(viewer, 1L, 300);
     }
@@ -78,6 +80,33 @@ class ItemUnlockServiceTest {
                 .singleElement().extracting(PointHistoryResponse::type).isEqualTo("UNLOCK");
         assertThat(pointService.getHistories(recommender, PointHistoryFilter.EARN, 0, 20).content())
                 .singleElement().extracting(PointHistoryResponse::type).isEqualTo("EARN");
+    }
+
+    @Test
+    @DisplayName("열어본 아이템은 내가 연 것만 최근 연 순으로 보이고, 아이템이 숨겨지면 볼 수 없는 아이템으로 남는다")
+    void 열어본_아이템() {
+        Long second = itemService.createRecommendation(new CreateItemCommand(questionId, recommender, "두꺼운 양말", null,
+                null, List.of(), "도톰해요", null, null, List.of(ItemAdDisclosure.NONE))).id();
+        itemService.unlockRecommendation(itemId, viewer);
+        itemService.unlockRecommendation(second, viewer);
+
+        List<ItemUnlockedResponse> mine = itemService.getMyUnlocks(viewer, 0, 10).content();
+        assertThat(mine).extracting(ItemUnlockedResponse::itemId).containsExactly(second, itemId);
+        ItemUnlockedResponse first = mine.get(1);
+        assertThat(first.available()).isTrue();
+        assertThat(first.title()).isEqualTo("포근 양말");
+        assertThat(first.linkUrl()).isEqualTo("https://shop.test/a");
+        assertThat(first.questionId()).isEqualTo(questionId);
+        assertThat(first.questionTitle()).isEqualTo("양말 추천해주세요");
+        assertThat(first.paidPoints()).isEqualTo(100);
+        assertThat(itemService.getMyUnlocks(asker, 0, 10).content()).isEmpty();
+
+        itemService.changeRecommendationVisibility(itemId, false);
+        ItemUnlockedResponse hidden = itemService.getMyUnlocks(viewer, 0, 10).content().get(1);
+        assertThat(hidden.available()).isFalse();
+        assertThat(hidden.title()).isNull();
+        assertThat(hidden.linkUrl()).isNull();
+        assertThat(hidden.paidPoints()).isEqualTo(100);
     }
 
     @Test

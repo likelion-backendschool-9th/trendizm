@@ -1,0 +1,251 @@
+/* 평점 상세. 모양은 공용 b-* 클래스가 정하고, 여기에는 이 화면의 배치만 둔다. */
+/* 위에서부터: 경로 → 포스터 + 정보(.head) → 좋아한/싫어한 사람들 탭(.sent) → 사용자군·평균 별점 줄(.audience) → 후기(ReviewArea). */
+
+/* 상세 화면은 구역 사이를 20px로 둔다(공용 .b-wrap은 36px) */
+:global(.b-wrap).wrap {
+  gap: 20px;
+}
+
+/* ── 포스터 140px + 정보 ── */
+
+.head {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 저장 버튼은 제목 줄 오른쪽 끝에 둔다(#229) */
+.save {
+  margin-left: auto;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--b-fs-small);
+}
+
+.description {
+  max-width: 68ch;
+  color: var(--b-ink-2);
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+/* 숫자 3칸: 전체 평가 · 좋아요 평균 별점 · 싫어요 평균 별점 */
+.statline {
+  display: flex;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-2);
+  overflow: hidden;
+}
+
+.statline > div {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 16px;
+}
+
+.statline > div + div {
+  border-left: 1px solid var(--b-line);
+}
+
+.statline dt {
+  color: var(--b-ink-3);
+  font-size: var(--b-fs-meta);
+}
+
+.statline dd {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.statStar {
+  color: var(--b-yellow);
+}
+
+/* ── 좋아한 사람들 · 싫어한 사람들 탭 ── */
+
+/* 두 탭의 폭은 좋아요·싫어요 비율을 따른다(RatingDetail.tsx가 flex-basis로 넘긴다) */
+.sent {
+  display: flex;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-r-2);
+  overflow: hidden;
+}
+
+.sent a {
+  display: flex;
+  /* 폭은 비율(flex-basis)대로다. 비율이 0%에 가까워도 이름과 숫자가 잘리지 않게 내용 폭만큼은 지키고,
+     그만큼은 다른 탭이 줄어든다 */
+  flex-grow: 0;
+  flex-shrink: 1;
+  min-width: max-content;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 18px;
+  color: var(--b-ink-2);
+  font-weight: 600;
+  transition:
+    background-color var(--b-t-fast),
+    color var(--b-t-fast);
+}
+
+.sent a + a {
+  border-left: 1px solid var(--b-line);
+}
+
+.sent a:hover:not([aria-current]) {
+  background: var(--b-bg-2);
+  color: var(--b-ink);
+}
+
+/* 고른 탭: 검정 면 위의 흰 글자 */
+.sent a[aria-current="page"] {
+  background: var(--b-ink);
+  color: var(--b-bg);
+}
+
+/* 초점 테두리가 둥근 상자에 잘리지 않게 안쪽에 그린다 */
+.sent a:focus-visible {
+  outline-offset: -3px;
+}
+
+.sentNum {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+/* ── 사용자군 + 평균 별점 ── */
+
+.audience {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--b-line);
+}
+
+.audienceText {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audienceTitle {
+  font-size: var(--b-fs-body);
+  font-weight: 700;
+}
+
+/* 공통 특성 칩: 목록 기본 여백만 없앤다(모양은 공용 .b-chips·.b-chip) */
+.traits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.average {
+  text-align: right;
+}
+
+.averageScore {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* 목록으로: 가운데 */
+.back {
+  align-self: center;
+}
+
+/* 좁은 화면: 포스터를 작게(96px) 줄이고 옆에는 제목·상태만 둔다.
+   설명·숫자 3칸·비율 막대는 포스터 아래에 화면 폭 전체로 펼친다(.info의 자식을 .head 격자에 바로 놓는다).
+   숫자 3칸은 세로로 쌓지 않고 가로 한 줄을 유지해 높이를 줄인다 */
+@media (max-width: 900px) {
+  .head {
+    grid-template-columns: 96px minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 12px;
+  }
+
+  .head > :first-child {
+    grid-row: span 2;
+  }
+
+  .info {
+    display: contents;
+  }
+
+  .info > :not(.titleRow):not(.meta) {
+    grid-column: 1 / -1;
+  }
+
+  .titleRow {
+    align-self: end;
+  }
+
+  .meta {
+    align-self: start;
+  }
+
+  .statline > div {
+    padding: 10px 12px;
+  }
+
+  /* 좋아한/싫어한 사람들 탭: 이름 위·숫자 아래로 쌓아 탭의 최소 폭을 줄인다.
+     가로로 두면 글자 폭 때문에 89% : 11%도 반반에 가깝게 보여서, 폭이 비율을 더 가깝게 따르게 한다.
+     그래도 작은 쪽은 글자가 들어갈 만큼(약 90px)은 남는다. 정확한 비율은 위 비율 막대가 보여 준다 */
+  .sent a {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    padding: 10px 12px;
+  }
+
+  .sentName {
+    font-size: var(--b-fs-meta);
+    white-space: nowrap;
+  }
+
+  .sentNum {
+    font-size: 20px;
+  }
+
+  .statline dd {
+    font-size: 18px;
+  }
+
+  /* 공통 특성 아래에 선을 긋고, 평균 별점을 한 줄(이름 왼쪽, 별점 오른쪽)로 둔다.
+     넓은 화면처럼 오른쪽 정렬 블록이 줄바꿈되면 왼쪽에 어중간하게 붙어 보여서다 */
+  .audience {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .average {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px dashed var(--b-line);
+    text-align: left;
+  }
+}

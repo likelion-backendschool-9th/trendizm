@@ -41,7 +41,7 @@ class RankingControllerTest {
     void 스냅샷_조회() throws Exception {
         RankingLinkResponse link = new RankingLinkResponse(501L, "두쫀쿠 만들기", "https://youtu.be/abc", null, "설명",
                 LocalDateTime.of(2026, 11, 20, 18, 0));
-        RankingResponse ranking = new RankingResponse(101L, 1, "두쫀쿠", null, List.of(link));
+        RankingResponse ranking = new RankingResponse(101L, 1, "두쫀쿠", List.of(link));
         given(rankingService.getLatestSnapshot("youtube", "food")).willReturn(new RankingSnapshot("youtube", 2L,
                 LocalDateTime.of(2026, 11, 17, 9, 0), LocalDateTime.of(2026, 11, 24, 9, 0), List.of(ranking)));
 
@@ -53,7 +53,6 @@ class RankingControllerTest {
                 .andExpect(jsonPath("$.collectedAt").value("2026-11-24T09:00:00"))
                 .andExpect(jsonPath("$.rankings[0].rank").value(1))
                 .andExpect(jsonPath("$.rankings[0].keyword").value("두쫀쿠"))
-                .andExpect(jsonPath("$.rankings[0].summary").isEmpty())
                 .andExpect(jsonPath("$.rankings[0].links[0].url").value("https://youtu.be/abc"))
                 .andExpect(jsonPath("$.rankings[0].links[0].publishedAt").value("2026-11-20T18:00:00"));
     }
@@ -94,14 +93,14 @@ class RankingControllerTest {
     }
 
     @Test
-    @DisplayName("로그인 없이 플랫폼·카테고리 탭을 조회한다")
+    @DisplayName("로그인 없이 플랫폼을 주고 그 플랫폼의 카테고리 탭을 조회한다")
     void 탭_목록() throws Exception {
-        given(rankingService.getTabs()).willReturn(new RankingTabs(
+        given(rankingService.getTabs("youtube")).willReturn(new RankingTabs(
                 List.of(new PlatformTab("youtube", "YouTube"), new PlatformTab("instagram", "Instagram")),
                 List.of(new RankingCategoryResponse(1L, "sports", "운동/스포츠"),
                         new RankingCategoryResponse(2L, "food", "맛집/음식"))));
 
-        mockMvc.perform(get("/api/rankings/tabs"))
+        mockMvc.perform(get("/api/rankings/tabs").param("platform", "youtube"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.platforms[0].slug").value("youtube"))
                 .andExpect(jsonPath("$.platforms[0].label").value("YouTube"))
@@ -109,5 +108,22 @@ class RankingControllerTest {
                 .andExpect(jsonPath("$.categories[0].id").value(1))
                 .andExpect(jsonPath("$.categories[0].slug").value("sports"))
                 .andExpect(jsonPath("$.categories[1].title").value("맛집/음식"));
+    }
+
+    @Test
+    @DisplayName("platform 없이 탭을 조회하면 플랫폼만 주고 카테고리는 빈 목록이다. 없는 platform이면 404")
+    void 플랫폼_없는_탭() throws Exception {
+        given(rankingService.getTabs(null)).willReturn(new RankingTabs(
+                List.of(new PlatformTab("youtube", "YouTube")), List.of()));
+        given(rankingService.getTabs("naver"))
+                .willThrow(new BusinessException(RankingErrorCode.RANKING_PLATFORM_NOT_FOUND));
+
+        mockMvc.perform(get("/api/rankings/tabs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.platforms[0].slug").value("youtube"))
+                .andExpect(jsonPath("$.categories").isEmpty());
+        mockMvc.perform(get("/api/rankings/tabs").param("platform", "naver"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RANKING_PLATFORM_NOT_FOUND"));
     }
 }

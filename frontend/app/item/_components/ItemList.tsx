@@ -1,7 +1,10 @@
 import Link from "next/link";
 import CategoryNav from "@/app/item/_components/CategoryNav";
-import { answerLabel, formatDate } from "@/app/item/_lib/format";
+import styles from "@/app/item/_components/ItemList.module.css";
+import RecommendationCarousel from "@/app/item/_components/RecommendationCarousel";
+import { answerLabel, answerTagClass, formatDate } from "@/app/item/_lib/format";
 import type { ItemQuestionSummary } from "@/app/item/_lib/types";
+import Icon from "@/components/Icon";
 import Pagination from "@/components/Pagination";
 import { toUiPage, type PageResponse } from "@/lib/api/types";
 
@@ -11,177 +14,113 @@ type ItemListProps = {
   questions: PageResponse<ItemQuestionSummary>;
 };
 
-// 와이어프레임: 트렌드 아이템 (item) - 수정본
+// 와이어프레임: 트렌드 아이템 (item) - 수정본. 질문마다 왼쪽 글 + 오른쪽 추천 아이템 미리보기로 놓는다.
+// 질문은 하나씩 테두리 상자로 나누고, 목록 위 도구 줄에는 개수와 정렬을 둔다.
 // /item, /item/cate/[cate], /item/cate/[cate]/[subcate]가 함께 쓴다.
-// 목록 API에는 추천 아이템 내용이 없어서 오른쪽 칸에는 추천 수만 보여 주고, 아이템은 상세에서 연다.
-// TODO(item): 추천 버튼 + 캐러셀(중간 발표 뒤)에서 목록 응답에 추천 아이템이 오면 미리보기를 붙인다.
+// 오른쪽 칸: 추천 아이템이 있으면 "추천해요" 많은 순 최대 5개를 캐러셀로(항상 잠긴 미리보기), 없으면 추천하러 가기 링크.
+// 아이템 내용은 상세에서 100P로 연다.
+// TODO(item): '답변 대기중만 보기'와 정렬 고르기는 목록 API에 조건이 생기면 넣는다(지금은 최신순뿐이다).
 export default function ItemList({ cate, subcate, questions }: ItemListProps) {
   return (
-    <main
-      style={{
-        width: "100%",
-        maxWidth: 800,
-        margin: "0 auto",
-        padding: "24px 32px 48px",
-        background: "#fff",
-        color: "#111",
-      }}
-    >
-      <header
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: 16,
-          marginBottom: 24,
-        }}
-      >
-        <div>
-          <h1 style={{ fontSize: 26, fontWeight: 700 }}>트렌드 아이템</h1>
-          <p style={{ marginTop: 6, fontSize: 13, color: "#777" }}>
-            원하는 아이템을 물어보고, 딱 맞는 추천을 받아보세요
+    <main className="b-page b-page-wide">
+      <div className={`b-wrap b-wrap-list ${styles.wrap}`}>
+        <header className="b-toolbar">
+          <div>
+            <h1 className="b-h-page b-h-page-lg">트렌드 아이템</h1>
+          </div>
+          <Link href="/item/new"
+            // 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게)
+            prefetch={false}
+            className="b-btn b-btn-pri">
+            <Icon name="plus" size={16} />
+            질문하기
+          </Link>
+        </header>
+
+        <CategoryNav cate={cate} subcate={subcate} />
+
+        {/* 목록 위 도구 줄: 왼쪽에 개수, 오른쪽 끝에 정렬 */}
+        <div className={styles.toolbar}>
+          <p className={styles.count}>
+            질문 <b className="num">{questions.totalElements}</b>개
           </p>
+          {/* 정렬은 아직 최신순 하나뿐이라 고르는 칸 없이 글자로만 알린다 */}
+          <span className={styles.sort}>
+            <Icon name="sort" size={16} /> 최신순
+          </span>
         </div>
-        <Link
-          href="/item/new"
-          style={{
-            padding: "8px 24px",
-            border: "1px solid #999",
-            background: "#fff",
-            fontSize: 13,
-          }}
-        >
-          + 질문하기
-        </Link>
-      </header>
 
-      <CategoryNav cate={cate} subcate={subcate} />
-
-      <p style={{ margin: "18px 0 16px", fontSize: 13 }}>
-        질문 {questions.totalElements}개 · 최신순
-      </p>
-
-      {questions.content.length === 0 ? (
-        <p
-          style={{
-            padding: "48px 0",
-            border: "1px solid #ddd",
-            textAlign: "center",
-            fontSize: 14,
-            color: "#777",
-          }}
-        >
-          아직 질문이 없어요. 첫 질문을 올려 보세요.
-        </p>
-      ) : (
-        <section
-          aria-label="질문 목록"
-          style={{ display: "flex", flexDirection: "column", gap: 16 }}
-        >
-          {questions.content.map((question) => (
-            <article
-              key={question.id}
-              style={{
-                display: "flex",
-                gap: 24,
-                padding: 16,
-                border: "1px solid #999",
-              }}
+        {questions.content.length === 0 ? (
+          <div className="b-empty">
+            <span className="b-empty-em" aria-hidden="true">
+              <Icon name="item" />
+            </span>
+            <b>아직 질문이 없어요</b>
+            <p>첫 질문을 올려 보세요.</p>
+            <Link
+              href="/item/new"
+              // 로그인이 필요한 화면이라 미리 불러오지 않는다(누를 때 proxy.ts가 로그인을 확인하게)
+              prefetch={false}
+              className="b-btn b-btn-sec b-btn-sm"
             >
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  flex: 1,
-                  minWidth: 0,
-                }}
-              >
-                <div style={{ display: "flex", gap: 6 }}>
-                  <span
-                    style={{
-                      padding: "4px 10px",
-                      border: "1px solid #999",
-                      fontSize: 12,
-                    }}
-                  >
-                    {question.subcategory.label}
-                  </span>
-                  <span
-                    style={{
-                      padding: "4px 10px",
-                      border: "1px solid #999",
-                      background: "#eee",
-                      fontSize: 12,
-                    }}
-                  >
-                    {answerLabel(question.recommendationCount)}
-                  </span>
+              질문하기
+            </Link>
+          </div>
+        ) : (
+          <section aria-label="질문 목록" className={styles.list}>
+            {questions.content.map((question) => (
+              <article key={question.id} className={styles.iq}>
+                <div className={styles.main}>
+                  <div className={styles.tags}>
+                    <span className="b-tag">{question.subcategory.label}</span>
+                    {/* 해결됨은 민트, 답변 대기중은 보라 */}
+                    <span className={answerTagClass(question.recommendationCount, question.solved)}>
+                      {answerLabel(question.recommendationCount, question.solved)}
+                    </span>
+                  </div>
+                  <h2 className={styles.title}>
+                    <Link href={`/item/${question.id}`} className={styles.titleLink}>
+                      {question.title}
+                    </Link>
+                  </h2>
+                  <p className={styles.preview}>{question.contentPreview}</p>
+                  <p className={`b-meta ${styles.meta}`}>
+                    <span>{question.authorNickname}</span>
+                    <span className="b-dot" aria-hidden="true" />
+                    <span className="num">{formatDate(question.createdAt)}</span>
+                    <span className="b-dot" aria-hidden="true" />
+                    <span>댓글 {question.commentCount}</span>
+                    <span className="b-dot" aria-hidden="true" />
+                    <span>조회 {question.viewCount}</span>
+                  </p>
                 </div>
-                <h2 style={{ marginTop: 16, fontSize: 20, fontWeight: 700 }}>
-                  <Link href={`/item/${question.id}`}>{question.title}</Link>
-                </h2>
-                <p
-                  style={{
-                    marginTop: 8,
-                    fontSize: 13,
-                    lineHeight: 1.6,
-                    // 두 줄이 넘으면 말줄임표로 자른다.
-                    display: "-webkit-box",
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: "vertical",
-                    overflow: "hidden",
-                  }}
-                >
-                  {question.contentPreview}
-                </p>
-                <p
-                  style={{
-                    marginTop: "auto",
-                    paddingTop: 24,
-                    fontSize: 11,
-                    color: "#777",
-                  }}
-                >
-                  {question.authorNickname} | {formatDate(question.createdAt)} |
-                  댓글 {question.commentCount} | 조회수 {question.viewCount}
-                </p>
-              </div>
 
-              <Link
-                href={`/item/${question.id}#recommendations`}
-                aria-label={`${question.title} 추천 아이템 보기`}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 10,
-                  flexShrink: 0,
-                  width: 184,
-                  height: 106,
-                  border: "1px solid #999",
-                  background: "#eee",
-                  fontSize: 12,
-                  fontWeight: 700,
-                  textAlign: "center",
-                }}
-              >
-                <span aria-hidden style={{ fontSize: 22 }}>
-                  {question.recommendationCount > 0 ? "🔒" : "💬"}
-                </span>
-                {question.recommendationCount > 0
-                  ? `추천 아이템 ${question.recommendationCount}개 보기`
-                  : "아는 아이템 추천하기"}
-              </Link>
-            </article>
-          ))}
-        </section>
-      )}
+                {question.topRecommendations.length > 0 ? (
+                  <RecommendationCarousel
+                    questionId={question.id}
+                    questionTitle={question.title}
+                    previews={question.topRecommendations}
+                  />
+                ) : (
+                  <div className={styles.side}>
+                    <Link
+                      href={`/item/${question.id}#recommendations`}
+                      aria-label={`${question.title} 추천 아이템 보기`}
+                      className={styles.lockb}
+                    >
+                      <Icon name="plus" size={18} />
+                      아는 아이템 추천하기
+                    </Link>
+                    <p className={`${styles.sideRow} ${styles.sideRowCenter}`}>아직 추천이 없어요</p>
+                  </div>
+                )}
+              </article>
+            ))}
+          </section>
+        )}
 
-      <Pagination
-        currentPage={toUiPage(questions.page)}
-        totalPages={questions.totalPages}
-      />
+        <Pagination variant="b" currentPage={toUiPage(questions.page)} totalPages={questions.totalPages} />
+      </div>
     </main>
   );
 }

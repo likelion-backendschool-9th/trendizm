@@ -33,7 +33,7 @@ Spring Boot 4와 Next.js 16은 이전 버전과 API가 다르다. 이전 버전 
 
 ## 백엔드 구조 (헥사고날)
 
-도메인 패키지(`auth`, `feed`, `item`, `lookup`, `notification`, `ranking`, `rating`)마다 같은 구조를 따른다. `feed`를 예로 들면:
+도메인 패키지(`accuse`, `activity`, `aianalysis`, `auth`, `feed`, `item`, `lookup`, `notification`, `ranking`, `rating`)마다 같은 구조를 따른다. `feed`를 예로 들면:
 
 ```
 com.trendizm.backend.feed
@@ -68,6 +68,7 @@ com.trendizm.backend.feed
 - 다른 도메인 호출은 `XxxServiceImpl`에서만 한다. 컨트롤러·어댑터에서는 호출하지 않는다.
 - 도메인끼리 서로 호출하는 순환 구조(A → B, B → A)는 만들지 않는다.
 - 로그인 없이 허용할 경로는 `auth/adapter/out/security/SecurityConfig`의 `permitAll` 목록에 추가한다. 공개 경로는 조회(`HttpMethod.GET`)만 허용하고, 쓰기 요청은 로그인을 요구한다. 새 컨트롤러를 만들면 공개 여부를 정해 `SecurityConfigTest`의 `ACCESS`에도 추가한다.
+  - 예외는 포트원 결제 웹훅 `POST /api/points/webhook` 하나다. 포트원 서버가 로그인 없이 부르므로 서명 확인(`point/adapter/out/pg/PortOnePaymentGateway`)이 유일한 인증이다. 서명이 틀리거나 시각이 오래된 요청은 거절하고, 본문의 금액·상태는 믿지 않고 포트원에 다시 조회한다. 쓰기 공개 경로를 더 만들지 않는다.
 - 컨트롤러에서 로그인 사용자가 필요하면 `@AuthenticationPrincipal(expression = "id") Long userId`로 id만 받는다. `CustomUserDetails`는 auth의 Spring Security 어댑터 구현이므로 다른 도메인에서 참조하지 않는다.
 - 인증은 BFF 방식이다. 브라우저는 Next 서버(`frontend/app/api`)만 부르고, Next 서버가 쿠키의 토큰을 `Authorization: Bearer` 헤더로 바꿔 백엔드에 보낸다. 백엔드는 쿠키를 읽거나 내려 주지 않고, 로그인·가입·재발급 응답 본문으로 토큰을 준다.
 - `TODO(<도메인>)` 주석에 구현 순서가 적혀 있으면 그 순서를 따른다.
@@ -77,14 +78,19 @@ com.trendizm.backend.feed
 
 ## 공통 패키지 (global)
 
-`com.trendizm.backend.global`은 도메인이 아닌 공통 패키지다(`error`: 예외·에러 응답, `response`: 공통 응답).
+`com.trendizm.backend.global`은 도메인이 아닌 공통 패키지다(`error`: 예외·에러 응답, `response`: 공통 응답, `validation`: 요청 글 검증 정규식 `TextPattern`, `web`: 외부 주소 접속 `SafeHttpClient`, 대표 이미지 메타 태그(og:image 등) 읽기 `MetaImageParser`, 이미지 형식 확인 `ImageType`, 사용자 IP(`X-Real-IP`) 읽기 `ClientIp`).
 
 - `global`의 하위 패키지(`global.error`, `global.response` 등)는 모든 도메인에서 import할 수 있다. `global` 패키지 바로 아래 클래스는 import하지 않는다.
 - 반대로 `global`은 도메인 패키지를 참조하지 않는다.
+- 사용자가 넣었거나 외부에서 받아 온 주소(밈 출처, 수집한 게시물·이미지 주소 등)에 서버가 접속할 때는 `global.web.SafeHttpClient`를 쓴다. `HttpClient`·`RestClient` 등으로 직접 접속하지 않는다.
+  - 이유: 내부망 주소 차단(SSRF 방지), 리다이렉트할 때마다 같은 규칙으로 다시 검사, 시간·크기 제한을 한 곳에서 지키기 위해서다. 따로 만들면 한쪽만 고쳐 보안 구멍이 남을 수 있다.
+  - 우리가 정한 고정 주소의 외부 API(예: Gemini)는 해당하지 않는다.
+  - 받은 파일을 우리 주소(`/images/**`)로 내보낼 이미지로 저장할 때는 `global.web.ImageType`으로 형식(Content-Type과 파일 앞부분)을 확인한다.
 - 서비스에서 예상한 실패(대상 없음, 중복, 권한 없음 등)는 `throw new BusinessException(XxxErrorCode.상수)`로 알린다. `GlobalExceptionHandler`가 `{ code, message }` 응답으로 바꾼다.
 - 에러 코드는 도메인마다 `application/exception/XxxErrorCode` enum으로 만들고 `ErrorCode`를 구현한다. 특정 도메인에 속하지 않는 실패는 `CommonErrorCode`를 쓴다.
   - `code()`는 상수 이름을 그대로 쓰므로, `CommonErrorCode`나 다른 도메인과 겹치지 않게 짓는다. 예: `MEMBER_NOT_FOUND`
   - 다른 도메인의 `XxxErrorCode`는 참조하지 않는다. 그 도메인의 실패는 그 도메인 서비스가 던진다.
+- 요청에서 받는 글(제목·내용·댓글·검색어 등)은 `global.validation.TextPattern`으로 검사한다. 요청 DTO에 `@Pattern(regexp = TextPattern.NO_CONTROL)`을 붙인다. PostgreSQL은 NULL 문자를 저장하지 못해 500이 나고, H2 테스트에서는 드러나지 않는다. 여러 도메인이 부르는 서비스(예: 신고)는 서비스에서도 검사한다.
 - `global.error.ErrorResponse`는 스프링의 `org.springframework.web.ErrorResponse`와 이름이 같다. import할 때 패키지를 확인한다.
 - 목록 응답은 Spring `Page`를 그대로 내보내지 않고 `PageResponse`로 감싼다. 엔티티를 DTO로 바꾸는 일은 `XxxServiceImpl`에서 한다. 예: `PageResponse.from(feedPage, FeedResponse::from)`
 - `global` 의존 방향과 다른 도메인 `XxxErrorCode` 참조 금지는 `ArchitectureTest`로 검사한다. 나머지 규칙은 테스트로 검사하지 않는다.
@@ -110,6 +116,34 @@ com.trendizm.backend.feed
   - 여러 사람이 한 파일을 같이 고치면 develop에 합칠 때 충돌이 잦고, 쓰지 않는 더미 데이터가 계속 쌓인다.
   - 테스트에 필요한 데이터를 직접 만들면, 테스트 코드만 봐도 어떤 데이터로 무엇을 검사하는지 바로 보인다.
   - 테스트가 서로 영향을 주지 않아서, 순서나 다른 사람의 작업과 상관없이 항상 같은 결과가 나온다.
+
+## 업로드 파일
+
+사용자가 올린 이미지와 파일은 저장소와 컨테이너 밖의 폴더에 저장한다. 다시 배포해도 파일이 남게 하기 위해서다.
+
+| 환경 | 저장 폴더 (`trendizm.upload.image.dir`, `trendizm.upload.file.dir`) | 내보내는 곳 | 주소 |
+| --- | --- | --- | --- |
+| 운영 | 컨테이너 `/data/images`, `/data/files` (서버 `/home/trendizm/images`, `/home/trendizm/files`를 `compose.prod.yaml` `volumes`로 연결) | compose의 `proxy`(nginx, `nginx/proxy.conf`) | `/images/**`, `/files/**` |
+| 로컬 | `frontend/public/images`, `frontend/public/files` (gitignore) | `next dev` | `/images/**`, `/files/**` |
+| 테스트 | `build/test-upload-images`, `build/test-upload-files` | 없음 | - |
+
+- 백엔드는 폴더를 `@Value("${trendizm.upload.image.dir:../frontend/public/images}")`, `@Value("${trendizm.upload.file.dir:../frontend/public/files}")`로 읽는다. 기본값은 로컬 경로로 두고 운영은 환경 변수로 바꾼다.
+  - 이유: 기본값이 로컬 경로면 팀원마다 로컬 설정을 추가하지 않아도 되고, 챙길 곳은 `compose.prod.yaml` 한 곳이다.
+- 운영은 `compose.prod.yaml` backend의 `environment`에 `TRENDIZM_UPLOAD_IMAGE_DIR: /data/images`, `TRENDIZM_UPLOAD_FILE_DIR: /data/files`를 둔다.
+  - 빠뜨리면 기본값 경로(컨테이너 안 `/frontend/public/images`)를 가리킨다. 그 상위 폴더가 없어서 시작할 때 실패한다(아래 상위 폴더 확인). backend는 `read_only: true`라 볼륨으로 연결한 폴더에만 쓸 수 있다.
+- 로컬 기본값의 상대 경로는 실행 위치(`backend/`) 기준이다. IDE에서 저장소 루트를 작업 폴더로 실행하면 저장소 밖을 가리키므로, IDE 실행 설정의 작업 폴더를 `backend/`로 두거나 각자 `application.yml` 또는 `application-local.yml`(둘 다 gitignore)에 절대 경로를 적는다.
+- 저장 코드는 시작할 때 저장 폴더의 상위 폴더가 있는지 확인하고, 없으면 실패한다. 실행 위치가 다르거나 운영에서 환경 변수를 빠뜨렸을 때 첫 업로드가 아니라 시작할 때 드러나게 하기 위해서다. 예: `lookup`의 `LocalThumbnailStorage`
+- 로컬 업로드 파일은 `npm run dev`(`next dev`)로 실행할 때만 바로 보인다. `npm run start`(`next start`)는 시작할 때 `public` 폴더의 파일 목록을 한 번만 읽어서, 서버를 켠 뒤 들어온 파일은 서버를 다시 켜야 보인다.
+- 테스트는 `src/test/resources/application.properties`에 `build/` 아래 폴더를 적는다. 적지 않으면 테스트 파일이 로컬 기본값인 `frontend/public` 아래에 쌓인다.
+- `images` 아래 하위 폴더는 새 업로드 폴더로 보지 않는다. 설정 키·환경 변수·볼륨을 따로 두지 않고 `trendizm.upload.image.dir` 아래에 만든다. 예: 밈 문서 썸네일과 순위 링크 썸네일은 `thumbs`(주소 `/images/thumbs/**`)
+- 업로드 폴더를 새로 추가하면 아래를 함께 바꾼다.
+  - `compose.prod.yaml` backend의 `volumes`에 서버 폴더 연결. backend는 `read_only: true`라서 연결하지 않은 폴더에는 쓰지 못한다
+  - `compose.prod.yaml` backend의 `environment`에 컨테이너 안 경로(`TRENDIZM_UPLOAD_<이름>_DIR`)
+  - 서버 폴더에 컨테이너 사용자(uid 100)의 쓰기 권한: `setfacl -m u:100:rwx,d:u:100:rwx <폴더>`
+  - `nginx/proxy.conf`에 `location` 추가, `compose.prod.yaml` proxy의 `volumes`에 서버 폴더를 읽기 전용(`:ro`)으로 연결. 서버 nginx 설정(`/etc/nginx/sites-available`)은 서버 운영 정책상 고칠 수 없다
+  - 로컬 폴더를 루트 `.gitignore`와 `frontend/.dockerignore`에 추가
+- 백엔드 컨테이너 사용자의 uid는 100으로 고정한다(`backend/Dockerfile`의 `adduser -u 100`). 서버 폴더의 ACL이 이 번호를 기준으로 한다.
+- 이 섹션의 규칙은 테스트로 검사하지 않는다.
 
 ## 의존성
 
@@ -141,6 +175,7 @@ npm·pnpm 패키지와 Gradle 의존성도 공급망 공격 대상이다. 정상
 
 - 프론트엔드에서 외부 CDN의 스크립트나 스타일시트를 불러오지 않는다. 패키지로 설치하거나 직접 호스팅한다.
 - 꼭 필요하면 사용자 승인을 받고, `integrity`(SRI 해시)와 `crossorigin` 속성을 붙여 받은 파일이 바뀌면 브라우저가 실행하지 않게 한다.
+- 예외: 포트원 결제창(`@portone/browser-sdk`)은 결제할 때 `https://cdn.portone.io/v2/browser-sdk.js`를 불러온다. SDK가 스크립트를 직접 넣어 `integrity`를 붙일 수 없고, 포트원이 파일을 바꾸면 해시가 맞지 않아 결제가 깨지므로 SRI 없이 쓴다. 결제 화면(`/mypage/points`)에서 결제 버튼을 누를 때만 불러온다. 다른 외부 스크립트는 이 예외에 해당하지 않는다.
 
 ## 운영 배포
 

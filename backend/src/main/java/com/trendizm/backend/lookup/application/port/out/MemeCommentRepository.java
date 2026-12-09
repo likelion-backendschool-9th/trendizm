@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 
 /**
  * 구현체는 adapter/out/persistence/JpaMemeCommentRepository (Spring Data가 자동 구현).
@@ -31,6 +32,33 @@ public interface MemeCommentRepository {
      */
     Page<MemeComment> findVisibleComments(Long interpretationId, Pageable pageable);
 
+    /** findVisibleComments 중 id가 beforeId보다 작은(더 오래된) 댓글. 그 댓글이 지워졌어도 된다 */
+    Slice<MemeComment> findVisibleCommentsBefore(Long interpretationId, Long beforeId, Pageable pageable);
+
+    /** 의견 id별 댓글 수. findVisibleComments에 나오는 댓글과 같은 조건으로 센다. 댓글이 없는 의견은 결과에 없다 */
+    List<CountByKey> countVisibleGroupByInterpretationId(Collection<Long> interpretationIds);
+
     /** 여러 댓글의 삭제되지 않은 대댓글을 오래된 순으로 */
     List<MemeComment> findByParentIdInAndDeletedAtIsNullOrderByIdAsc(Collection<Long> parentIds);
+
+    /** 이 회원이 아닌 사람의 지우지 않은 댓글·대댓글이 있는지 */
+    boolean existsByInterpretationIdAndUserIdNotAndDeletedAtIsNull(Long interpretationId, Long userId);
+
+    /** 의견의 지우지 않은 댓글·대댓글 id */
+    List<Long> findActiveIdsByInterpretationId(Long interpretationId);
+
+    /** 여러 개를 한 번에(상태 무관). 관리자 신고 목록에서 대상 정보를 붙일 때 쓴다 */
+    List<MemeComment> findByIdIn(Collection<Long> ids);
+
+    /** 작성자 id별 댓글 수(대댓글 포함, 삭제한 댓글 제외). 하나도 없는 회원은 결과에 없다 */
+    List<CountByKey> countGroupByUserId(Collection<Long> userIds);
+
+    /** 회원이 쓴 댓글 수(대댓글 포함, 삭제한 댓글 제외). 마이페이지 활동 요약. INDEX(user_id)로 센다 */
+    long countByUserIdAndDeletedAtIsNull(Long userId);
+
+    /**
+     * 회원이 쓴 댓글·대댓글(삭제한 것 제외). 정렬은 pageable로 준다.
+     * 개수는 countGroupByUserId와 같은 조건이다
+     */
+    Page<MemeComment> findByUserIdAndDeletedAtIsNull(Long userId, Pageable pageable);
 }

@@ -1,276 +1,172 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import styles from "@/app/_components/SiteHeader.module.css";
 import NotificationBell, { useUnreadCount } from "@/app/_components/NotificationBell";
-import { isAdminPath, isUnder, SITE_MENU } from "@/app/_components/siteMenu";
-import { apiFetch } from "@/lib/api/client";
-import type { LoginMember } from "@/lib/api/types";
+import { isStandalonePath, isUnder, SITE_MENU } from "@/app/_components/siteMenu";
+import { useLoginMember } from "@/app/_components/useLoginMember";
+import Icon from "@/components/Icon";
+import Logo from "@/components/Logo";
+import { logout } from "@/lib/logout";
 
 // 와이어프레임: 공통 · 헤더 (header)
 // 현재 주소로 관리자 화면 여부와 선택된 메뉴를 정해야 해서 클라이언트 컴포넌트로 둔다.
-// 로그인했으면 로그인/회원가입 대신 닉네임과 로그아웃을 보인다.
+// 로그인했으면 로그인/회원가입 대신 알림, 닉네임(마이페이지), 로그아웃을 보인다. 관리자(role ADMIN)면 관리자 화면 링크도 보인다(#292).
+// 링크를 숨기는 것은 편의이고, 관리자가 아니면 막는 것은 proxy.ts(404)다.
 // 로그인 여부는 처음 그릴 때 한 번 /api/auth/me로 확인한다. 로그인·가입·로그아웃은 전체 이동을 하므로 그때 다시 확인된다.
-// 로그인했으면 알림(🔔, NotificationBell)도 보인다. 안 읽은 수(SSE 연결)는 여기서 한 번만 받아 두 🔔에 넘긴다.
-// 데스크톱·모바일 헤더를 둘 다 그리고 CSS로 하나를 숨기므로, 🔔마다 연결하면 탭 하나가 연결을 2개 연다.
+// 안 읽은 알림 수(SSE 연결)는 여기서 한 번만 받아 두 알림 버튼에 넘긴다.
+// 데스크톱·모바일 헤더를 둘 다 그리고 CSS로 하나를 숨기므로, 알림 버튼마다 연결하면 탭 하나가 연결을 2개 연다.
+// 와이어프레임에 없던 것: 알림(종 아이콘). WBS 11.2·11.6으로 추가된 기능이고 로그인했을 때만 보인다(NotificationBell.tsx).
+// 모바일 헤더는 왼쪽에 홈 버튼(로고 마크), 오른쪽에 로그인(로그인했으면 알림·마이페이지·[관리자면 관리자 화면]·로그아웃)을 둔다. 화면 위에 붙어 있다가 아래로 내리면 숨고 위로 올리면 다시 나온다.
+// 데스크톱 헤더는 화면 폭을 다 쓰고, 그 아래 왼쪽에 사이드바(SiteSidebar.tsx)가 붙는다. 크기·여백은 SiteHeader.module.css 머리말 참고.
 
-/** undefined: 확인 중, null: 로그인 안 함 */
-type LoginState = LoginMember | null | undefined;
-
-function useLoginMember(): LoginState {
-  const [member, setMember] = useState<LoginState>(undefined);
-  useEffect(() => {
-    let active = true;
-    // 401이면 apiFetch가 한 번 재발급해 보고, 그래도 안 되면 로그인 안 한 것으로 본다(로그인 화면으로 보내지 않는다)
-    apiFetch<LoginMember>("/api/auth/me", { redirectOnUnauthorized: false })
-      .then((found) => active && setMember(found))
-      .catch(() => active && setMember(null));
-    return () => {
-      active = false;
-    };
-  }, []);
-  return member;
-}
-
-async function logout() {
-  try {
-    await apiFetch("/api/auth/logout", { method: "POST" });
-  } finally {
-    // 화면 상태도 비우도록 전체 이동한다. 실패했으면 쿠키가 남아 있어 다시 로그인 상태로 보인다
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/");
-  }
-}
-
-/** 로그아웃은 미리 불러오기(prefetch)로 실행되지 않게 링크가 아닌 버튼 + POST로 둔다 */
-function LogoutButton({ style }: { style?: CSSProperties }) {
+/** 로그아웃은 미리 불러오기(prefetch)로 실행되지 않게 링크가 아닌 버튼 + POST로 둔다. */
+function LogoutButton({ className = "" }: { className?: string }) {
   const [pending, setPending] = useState(false);
   return (
     <button
       type="button"
+      className={`btn btn-ghost btn-sm btn-pill ${className}`}
       disabled={pending}
       onClick={() => {
         setPending(true);
         void logout();
       }}
-      style={{ background: "none", cursor: pending ? "default" : "pointer", color: "inherit", ...style }}
     >
       로그아웃
     </button>
   );
 }
 
+/** 이만큼(px)보다 적게 움직인 스크롤은 무시한다(손가락 떨림, 주소창이 접히는 움직임) */
+const SCROLL_TOLERANCE = 6;
+/** 화면 맨 위에서 이만큼(px) 안에서는 헤더를 늘 보인다. 모바일 헤더 높이와 같다 */
+const ALWAYS_SHOWN_UNTIL = 56;
+
+/**
+ * 아래로 내리는 동안 true, 위로 올리면 false를 돌려준다. 맨 위 근처에서는 늘 false다.
+ * 헤더를 실제로 숨기는 것은 CSS가 하고(SiteHeader.module.css), 모바일 폭에서만 숨긴다.
+ */
+function useScrollingDown(): boolean {
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    let lastY = window.scrollY;
+    function onScroll() {
+      const y = window.scrollY;
+      if (Math.abs(y - lastY) < SCROLL_TOLERANCE) return;
+      setDown(y > lastY && y > ALWAYS_SHOWN_UNTIL);
+      lastY = y;
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return down;
+}
+
+/**
+ * 프로필 동그라미에 넣을 닉네임 첫 글자. slice(0, 1)은 이모지(서로게이트 쌍)를 반쪽만 잘라 깨지므로
+ * 글자(코드 포인트) 단위로 자른다. 예: "😀진엽" → "😀"
+ */
+function firstLetter(nickname: string): string {
+  return Array.from(nickname)[0] ?? "";
+}
+
 export default function SiteHeader() {
   const pathname = usePathname();
   const member = useLoginMember();
-  // 훅은 아래 return null보다 먼저 불러야 한다. 관리자 화면에서는 헤더가 없으므로 연결하지 않는다
-  const unread = useUnreadCount(Boolean(member) && !isAdminPath(pathname));
+  // 훅은 아래 return null보다 먼저 불러야 한다. 관리자·서비스 소개 화면에서는 헤더가 없으므로 연결하지 않는다
+  const unread = useUnreadCount(Boolean(member) && !isStandalonePath(pathname));
+  const scrollingDown = useScrollingDown();
 
-  if (isAdminPath(pathname)) {
+  if (isStandalonePath(pathname)) {
     return null;
   }
 
   return (
     <>
-      {/* 데스크톱: 로고 + 핵심 메뉴 5개 + 로그인/회원가입 */}
-      <header
-        className={styles.desktop}
-        style={{
-          borderBottom: "1px solid #999",
-          background: "#fff",
-          color: "#111",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 24,
-            height: 70,
-            padding: "0 20px 0 40px",
-          }}
-        >
-          <Link href="/" style={{ fontSize: 22, fontWeight: 500, letterSpacing: 0.5 }}>
-            trendizm
+      <header className={styles.header} data-hidden={scrollingDown ? "" : undefined}>
+        {/* 데스크톱: 로고 + (로그인했으면 알림·닉네임·[관리자면 관리자 페이지]·로그아웃, 아니면 로그인·회원가입) */}
+        <div className={`${styles.bar} ${styles.desktop}`}>
+          <Link href="/" className={styles.logo}>
+            <Logo size={24} priority flow />
           </Link>
-          <nav aria-label="주요 메뉴" style={{ flex: 1 }}>
-            <ul
-              style={{
-                display: "flex",
-                justifyContent: "space-around",
-                maxWidth: 520,
-                listStyle: "none",
-              }}
-            >
-              {SITE_MENU.map((item) => {
-                const selected = isUnder(pathname, item.href);
-
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      aria-current={selected ? "page" : undefined}
-                      style={{
-                        fontSize: 12,
-                        fontWeight: selected ? 700 : 400,
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {item.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+          {/* 메뉴는 사이드바(SiteSidebar.tsx)에 있다. 계정 버튼을 오른쪽 끝으로 민다 */}
+          <div className={styles.spacer} />
           {/* 확인하는 동안은 비워 둔다(로그인이 잠깐 보였다가 바뀌지 않게). 자리는 유지한다 */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 28,
-              minWidth: 120,
-              justifyContent: "flex-end",
-              visibility: member === undefined ? "hidden" : undefined,
-            }}
-          >
+          <div className={styles.account} style={{ visibility: member === undefined ? "hidden" : undefined }}>
             {member ? (
               <>
                 <NotificationBell unread={unread} />
-                <Link href="/mypage" style={{ fontSize: 13 }}>
-                  {member.nickname}
+                <Link href="/mypage" className={styles.member}>
+                  <span className="avatar avatar-sm" aria-hidden="true">
+                    {firstLetter(member.nickname)}
+                  </span>
+                  <span className={`truncate ${styles.nickname}`}>{member.nickname}</span>
                 </Link>
-                <LogoutButton
-                  style={{
-                    padding: "8px 8px",
-                    border: "1px solid #999",
-                    borderRadius: 3,
-                    fontSize: 12,
-                  }}
-                />
+                {/* 관리자 화면은 로그인 정보로 그리는 동적 화면이라 미리 받아 둘 이득이 없고, prefetch마다 proxy가 권한 확인 요청을 한 번 더 보낸다 */}
+                {member.role === "ADMIN" && (
+                  <Link href="/admin" prefetch={false} className={`btn btn-ghost btn-sm btn-pill ${styles.accountButton}`}>
+                    <Icon name="shield" size={16} />
+                    관리자 페이지
+                  </Link>
+                )}
+                <LogoutButton className={styles.accountButton} />
               </>
             ) : (
               <>
-                <Link href="/login" style={{ fontSize: 13 }}>
+                <Link href="/login" className={`btn btn-ghost btn-sm btn-pill ${styles.accountButton}`}>
                   로그인
                 </Link>
-                <Link
-                  href="/signup"
-                  style={{
-                    padding: "8px 8px",
-                    border: "1px solid #999",
-                    borderRadius: 3,
-                    fontSize: 12,
-                  }}
-                >
+                <Link href="/signup" className={`btn btn-primary btn-sm btn-pill ${styles.accountButton}`}>
                   회원가입
                 </Link>
               </>
             )}
           </div>
         </div>
-      </header>
 
-      {/* 모바일: 가운데 로고 + 오른쪽 로그인 */}
-      <header
-        className={styles.mobile}
-        style={{
-          borderBottom: "1px solid #999",
-          background: "#fff",
-          color: "#111",
-        }}
-      >
-        <div
-          style={{
-            position: "relative",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            height: 58,
-          }}
-        >
-          <Link href="/" style={{ fontSize: 18, fontWeight: 500 }}>
-            trendizm
+        {/* 모바일: 왼쪽 홈 버튼(로고 마크) + 오른쪽 로그인(로그인했으면 알림·마이페이지·[관리자면 방패 아이콘]·로그아웃).
+            하단 메뉴에는 마이페이지가 없어서, 저장한 콘텐츠·포인트·최근 본 밈은 여기 마이페이지로 들어간다(#270) */}
+        <div className={`${styles.bar} ${styles.mobile}`}>
+          <Link href="/" aria-label="trendizm 홈" className={styles.mobileHome}>
+            <Logo variant="mark" size={24} priority flow />
           </Link>
           {member === undefined ? null : member ? (
-            <div style={{ position: "absolute", right: 10, display: "flex", alignItems: "center", gap: 6 }}>
+            <div className={styles.mobileAccount}>
               <NotificationBell unread={unread} />
-              <LogoutButton
-                style={{
-                  padding: "7px 12px",
-                  border: "1px solid #999",
-                  borderRadius: 3,
-                  fontSize: 12,
-                }}
-              />
+              <Link href="/mypage" aria-label="마이페이지" className={styles.mobileMember}>
+                <span className="avatar avatar-sm" aria-hidden="true">
+                  {firstLetter(member.nickname)}
+                </span>
+              </Link>
+              {member.role === "ADMIN" && (
+                <Link href="/admin" prefetch={false} aria-label="관리자 페이지" className="btn btn-ghost btn-icon btn-pill">
+                  <Icon name="shield" />
+                </Link>
+              )}
+              <LogoutButton />
             </div>
           ) : (
-            <Link
-              href="/login"
-              style={{
-                position: "absolute",
-                right: 10,
-                padding: "7px 12px",
-                border: "1px solid #999",
-                borderRadius: 3,
-                fontSize: 12,
-              }}
-            >
-              로그인
-            </Link>
+            <div className={styles.mobileAccount}>
+              <Link href="/login" className="btn btn-secondary btn-sm btn-pill">
+                로그인
+              </Link>
+            </div>
           )}
         </div>
       </header>
 
-      {/* 모바일: 화면 하단에 고정한 핵심 메뉴 5개 */}
-      <nav
-        aria-label="주요 메뉴"
-        className={styles.mobile}
-        style={{
-          position: "fixed",
-          right: 0,
-          bottom: 0,
-          left: 0,
-          zIndex: 10,
-          paddingBottom: "env(safe-area-inset-bottom)",
-          borderTop: "1px solid #999",
-          background: "#fff",
-        }}
-      >
-        <ul style={{ display: "flex", height: 64, listStyle: "none" }}>
+      {/* 1023px 이하(사이드바가 없는 폭): 화면 하단에 고정한 핵심 메뉴 5개 */}
+      <nav aria-label="주요 메뉴" className={styles.bottomNav}>
+        <ul className={styles.bottomNavList}>
           {SITE_MENU.map((item) => {
             const selected = isUnder(pathname, item.href);
-
             return (
-              <li key={item.href} style={{ flex: 1 }}>
-                <Link
-                  href={item.href}
-                  aria-current={selected ? "page" : undefined}
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 4,
-                    height: "100%",
-                    color: selected ? "#111" : "#777",
-                    fontSize: 11,
-                    fontWeight: selected ? 700 : 400,
-                  }}
-                >
-                  <Image
-                    src={item.icon}
-                    alt=""
-                    width={22}
-                    height={22}
-                    style={{
-                      // 아이콘 선이 회색이라 선택된 메뉴만 짙게 바꾼다.
-                      filter: selected ? "brightness(0.25)" : undefined,
-                    }}
-                  />
+              <li key={item.href}>
+                <Link href={item.href} aria-current={selected ? "page" : undefined} className={styles.bottomNavLink}>
+                  <Icon name={item.icon} size={22} strokeWidth={selected ? 2.1 : 1.75} />
                   {item.short}
                 </Link>
               </li>

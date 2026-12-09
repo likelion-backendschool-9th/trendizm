@@ -1,5 +1,6 @@
 package com.trendizm.backend.lookup.domain.entity;
 
+import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.global.entity.BaseCreatedEntity;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
@@ -10,11 +11,12 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.text.Normalizer;
-import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -28,16 +30,21 @@ import org.hibernate.annotations.DynamicUpdate;
  * 같은 단어라도 출처마다 쓰임이 다를 수 있어서, 출처가 다르면 문서를 따로 둔다. 출처는 필수다.
  * 문서는 그 단어·출처로 첫 의견을 쓸 때 함께 만들어진다(MemeInterpretationServiceImpl).
  * 작성자는 다른 도메인(member) 엔티티를 참조하지 않고 id만 저장한다.
- * DynamicUpdate: 변경 감지로 저장할 때 바뀐 칼럼만 UPDATE한다. 비동기로 요약·썸네일을 저장하는 사이
+ * DynamicUpdate: 변경 감지로 저장할 때 바뀐 칼럼만 UPDATE한다. 비동기로 썸네일을 저장하는 사이
  * 다른 요청이 바꾼 칼럼(숨김 상태 등)을 읽어 둔 옛 값으로 덮어쓰지 않게 한다.
  */
 @Entity
 @DynamicUpdate
-@Table(name = "memes",
-        uniqueConstraints = @UniqueConstraint(name = "uk_memes_word_source_url", columnNames = {"word", "source_url"}))
+@Table(name = Meme.TABLE_NAME,
+        uniqueConstraints = @UniqueConstraint(name = "uk_memes_word_source_url", columnNames = {"word", "source_url"}),
+        // 최근 목록·키워드 검색은 created_at·id 내림차순으로 앞의 몇 개만 읽는다. 인덱스가 없으면 요청마다 테이블 전체를 정렬한다
+        indexes = @Index(name = "idx_memes_created_at", columnList = "createdAt DESC, id DESC"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Meme extends BaseCreatedEntity {
+
+    /** 테이블 이름. 신고(accuses.target)에도 이 값을 대상 종류로 넘긴다 */
+    public static final String TABLE_NAME = "memes";
 
     /** word 칼럼 길이. normalizeWord로 바꾼 뒤의 길이를 이 값으로 확인한다 */
     public static final int MAX_WORD_LENGTH = 100;
@@ -72,19 +79,15 @@ public class Meme extends BaseCreatedEntity {
     @Column(length = 500)
     private String thumbnail;
 
-    /**
-     * 의견 AI 요약. 신뢰도(동의 - 비동의) 상위 의견을 요약한 글이다(MemeSummaryServiceImpl).
-     * 의견이 2개 이상일 때 만들고, 그 전에는 null이다. 화면에는 "AI 요약"으로 표시하고 원래 의견도 함께 보여 준다.
-     */
-    @Column(columnDefinition = "text")
-    private String aiSummary;
-
-    /** 요약을 만든 시각. 같은 문서의 요약을 너무 자주 다시 만들지 않게 간격을 잴 때 쓴다 */
-    private LocalDateTime aiSummaryUpdatedAt;
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private MemeStatus status;
+
+    /**
+     * 만든 사람이 지운 시각. 지우지 않았으면 null(논리 삭제). 지운 문서는 숨김 상태이기도 해서 공개 조회에서 저절로 빠진다.
+     * 같은 단어·출처로 다시 쓰면 되살린다(MemeRepository.revive)
+     */
+    private LocalDateTime deletedAt;
 
     /** 문서를 처음 만든 회원 id (users.id) */
     @Column(nullable = false)
@@ -112,15 +115,17 @@ public class Meme extends BaseCreatedEntity {
         this.thumbnail = Objects.requireNonNull(filename, "filename");
     }
 
-    /** 새로 만든 AI 요약과 만든 시각을 기록한다 */
-    public void changeAiSummary(String summary, LocalDateTime now) {
-        this.aiSummary = Objects.requireNonNull(summary, "summary");
-        this.aiSummaryUpdatedAt = Objects.requireNonNull(now, "now");
+    /** 저장한 썸네일 파일명을 비운다. 파일은 호출하는 쪽이 커밋된 뒤에 지운다 */
+    public void clearThumbnail() {
+        this.thumbnail = null;
     }
 
-    /** 마지막 요약을 만든 지 interval이 안 지났으면 true (다시 만들지 않는다) */
-    public boolean isAiSummaryFresh(LocalDateTime now, Duration interval) {
-        return aiSummaryUpdatedAt != null && aiSummaryUpdatedAt.isAfter(now.minus(interval));
+    /**
+     * 출처 제목. 앞뒤 공백은 지우고, 눈에 보이는 글자가 없으면(공백·NBSP·폭 없는 공백 등만) null(제목 없음).
+     * 길이와 제어 문자는 요청에서 막는다(등록 때와 같이 최대 255자).
+     */
+    public void changeTitle(String title) {
+        this.title = title == null || !title.matches(TextPattern.HAS_VISIBLE) ? null : title.strip();
     }
 
     /**
@@ -140,16 +145,54 @@ public class Meme extends BaseCreatedEntity {
         return INVISIBLE.matcher(composed).replaceAll("").strip().toLowerCase(Locale.ROOT);
     }
 
-    /** 관리자 숨김. 숨김·해제 API는 관리자 기능(12.x)에서 만든다 */
+    /** 검색·목록에 보이는 상태. 경고 문서도 공개 문서처럼 보인다. 상태가 늘어도 저절로 보이지 않게 직접 나열한다 */
+    public static final List<MemeStatus> VISIBLE_STATUSES = List.of(MemeStatus.PUBLIC, MemeStatus.WARNED);
+
+    /** 관리자 숨김. 출처 자체가 유해할 때(선정적, 불법 등) 그 문서만 숨긴다 */
     public void hide() {
         this.status = MemeStatus.HIDDEN;
     }
 
-    public void show() {
-        this.status = MemeStatus.PUBLIC;
+    /**
+     * 숨김 해제. 같은 단어에 경고가 걸려 있으면(wordWarned) 경고 상태로, 아니면 공개로 돌린다.
+     * 숨김이 아니면 아무것도 바꾸지 않는다
+     */
+    public void show(boolean wordWarned) {
+        if (isHidden()) {
+            this.status = wordWarned ? MemeStatus.WARNED : MemeStatus.PUBLIC;
+        }
+    }
+
+    /** 단어 경고. 공개 문서만 경고 상태가 되고, 숨긴 문서는 그대로 둔다 */
+    public void warn() {
+        if (status == MemeStatus.PUBLIC) {
+            this.status = MemeStatus.WARNED;
+        }
+    }
+
+    /** 단어 경고 해제. 경고 문서만 공개로 돌리고, 숨긴 문서는 그대로 둔다 */
+    public void unwarn() {
+        if (status == MemeStatus.WARNED) {
+            this.status = MemeStatus.PUBLIC;
+        }
+    }
+
+    /** 만든 사람이 지운다. 썸네일 파일은 실제로 지우므로 파일명도 비운다(MemeThumbnailServiceImpl) */
+    public void markDeleted(LocalDateTime now) {
+        this.deletedAt = Objects.requireNonNull(now, "now");
+        this.status = MemeStatus.HIDDEN;
+        this.thumbnail = null;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
     }
 
     public boolean isHidden() {
         return status == MemeStatus.HIDDEN;
+    }
+
+    public boolean isWarned() {
+        return status == MemeStatus.WARNED;
     }
 }

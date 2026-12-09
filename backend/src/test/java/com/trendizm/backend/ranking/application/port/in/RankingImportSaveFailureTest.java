@@ -8,12 +8,14 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.ranking.application.dto.RankingImportRow;
+import com.trendizm.backend.ranking.application.dto.internal.RankingImportRow;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.out.RankingTabRepository;
 import com.trendizm.backend.ranking.application.port.out.RankingLinkRepository;
 import com.trendizm.backend.ranking.application.port.out.RankingRepository;
+import com.trendizm.backend.ranking.application.port.out.external.RankingSnapshotFiles;
 import com.trendizm.backend.ranking.domain.entity.TrendRankingCategory;
+import com.trendizm.backend.ranking.domain.enums.Platform;
 import java.sql.SQLException;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,14 +34,14 @@ class RankingImportSaveFailureTest {
     private final RankingRepository rankingRepository = mock(RankingRepository.class);
     private final RankingTabRepository tabRepository = mock(RankingTabRepository.class);
     private final RankingLinkRepository linkRepository = mock(RankingLinkRepository.class);
-    private final RankingServiceImpl rankingService =
-            new RankingServiceImpl(rankingRepository, tabRepository, linkRepository);
+    private final RankingServiceImpl rankingService = new RankingServiceImpl(rankingRepository, tabRepository,
+            linkRepository, mock(RankingSnapshotFiles.class));
 
     @BeforeEach
     void setUp() {
-        TrendRankingCategory challenge = TrendRankingCategory.create("challenge", "챌린지");
+        TrendRankingCategory challenge = TrendRankingCategory.create(Platform.instagram, "challenge", "챌린지");
         ReflectionTestUtils.setField(challenge, "id", 1L);
-        given(tabRepository.findByTitleIn(any())).willReturn(List.of(challenge));
+        given(tabRepository.findByPlatformInAndTitleIn(any(), any())).willReturn(List.of(challenge));
         // 실제 저장처럼 id를 채워 돌려준다(관련 링크가 이 id를 쓴다)
         given(rankingRepository.save(any())).willAnswer(invocation -> {
             Object ranking = invocation.getArgument(0);
@@ -76,6 +78,6 @@ class RankingImportSaveFailureTest {
 
     private static RankingImportRow row() {
         return new RankingImportRow(2, "instagram", "챌린지", "1", "곶감챌린지",
-                List.of("CollectedA1"), List.of(), List.of(), "2026-11-23 12:16", null);
+                List.of("CollectedA1"), List.of(), List.of(), List.of(), List.of(), "2026-11-23 12:16", null);
     }
 }

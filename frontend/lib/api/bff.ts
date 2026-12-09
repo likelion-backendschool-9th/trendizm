@@ -1,4 +1,4 @@
-// BFF(Next 서버) 전용 코드. app/api의 Route Handler와 server.ts에서만 import한다. 브라우저 코드에서 쓰지 않는다.
+// BFF(Next 서버) 전용 코드. app/api의 Route Handler, server.ts, proxy.ts(관리자 확인)에서만 import한다. 브라우저 코드에서 쓰지 않는다.
 //
 // 브라우저 ──/api/...(쿠키)──▶ Next 서버(app/api) ──Authorization: Bearer──▶ 백엔드(Spring)
 // - 토큰은 HttpOnly 쿠키에만 둔다. 자바스크립트로 읽을 수 없고, 브라우저는 백엔드 주소를 모른다.
@@ -137,5 +137,49 @@ export async function forwardLogin(
   const login = (await backendResponse.json()) as LoginResponse;
   const response = NextResponse.json(login.member, { status: backendResponse.status });
   setAuthCookies(response, login);
+  return response;
+}
+
+/**
+ * 로그인한 회원의 요청 중 성공하면 이 기기도 로그아웃해야 하는 것(비밀번호 변경, 회원 탈퇴)을 백엔드에 전달한다.
+ * access_token 쿠키를 Bearer 헤더로 바꿔 보내고, 성공(2xx)하면 204와 함께 두 쿠키를 지운다.
+ * 백엔드는 그 전에 로그인한 모든 기기의 재발급을 막으므로 이 기기도 다시 로그인해야 한다.
+ * catch-all 프록시([...path])는 쿠키를 건드리지 않아서 이런 요청은 이 함수를 쓰는 경로를 따로 둔다.
+ * 실패하면 백엔드의 상태 코드와 { code, message } 본문을 그대로 돌려준다(쿠키는 그대로 둔다).
+ */
+export async function forwardAndLogout(
+  request: NextRequest,
+  method: "POST" | "PATCH",
+  backendPath: string,
+): Promise<NextResponse> {
+  if (isCrossSiteWrite(request)) {
+    return crossSiteForbidden();
+  }
+  const headers = new Headers({ "Content-Type": "application/json", Accept: "application/json" });
+  const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
+  if (accessToken) {
+    headers.set("Authorization", `Bearer ${accessToken}`);
+  }
+
+  let backendResponse: Response;
+  try {
+    backendResponse = await fetch(`${BACKEND_URL}${backendPath}`, {
+      method,
+      headers,
+      body: await request.text(),
+      cache: "no-store",
+    });
+  } catch {
+    return backendUnavailable();
+  }
+
+  if (!backendResponse.ok) {
+    return new NextResponse(await backendResponse.text(), {
+      status: backendResponse.status,
+      headers: { "Content-Type": backendResponse.headers.get("Content-Type") ?? "application/json" },
+    });
+  }
+  const response = new NextResponse(null, { status: 204 });
+  clearAuthCookies(response);
   return response;
 }

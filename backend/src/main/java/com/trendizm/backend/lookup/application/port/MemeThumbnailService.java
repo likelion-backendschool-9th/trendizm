@@ -15,4 +15,11 @@ public interface MemeThumbnailService {
 
     /** 저장한 썸네일 이미지. 없거나 잘못된 파일명이면 empty */
     Optional<MemeThumbnailImage> getThumbnail(String filename);
+
+    /**
+     * 출처에서 이미지를 받아 새 파일로 저장하고 파일명을 돌려준다. 문서 행은 바꾸지 않는다.
+     * 순서는 fillThumbnail과 같다. 유튜브는 영상 ID 규칙의 주소, 그 밖은 대표 이미지 메타 태그.
+     * 이미지를 못 받으면 empty.
+     */
+    Optional<String> saveFromSource(String sourceUrl);
 }

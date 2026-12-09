@@ -28,6 +28,8 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
+	// 회원가입 이메일 인증번호 발송(SMTP). 설정은 trendizm.mail.* (auth/config/MailProperties)
+	implementation 'org.springframework.boot:spring-boot-starter-mail'
 	// 트렌드 순위 CSV 업로드(POST /api/admin/rankings) 파싱. 버전은 Spring Boot가 관리하는 Jackson을 따른다
 	implementation 'tools.jackson.dataformat:jackson-dataformat-csv'
 
@@ -56,4 +58,7 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 테스트 JVM 기본 힙은 512MB다. @MockitoBean·@Import 조합마다 Spring 컨텍스트가 따로 만들어져 캐시에 쌓이는데
+	// (기본 최대 32개), 테스트가 1,400개를 넘으면서 CI와 배포 테스트가 OutOfMemoryError(Java heap space)로 깨졌다.
+	maxHeapSize = '2g'
 }

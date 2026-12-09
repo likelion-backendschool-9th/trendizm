@@ -1,59 +1,46 @@
-import AdminPage from "@/app/admin/_components/AdminPage";
-import Pagination from "@/components/Pagination";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { adminLoadError } from "@/app/admin/components/AdminLoadError";
+import AdminPage from "@/app/admin/components/AdminPage";
 import {
-  AdminDetail,
   AdminFilters,
   AdminHeading,
   AdminNote,
   AdminSearch,
+  AdminStack,
   AdminStats,
-  AdminTable,
-} from "@/app/admin/_components/AdminParts";
+  AdminToolbar,
+} from "@/app/admin/components/AdminParts";
+import { formatCount } from "@/app/admin/_lib/format";
+import { firstParam } from "@/app/admin/_lib/params";
+import MemberTable from "@/app/admin/members/_components/MemberTable";
+import type { AdminMember, AdminMemberStats } from "@/app/admin/members/_lib/types";
+import { serverFetch } from "@/lib/api/server";
+import { toApiPage, type PageResponse } from "@/lib/api/types";
 
 // 와이어프레임: 관리자 · 회원 관리 (admin/members)
 // 비밀번호와 민감 정보는 목록에 표시하지 않는다.
 
-const STATS = [
-  { label: "전체 회원", value: "—" },
-  { label: "활성 회원", value: "—" },
-  { label: "이용 제한", value: "—" },
+const PATH = "/admin/members";
+const PAGE_SIZE = 10;
+/** API가 받는 검색어 길이 */
+const MAX_KEYWORD_LENGTH = 100;
+
+/** 회원 상태 필터. 첫 번째가 기본값이다 */
+const STATUSES = [
+  { slug: "all", label: "전체" },
+  { slug: "active", label: "활성" },
+  { slug: "suspended", label: "이용 제한" },
 ];
 
-const STATUSES = ["활성", "이용 제한"];
+type Props = PageProps<"/admin/members">;
 
-const MEMBERS = [
-  {
-    id: 1,
-    nickname: "예시회원 A",
-    email: "member01@example.com",
-    joinedAt: "YYYY.MM.DD",
-    activityCount: 12,
-    status: "활성",
-    activity: { posts: 3, comments: 9, ratings: 2 },
-  },
-  {
-    id: 2,
-    nickname: "예시회원 B",
-    email: "member02@example.com",
-    joinedAt: "YYYY.MM.DD",
-    activityCount: 4,
-    status: "활성",
-    activity: { posts: 1, comments: 2, ratings: 1 },
-  },
-  {
-    id: 3,
-    nickname: "예시회원 C",
-    email: "member03@example.com",
-    joinedAt: "YYYY.MM.DD",
-    activityCount: 0,
-    status: "이용 제한",
-    activity: { posts: 0, comments: 0, ratings: 0 },
-  },
-];
+export const metadata: Metadata = {
+  title: "회원 관리 · 관리자",
+};
 
-export default function AdminMembersPage() {
-  const [selected] = MEMBERS;
-
+export default function AdminMembersPage({ searchParams }: Props) {
   return (
     <AdminPage
       title="회원 관리"
@@ -61,75 +48,82 @@ export default function AdminMembersPage() {
       description="회원 계정과 활동 상태를 조회하고 이용 상태를 관리합니다."
     >
       <AdminHeading>회원 현황</AdminHeading>
-      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-        <AdminStats stats={STATS} />
-        <AdminFilters label="회원 상태" filters={["전체", ...STATUSES]} />
-        <AdminSearch placeholder="닉네임 또는 이메일 검색" />
-        <AdminTable
-          columns={[
-            { label: "닉네임", width: 17 },
-            { label: "이메일", width: 29 },
-            { label: "가입일", width: 16 },
-            { label: "활동", width: 9 },
-            { label: "상태", width: 15 },
-          ]}
-          rows={MEMBERS.map((member) => ({
-            id: member.id,
-            cells: [
-              member.nickname,
-              member.email,
-              member.joinedAt,
-              member.activityCount,
-              member.status,
-            ],
+      {/* searchParams는 요청이 와야 알 수 있어서 읽는 부분을 Suspense로 감싼다 */}
+      <Suspense fallback={<p className="empty">불러오는 중...</p>}>
+        <MemberSection searchParams={searchParams} />
+      </Suspense>
+      <AdminNote>비밀번호와 민감 정보는 목록에 표시하지 않음</AdminNote>
+    </AdminPage>
+  );
+}
+
+// 현황 숫자, 필터·검색, 목록. 조건은 주소(?status=&q=&page=)에 둬서 새로고침·뒤로 가기에도 유지된다.
+async function MemberSection({ searchParams }: Pick<Props, "searchParams">) {
+  const params = await searchParams;
+  const status = STATUSES.find((option) => option.slug === firstParam(params.status)) ?? STATUSES[0];
+  const keyword = firstParam(params.q)?.trim() ?? "";
+  const page = toApiPage(firstParam(params.page));
+  const query = new URLSearchParams({ status: status.slug, q: keyword, page: String(page), size: String(PAGE_SIZE) });
+
+  let stats: AdminMemberStats;
+  let members: PageResponse<AdminMember>;
+  try {
+    [stats, members] = await Promise.all([
+      serverFetch<AdminMemberStats>("/api/admin/members/stats", { withAuth: true }),
+      serverFetch<PageResponse<AdminMember>>(`/api/admin/members?${query}`, { withAuth: true }),
+    ]);
+  } catch (error) {
+    return adminLoadError(error, PATH);
+  }
+
+  // 상태를 바꾸면 검색어는 두고 첫 페이지부터 본다
+  const statusHref = (slug: string) =>
+    `${PATH}?${new URLSearchParams({ status: slug, ...(keyword && { q: keyword }) })}`;
+
+  return (
+    <AdminStack>
+      <AdminStats
+        stats={[
+          { label: "전체 회원", value: formatCount(stats.total) },
+          { label: "활성 회원", value: formatCount(stats.active) },
+          { label: "이용 제한", value: formatCount(stats.suspended) },
+        ]}
+      />
+      <AdminToolbar>
+        <AdminFilters
+          label="회원 상태"
+          filters={STATUSES.map(({ slug, label }) => ({
+            label,
+            href: statusHref(slug),
+            current: slug === status.slug,
           }))}
         />
-        {/* TODO: 실제 현재 페이지와 전체 페이지 수 연결 */}
-        <Pagination currentPage={1} totalPages={10} />
-        <AdminDetail
-          title={`선택한 회원 · ${selected.nickname}`}
-          rows={[
-            { label: "이메일", value: selected.email },
-            {
-              label: "활동",
-              value: `작성 글 ${selected.activity.posts}개 · 댓글 ${selected.activity.comments}개 · 평점 ${selected.activity.ratings}개`,
-            },
-          ]}
-          actions={["활동 보기", "상태 저장"]}
-        >
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 40,
-              marginTop: 14,
-              fontSize: 12,
-              fontWeight: 700,
-            }}
-          >
-            계정 상태
-            <select
-              name="status"
-              defaultValue={selected.status}
-              style={{
-                width: 174,
-                height: 32,
-                padding: "0 8px",
-                border: "1px solid #999",
-                background: "#f4f4f4",
-                fontSize: 12,
-              }}
-            >
-              {STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {status}
-                </option>
-              ))}
-            </select>
-          </label>
-        </AdminDetail>
-      </div>
-      <AdminNote>비밀번호와 민감 정보는 목록에 표시하지 않음 · 행과 수치는 예시</AdminNote>
-    </AdminPage>
+        <AdminSearch
+          placeholder="닉네임 또는 이메일 검색"
+          name="q"
+          action={PATH}
+          defaultValue={keyword}
+          hidden={{ status: status.slug }}
+          maxLength={MAX_KEYWORD_LENGTH}
+        />
+      </AdminToolbar>
+      <MemberTable
+        // 조건이 바뀌면 고른 회원과 안내를 처음 상태로 되돌린다
+        key={query.toString()}
+        members={members}
+        empty={
+          <div className="empty">
+            <p className="empty-title">
+              {page > 0 && members.totalElements > 0 ? "이 페이지에는 회원이 없어요" : "조건에 맞는 회원이 없어요"}
+            </p>
+            {(page > 0 || keyword) && (
+              <Link href={page > 0 ? statusHref(status.slug) : PATH} className="btn btn-secondary btn-sm">
+                {page > 0 ? "첫 페이지로" : "조건 지우기"}
+              </Link>
+            )}
+          </div>
+        }
+      />
+    </AdminStack>
   );
 }

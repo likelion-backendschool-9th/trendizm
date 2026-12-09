@@ -1,5 +1,6 @@
 package com.trendizm.backend.lookup.application.port.in;
 
+import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.CreateMemeCommentCommand;
@@ -27,6 +28,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class MemeCommentServiceImpl implements MemeCommentService {
 
+    private static final Sort LATEST = Sort.by(Sort.Direction.DESC, "id");
+
     /** 탈퇴했거나 없는 회원의 표시 이름 (item·rating과 같은 문구) */
     static final String UNKNOWN_AUTHOR = "탈퇴한 회원";
 
@@ -44,18 +48,35 @@ public class MemeCommentServiceImpl implements MemeCommentService {
     private final MemeCommentRepository commentRepository;
     private final MemeCommentLikeRepository commentLikeRepository;
     private final MemberService memberService;
+    private final AccuseService accuseService;
 
     @Override
     public PageResponse<MemeCommentResponse> getComments(Long interpretationId, Long viewerId, int page, int size) {
         requireVisibleInterpretation(interpretationId);
         Page<MemeComment> comments = commentRepository.findVisibleComments(
-                interpretationId, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+                interpretationId, PageRequest.of(page, size, LATEST));
+        return PageResponse.from(comments, withReplies(comments.getContent(), viewerId));
+    }
 
+    @Override
+    public PageResponse<MemeCommentResponse> getCommentsBefore(Long interpretationId, Long viewerId, Long beforeId, int size) {
+        requireVisibleInterpretation(interpretationId);
+        Slice<MemeComment> comments = commentRepository.findVisibleCommentsBefore(
+                interpretationId, beforeId, PageRequest.of(0, size, LATEST));
+        long total = commentRepository.countVisibleGroupByInterpretationId(List.of(interpretationId)).stream()
+                .mapToLong(CountByKey::count).sum();
+        return new PageResponse<>(comments.getContent().stream().map(withReplies(comments.getContent(), viewerId)).toList(),
+                0, size, total, (int) Math.ceilDiv(total, size), comments.hasNext());
+    }
+
+    /** 댓글(대댓글 제외)들을 대댓글까지 담은 응답으로 바꾸는 함수. 대댓글은 한 번에 조회해 둔다 */
+    private Function<MemeComment, MemeCommentResponse> withReplies(List<MemeComment> comments, Long viewerId) {
         List<MemeComment> replies = comments.isEmpty()
                 ? List.of()
-                : commentRepository.findByParentIdInAndDeletedAtIsNullOrderByIdAsc(comments.map(MemeComment::getId).getContent());
+                : commentRepository.findByParentIdInAndDeletedAtIsNullOrderByIdAsc(
+                        comments.stream().map(MemeComment::getId).toList());
 
-        List<MemeComment> all = new ArrayList<>(comments.getContent());
+        List<MemeComment> all = new ArrayList<>(comments);
         all.addAll(replies);
         Function<MemeComment, MemeCommentResponse> toResponse = commentResponses(all, viewerId);
 
@@ -63,8 +84,8 @@ public class MemeCommentServiceImpl implements MemeCommentService {
                 .collect(Collectors.groupingBy(MemeComment::getParentId, LinkedHashMap::new,
                         Collectors.mapping(toResponse, Collectors.toList())));
 
-        return PageResponse.from(comments, comment -> toResponse.apply(comment)
-                .withReplies(repliesByParent.getOrDefault(comment.getId(), List.of())));
+        return comment -> toResponse.apply(comment)
+                .withReplies(repliesByParent.getOrDefault(comment.getId(), List.of()));
     }
 
     @Override
@@ -119,7 +140,7 @@ public class MemeCommentServiceImpl implements MemeCommentService {
         commentLikeRepository.deleteByCommentIdAndUserId(commentId, userId);
     }
 
-    /** 의견이 없거나 그 의견의 문서가 숨김이면 MEME_INTERPRETATION_NOT_FOUND */
+    /** 의견이 없거나, 의견이 숨김이거나, 그 의견의 문서가 숨김이면 MEME_INTERPRETATION_NOT_FOUND */
     private void requireVisibleInterpretation(Long interpretationId) {
         if (!isVisibleInterpretation(interpretationId)) {
             throw new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND);
@@ -128,6 +149,7 @@ public class MemeCommentServiceImpl implements MemeCommentService {
 
     private boolean isVisibleInterpretation(Long interpretationId) {
         return interpretationRepository.findById(interpretationId)
+                .filter(interpretation -> !interpretation.isHidden())
                 .flatMap(interpretation -> memeRepository.findById(interpretation.getMemeId()))
                 .filter(meme -> !meme.isHidden())
                 .isPresent();
@@ -152,7 +174,7 @@ public class MemeCommentServiceImpl implements MemeCommentService {
         return comment;
     }
 
-    /** 댓글들을 응답으로 바꾸는 함수. 작성자 닉네임·좋아요 수·내가 좋아요했는지를 한 번에 조회해 둔다 */
+    /** 댓글들을 응답으로 바꾸는 함수. 작성자 닉네임·좋아요 수·내가 좋아요하거나 신고했는지를 한 번에 조회해 둔다 */
     private Function<MemeComment, MemeCommentResponse> commentResponses(Collection<MemeComment> comments, Long viewerId) {
         if (comments.isEmpty()) {
             return MemeCommentResponse::from;
@@ -168,9 +190,16 @@ public class MemeCommentServiceImpl implements MemeCommentService {
                 ? Set.of()
                 : new HashSet<>(commentLikeRepository.findLikedCommentIds(viewerId, commentIds));
 
+        // 내 댓글은 신고할 수 없으므로 조회하지 않는다
+        Set<Long> accused = accuseService.getAccusedTargetIds(MemeComment.TABLE_NAME, comments.stream()
+                .filter(comment -> !comment.isWrittenBy(viewerId))
+                .map(MemeComment::getId)
+                .toList(), viewerId);
+
         return comment -> MemeCommentResponse.from(comment)
                 .withAuthor(authors.get(comment.getUserId()))
-                .withLikes(likeCounts.getOrDefault(comment.getId(), 0L), likedByViewer.contains(comment.getId()));
+                .withLikes(likeCounts.getOrDefault(comment.getId(), 0L), likedByViewer.contains(comment.getId()))
+                .withViewer(comment.isWrittenBy(viewerId), accused.contains(comment.getId()));
     }
 
     /** 회원 id → 닉네임. 탈퇴했거나 없는 회원은 UNKNOWN_AUTHOR */
@@ -185,5 +214,10 @@ public class MemeCommentServiceImpl implements MemeCommentService {
 
     private static String displayName(MemberInfo member) {
         return member == null || member.withdrawn() ? UNKNOWN_AUTHOR : member.nickname();
+    }
+
+    @Override
+    public long countComments(Long userId) {
+        return commentRepository.countByUserIdAndDeletedAtIsNull(userId);
     }
 }

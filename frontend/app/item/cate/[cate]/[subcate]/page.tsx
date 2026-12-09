@@ -1,7 +1,16 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import ItemListSection from "@/app/item/_components/ItemListSection";
+import ItemLoading from "@/app/item/_components/ItemLoading";
 import { findCategory, findSubcategory } from "@/app/item/_lib/categories";
+
+export async function generateMetadata({ params }: PageProps<"/item/cate/[cate]/[subcate]">): Promise<Metadata> {
+  const { cate, subcate } = await params;
+  const category = findCategory(cate);
+  const subcategory = category && findSubcategory(category, subcate);
+  return { title: subcategory ? `${subcategory.name} · 트렌드 아이템` : "트렌드 아이템" };
+}
 
 // 소분류별 질문 글 목록. 예: /item/cate/fashion/eyewear-accessories
 export default function ItemSubcategoryPage({
@@ -9,7 +18,7 @@ export default function ItemSubcategoryPage({
   searchParams,
 }: PageProps<"/item/cate/[cate]/[subcate]">) {
   return (
-    <Suspense fallback={<p style={{ padding: 32 }}>불러오는 중...</p>}>
+    <Suspense fallback={<ItemLoading variant="list" />}>
       <ItemSubcategoryList params={params} searchParams={searchParams} />
     </Suspense>
   );

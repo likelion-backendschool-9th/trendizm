@@ -1,0 +1,21 @@
+/* 순위를 불러오지 못했을 때의 안내 한 줄. 모양은 공용 .notice.notice-danger가 정한다. */
+
+/* 아이콘 · 문구 · 다시 시도 버튼을 한 줄에 놓는다 */
+.notice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-2);
+}
+
+@media (max-width: 767px) {
+  /* 좁으면 버튼을 문구 아래로 내려 문구와 같은 세로선에 맞춘다 */
+  .notice {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .retry {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

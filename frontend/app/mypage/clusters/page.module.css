@@ -1,0 +1,160 @@
+/* 클러스터 설정: 클러스터 검색(검색창 → 결과) → 클러스터 설정(추가·삭제·적용 → 설정된 목록 → 끌어 놓는 자리) */
+
+/* 두 구역의 무게가 같아서 h1(클러스터 검색)과 h2(클러스터 설정)를 같은 크기로 둔다 */
+.title {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+}
+
+.section {
+  margin-top: var(--space-12);
+}
+
+/* 클러스터 설정 제목 아래 설명(클릭으로 다시 계산된다는 안내) */
+.desc {
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+
+/* 검색·추가·적용의 결과 안내 */
+.message {
+  margin-top: var(--space-3);
+  font-size: var(--text-md);
+}
+
+/* 불러오는 중, 비어 있음 */
+.state {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-md);
+}
+
+/* ── 검색창 ── */
+
+.search {
+  max-width: 480px;
+  margin-top: var(--space-4);
+}
+
+/* 브라우저가 search 입력에 붙이는 지우기 버튼을 숨긴다 */
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* ── 클러스터 상자 ── */
+
+.box {
+  margin-top: var(--space-4);
+}
+
+.boxTitle {
+  margin-bottom: var(--space-4);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+.unsaved {
+  margin-left: var(--space-2);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+/* 검색 결과를 끌어 설정 상자 위에 올렸을 때 */
+.box[data-drop-active] {
+  outline: 2px solid var(--color-border-ink);
+  outline-offset: 2px;
+}
+
+/* 끌어서 옮기는 알약. 손잡이는 옅게 둔다 */
+.box .cluster {
+  padding-left: var(--space-2);
+  cursor: grab;
+}
+
+/* 이미 설정에 있는 검색 결과는 끌거나 고를 수 없다 */
+.box .cluster:disabled {
+  cursor: default;
+}
+
+/* 검색 결과 더 보기 */
+.more {
+  margin-top: var(--space-4);
+}
+
+.cluster > svg {
+  color: var(--color-text-tertiary);
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+/* 검색 결과를 끌어 놓는 자리 */
+.dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 72px;
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border-strong);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+}
+
+/* ── 추가·삭제·적용 ── */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* 공용 .input의 폭(100%)을 덮어쓰므로 선택자를 한 단계 더 구체적으로 적는다 */
+.toolbar .clusterInput {
+  flex: 0 1 240px;
+  width: auto;
+  min-width: 0;
+}
+
+/* 주 행동(적용)은 오른쪽 끝에 둔다 */
+.toolbar .apply {
+  margin-left: auto;
+}
+
+@media (max-width: 767px) {
+  .title {
+    font-size: var(--text-xl);
+  }
+
+  .section {
+    margin-top: var(--space-10);
+  }
+
+  .search {
+    max-width: none;
+  }
+
+  /* 알약이 많아 화면이 길어지므로 조금 작게 둔다 */
+  .box .cluster {
+    height: 32px;
+    font-size: var(--text-sm);
+  }
+
+  /* 입력칸이 한 줄을 다 쓰고, 버튼 셋은 그 아래 줄에 둔다 */
+  .toolbar .clusterInput {
+    flex: 1 1 100%;
+  }
+}

@@ -1,0 +1,47 @@
+/* 질문 작성 폼의 배치 */
+
+/* 대분류·소분류를 나란히 */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* 찾는 조건 4칸. 위 칸들과 가로선으로 나누고, 제목(legend)은 위 칸 이름(대분류 등)과 같게, 아래 칸 이름은 옅게 둔다 */
+.conditions {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 0;
+  padding: 20px 0 0;
+  border: 0;
+  border-top: 1px solid var(--b-line);
+  min-width: 0;
+}
+
+/* legend는 fieldset 테두리 위에 걸리므로 float으로 칸 안에 넣는다 */
+.conditionsTitle {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.conditionsTitle + p {
+  clear: both;
+  margin: -4px 0 0;
+}
+
+.content:global(.b-textarea) {
+  min-height: 180px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 찾는 조건의 칸 이름. 위 "찾는 조건" 제목과 구분되게 보통 굵기·옅은 색으로 */
+.conditionLabel:global(.b-lab) {
+  font-weight: 400;
+  color: var(--b-ink-2);
+}

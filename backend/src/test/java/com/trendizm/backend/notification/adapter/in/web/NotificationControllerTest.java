@@ -60,8 +60,8 @@ class NotificationControllerTest {
     @Test
     @DisplayName("내 알림 목록을 로그인한 회원 id로 조회한다")
     void 목록() throws Exception {
-        NotificationResponse notification = new NotificationResponse(3L, "meme-vote", 1L, 2L, "tmi", 4,
-                "‘tmi’에 쓴 해석에 동의 4개가 달렸어요.", false, LocalDateTime.of(2026, 11, 24, 12, 0));
+        NotificationResponse notification = new NotificationResponse(3L, "meme-vote", 1L, 2L, null, "tmi", 4,
+                "‘tmi’에 쓴 의견에 동의 4개가 달렸어요.", false, LocalDateTime.of(2026, 11, 24, 12, 0));
         given(notificationService.getNotifications(7L, 0, 10))
                 .willReturn(new PageResponse<>(List.of(notification), 0, 10, 1, 1, false));
 
@@ -77,6 +77,9 @@ class NotificationControllerTest {
     void 목록_size_제한() throws Exception {
         mockMvc.perform(get("/api/notifications").param("size", "51").with(user(LOGIN_USER)))
                 .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/notifications").param("page", "2147483647").with(user(LOGIN_USER)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         verifyNoInteractions(notificationService);
     }
 

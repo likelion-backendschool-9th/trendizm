@@ -6,9 +6,11 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
+import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationVoteRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
@@ -29,12 +31,13 @@ class MemeInterpretationServiceImplTest {
     private final MemberService memberService = mock(MemberService.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final MemeInterpretationServiceImpl service = new MemeInterpretationServiceImpl(
-            memeRepository, interpretationRepository, voteRepository, memberService, eventPublisher);
+            memeRepository, interpretationRepository, voteRepository,
+            mock(MemeCommentRepository.class), memberService, mock(AccuseService.class), eventPublisher);
 
     @Test
     @DisplayName("조회와 저장 사이에 다른 요청이 같은 단어·출처로 문서를 만들면 409 MEME_ALREADY_EXISTS")
     void 동시_문서_생성() {
-        given(memeRepository.findByWordAndSourceUrl("알잘딱깔센", "https://example.com/1")).willReturn(Optional.empty());
+        given(memeRepository.findByWordAndSourceUrlForUpdate("알잘딱깔센", "https://example.com/1")).willReturn(Optional.empty());
         given(memeRepository.saveAndFlush(any(Meme.class))).willThrow(new DataIntegrityViolationException("uk_memes_word"));
 
         assertThatThrownBy(() -> service.createInterpretation(

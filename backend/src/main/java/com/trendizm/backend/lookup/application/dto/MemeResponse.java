@@ -7,7 +7,9 @@ import java.time.LocalDateTime;
  * 밈 문서. 제목·썸네일은 없으면 null.
  * thumbnail은 저장한 이미지 파일명이다. 화면은 GET /api/lookup/memes/thumbnails/{thumbnail}로 불러오고, null이면 대체 이미지를 보여 준다.
  * 문서를 만든 직후에는 아직 null일 수 있다(썸네일은 커밋 뒤 따로 저장한다).
- * aiSummary는 의견 AI 요약(의견 2개 이상일 때 생김)이고, aiSummaryUpdatedAt은 그 요약을 만든 시각이다. 없으면 둘 다 null.
+ * warned는 관리자가 비윤리적인 단어로 경고를 걸었는지다. 화면은 본문 위에 안내를 띄우고 썸네일을 흐리게 한다.
+ * 경고 문서도 내용은 그대로 준다(서버는 확인 여부를 검사하지 않는다). 상태 문자열은 내보내지 않는다.
+ * mine은 보는 사람이 문서를 처음 만든 회원인지, accusedByMe는 이미 신고했는지다(처리된 신고 포함). 로그인하지 않았으면 false.
  */
 public record MemeResponse(
         Long id,
@@ -15,8 +17,9 @@ public record MemeResponse(
         String sourceUrl,
         String title,
         String thumbnail,
-        String aiSummary,
-        LocalDateTime aiSummaryUpdatedAt,
+        boolean warned,
+        boolean mine,
+        boolean accusedByMe,
         LocalDateTime createdAt
 ) {
 
@@ -27,8 +30,13 @@ public record MemeResponse(
                 meme.getSourceUrl(),
                 meme.getTitle(),
                 meme.getThumbnail(),
-                meme.getAiSummary(),
-                meme.getAiSummaryUpdatedAt(),
+                meme.isWarned(),
+                false,
+                false,
                 meme.getCreatedAt());
+    }
+
+    public MemeResponse withViewer(boolean mine, boolean accusedByMe) {
+        return new MemeResponse(id, word, sourceUrl, title, thumbnail, warned, mine, accusedByMe, createdAt);
     }
 }

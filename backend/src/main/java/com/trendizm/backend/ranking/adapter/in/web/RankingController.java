@@ -30,11 +30,14 @@ public class RankingController {
     }
 
     /**
-     * 순위 화면의 탭. 플랫폼(slug·label)과 카테고리(id·slug·title)를 함께 준다.
+     * 순위 화면의 탭. 예: GET /api/rankings/tabs?platform=instagram
+     * 플랫폼(slug·label)은 늘 전체를 준다. 카테고리(id·slug·title)는 플랫폼마다 따로 있어서 platform을 주면 그 플랫폼의 것을 주고,
+     * 주지 않으면 빈 목록이다(플랫폼을 고르기 전 화면이 첫 플랫폼을 알 때 쓴다). 카테고리가 없는 플랫폼도 빈 목록이다.
+     * 없는 platform이면 404 RANKING_PLATFORM_NOT_FOUND.
      * 화면은 이 목록으로 플랫폼·카테고리 메뉴를 만들고, 순위 조회에는 두 slug를 쓴다
      */
     @GetMapping("/tabs")
-    public RankingTabs getTabs() {
-        return rankingService.getTabs();
+    public RankingTabs getTabs(@RequestParam(required = false) String platform) {
+        return rankingService.getTabs(platform);
     }
 }

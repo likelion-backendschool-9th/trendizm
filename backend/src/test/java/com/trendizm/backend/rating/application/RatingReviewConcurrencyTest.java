@@ -28,7 +28,7 @@ import org.springframework.test.context.jdbc.Sql;
  * 스레드마다 트랜잭션이 커밋되어야 해서 @Transactional을 붙이지 않고, 테스트가 끝나면 테이블을 비운다.
  */
 @SpringBootTest
-@Sql(statements = {"DELETE FROM point_histories", "DELETE FROM point_wallets", "DELETE FROM ratings",
+@Sql(statements = {"DELETE FROM point_lots", "DELETE FROM point_histories", "DELETE FROM point_wallets", "DELETE FROM ratings",
         "DELETE FROM rating_contents"}, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class RatingReviewConcurrencyTest {
 
@@ -48,7 +48,7 @@ class RatingReviewConcurrencyTest {
         List<Callable<RatingReviewSaveResult>> requests = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             requests.add(() -> ratingService.saveReview(new SaveRatingReviewCommand(contentId, userId,
-                    Sentiment.LIKE, 5, "제목", "본문", null)));
+                    Sentiment.LIKE, 5, "제목", "본문", null, null)));
         }
         List<RatingReviewSaveResult> results = runConcurrently(requests);
 

@@ -1,0 +1,101 @@
+/* 관리자 대시보드의 배치: 주요 지표 한 줄, 관리 항목별 목록 카드 2×2 */
+
+.section + .section {
+  margin-top: var(--space-10);
+}
+
+.subhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.subtitle {
+  font-size: var(--text-lg);
+}
+
+.hint {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+/* ── 목록 카드 ── 제목 줄 + 세 칸짜리 줄 5개 */
+
+.listHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.listTitle {
+  font-size: var(--text-base);
+}
+
+.rows {
+  padding: var(--space-1) var(--space-5) var(--space-2);
+}
+
+.row {
+  display: grid;
+  /* 보조 정보는 "의견 12개 · 숨김"이 들어갈 만큼 둔다 */
+  grid-template-columns: minmax(0, 1fr) 120px 88px;
+  align-items: center;
+  gap: var(--space-3);
+  height: 40px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--color-border);
+}
+
+.rowMeta,
+.rowDate {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.rowDate {
+  text-align: right;
+}
+
+/* 목록 대신 보이는 안내(불러오지 못함, 없음). 목록 다섯 줄보다 낮아도 카드 높이는 grid가 맞춘다 */
+.cardMessage {
+  padding: var(--space-6) var(--space-5);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 1023px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .section + .section {
+    margin-top: var(--space-8);
+  }
+
+  .listHead {
+    padding-inline: var(--space-4);
+  }
+
+  .rows {
+    padding-inline: var(--space-4);
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr) 104px 84px;
+  }
+}

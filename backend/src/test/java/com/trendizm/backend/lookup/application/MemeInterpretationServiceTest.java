@@ -6,20 +6,26 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.AddMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
+import com.trendizm.backend.lookup.application.dto.CreateMemeCommentCommand;
 import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.MemeCreatedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
-import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
-import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
+import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeResponse;
+import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.MemeViewedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
+import com.trendizm.backend.lookup.application.port.MemeAccuseService;
+import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
+import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
 import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
+import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +42,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @RecordApplicationEvents
 class MemeInterpretationServiceTest {
+
+    @Autowired
+    private MemeCommentService commentService;
+
+    @Autowired
+    private MemeAccuseService accuseService;
 
     @Autowired
     private ApplicationEvents events;
@@ -91,7 +103,7 @@ class MemeInterpretationServiceTest {
     void 첫_의견으로_문서_생성() {
         MemeInterpretationResponse created = interpretationService.createInterpretation(command(" 알잘딱깔센 "));
 
-        MemeResponse meme = memeService.getMeme(created.memeId());
+        MemeResponse meme = memeService.getMeme(created.memeId(), null);
         assertThat(created.memeId()).isEqualTo(meme.id());
         assertThat(created.userId()).isEqualTo(writer);
         assertThat(created.authorNickname()).isEqualTo("밈장인");
@@ -108,8 +120,8 @@ class MemeInterpretationServiceTest {
                 interpretationService.createInterpretation(command("Tmi", "https://m.youtube.com/watch?v=tmi01&t=3s"));
 
         assertThat(created.memeId()).isEqualTo(tmi.getId());
-        assertThat(memeService.getMeme(tmi.getId()).title()).isNull();
-        assertThat(memeService.getMemesByWord("tmi", null, 0, 20).totalElements()).isEqualTo(1);
+        assertThat(memeService.getMeme(tmi.getId(), null).title()).isNull();
+        assertThat(memeService.getMemesByWord("tmi", null, null, 0, 20).totalElements()).isEqualTo(1);
     }
 
     @Test
@@ -123,8 +135,8 @@ class MemeInterpretationServiceTest {
     }
 
     @Test
-    @DisplayName("의견 추가, 동의·비동의, 투표 변경·취소가 실제로 일어나면 AI 요약 이벤트를 내고, 바뀐 게 없으면 내지 않는다")
-    void 요약_이벤트() {
+    @DisplayName("의견 추가, 동의·비동의, 투표 변경·취소가 실제로 일어나면 의견 변경 이벤트를 내고, 바뀐 게 없으면 내지 않는다")
+    void 의견_변경_이벤트() {
         Long interpretationId = interpretationService.addInterpretation(
                 new AddMemeInterpretationCommand(tmi.getId(), writer, "뜻", "내용")).id();
         MemeOpinionsChangedEvent changed = new MemeOpinionsChangedEvent(tmi.getId());
@@ -147,7 +159,7 @@ class MemeInterpretationServiceTest {
                 interpretationService.createInterpretation(command("TMI", "https://x.com/someone/status/1"));
 
         assertThat(created.memeId()).isNotEqualTo(tmi.getId());
-        assertThat(memeService.getMemesByWord("tmi", null, 0, 20).content()).extracting(MemeResponse::id)
+        assertThat(memeService.getMemesByWord("tmi", null, null, 0, 20).content()).extracting(MemeResponse::id)
                 .containsExactly(created.memeId(), tmi.getId());
     }
 
@@ -220,10 +232,25 @@ class MemeInterpretationServiceTest {
         MemeInterpretation newer = saveWithVotes("나중 쓴 1점", 1, 0); // 1
         MemeInterpretation top = saveWithVotes("찬성 많음", 5, 0);   // 5
 
-        PageResponse<MemeInterpretationResponse> page = interpretationService.getInterpretations(tmi.getId(), null, 0, 20);
+        PageResponse<MemeInterpretationResponse> page = interpretationService.getInterpretations(tmi.getId(), null, MemeInterpretationSort.TRUST, 0, 20);
 
         assertThat(page.content()).extracting(MemeInterpretationResponse::id)
                 .containsExactly(top.getId(), newer.getId(), older.getId(), low.getId());
+    }
+
+    @Test
+    @DisplayName("최신순이면 투표 수와 상관없이 나중에 쓴 의견이 먼저이고, 숨긴 의견은 빠진다")
+    void 최신순_목록() {
+        MemeInterpretation first = saveWithVotes("먼저 쓴 인기 의견", 5, 0);
+        MemeInterpretation second = saveWithVotes("나중에 쓴 의견", 0, 2);
+        saveWithVotes("숨긴 의견", 0, 0).hide();
+
+        PageResponse<MemeInterpretationResponse> page =
+                interpretationService.getInterpretations(tmi.getId(), null, MemeInterpretationSort.LATEST, 0, 20);
+
+        assertThat(page.content()).extracting(MemeInterpretationResponse::id)
+                .containsExactly(second.getId(), first.getId());
+        assertThat(page.totalElements()).isEqualTo(2);
     }
 
     @Test
@@ -233,7 +260,7 @@ class MemeInterpretationServiceTest {
         saveWithVotes(reader, "TMI러 의견", 1, 0);
         saveWithVotes(UNKNOWN_USER, "탈퇴 회원 의견", 0, 0);
 
-        PageResponse<MemeInterpretationResponse> page = interpretationService.getInterpretations(tmi.getId(), null, 0, 20);
+        PageResponse<MemeInterpretationResponse> page = interpretationService.getInterpretations(tmi.getId(), null, MemeInterpretationSort.TRUST, 0, 20);
 
         assertThat(page.content()).extracting(MemeInterpretationResponse::authorNickname)
                 .containsExactly("밈장인", "TMI러", "탈퇴한 회원");
@@ -246,7 +273,7 @@ class MemeInterpretationServiceTest {
             saveWithVotes("뜻" + i, 0, 0);
         }
 
-        PageResponse<MemeInterpretationResponse> page = interpretationService.getInterpretations(tmi.getId(), null, 1, 2);
+        PageResponse<MemeInterpretationResponse> page = interpretationService.getInterpretations(tmi.getId(), null, MemeInterpretationSort.TRUST, 1, 2);
 
         assertThat(page.content()).hasSize(1);
         assertThat(page.totalElements()).isEqualTo(3);
@@ -254,13 +281,68 @@ class MemeInterpretationServiceTest {
     }
 
     @Test
+    @DisplayName("의견과 문서에 댓글 수, 내 글인지(mine), 이미 신고했는지(accusedByMe)를 담는다. 비로그인이면 false")
+    void 보는_사람_기준_값() {
+        MemeInterpretation mine = saveWithVotes(reader, "내 의견", 1, 0);
+        MemeInterpretation others = saveWithVotes(writer, "남의 의견", 0, 0);
+        commentService.createComment(new CreateMemeCommentCommand(mine.getId(), null, writer, "댓글"));
+        accuseService.accuseInterpretation(new CreateMemeAccuseCommand(others.getId(), reader, "hate", null));
+        accuseService.accuseMeme(new CreateMemeAccuseCommand(tmi.getId(), reader, "hate", null));
+
+        var list = interpretationService.getInterpretations(tmi.getId(), reader, MemeInterpretationSort.TRUST, 0, 20).content();
+        assertThat(list).extracting(MemeInterpretationResponse::commentCount).containsExactly(1L, 0L);
+        assertThat(list).extracting(MemeInterpretationResponse::mine).containsExactly(true, false);
+        assertThat(list).extracting(MemeInterpretationResponse::accusedByMe).containsExactly(false, true);
+        assertThat(interpretationService.getInterpretation(others.getId(), reader).accusedByMe()).isTrue();
+        assertThat(interpretationService.getInterpretation(others.getId(), null).accusedByMe()).isFalse();
+
+        assertThat(memeService.getMeme(tmi.getId(), reader).accusedByMe()).isTrue();
+        assertThat(memeService.getMemesByWord("tmi", null, reader, 0, 20).content().get(0).accusedByMe()).isTrue();
+        assertThat(memeService.getMeme(tmi.getId(), tmi.getUserId()).mine()).isTrue();
+        assertThat(memeService.getMeme(tmi.getId(), null).accusedByMe()).isFalse();
+    }
+
+    @Test
     @DisplayName("없거나 숨김인 문서의 의견 목록은 MEME_NOT_FOUND")
     void 없는_문서_목록() {
         for (Long memeId : new Long[] {-1L, hidden.getId()}) {
-            assertThatThrownBy(() -> interpretationService.getInterpretations(memeId, null, 0, 20))
+            assertThatThrownBy(() -> interpretationService.getInterpretations(memeId, null, MemeInterpretationSort.TRUST, 0, 20))
                     .isInstanceOf(BusinessException.class)
                     .extracting(e -> ((BusinessException) e).getErrorCode())
                     .isEqualTo(MemeErrorCode.MEME_NOT_FOUND);
+        }
+    }
+
+    @Test
+    @DisplayName("의견 하나를 작성자 닉네임과 함께 보여 주고, 없는 회원은 '탈퇴한 회원'으로 보여 준다")
+    void 단건_조회() {
+        MemeInterpretation mine = saveWithVotes(writer, "밈장인 의견", 3, 1);
+        MemeInterpretation unknown = saveWithVotes(UNKNOWN_USER, "탈퇴 회원 의견", 0, 0);
+
+        MemeInterpretationResponse found = interpretationService.getInterpretation(mine.getId(), null);
+
+        assertThat(found.id()).isEqualTo(mine.getId());
+        assertThat(found.memeId()).isEqualTo(tmi.getId());
+        assertThat(found.authorNickname()).isEqualTo("밈장인");
+        assertThat(found.meaning()).isEqualTo("밈장인 의견");
+        assertThat(found.agreeCount()).isEqualTo(3);
+        assertThat(found.disagreeCount()).isEqualTo(1);
+        assertThat(found.myVote()).isNull();
+        assertThat(interpretationService.getInterpretation(unknown.getId(), null).authorNickname())
+                .isEqualTo("탈퇴한 회원");
+    }
+
+    @Test
+    @DisplayName("없는 의견이나 숨김 문서의 의견은 하나만 볼 때도 MEME_INTERPRETATION_NOT_FOUND")
+    void 없는_의견_단건() {
+        MemeInterpretation inHidden =
+                interpretationRepository.save(MemeInterpretation.create(hidden.getId(), writer, "뜻", "내용"));
+
+        for (Long interpretationId : new Long[] {-1L, inHidden.getId()}) {
+            assertThatThrownBy(() -> interpretationService.getInterpretation(interpretationId, reader))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting(e -> ((BusinessException) e).getErrorCode())
+                    .isEqualTo(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND);
         }
     }
 
@@ -274,5 +356,15 @@ class MemeInterpretationServiceTest {
         ReflectionTestUtils.setField(interpretation, "agreeCount", agree);
         ReflectionTestUtils.setField(interpretation, "disagreeCount", disagree);
         return interpretationRepository.save(interpretation);
+    }
+
+    @Test
+    @DisplayName("로그인 회원이 의견 첫 페이지를 부르면 문서를 봤다고 알린다(최근 본 밈). 다음 페이지·비로그인은 알리지 않는다")
+    void 문서_보기_알림() {
+        interpretationService.getInterpretations(tmi.getId(), reader, MemeInterpretationSort.TRUST, 0, 20);
+        interpretationService.getInterpretations(tmi.getId(), reader, MemeInterpretationSort.TRUST, 1, 20);
+        interpretationService.getInterpretations(tmi.getId(), null, MemeInterpretationSort.TRUST, 0, 20);
+
+        assertThat(events.stream(MemeViewedEvent.class)).containsExactly(new MemeViewedEvent(tmi.getId(), reader));
     }
 }

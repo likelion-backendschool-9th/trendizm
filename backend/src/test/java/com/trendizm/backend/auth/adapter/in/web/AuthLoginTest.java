@@ -11,8 +11,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.application.port.out.TokenProvider;
+import com.trendizm.backend.auth.support.InMemoryEmailVerificationStore;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
+import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
 import com.trendizm.backend.member.domain.entity.Member;
+import com.trendizm.backend.member.domain.entity.MemberSanction;
+import com.trendizm.backend.member.domain.enums.SanctionReason;
+import java.time.LocalDateTime;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +41,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Transactional
 @Import(AuthLoginTest.SecurityTestController.class)
 class AuthLoginTest {
+
+    @Autowired
+    private InMemoryEmailVerificationStore verificationStore;
 
     /**
      * 테스트 전용 API. 로그인이 필요한 경로와 관리자 전용 경로가 아직 없어서 보안 설정 확인용으로 만든다.
@@ -70,6 +78,9 @@ class AuthLoginTest {
     private MemberRepository memberRepository;
 
     @Autowired
+    private MemberSanctionRepository sanctionRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     /** 로그인할 회원, 탈퇴한 회원, 이용 제한 회원. 비밀번호는 모두 PASSWORD. @Transactional이라 테스트가 끝나면 롤백된다 */
@@ -80,9 +91,13 @@ class AuthLoginTest {
         Member withdrawn = Member.create("withdrawn@test.com", encoded, "탈퇴회원", false);
         withdrawn.withdraw();
         memberRepository.save(withdrawn);
-        Member suspended = Member.create("suspended@test.com", encoded, "제한회원", false);
-        suspended.suspend();
-        memberRepository.save(suspended);
+        suspend(memberRepository.save(Member.create("suspended@test.com", encoded, "제한회원", false)).getId());
+    }
+
+    /** 관리자가 영구 제한한 것과 같게 만든다 */
+    private void suspend(Long memberId) {
+        sanctionRepository.save(MemberSanction.create(
+                memberId, SanctionReason.ABUSE, null, LocalDateTime.now(), null, 1L));
     }
 
     private ResultActions login(String email, String password, boolean rememberMe) throws Exception {
@@ -140,7 +155,7 @@ class AuthLoginTest {
     }
 
     @Test
-    @DisplayName("비밀번호가 틀려도, 없는 이메일이어도, 탈퇴 회원이어도 같은 401 LOGIN_FAILED")
+    @DisplayName("비밀번호가 틀려도, 없는 이메일이어도, 탈퇴 회원에 틀린 비밀번호여도 같은 401 LOGIN_FAILED")
     void 로그인_실패() throws Exception {
         login("login@test.com", "wrong-password", false)
                 .andExpect(status().isUnauthorized())
@@ -148,20 +163,30 @@ class AuthLoginTest {
         login("none@test.com", PASSWORD, false)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("LOGIN_FAILED"));
-        login("withdrawn@test.com", PASSWORD, false)
+        login("withdrawn@test.com", "wrong-password", false)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("LOGIN_FAILED"));
     }
 
     @Test
+    @DisplayName("탈퇴 30일 안인 회원이 맞는 비밀번호로 로그인하면 403 MEMBER_WITHDRAWN_RESTORABLE(복구 안내)")
+    void 탈퇴_회원_복구_안내() throws Exception {
+        login("withdrawn@test.com", PASSWORD, false)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MEMBER_WITHDRAWN_RESTORABLE"));
+    }
+
+    @Test
     @DisplayName("가입하면 바로 로그인 토큰을 받는다(로그인 상태 유지는 꺼짐)")
     void 가입_후_자동_로그인() throws Exception {
+        String token = verificationStore.verify("new@test.com");
         ResultActions result = mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email": "new@test.com", "password": "password123", "nickname": "새회원",
-                                 "agreeTerms": true, "agreePrivacy": true, "marketingAgreed": false}
-                                """))
+                                 "agreeTerms": true, "agreePrivacy": true, "marketingAgreed": false,
+                                 "emailVerificationToken": "%s"}
+                                """.formatted(token)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.member.nickname").value("새회원"))
                 .andExpect(jsonPath("$.rememberMe").value(false));
@@ -251,10 +276,29 @@ class AuthLoginTest {
     }
 
     @Test
+    @DisplayName("이용 제한 안내: 언제까지인지(영구 포함)와 사유, 위반 내용을 알려 준다. 기간이 끝났으면 로그인된다")
+    void 이용_제한_안내() throws Exception {
+        login("suspended@test.com", PASSWORD, false)
+                .andExpect(jsonPath("$.message").value("이용이 영구 제한되었습니다. 사유: 욕설·비방"));
+
+        Long memberId = memberId("login@test.com");
+        sanctionRepository.save(MemberSanction.create(memberId, SanctionReason.SPAM, null,
+                LocalDateTime.of(2020, 1, 1, 0, 0), LocalDateTime.of(2020, 1, 2, 0, 0), 1L));
+        login("login@test.com", PASSWORD, false).andExpect(status().isOk());
+
+        sanctionRepository.save(MemberSanction.create(memberId, SanctionReason.ETC, "다른 회원을 속였습니다.",
+                LocalDateTime.of(2020, 1, 1, 0, 0), LocalDateTime.of(2999, 3, 5, 9, 7), 1L));
+        login("login@test.com", PASSWORD, false)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message")
+                        .value("2999년 3월 5일 09:07까지 이용이 제한되었습니다. 사유: 기타 (다른 회원을 속였습니다.)"));
+    }
+
+    @Test
     @DisplayName("로그인 중에 이용이 제한되면 재발급은 403 MEMBER_SUSPENDED이고, 그 리프레시 토큰은 다시 쓸 수 없다")
     void 이용_제한_재발급() throws Exception {
         String refresh = read(login("login@test.com", PASSWORD, true), "$.refreshToken");
-        memberRepository.findByEmail("login@test.com").orElseThrow().suspend();
+        suspend(memberId("login@test.com"));
 
         reissue(refresh)
                 .andExpect(status().isForbidden())

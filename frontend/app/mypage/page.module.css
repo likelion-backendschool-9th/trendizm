@@ -1,0 +1,146 @@
+/* 마이페이지 홈(내 활동): 프로필 → 숫자 요약 → 최근 본 밈 → 저장한 콘텐츠 → 계정 설정 */
+
+/* ── 프로필 ── */
+
+.profile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+/* ── 숫자 요약 ── */
+
+.summary {
+  margin-top: var(--space-4);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+/* ── 구역 ── */
+
+.section {
+  margin-top: var(--space-12);
+}
+
+/* 저장한 콘텐츠: 불러오는 중·비었을 때·실패 안내 */
+.savedState {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+}
+
+.savedState :global(.icon) {
+  vertical-align: -2px;
+}
+
+/* 저장한 콘텐츠 목록. 카드 줄의 좌우 여백(저장한 콘텐츠 화면과 같다) */
+.savedList {
+  padding-inline: var(--space-6);
+}
+
+@media (max-width: 767px) {
+  .savedList {
+    padding-inline: var(--space-4);
+  }
+}
+
+/* ── 계정 설정 ── */
+
+/* 줄에 올렸을 때의 면이 둥근 모서리 밖으로 나가지 않게 한다 */
+.settings {
+  overflow: hidden;
+}
+
+.setting {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 64px;
+  padding: var(--space-3) var(--space-6);
+}
+
+a.setting {
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+a.setting:hover {
+  background: var(--color-bg-subtle);
+}
+
+.settingName {
+  font-weight: var(--weight-semibold);
+}
+
+.settingValue {
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+}
+
+.settingArrow {
+  color: var(--color-text-tertiary);
+}
+
+/* 아직 갈 화면이 없는 줄은 화살표 대신 "준비 중" 배지를 둔다(#276) */
+.settingSoon {
+  justify-self: end;
+}
+
+@media (max-width: 767px) {
+  .profile {
+    flex-wrap: wrap;
+    gap: var(--space-4);
+  }
+
+  .profile .edit {
+    flex: 1 1 100%;
+  }
+
+  .summary {
+    margin-top: var(--space-3);
+  }
+
+  .stats {
+    gap: var(--space-2);
+  }
+
+  /* 세 칸을 한 줄에 두려고 칸 안의 여백과 숫자 크기를 줄인다 */
+  .stats .stat {
+    padding: var(--space-3);
+  }
+
+  .stats .stat :global(.stat-value) {
+    font-size: var(--text-lg);
+  }
+
+  .section {
+    margin-top: var(--space-10);
+  }
+
+  /* 이름 아래에 설명을 두고, 화살표(또는 준비 중 배지)는 오른쪽 가운데에 둔다 */
+  .setting {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px var(--space-3);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .settingName,
+  .settingValue {
+    grid-column: 1;
+  }
+
+  .settingArrow,
+  .settingSoon {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+}

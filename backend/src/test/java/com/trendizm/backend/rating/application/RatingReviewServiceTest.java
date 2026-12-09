@@ -63,7 +63,7 @@ class RatingReviewServiceTest {
 
     private RatingReviewSaveResult save(Long userId, Sentiment sentiment, int score) {
         return ratingService.saveReview(new SaveRatingReviewCommand(contentId, userId, sentiment, score,
-                "제목", "본문", null));
+                "제목", "본문", null, null));
     }
 
     private List<Long> reviewIds(Sentiment sentiment, ReviewSort sort) {
@@ -75,7 +75,7 @@ class RatingReviewServiceTest {
     @DisplayName("처음 후기를 쓰면 새로 만들고 10P를 적립한다")
     void 첫_후기() {
         RatingReviewSaveResult result = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
-                Sentiment.LIKE, 5, "최고", "재밌어요", 8));
+                Sentiment.LIKE, 5, "최고", "재밌어요", 8, null));
 
         assertThat(result.created()).isTrue();
         assertThat(result.rewardPoint()).isEqualTo(10);
@@ -91,12 +91,29 @@ class RatingReviewServiceTest {
     }
 
     @Test
+    @DisplayName("출시 예정 콘텐츠에는 후기를 쓸 수 없다(RATING_CONTENT_NOT_RELEASED). 저장도 보상도 없다")
+    void 출시_예정_후기는_거절() {
+        Long upcoming = ratingService.registerContent(new RegisterRatingContentCommand("drama",
+                "upcoming", "방영 예정 드라마", null, null, null, null, null)).id();
+
+        assertThatThrownBy(() -> ratingService.saveReview(new SaveRatingReviewCommand(upcoming, alice,
+                Sentiment.LIKE, 5, "기대돼요", "예고편이 좋아요", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(error -> ((BusinessException) error).getErrorCode())
+                .isEqualTo(RatingErrorCode.RATING_CONTENT_NOT_RELEASED);
+
+        assertThat(ratingService.getMyReview(upcoming, alice)).isEmpty();
+        assertThat(pointService.getBalance(alice).balance()).isZero();
+        assertThat(pointService.getHistories(alice, PointHistoryFilter.EARN, 0, 20).content()).isEmpty();
+    }
+
+    @Test
     @DisplayName("이미 후기가 있으면 수정하고, 보상은 다시 주지 않는다")
     void 후기_수정() {
         Long reviewId = save(alice, Sentiment.LIKE, 5).review().id();
 
         RatingReviewSaveResult updated = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
-                Sentiment.DISLIKE, 2, "다시 보니 별로", "뒤로 갈수록 아쉬워요", null));
+                Sentiment.DISLIKE, 2, "다시 보니 별로", "뒤로 갈수록 아쉬워요", null, null));
 
         assertThat(updated.created()).isFalse();
         assertThat(updated.rewardPoint()).isZero();
@@ -109,6 +126,52 @@ class RatingReviewServiceTest {
                 .totalElements()).isEqualTo(1);
         assertThat(ratingService.getContent(contentId).stats().dislikeCount())
                 .as("수정한 호/불호가 집계에 반영된다").isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("내 후기는 호/불호·정렬·페이지와 상관없이 하나를 돌려주고, 쓰지 않았으면 비어 있다")
+    void 내_후기() {
+        save(bob, Sentiment.LIKE, 5);
+        Long mine = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
+                Sentiment.DISLIKE, 2, "별로", "아쉬워요", null, "결말 포함")).review().id();
+
+        assertThat(ratingService.getMyReview(contentId, alice)).hasValueSatisfying(review -> {
+            assertThat(review.id()).isEqualTo(mine);
+            assertThat(review.sentiment().slug()).isEqualTo("dislike");
+            assertThat(review.warning()).isEqualTo("결말 포함");
+            assertThat(review.mine()).isTrue();
+            assertThat(review.authorNickname()).isEqualTo("앨리스");
+        });
+        assertThat(ratingService.getMyReview(contentId, carol)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("숨긴 콘텐츠의 내 후기는 RATING_CONTENT_NOT_FOUND")
+    void 숨긴_콘텐츠의_내_후기() {
+        save(alice, Sentiment.LIKE, 5);
+        ratingService.changeContentVisibility(contentId, false);
+
+        assertThatThrownBy(() -> ratingService.getMyReview(contentId, alice))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(RatingErrorCode.RATING_CONTENT_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("경고문을 넣으면 가린 후기로 저장되고, 수정할 때 경고문을 빼면 가리기가 풀린다")
+    void 후기_가리기() {
+        RatingReviewSaveResult hidden = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
+                Sentiment.LIKE, 5, "최고", "마지막에 주인공이...", null, "12화 결말 포함"));
+        assertThat(hidden.created()).isTrue();
+        assertThat(hidden.review().warning()).isEqualTo("12화 결말 포함");
+        assertThat(ratingService.getReviews(new RatingReviewQuery(contentId, null, null, null, 0, 20))
+                .content()).singleElement()
+                .satisfies(review -> assertThat(review.warning()).isEqualTo("12화 결말 포함"));
+
+        RatingReviewSaveResult opened = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
+                Sentiment.LIKE, 5, "최고", "재밌어요", null, null));
+        assertThat(opened.created()).isFalse();
+        assertThat(opened.review().warning()).isNull();
     }
 
     @Test

@@ -1,14 +1,25 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ITEM_CATEGORIES } from "@/app/item/_lib/categories";
+import styles from "@/app/item/new/_components/QuestionForm.module.css";
 import type { ItemQuestion } from "@/app/item/_lib/types";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
 // 질문 글 작성 폼. POST /api/items (소분류 slug만 보내면 대분류는 서버가 정한다)
 // 쓰다가 로그인이 풀려 내용을 잃지 않게, 처음 열 때 로그인 여부를 먼저 확인한다.
+// '찾는 조건'(스타일·색상·느낌·재질)은 선택이고 각 30자까지다. 비우면 보내지 않아 저장되지 않는다.
+/** 찾는 조건 칸. name은 요청 필드 이름(wantedStyle 등)이다 */
+const CONDITION_FIELDS = [
+  { name: "wantedStyle", label: "스타일", placeholder: "예: 세련된" },
+  { name: "wantedColor", label: "색상", placeholder: "예: 화이트" },
+  { name: "wantedFeel", label: "느낌", placeholder: "예: 따뜻한" },
+  { name: "wantedMaterial", label: "재질", placeholder: "예: 폭신폭신한" },
+] as const;
+
 export default function QuestionForm() {
   const router = useRouter();
   const [categorySlug, setCategorySlug] = useState(ITEM_CATEGORIES[0].slug);
@@ -35,6 +46,11 @@ export default function QuestionForm() {
           subcategory: String(form.get("subcategory") ?? ""),
           title: String(form.get("title") ?? "").trim(),
           content: String(form.get("content") ?? "").trim(),
+          ...Object.fromEntries(
+            CONDITION_FIELDS.map(({ name }) => [name, String(form.get(name) ?? "").trim()]).filter(
+              ([, value]) => value !== "",
+            ),
+          ),
         },
       });
       // Next가 이 페이지 상태를 기억해 두므로, 다시 "질문하기"로 들어왔을 때 빈 폼이 보이도록 초기화한다
@@ -50,26 +66,20 @@ export default function QuestionForm() {
     }
   }
 
-  const labelStyle = { display: "flex", flexDirection: "column", gap: 6, fontSize: 13 } as const;
-  const inputStyle = { height: 42, padding: "0 10px", border: "1px solid #999", fontSize: 14 };
-
   return (
-    <form
-      onSubmit={submit}
-      style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 24 }}
-    >
+    <form onSubmit={submit} className="b-formcol">
       {error && error.errors.length === 0 && (
-        <p role="alert" style={{ fontSize: 13, color: "#c00" }}>
+        <p role="alert" className="b-note b-note-err">
           {error.message}
         </p>
       )}
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <label style={{ ...labelStyle, flex: "1 1 200px" }}>
-          대분류
+      <div className={styles.pair}>
+        <label className="b-field">
+          <span className="b-lab">대분류</span>
           <select
             value={categorySlug}
             onChange={(event) => setCategorySlug(event.target.value)}
-            style={inputStyle}
+            className="b-select"
           >
             {ITEM_CATEGORIES.map((candidate) => (
               <option key={candidate.slug} value={candidate.slug}>
@@ -78,10 +88,10 @@ export default function QuestionForm() {
             ))}
           </select>
         </label>
-        <label style={{ ...labelStyle, flex: "1 1 200px" }}>
-          소분류
+        <label className="b-field">
+          <span className="b-lab">소분류</span>
           {/* 대분류가 바뀌면 소분류 첫 항목부터 다시 고르도록 key로 새로 그린다 */}
-          <select key={category.slug} name="subcategory" style={inputStyle}>
+          <select key={category.slug} name="subcategory" className="b-select">
             {category.subcategories.map((subcategory) => (
               <option key={subcategory.slug} value={subcategory.slug}>
                 {subcategory.name}
@@ -90,50 +100,60 @@ export default function QuestionForm() {
           </select>
         </label>
       </div>
-      <label style={labelStyle}>
-        제목
+      <label className="b-field">
+        <span className="b-lab">제목</span>
         <input
           name="title"
           required
           maxLength={100}
           placeholder="예: 편하면서 예쁜 운동화 추천해 주세요"
-          style={inputStyle}
+          aria-invalid={error?.fieldMessage("title") ? true : undefined}
+          className="b-input"
         />
-        {error?.fieldMessage("title") && (
-          <span style={{ color: "#c00", fontSize: 12 }}>{error.fieldMessage("title")}</span>
-        )}
+        {error?.fieldMessage("title") && <span className="b-err">{error.fieldMessage("title")}</span>}
       </label>
-      <label style={labelStyle}>
-        내용
+      <label className="b-field">
+        <span className="b-lab">내용</span>
         <textarea
           name="content"
           required
           maxLength={5000}
           rows={8}
           placeholder="원하는 스타일, 색상, 가격대 등을 적어 주세요"
-          style={{ padding: 10, border: "1px solid #999", fontSize: 14, resize: "vertical" }}
+          aria-invalid={error?.fieldMessage("content") ? true : undefined}
+          className={`b-textarea ${styles.content}`}
         />
-        {error?.fieldMessage("content") && (
-          <span style={{ color: "#c00", fontSize: 12 }}>{error.fieldMessage("content")}</span>
-        )}
+        {error?.fieldMessage("content") && <span className="b-err">{error.fieldMessage("content")}</span>}
       </label>
-      <button
-        type="submit"
-        disabled={submitting}
-        style={{
-          alignSelf: "flex-end",
-          padding: "14px 28px",
-          border: "none",
-          background: "#111",
-          color: "#fff",
-          fontSize: 14,
-          fontWeight: 700,
-          cursor: submitting ? "wait" : "pointer",
-          opacity: submitting ? 0.6 : 1,
-        }}
-      >
-        {submitting ? "올리는 중..." : "질문 올리기"}
-      </button>
+      <fieldset className={styles.conditions}>
+        <legend className={`b-lab ${styles.conditionsTitle}`}>
+          찾는 조건 <span className="b-mut b-fw-normal">(선택)</span>
+        </legend>
+        <p className="b-hint">원하는 조건이 있으면 적어 주세요. 적은 칸만 질문 상세에 보여요.</p>
+        <div className={styles.pair}>
+          {CONDITION_FIELDS.map((field) => (
+            <label key={field.name} className="b-field">
+              <span className={`b-lab ${styles.conditionLabel}`}>{field.label}</span>
+              <input
+                name={field.name}
+                maxLength={30}
+                placeholder={field.placeholder}
+                aria-invalid={error?.fieldMessage(field.name) ? true : undefined}
+                className="b-input"
+              />
+              {error?.fieldMessage(field.name) && <span className="b-err">{error.fieldMessage(field.name)}</span>}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className={styles.actions}>
+        <Link href="/item" className="b-btn b-btn-sec">
+          취소
+        </Link>
+        <button type="submit" disabled={submitting} className="b-btn b-btn-pri">
+          {submitting ? "등록 중..." : "등록하기"}
+        </button>
+      </div>
     </form>
   );
 }

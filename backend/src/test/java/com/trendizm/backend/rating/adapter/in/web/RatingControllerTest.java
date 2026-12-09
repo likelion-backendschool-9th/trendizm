@@ -15,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.rating.application.dto.RatingAudience;
+import com.trendizm.backend.rating.application.dto.RatingAudienceQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentResponse;
 import com.trendizm.backend.rating.application.dto.RatingReviewQuery;
@@ -50,7 +52,7 @@ class RatingControllerTest {
             "{\"sentiment\":\"like\",\"score\":5,\"title\":\" 최고 \",\"body\":\"재밌어요\",\"progress\":8}";
 
     private static RatingReviewResponse review() {
-        return RatingReviewResponse.from(Rating.create(1L, 7L, Sentiment.LIKE, 5, "최고", "재밌어요", 8));
+        return RatingReviewResponse.from(Rating.create(1L, 7L, Sentiment.LIKE, 5, "최고", "재밌어요", 8, null));
     }
 
     @Autowired
@@ -72,6 +74,27 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.status.slug").value("ongoing"))
                 .andExpect(jsonPath("$.status.label").value("방영중"))
                 .andExpect(jsonPath("$.stats.likeCount").value(0));
+    }
+
+    @Test
+    @DisplayName("로그인하지 않아도 공통 특성을 볼 수 있고, sentiment가 없거나 틀리면 400")
+    void 공통_특성() throws Exception {
+        given(ratingService.getAudience(new RatingAudienceQuery(1L, Sentiment.DISLIKE))).willReturn(new RatingAudience(6, 5, true,
+                List.of(new RatingAudience.Trait("ageGroup", "연령대", "20대 초반"),
+                        new RatingAudience.Trait("gender", "성별", null))));
+
+        mockMvc.perform(get("/api/ratings/1/audience").param("sentiment", "dislike"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.participants").value(6))
+                .andExpect(jsonPath("$.enough").value(true))
+                .andExpect(jsonPath("$.traits[0].value").value("20대 초반"))
+                .andExpect(jsonPath("$.traits[1].value").doesNotExist());
+        mockMvc.perform(get("/api/ratings/1/audience"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RATING_INVALID_SENTIMENT"));
+        mockMvc.perform(get("/api/ratings/1/audience").param("sentiment", "love"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RATING_INVALID_SENTIMENT"));
     }
 
     @Test
@@ -100,6 +123,12 @@ class RatingControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("RATING_INVALID_STATUS"));
         mockMvc.perform(get("/api/ratings").param("size", "101")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/ratings").param("page", "2147483647"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        mockMvc.perform(get("/api/ratings/1/reviews").param("page", "2147483647"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         verifyNoInteractions(ratingService);
     }
 
@@ -164,7 +193,7 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.created").value(false));
 
         verify(ratingService, org.mockito.Mockito.times(2)).saveReview(
-                new SaveRatingReviewCommand(1L, 7L, Sentiment.LIKE, 5, "최고", "재밌어요", 8));
+                new SaveRatingReviewCommand(1L, 7L, Sentiment.LIKE, 5, "최고", "재밌어요", 8, null));
     }
 
     @Test
@@ -177,6 +206,59 @@ class RatingControllerTest {
         mockMvc.perform(post("/api/ratings/1/reviews").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sentiment\":\"like\",\"score\":3,\"title\":\" \",\"body\":\"본문\"}"))
                 .andExpect(status().isBadRequest());
+        verifyNoInteractions(ratingService);
+    }
+
+    @Test
+    @DisplayName("내 후기는 로그인한 회원 id로 찾아 200, 쓴 후기가 없으면 204, 로그인하지 않으면 401")
+    void 내_후기() throws Exception {
+        given(ratingService.getMyReview(1L, 7L)).willReturn(java.util.Optional.of(review()));
+        mockMvc.perform(get("/api/ratings/1/reviews/me").with(user(LOGIN_USER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("최고"))
+                .andExpect(jsonPath("$.hiddenByAdmin").value(false));
+
+        given(ratingService.getMyReview(2L, 7L)).willReturn(java.util.Optional.empty());
+        mockMvc.perform(get("/api/ratings/2/reviews/me").with(user(LOGIN_USER)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/ratings/1/reviews/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("경고문을 보내면 그대로 넘기고, 50자를 넘거나 제어 문자가 있으면 400 INVALID_INPUT")
+    void 후기_경고문() throws Exception {
+        given(ratingService.saveReview(any())).willReturn(new RatingReviewSaveResult(review(), true, 10));
+
+        mockMvc.perform(post("/api/ratings/1/reviews").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sentiment\":\"like\",\"score\":5,\"title\":\"최고\",\"body\":\"재밌어요\","
+                                + "\"warning\":\"12화 결말 포함\"}"))
+                .andExpect(status().isCreated());
+        verify(ratingService).saveReview(
+                new SaveRatingReviewCommand(1L, 7L, Sentiment.LIKE, 5, "최고", "재밌어요", null, "12화 결말 포함"));
+
+        for (String warning : List.of("가".repeat(51), "결말\\u0000")) {
+            mockMvc.perform(post("/api/ratings/1/reviews").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"sentiment\":\"like\",\"score\":5,\"title\":\"최고\",\"body\":\"재밌어요\","
+                                    + "\"warning\":\"" + warning + "\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        }
+    }
+
+    @Test
+    @DisplayName("후기 제목·내용에 제어 문자(NULL 문자 등)가 있으면 400 INVALID_INPUT이고 저장하지 않는다")
+    void 제어_문자_후기() throws Exception {
+        for (String json : List.of(
+                "{\"sentiment\":\"like\",\"score\":5,\"title\":\"최고\\u0000\",\"body\":\"본문\"}",
+                "{\"sentiment\":\"like\",\"score\":5,\"title\":\"최고\",\"body\":\"본문\\u0007\"}")) {
+            mockMvc.perform(post("/api/ratings/1/reviews").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
+                            .content(json))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        }
         verifyNoInteractions(ratingService);
     }
 

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import com.trendizm.backend.auth.application.dto.RefreshTokenEntry;
 import com.trendizm.backend.auth.config.JwtProperties;
 import java.time.Duration;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,8 @@ class RedisRefreshTokenStoreTest {
     private ValueOperations<String, String> valueOperations;
     private RedisRefreshTokenStore store;
 
+    private static final Instant LOGIN_AT = Instant.parse("2026-11-26T09:00:00.123Z");
+
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
@@ -38,12 +41,12 @@ class RedisRefreshTokenStoreTest {
     }
 
     @Test
-    @DisplayName("토큰 원문이 아니라 SHA-256 해시를 키로 저장하고, 만료 시간은 리프레시 토큰 수명이다")
+    @DisplayName("토큰 원문이 아니라 SHA-256 해시를 키로 저장하고, 값에는 로그인 시각(epoch 밀리초)을 함께 둔다")
     void 해시로_저장() {
-        String token = store.issue(7L, true);
+        String token = store.issue(7L, true, LOGIN_AT);
 
         ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
-        verify(valueOperations).set(key.capture(), eq("7:true"), eq(Duration.ofDays(14)));
+        verify(valueOperations).set(key.capture(), eq("7:true:" + LOGIN_AT.toEpochMilli()), eq(Duration.ofDays(14)));
         assertThat(token).matches("^[A-Za-z0-9_-]{43}$");
         assertThat(key.getValue()).startsWith("refresh_token:").doesNotContain(token);
         assertThat(key.getValue().substring("refresh_token:".length())).matches("^[0-9a-f]{64}$");
@@ -52,12 +55,23 @@ class RedisRefreshTokenStoreTest {
     @Test
     @DisplayName("돌아온 토큰을 같은 해시 키로 찾아 꺼내고 지운다")
     void 해시로_조회() {
-        String token = store.issue(7L, true);
+        String token = store.issue(7L, true, LOGIN_AT);
         ArgumentCaptor<String> savedKey = ArgumentCaptor.forClass(String.class);
         verify(valueOperations).set(savedKey.capture(), anyString(), any(Duration.class));
-        given(valueOperations.getAndDelete(savedKey.getValue())).willReturn("7:true");
+        given(valueOperations.getAndDelete(savedKey.getValue())).willReturn("7:true:" + LOGIN_AT.toEpochMilli());
 
-        assertThat(store.consume(token)).contains(new RefreshTokenEntry(7L, true));
+        assertThat(store.consume(token)).contains(new RefreshTokenEntry(7L, true, LOGIN_AT));
+    }
+
+    @Test
+    @DisplayName("로그인 시각이 없는 예전 형식 값은 로그인 시각을 EPOCH로 읽는다")
+    void 예전_형식() {
+        String token = store.issue(7L, false, LOGIN_AT);
+        ArgumentCaptor<String> savedKey = ArgumentCaptor.forClass(String.class);
+        verify(valueOperations).set(savedKey.capture(), anyString(), any(Duration.class));
+        given(valueOperations.getAndDelete(savedKey.getValue())).willReturn("7:false");
+
+        assertThat(store.consume(token)).contains(new RefreshTokenEntry(7L, false, Instant.EPOCH));
     }
 
     @Test

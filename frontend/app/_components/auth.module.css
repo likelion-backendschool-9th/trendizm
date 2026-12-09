@@ -1,0 +1,142 @@
+/* 계정 화면(비밀번호 찾기, 탈퇴 완료)이 같이 쓰는 배치. 좁은 폭의 가운데 정렬이다. */
+
+.page {
+  width: 100%;
+  max-width: calc(440px + var(--gutter) * 2);
+  margin-inline: auto;
+  padding: var(--space-12) var(--gutter) var(--space-20);
+}
+
+.title {
+  margin-top: var(--space-5);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+}
+
+.desc {
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-base);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-top: var(--space-8);
+}
+
+/* 입력칸 여러 개를 한 덩어리로 묶을 때 */
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* 입력칸 + 옆 버튼(중복 확인 등) */
+.inline {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.inline > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.inline > .btn {
+  height: 48px;
+}
+
+/* 로그인 상태 유지 + 비밀번호 찾기 */
+.options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+}
+
+.textLink {
+  color: var(--color-text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.textLink:hover {
+  color: var(--color-text);
+}
+
+/* 폼 아래 안내: "아직 계정이 없나요? 회원가입" */
+.foot {
+  margin-top: var(--space-10);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+  text-align: center;
+}
+
+.foot a {
+  margin-left: var(--space-1);
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 폼 아래에 링크만 있을 때("← 로그인으로 돌아가기") */
+.foot a.textLink {
+  margin-left: 0;
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.foot a.textLink:hover {
+  color: var(--color-text);
+}
+
+/* 안내 화면(메일 발송 등)의 큰 아이콘 */
+.symbol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-top: var(--space-5);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-muted);
+}
+
+/* 안내 화면의 설명 묶음 */
+.guide {
+  margin-top: var(--space-8);
+  padding: var(--space-5);
+}
+
+.guide h2 {
+  font-size: var(--text-base);
+}
+
+.guide p {
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+  line-height: var(--leading-relaxed);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-8);
+}
+
+@media (max-width: 767px) {
+  .page {
+    padding-block: var(--space-6) var(--space-12);
+  }
+
+  .title {
+    font-size: var(--text-2xl);
+  }
+}

@@ -1,0 +1,127 @@
+/* 개인정보 설정: 기본 정보 → 비밀번호 변경 → 수신 및 동의 설정 → 계정 관리(회원 탈퇴로 가는 링크) */
+/* 상자는 app/mypage/_components의 ProfileForm, PasswordChangeForm, ReceiveSettings가 그리고 이 파일의 클래스를 쓴다. */
+
+/* ── 입력 폼 ── 위에 입력칸, 아래 띠에 안내와 저장 버튼 */
+
+/* 아래 띠의 면이 둥근 모서리 밖으로 나가지 않게 한다 */
+.form,
+.consent {
+  overflow: hidden;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: calc(480px + var(--space-6) * 2);
+  padding: var(--space-6);
+}
+
+/* 불러오는 중·불러오지 못함 안내 */
+.state {
+  padding: var(--space-6);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+}
+
+/* 저장 완료 안내 */
+.saved {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+/* 바꿀 수 없는 칸(이메일). 누르거나 글자를 고르지 못하게 한다 */
+.locked {
+  pointer-events: none;
+  user-select: none;
+}
+
+.formFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+}
+
+/* ── 수신 설정·계정 관리의 한 줄 ── */
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+}
+
+.rowText {
+  min-width: 0;
+}
+
+.rowTitle {
+  font-weight: var(--weight-semibold);
+}
+
+.rowDesc {
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+}
+
+.rowTitle + .rowDesc {
+  margin-top: 2px;
+}
+
+/* 켜짐/꺼짐 버튼. 글자 앞에 스위치 모양을 그린다(누른 상태는 aria-pressed) */
+.switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* 스위치 바탕. 손잡이는 안쪽 그림자 대신 radial-gradient로 그려 요소를 늘리지 않는다 */
+.switch::before {
+  content: "";
+  width: 40px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background:
+    radial-gradient(circle at 12px 50%, var(--gray-0) 0, var(--gray-0) 8.5px, transparent 9px) no-repeat,
+    var(--gray-300);
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.switch[aria-pressed="true"] {
+  color: var(--color-text);
+}
+
+.switch[aria-pressed="true"]::before {
+  background:
+    radial-gradient(circle at 28px 50%, var(--gray-0) 0, var(--gray-0) 8.5px, transparent 9px) no-repeat,
+    var(--gray-900);
+}
+
+@media (max-width: 767px) {
+  .fields,
+  .state {
+    padding: var(--space-4);
+  }
+
+  /* 안내를 위에, 버튼을 아래에 폭을 채워 둔다 */
+  .formFoot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  .row {
+    padding: var(--space-4);
+  }
+}

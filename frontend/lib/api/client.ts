@@ -10,11 +10,16 @@
 // - 실패하면 ApiError를 던진다. code, message, errors(필드별 오류)가 들어 있다.
 //   서버에 닿지 못한 경우도 code "NETWORK_ERROR"인 ApiError라서 instanceof ApiError 하나로 처리한다.
 //   (Next 서버에 못 닿으면 status 0, Next 서버가 백엔드에 못 닿으면 status 502)
+// - 답변처럼 조금씩 오는 응답(SSE)을 POST로 받을 때는 apiStream을 쓴다(EventSource는 GET만 된다).
 
 import { ApiError, fetchOrNetworkError, readErrorResponse } from "./types";
 
 export type ApiFetchOptions = Omit<RequestInit, "body"> & {
-  /** 객체를 넘기면 JSON으로 보낸다. FormData는 그대로 보낸다 */
+  /**
+   * 객체를 넘기면 JSON으로 보낸다. FormData와 파일(Blob·File)은 그대로 보낸다.
+   * 파일을 보낼 때는 headers에 Content-Type을 직접 적는다. 예: CSV 업로드는 "text/csv"
+   * (브라우저가 붙이는 파일 종류는 운영체제마다 다르다. 윈도우의 .csv는 application/vnd.ms-excel이다)
+   */
   body?: unknown;
   /** 재발급 후에도 401이면 로그인 화면으로 이동할지. 기본 true */
   redirectOnUnauthorized?: boolean;
@@ -37,12 +42,15 @@ function reissueOnce(): Promise<number> {
   return reissuing;
 }
 
-/** 로그인 회원 정보. /api/auth 아래지만 액세스 토큰이 필요해서 401이면 재발급을 시도한다 */
-const ME_PATH = "/api/auth/me";
+/**
+ * /api/auth 아래지만 액세스 토큰이 필요한 경로. 401이면 다른 API처럼 재발급을 시도한다.
+ * 내 정보(/me), 비밀번호 변경(/password), 회원 탈퇴(/withdraw)
+ */
+const TOKEN_REQUIRED_AUTH_PATHS = ["/api/auth/me", "/api/auth/password", "/api/auth/withdraw"];
 
 /** 로그인·가입·재발급·로그아웃 요청은 401을 받아도 재발급을 시도하지 않는다 */
 function isAuthRequest(path: string): boolean {
-  return path.startsWith("/api/auth/") && path !== ME_PATH;
+  return path.startsWith("/api/auth/") && !TOKEN_REQUIRED_AUTH_PATHS.includes(path);
 }
 
 function goToLogin() {
@@ -55,20 +63,24 @@ function goToLogin() {
   window.location.assign(`${LOGIN_PATH}?next=${encodeURIComponent(next)}`);
 }
 
-export async function apiFetch<T = void>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+/** 요청을 보내고 성공한 응답을 그대로 돌려준다. 401이면 재발급 후 한 번 더 보내고, 실패하면 ApiError를 던진다 */
+async function request(path: string, options: ApiFetchOptions, accept: string): Promise<Response> {
   const { body, redirectOnUnauthorized = true, headers, ...init } = options;
-  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  // JSON으로 바꾸지 않고 그대로 보내는 본문
+  const isRawBody =
+    (typeof FormData !== "undefined" && body instanceof FormData) ||
+    (typeof Blob !== "undefined" && body instanceof Blob);
 
   const send = () =>
     fetchOrNetworkError(path, {
       ...init,
       credentials: "same-origin",
       headers: {
-        Accept: "application/json",
-        ...(body !== undefined && !isFormData ? { "Content-Type": "application/json" } : {}),
+        Accept: accept,
+        ...(body !== undefined && !isRawBody ? { "Content-Type": "application/json" } : {}),
         ...headers,
       },
-      body: body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
+      body: body === undefined ? undefined : isRawBody ? (body as FormData | Blob) : JSON.stringify(body),
     });
 
   let response = await send();
@@ -88,10 +100,19 @@ export async function apiFetch<T = void>(path: string, options: ApiFetchOptions 
     }
     throw error;
   }
+  return response;
+}
 
+export async function apiFetch<T = void>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+  const response = await request(path, options, "application/json");
   if (response.status === 204 || response.headers.get("Content-Length") === "0") {
     return undefined as T;
   }
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** SSE 응답을 받는다. 본문은 부른 쪽이 response.body로 읽는다. 시작하기 전의 실패는 apiFetch와 같은 ApiError다 */
+export function apiStream(path: string, options: ApiFetchOptions = {}): Promise<Response> {
+  return request(path, options, "text/event-stream, application/json");
 }

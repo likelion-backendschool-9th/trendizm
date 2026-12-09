@@ -17,6 +17,13 @@ public interface MemeCommentService {
     PageResponse<MemeCommentResponse> getComments(Long interpretationId, Long viewerId, int page, int size);
 
     /**
+     * getComments를 이어서 받는다("더 보기"). beforeId보다 오래된 댓글을 최신순으로 size개 준다.
+     * 페이지 번호로 이어 받으면 그사이 앞쪽 댓글이 지워졌을 때 댓글 하나를 건너뛴다.
+     * page는 0이고, totalElements·totalPages는 남은 댓글이 아니라 전체 댓글 기준이다
+     */
+    PageResponse<MemeCommentResponse> getCommentsBefore(Long interpretationId, Long viewerId, Long beforeId, int size);
+
+    /**
      * 댓글을 쓴다. 대댓글은 같은 의견의 삭제되지 않은 댓글에만 달 수 있다(대댓글에 답글 불가). 아니면 MEME_INVALID_PARENT_COMMENT.
      * 의견이 없거나 문서가 숨김이면 MEME_INTERPRETATION_NOT_FOUND
      */
@@ -36,4 +43,7 @@ public interface MemeCommentService {
 
     /** 좋아요하지 않았으면 아무것도 하지 않는다 */
     void unlikeComment(Long commentId, Long userId);
+
+    /** 회원이 쓴 밈 댓글 수(대댓글 포함, 삭제한 댓글 제외). 마이페이지 활동 요약(사용자 화면용, 관리자 활동 수와 따로 둔다) */
+    long countComments(Long userId);
 }

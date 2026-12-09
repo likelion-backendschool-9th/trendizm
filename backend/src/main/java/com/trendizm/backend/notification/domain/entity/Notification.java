@@ -15,10 +15,14 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * notifications 테이블. 받는 회원과 밈 문서·해석은 id만 저장한다(다른 도메인 테이블).
+ * notifications 테이블. 받는 회원과 밈 문서·해석·신고 대상은 id만 저장한다(다른 도메인 테이블).
  * - 목록은 last_event_at 최신순이다. updated_at은 읽음 처리에도 바뀌어서, 정렬에 쓰면 방금 읽은 알림이 맨 위로 올라간다.
- * - subject는 알림을 만들 때의 밈 단어를 복사해 둔다. 문서가 숨겨지거나 지워져도 목록 문구가 깨지지 않게 한다.
- * - event_count는 MEME_VOTE면 그 해석의 동의 수, MEME_INTERPRETATION이면 1이다.
+ * - subject는 알림 문구에 넣을 글자를 만들 때 복사해 둔다. 문서가 숨겨지거나 지워져도 목록 문구가 깨지지 않게 한다.
+ *   밈 알림은 밈 단어, 관리자 조치 알림은 사유 이름, 신고 알림은 대상 이름이다(NotificationType 참고).
+ * - event_count는 MEME_VOTE면 그 해석의 동의 수, ACCUSE_REACHED면 신고 수, ACCUSE_AUTO_HIDDEN이면 닫은 신고 수, 나머지는 1이다.
+ * - meme_id, interpretation_id는 알림 종류에 따라 없을 수 있다(신고 알림은 문서를 모른다).
+ *   처음에는 NOT NULL이었고 ddl-auto: update는 NOT NULL을 풀지 않아서, 운영 DB는 직접 고쳤다(#86):
+ *   ALTER TABLE notifications ALTER COLUMN meme_id DROP NOT NULL, ALTER COLUMN interpretation_id DROP NOT NULL;
  */
 @Entity
 @Table(name = "notifications", indexes = {
@@ -47,11 +51,15 @@ public class Notification extends BaseTimeEntity {
     @Column(nullable = false, length = 30)
     private String type;
 
-    @Column(name = "meme_id", nullable = false)
+    @Column(name = "meme_id")
     private Long memeId;
 
-    @Column(name = "interpretation_id", nullable = false)
+    @Column(name = "interpretation_id")
     private Long interpretationId;
+
+    /** 관리자 조치·신고 알림의 대상 id(문서·해석·댓글). 밈 알림은 null */
+    @Column(name = "target_id")
+    private Long targetId;
 
     @Column(nullable = false, length = MAX_SUBJECT_LENGTH)
     private String subject;
@@ -67,12 +75,13 @@ public class Notification extends BaseTimeEntity {
     @Column(name = "last_event_at", nullable = false)
     private LocalDateTime lastEventAt;
 
-    private Notification(Long receiverId, NotificationType type, Long memeId, Long interpretationId,
+    private Notification(Long receiverId, NotificationType type, Long memeId, Long interpretationId, Long targetId,
                          String subject, int eventCount, LocalDateTime occurredAt) {
         this.receiverId = receiverId;
         this.type = type.name();
         this.memeId = memeId;
         this.interpretationId = interpretationId;
+        this.targetId = targetId;
         this.subject = subject;
         this.eventCount = eventCount;
         this.lastEventAt = occurredAt;
@@ -80,8 +89,8 @@ public class Notification extends BaseTimeEntity {
 
     /** subject는 칼럼 길이에 맞게 자른다(밈 단어도 100자 제한이라 보통은 그대로다) */
     public static Notification create(Long receiverId, NotificationType type, Long memeId, Long interpretationId,
-                                      String subject, int eventCount, LocalDateTime occurredAt) {
-        return new Notification(receiverId, type, memeId, interpretationId,
+                                      Long targetId, String subject, int eventCount, LocalDateTime occurredAt) {
+        return new Notification(receiverId, type, memeId, interpretationId, targetId,
                 truncateSubject(subject), eventCount, occurredAt);
     }
 

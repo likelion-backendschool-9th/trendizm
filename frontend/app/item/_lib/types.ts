@@ -15,6 +15,37 @@ export type ItemQuestionSummary = {
   recommendationCount: number;
   createdAt: string;
   viewCount: number;
+  /** 질문자가 해결 표시를 했는지 */
+  solved: boolean;
+  /** 추천 많은 순 추천 아이템 최대 5개. 항상 잠긴 미리보기라 아이템 정보는 없다 */
+  topRecommendations: ItemPreview[];
+};
+
+/** 추천 아이템의 광고 표시 (백엔드 ItemAdDisclosure의 slug). admin-marked만 관리자가 붙이고 나머지는 추천한 사람이 고른다. 화면 이름은 _lib/adDisclosure.ts에 있다 */
+export type ItemAdDisclosure =
+  | "paid-ad"
+  | "free-product"
+  | "discount"
+  | "affiliate"
+  | "insider"
+  | "none"
+  | "admin-marked";
+
+/** 목록의 추천 아이템 미리보기(캐러셀 카드) */
+export type ItemPreview = {
+  id: number;
+  targetAgeGroup: string | null;
+  targetGender: string | null;
+  adDisclosures: ItemAdDisclosure[];
+  likeCount: number;
+};
+
+/** 질문자가 찾는 조건(질문 등록 때 선택). 적지 않은 칸은 null */
+export type ItemQuestionConditions = {
+  style: string | null;
+  color: string | null;
+  feel: string | null;
+  material: string | null;
 };
 
 /** GET /api/items/{id} 질문 글 상세 */
@@ -27,11 +58,23 @@ export type ItemQuestion = {
   authorNickname: string;
   /** 보는 사람이 쓴 글인지 (로그인하지 않았으면 false) */
   mine: boolean;
+  /** 보는 사람이 이 글을 이미 신고했는지 (처리된 신고 포함, 로그인하지 않았으면 false) */
+  accusedByMe: boolean;
   commentCount: number;
   recommendationCount: number;
   createdAt: string;
   /** 조회수. 상세를 불러올 때마다 1 오른다 */
   viewCount: number;
+  /** 질문자가 찾는 조건. 적지 않은 칸은 null */
+  conditions: ItemQuestionConditions;
+  /** 질문자가 해결 표시를 했는지 */
+  solved: boolean;
+  /** "나도 궁금해요" 수 */
+  curiousCount: number;
+  /** 보는 사람이 "나도 궁금해요"를 눌렀는지 (로그인하지 않았으면 false) */
+  curiousByMe: boolean;
+  /** 보는 사람이 이 글의 작성자를 차단했는지. 화면은 본문을 가리고 "그래도 보기"를 둔다 */
+  authorBlocked: boolean;
 };
 
 /** GET /api/items/{id}/adjacent 이전/다음 글. previous는 먼저 올라온 글, next는 나중에 올라온 글 (없으면 null) */
@@ -42,14 +85,26 @@ export type ItemAdjacentQuestions = { previous: ItemQuestionLink | null; next: I
 export type ItemCommentSort = "latest" | "likes";
 
 /** 댓글. 대댓글은 replies에 오래된 순으로 들어 있다 */
+/**
+ * 댓글 하나. deleted면 삭제된 댓글(살아 있는 답글이 있어 남긴 것)이라 content·authorNickname이 null이고 공감·mine은 0·false다.
+ * updatedAt이 createdAt과 다르면 수정한 댓글이다.
+ */
 export type ItemComment = {
   id: number;
   parentId: number | null;
-  content: string;
-  authorNickname: string;
+  content: string | null;
+  authorNickname: string | null;
   likeCount: number;
   likedByMe: boolean;
+  /** 보는 사람이 쓴 댓글인지 (로그인하지 않았으면 false) */
+  mine: boolean;
+  /** 보는 사람이 이 댓글을 이미 신고했는지 (처리된 신고 포함) */
+  accusedByMe: boolean;
+  deleted: boolean;
+  /** 보는 사람이 차단한 회원의 댓글이면 true. content·authorNickname이 null이다 */
+  blocked: boolean;
   createdAt: string;
+  updatedAt: string;
   replies: ItemComment[];
 };
 
@@ -72,6 +127,14 @@ export type ItemRecommendation = {
   linkUrl: string | null;
   targetAgeGroup: string | null;
   targetGender: string | null;
+  /** 잠겨 있어도 보인다 */
+  adDisclosures: ItemAdDisclosure[];
   unlockPrice: number;
+  /** "추천해요" 수 (잠겨 있어도 보인다) */
+  likeCount: number;
+  /** 보는 사람이 "추천해요"를 눌렀는지 (로그인하지 않았으면 false) */
+  likedByMe: boolean;
+  /** 보는 사람이 이 아이템을 이미 신고했는지 (처리된 신고 포함) */
+  accusedByMe: boolean;
   createdAt: string;
 };

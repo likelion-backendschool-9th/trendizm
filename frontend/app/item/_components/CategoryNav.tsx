@@ -1,4 +1,5 @@
 import Link from "next/link";
+import styles from "@/app/item/_components/CategoryNav.module.css";
 import { ITEM_CATEGORIES } from "@/app/item/_lib/categories";
 
 type CategoryNavProps = {
@@ -8,7 +9,7 @@ type CategoryNavProps = {
 };
 
 // 와이어프레임: 카테고리 상태 · 대분류별
-// 대분류 탭 한 줄과 선택한 대분류의 소분류 버튼 한 줄.
+// 대분류 탭 한 줄(.b-utabs)과 선택한 대분류의 소분류 칩 한 줄(.b-chip). 고른 것은 aria-current로 알린다.
 export default function CategoryNav({ cate, subcate }: CategoryNavProps) {
   const current = ITEM_CATEGORIES.find((category) => category.slug === cate);
   const tabs = [
@@ -30,40 +31,14 @@ export default function CategoryNav({ cate, subcate }: CategoryNavProps) {
     : [];
 
   return (
-    <nav
-      aria-label="카테고리"
-      style={{ padding: "16px 16px 20px", border: "1px solid #ccc" }}
-    >
-      <ul
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 28,
-          listStyle: "none",
-          borderBottom: "1px solid #ddd",
-        }}
-      >
+    <nav aria-label="카테고리" className={styles.nav}>
+      <ul className="b-utabs">
         {tabs.map((tab) => {
           const selected = (current?.slug ?? "") === tab.slug;
 
           return (
-            // 선택 밑줄이 아래 구분선 위에 겹치도록 1px 내린다.
-            <li key={tab.href} style={{ marginBottom: -1 }}>
-              <Link
-                href={tab.href}
-                aria-current={selected ? "page" : undefined}
-                style={{
-                  display: "block",
-                  paddingBottom: 10,
-                  lineHeight: "18px",
-                  fontSize: 13,
-                  fontWeight: selected ? 700 : 400,
-                  color: selected ? "#111" : "#777",
-                  borderBottom: selected
-                    ? "3px solid #111"
-                    : "3px solid transparent",
-                }}
-              >
+            <li key={tab.href}>
+              <Link href={tab.href} aria-current={selected ? "page" : undefined}>
                 {tab.name}
               </Link>
             </li>
@@ -72,38 +47,13 @@ export default function CategoryNav({ cate, subcate }: CategoryNavProps) {
       </ul>
 
       {subcategories.length > 0 && (
-        <ul
-          aria-label="하위 카테고리"
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 6,
-            marginTop: 17,
-            listStyle: "none",
-          }}
-        >
+        <ul aria-label="하위 카테고리" className="b-chips">
           {subcategories.map((subcategory) => {
             const selected = (subcate ?? "") === subcategory.slug;
 
             return (
               <li key={subcategory.href}>
-                <Link
-                  href={subcategory.href}
-                  aria-current={selected ? "page" : undefined}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    minWidth: 56,
-                    height: 28,
-                    padding: "0 16px",
-                    border: selected ? "1px solid #222" : "1px solid #999",
-                    background: selected ? "#222" : "#fff",
-                    color: selected ? "#fff" : "#111",
-                    fontSize: 12,
-                    fontWeight: selected ? 700 : 400,
-                  }}
-                >
+                <Link href={subcategory.href} aria-current={selected ? "page" : undefined} className="b-chip">
                   {subcategory.name}
                 </Link>
               </li>

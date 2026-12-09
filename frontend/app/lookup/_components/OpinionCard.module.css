@@ -1,0 +1,269 @@
+/* 밈 검색 - 결과의 의견 카드 */
+
+.card {
+  padding: var(--space-8);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.headText {
+  min-width: 0;
+}
+
+/* 뜻. 카드에서 가장 크게 보인다 */
+.meaning {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-heavy);
+  overflow-wrap: anywhere;
+}
+
+.meaning a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.agree {
+  margin-top: var(--space-1);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.author {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.description {
+  margin-top: var(--space-4);
+  font-size: var(--text-lg);
+  line-height: var(--leading-relaxed);
+  /* 작성자가 넣은 줄바꿈을 살린다 */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.examples {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+  font-size: var(--text-base);
+}
+
+.votes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+/* 내가 투표한 쪽. 올렸을 때도 .btn-secondary의 밝은 배경으로 바뀌지 않게 한다 */
+.votes button[aria-pressed="true"],
+.votes button[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--gray-900);
+  background: var(--gray-900);
+  color: var(--color-text-inverse);
+}
+
+/* 신고는 동의/비동의와 떨어뜨려 줄 끝에 둔다 */
+.votes .mine,
+.votes .report {
+  margin-left: auto;
+}
+
+.mine {
+  display: inline-flex;
+  flex: none;
+}
+
+/* ── 내 의견 수정 ── */
+
+.editForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.editContent {
+  min-height: 160px;
+}
+
+.editActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ── 댓글 ── */
+
+.comments {
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+.commentsTitle {
+  font-size: var(--text-lg);
+}
+
+.commentForm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.commentForm textarea {
+  min-height: 88px;
+}
+
+.commentFormFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chevron {
+  transition: transform var(--duration) var(--ease);
+}
+
+[aria-expanded="true"] > .chevron {
+  transform: rotate(180deg);
+}
+
+.commentState {
+  margin-top: var(--space-4);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.commentDeleted {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-md);
+}
+
+.replyForm {
+  margin-left: calc(28px + var(--space-3));
+}
+
+.more {
+  margin-top: var(--space-4);
+}
+
+.commentList {
+  margin-top: var(--space-4);
+}
+
+.comment {
+  padding-block: var(--space-4);
+}
+
+.comment:last-child {
+  padding-bottom: 0;
+}
+
+.commentBody {
+  display: flex;
+  flex: 1;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.commentText {
+  flex: 1;
+  min-width: 0;
+}
+
+.commentMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+}
+
+.commentAuthor {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.commentContent {
+  margin-top: var(--space-1);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.commentActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  margin-top: var(--space-1);
+  margin-left: calc(var(--space-2) * -1);
+}
+
+/* 대댓글 수 */
+.replyCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* 대댓글: 들여쓰고 옅은 면에 놓는다 */
+.replies {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+  margin-left: calc(28px + var(--space-3));
+  padding: var(--space-4);
+}
+
+.reply {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.replyIcon {
+  margin-top: 6px;
+  color: var(--gray-400);
+}
+
+@media (max-width: 767px) {
+  .card {
+    padding: var(--space-5);
+  }
+
+  .meaning {
+    font-size: var(--text-xl);
+  }
+
+  .description {
+    font-size: var(--text-base);
+  }
+
+  .replies,
+  .replyForm {
+    margin-left: 0;
+  }
+}

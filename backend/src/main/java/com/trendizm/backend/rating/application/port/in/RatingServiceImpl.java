@@ -1,7 +1,10 @@
 package com.trendizm.backend.rating.application.port.in;
 
+import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.rating.application.dto.RatingAudience;
+import com.trendizm.backend.rating.application.dto.RatingAudienceQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentResponse;
 import com.trendizm.backend.rating.application.dto.RatingContentSummaryResponse;
@@ -13,6 +16,7 @@ import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.dto.SentimentStats;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberProfileValueCount;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.point.application.port.PointService;
 import com.trendizm.backend.rating.application.port.RatingContentSort;
@@ -25,12 +29,15 @@ import com.trendizm.backend.rating.application.port.out.RatingRepository;
 import com.trendizm.backend.rating.application.port.out.SentimentCount;
 import com.trendizm.backend.rating.domain.entity.Rating;
 import com.trendizm.backend.rating.domain.entity.RatingContent;
+import com.trendizm.backend.rating.domain.enums.AudienceTrait;
 import com.trendizm.backend.rating.domain.enums.RatingContentExtraKey;
 import com.trendizm.backend.rating.domain.enums.RatingContentStatus;
 import com.trendizm.backend.rating.domain.enums.RatingContentSubcategory;
 import com.trendizm.backend.rating.domain.enums.RatingContentVisibility;
+import com.trendizm.backend.rating.domain.enums.RatingStatus;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -38,6 +45,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -65,11 +74,27 @@ public class RatingServiceImpl implements RatingService {
 
     private static final RatingContentVisibility PUBLIC = RatingContentVisibility.PUBLIC;
 
+    /** 공통 특성을 보여 주는 최소 회원 수. 이보다 적으면 특성으로 회원이 짐작될 수 있어 값을 숨긴다 */
+    static final int AUDIENCE_MIN_PARTICIPANTS = 5;
+
+    /** 공통 특성으로 보여 줄 값을 고른 최소 회원 수. 한 명만 고른 값은 공통이라고 보기 어려워 숨긴다 */
+    static final int AUDIENCE_MIN_SHARED = 2;
+
+    private static final List<String> AUDIENCE_CODES =
+            Arrays.stream(AudienceTrait.values()).map(AudienceTrait::code).toList();
+
+    /** 회원 수가 많은 값부터, 같으면 값 이름순(결과가 매번 같도록). 관리자 평점 관리의 특성과 같은 기준 */
+    private static final Comparator<MemberProfileValueCount> MOST_CHOSEN =
+            Comparator.comparingLong(MemberProfileValueCount::count).reversed()
+                    .thenComparing(MemberProfileValueCount::value);
+
     private final RatingContentRepository contentRepository;
     private final RatingRepository ratingRepository;
     private final RatingLikeRepository likeRepository;
     private final MemberService memberService;
     private final PointService pointService;
+    /** "내가 신고했는지"를 후기 응답에 채울 때와, 숨긴 후기의 신고를 닫을 때 쓴다. 호출 방향은 rating → accuse만이다 */
+    private final AccuseService accuseService;
 
     @Override
     public PageResponse<RatingContentSummaryResponse> getContents(RatingContentQuery query) {
@@ -86,6 +111,22 @@ public class RatingServiceImpl implements RatingService {
                     .withPreviews(byContent.getOrDefault(Sentiment.LIKE, List.of()),
                             byContent.getOrDefault(Sentiment.DISLIKE, List.of()));
         });
+    }
+
+    @Override
+    public List<RatingContentSummaryResponse> getPublicContents(List<Long> contentIds) {
+        if (contentIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, RatingContent> found = contentRepository
+                .findByIdInAndVisibility(contentIds, RatingContentVisibility.PUBLIC).stream()
+                .collect(Collectors.toMap(RatingContent::getId, Function.identity()));
+        List<RatingContent> contents = contentIds.stream().distinct().map(found::get).filter(Objects::nonNull).toList();
+        Map<Long, SentimentStats> stats = statsByContentId(contents.stream().map(RatingContent::getId).toList());
+        return contents.stream()
+                .map(content -> RatingContentSummaryResponse.from(content)
+                        .withStats(stats.getOrDefault(content.getId(), SentimentStats.EMPTY)))
+                .toList();
     }
 
     @Override
@@ -119,6 +160,46 @@ public class RatingServiceImpl implements RatingService {
     }
 
     @Override
+    @Transactional
+    public Optional<Long> changeReviewVisibility(Long reviewId, boolean visible) {
+        // 없는 후기인지 먼저 본다. 작성자는 바뀌지 않는 값이라 잠그지 않고 한 번만 읽는다
+        Long authorId = ratingRepository.findById(reviewId).map(Rating::getUserId)
+                .orElseThrow(() -> new BusinessException(RatingErrorCode.RATING_REVIEW_NOT_FOUND));
+        if (!visible) {
+            // 신고를 먼저 닫는다(잠금 순서: 신고 → 대상, 자동 숨김과 같음)
+            accuseService.closeOpenAccuses(Rating.TABLE_NAME, reviewId, "hidden");
+        }
+        // 바뀐 행이 없으면 이미 그 상태다(다른 처리가 먼저 숨김)
+        boolean changed = ratingRepository.updateStatus(reviewId, visible ? RatingStatus.PUBLIC : RatingStatus.HIDDEN) == 1;
+        return changed && !visible ? Optional.of(authorId) : Optional.empty();
+    }
+
+    /**
+     * 공개 후기를 남긴 회원 중 탈퇴하지 않은 회원만 센다(countProfileValues도 탈퇴 회원은 세지 않는다).
+     * 사용자화 정보는 후기를 쓸 때가 아니라 지금 값으로 센다(회원이 마이페이지에서 바꾸면 바로 반영)
+     */
+    @Override
+    public RatingAudience getAudience(RatingAudienceQuery query) {
+        getPublicContent(query.contentId());
+        List<Long> userIds =
+                ratingRepository.findPublicUserIdsByContentIdAndSentiment(query.contentId(), query.sentiment());
+        List<Long> reviewers = memberService.findNotWithdrawnMemberIds(userIds);
+        boolean enough = reviewers.size() >= AUDIENCE_MIN_PARTICIPANTS;
+        Map<String, MemberProfileValueCount> top = !enough ? Map.of()
+                : memberService.countProfileValues(reviewers, AUDIENCE_CODES).stream()
+                        .filter(count -> count.count() >= AUDIENCE_MIN_SHARED)
+                        .collect(Collectors.toMap(MemberProfileValueCount::attribute, count -> count,
+                                (a, b) -> MOST_CHOSEN.compare(a, b) <= 0 ? a : b));
+        List<RatingAudience.Trait> traits = Arrays.stream(AudienceTrait.values())
+                .map(trait -> {
+                    MemberProfileValueCount count = top.get(trait.code());
+                    return new RatingAudience.Trait(trait.code(), trait.label(), count == null ? null : count.value());
+                })
+                .toList();
+        return new RatingAudience(reviewers.size(), AUDIENCE_MIN_PARTICIPANTS, enough, traits);
+    }
+
+    @Override
     public PageResponse<RatingReviewResponse> getReviews(RatingReviewQuery query) {
         getPublicContent(query.contentId());
         Page<Rating> reviews = findReviews(query);
@@ -127,22 +208,36 @@ public class RatingServiceImpl implements RatingService {
     }
 
     @Override
+    public Optional<RatingReviewResponse> getMyReview(Long contentId, Long userId) {
+        getPublicContent(contentId);
+        return ratingRepository.findByContentIdAndUserId(contentId, userId)
+                .map(review -> reviewResponses(List.of(review), userId).apply(review));
+    }
+
+    @Override
     @Transactional
     public RatingReviewSaveResult saveReview(SaveRatingReviewCommand command) {
-        getPublicContent(command.contentId());
+        RatingContent content = getPublicContent(command.contentId());
+        // 출시 예정 콘텐츠는 아직 보지 않은 것이라 후기를 받지 않는다(#272). 새로 쓰기와 수정 모두 막는다
+        if (content.getStatus() == RatingContentStatus.UPCOMING) {
+            throw new BusinessException(RatingErrorCode.RATING_CONTENT_NOT_RELEASED);
+        }
         // 값 검사(별점 1~5 등)는 엔티티가 한다. 네이티브 INSERT 전에 같은 검사를 거치도록 먼저 만들어 본다
         Rating checked = Rating.create(command.contentId(), command.userId(), command.sentiment(), command.score(),
-                command.title(), command.body(), command.progress());
+                command.title(), command.body(), command.progress(), command.warning());
 
         // 동시에 처음 작성해도 한 줄만 생기도록, 없을 때만 넣고 결과로 새로 만들었는지 판단한다
         boolean created = ratingRepository.insertIfAbsent(checked.getContentId(), checked.getUserId(),
                 checked.getSentiment().name(), checked.getScore(), checked.getTitle(), checked.getBody(),
-                checked.getProgress()) == 1;
+                checked.getProgress(), checked.getWarning()) == 1;
         Rating review = ratingRepository.findByContentIdAndUserId(command.contentId(), command.userId())
                 .orElseThrow(() -> new IllegalStateException("저장한 후기를 찾을 수 없습니다."));
         if (!created) {
+            if (!review.isPublic()) {
+                throw new BusinessException(RatingErrorCode.RATING_REVIEW_HIDDEN);
+            }
             review.update(checked.getSentiment(), checked.getScore(), checked.getTitle(), checked.getBody(),
-                    checked.getProgress());
+                    checked.getProgress(), checked.getWarning());
             // updated_at은 flush할 때 채워지므로, 응답에 새 수정 시각이 나가도록 먼저 반영한다
             ratingRepository.flush();
         }
@@ -161,6 +256,7 @@ public class RatingServiceImpl implements RatingService {
     @Transactional
     public void likeReview(Long reviewId, Long userId) {
         Rating review = ratingRepository.findById(reviewId)
+                .filter(Rating::isPublic)
                 .orElseThrow(() -> new BusinessException(RatingErrorCode.RATING_REVIEW_NOT_FOUND));
         boolean contentPublic = contentRepository.findById(review.getContentId())
                 .map(RatingContent::isPublic)
@@ -189,8 +285,9 @@ public class RatingServiceImpl implements RatingService {
         }
         Pageable pageable = PageRequest.of(query.page(), query.size(), toSort(sort));
         return query.sentiment() == null
-                ? ratingRepository.findByContentId(query.contentId(), pageable)
-                : ratingRepository.findByContentIdAndSentiment(query.contentId(), query.sentiment(), pageable);
+                ? ratingRepository.findByContentIdAndStatus(query.contentId(), RatingStatus.PUBLIC, pageable)
+                : ratingRepository.findByContentIdAndStatusAndSentiment(
+                        query.contentId(), RatingStatus.PUBLIC, query.sentiment(), pageable);
     }
 
     /** 후기들을 응답으로 바꾸는 함수. 작성자 닉네임·공감 수·보는 사람이 공감했는지를 한 번에 조회해 둔다 */
@@ -205,10 +302,17 @@ public class RatingServiceImpl implements RatingService {
         Set<Long> likedByViewer = viewerId == null
                 ? Set.of()
                 : new HashSet<>(likeRepository.findLikedRatingIds(viewerId, reviewIds));
+        // 내 후기는 신고할 수 없으니 신고 여부 조회에서 뺀다
+        List<Long> othersReviewIds = reviews.stream()
+                .filter(review -> !review.getUserId().equals(viewerId))
+                .map(Rating::getId)
+                .toList();
+        Set<Long> accused = accuseService.getAccusedTargetIds(Rating.TABLE_NAME, othersReviewIds, viewerId);
         return review -> RatingReviewResponse.from(review)
                 .withAuthor(authors.get(review.getUserId()))
                 .withMine(review.getUserId().equals(viewerId))
-                .withLikes(likeCounts.getOrDefault(review.getId(), 0L), likedByViewer.contains(review.getId()));
+                .withLikes(likeCounts.getOrDefault(review.getId(), 0L), likedByViewer.contains(review.getId()))
+                .withAccusedByMe(accused.contains(review.getId()));
     }
 
     private RatingContent getPublicContent(Long contentId) {

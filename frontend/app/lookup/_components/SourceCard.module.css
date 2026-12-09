@@ -1,0 +1,81 @@
+/* 밈 검색 - 콘텐츠 정보 카드: 위에 썸네일, 아래에 제목·주소·단어 */
+
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+.screenshot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* 공용 .thumb은 아이콘을 한가운데에 겹쳐 놓는다. 여기서는 안내 글자 위에 나란히 놓는다 */
+.screenshot > :global(.icon) {
+  position: static;
+  margin: 0;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.info dt {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.info dd {
+  margin-top: 2px;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  /* 주소·단어는 길어도 칸을 넘지 않게 어디서든 줄을 바꾼다 */
+  overflow-wrap: anywhere;
+}
+
+.info a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* 저장·신고(삭제) 버튼. 카드 아래 오른쪽에 나란히 둔다 */
+.actions {
+  display: flex;
+  gap: var(--space-1);
+  align-self: flex-end;
+}
+
+@media (max-width: 767px) {
+  .source {
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
+}
+
+/* 한 줄로 쌓이는 폭 중 넓은 쪽(태블릿)에서는 썸네일이 너무 커지지 않게 옆으로 나란히 놓는다 */
+@media (min-width: 600px) and (max-width: 1023px) {
+  .source {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .screenshot {
+    flex: 0 0 46%;
+  }
+
+  .info {
+    flex: 1;
+  }
+}

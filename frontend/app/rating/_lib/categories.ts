@@ -1,6 +1,8 @@
 // 호불호 평점 카테고리. 백엔드 rating.domain.enums의 RatingContentCategory·RatingContentSubcategory·RatingContentStatus와
 // slug·이름이 같다. 목록·상세 화면이 모두 이 파일을 쓴다. 카테고리를 바꾸면 백엔드 enum도 같이 바꾼다.
 
+import type { IconName } from "@/components/Icon";
+
 export type RatingSubcategory = { slug: string; name: string };
 
 export const RATING_STATUSES = ["upcoming", "ongoing", "ended"] as const;
@@ -9,8 +11,8 @@ export type RatingStatusSlug = (typeof RATING_STATUSES)[number];
 export type RatingCategory = {
   slug: string;
   name: string;
-  // 대분류 칸에 보이는 아이콘. public 폴더 기준 SVG 경로
-  icon: string;
+  // 대분류 버튼에 보이는 아이콘 (components/Icon.tsx의 이름)
+  icon: IconName;
   subcategories: RatingSubcategory[];
   // 진행 상태 화면 이름 (백엔드 RatingContentStatus의 대분류별 이름과 같다)
   statusLabels: Record<RatingStatusSlug, string>;
@@ -27,7 +29,7 @@ export const RATING_CATEGORIES: RatingCategory[] = [
   {
     slug: "media",
     name: "미디어",
-    icon: "/images/rating/media.svg",
+    icon: "film",
     subcategories: [
       { slug: "movie", name: "영화" },
       { slug: "drama", name: "드라마" },
@@ -39,7 +41,7 @@ export const RATING_CATEGORIES: RatingCategory[] = [
   {
     slug: "food",
     name: "푸드",
-    icon: "/images/rating/food.svg",
+    icon: "utensils",
     subcategories: [
       { slug: "dish", name: "음식" },
       { slug: "dessert", name: "디저트" },
@@ -51,7 +53,7 @@ export const RATING_CATEGORIES: RatingCategory[] = [
   {
     slug: "music",
     name: "음악",
-    icon: "/images/rating/music.svg",
+    icon: "music",
     subcategories: [
       { slug: "album", name: "앨범" },
       { slug: "song", name: "노래" },
@@ -62,7 +64,7 @@ export const RATING_CATEGORIES: RatingCategory[] = [
   {
     slug: "books",
     name: "도서·웹툰",
-    icon: "/images/rating/books.svg",
+    icon: "book",
     subcategories: [
       { slug: "book", name: "책" },
       { slug: "webtoon", name: "웹툰" },
@@ -73,7 +75,7 @@ export const RATING_CATEGORIES: RatingCategory[] = [
   {
     slug: "game",
     name: "게임",
-    icon: "/images/rating/game.svg",
+    icon: "gamepad",
     subcategories: [
       { slug: "pc-console", name: "PC·콘솔" },
       { slug: "mobile", name: "모바일" },
@@ -83,7 +85,7 @@ export const RATING_CATEGORIES: RatingCategory[] = [
   {
     slug: "place",
     name: "장소",
-    icon: "/images/rating/place.svg",
+    icon: "pin",
     subcategories: [
       { slug: "cafe", name: "카페" },
       { slug: "exhibition-popup", name: "전시·팝업" },

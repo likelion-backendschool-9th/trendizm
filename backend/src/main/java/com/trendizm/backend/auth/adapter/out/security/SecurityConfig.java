@@ -24,8 +24,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  * 이 서버는 브라우저가 아니라 Next 서버(BFF, frontend/app/api)만 호출하므로 CORS 설정이 필요 없다.
  *
  * 접근 규칙(위에서부터 먼저 맞는 규칙이 적용된다):
- * 1. /api/auth/** (가입·로그인·재발급·로그아웃) → 누구나. 단 GET /api/auth/me는 로그인 필요
- * 2. feed·item·lookup·ranking·rating 조회(GET) → 누구나. 쓰기(POST·PUT·PATCH·DELETE)는 로그인 필요
+ * 1. /api/auth/** (가입·가입 전 이메일 인증·로그인·재발급·로그아웃·복구) → 누구나. 단 GET /api/auth/me, PATCH /api/auth/password,
+ *    POST /api/auth/withdraw는 로그인 필요
+ * 2. feed·item·lookup·ranking·rating 조회(GET)와 인기 검색어(GET /api/activity/popular-searches) → 누구나. 쓰기(POST·PUT·PATCH·DELETE)는 로그인 필요
  * 3. /api/admin/** → ADMIN만
  * 4. 그 외(notification, members 등) → 로그인 필요
  * 막히면 SecurityErrorHandler가 401·403을 { code, message }로 응답한다.
@@ -63,11 +64,18 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         // permitAll보다 먼저 둔다. 순서가 바뀌면 로그인 없이 열린다
                         .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/api/auth/password").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/withdraw").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
                         // 공개 경로는 조회만 허용한다. 메서드를 빼면 비로그인 쓰기·삭제까지 열린다
+                        // 피드는 목록(/api/feeds), 플랫폼 목록(/api/feeds/categories), 키워드 목록(/api/feeds/clusters/preview)만 연다.
+                        // 나머지 아래 경로(/api/feeds/clusters/me 등)는 회원 전용이라 로그인이 필요하다
                         .requestMatchers(HttpMethod.GET,
-                                "/api/feeds/**", "/api/items/**", "/api/lookup/**",
-                                "/api/rankings/**", "/api/ratings/**").permitAll()
+                                "/api/feeds", "/api/feeds/categories", "/api/feeds/clusters/preview",
+                                "/api/items/**", "/api/lookup/**",
+                                "/api/rankings/**", "/api/ratings/**", "/api/activity/popular-searches/**").permitAll()
+                        // 쓰기 공개의 유일한 예외: 포트원 서버가 부르는 결제 웹훅. 로그인 대신 서명을 확인한다(PortOnePaymentGateway)
+                        .requestMatchers(HttpMethod.POST, "/api/points/webhook").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated());
         return http.build();

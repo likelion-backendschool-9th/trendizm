@@ -1,0 +1,57 @@
+/* 회원가입 화면의 배치. 폼 상자·입력칸·버튼 모양은 styles/components-b.css의 b-* 클래스가 정한다. */
+
+/* 중복 확인을 통과한 칸의 안내("사용할 수 있는 이메일이에요."). 공용 .b-hint의 회색을 바꾸려고 태그까지 적는다 */
+span.available {
+  color: var(--b-mint);
+}
+
+/* 약관 동의 묶음. 입력칸들과 가는 선으로 나눈다 */
+.terms {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--b-line);
+}
+
+.agreeAll {
+  color: var(--b-ink);
+}
+
+/* 약관 한 줄 + 그 아래 오류 */
+.term {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 이메일 칸 + [인증번호 받기], 인증번호 칸 + [확인]을 한 줄에 놓는다. 버튼 높이를 입력칸에 맞춘다 */
+.inline {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.inline > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.inline > button {
+  height: auto;
+  flex-shrink: 0;
+}
+
+/* 이메일 칸 아래에 붙는 인증번호 입력 묶음 */
+.code {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* 약관 "보기" 팝업 본문. 팀 확인 전까지 "준비 중"만 보인다(#253) */
+.termPending {
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-body);
+}

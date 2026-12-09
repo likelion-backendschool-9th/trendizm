@@ -1,0 +1,75 @@
+/* AI에게 묻기: 큰 입력창 + 안내 + 지난 대화 링크 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+/* 큰 입력창 */
+.prompt {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--space-3);
+  height: 68px;
+  padding: 0 14px 0 var(--space-5);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--color-bg);
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+.prompt:focus-within {
+  border-color: var(--color-border-ink);
+}
+
+/* AI 기능임을 알리는 포인트 색 */
+.promptIcon {
+  color: var(--accent-violet);
+}
+
+.prompt input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: var(--text-lg);
+}
+
+.notice {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* 남은 질문 수 알약. 받기 전에는 자리만 비워 둬서 아래가 밀리지 않게 한다 */
+.quota {
+  width: fit-content;
+  min-height: 32px;
+  margin: 0 auto var(--space-3);
+  padding: 5px var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.quota:empty {
+  visibility: hidden;
+}
+
+@media (max-width: 767px) {
+  .prompt {
+    height: 60px;
+    padding-left: var(--space-4);
+  }
+
+  .prompt input {
+    font-size: var(--text-base);
+  }
+}

@@ -1,8 +1,11 @@
 package com.trendizm.backend.rating.adapter.in.web;
 
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.error.CommonErrorCode;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.rating.adapter.in.web.dto.SaveRatingReviewRequest;
+import com.trendizm.backend.rating.application.dto.RatingAudience;
+import com.trendizm.backend.rating.application.dto.RatingAudienceQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentResponse;
 import com.trendizm.backend.rating.application.dto.RatingContentSummaryResponse;
@@ -65,7 +68,9 @@ public class RatingController {
             @RequestParam(required = false) String subcategory,
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "latest") String sort,
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "page는 0 이상이어야 합니다.")
+            @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
@@ -90,6 +95,18 @@ public class RatingController {
     }
 
     /**
+     * 좋아한(싫어한) 사람들의 공통 특성 TOP5. sentiment(like·dislike)는 꼭 보낸다. 없거나 틀린 값이면 RATING_INVALID_SENTIMENT
+     */
+    @GetMapping("/{ratingId}/audience")
+    public RatingAudience getAudience(@PathVariable Long ratingId, @RequestParam(required = false) String sentiment) {
+        Sentiment parsed = isBlank(sentiment) ? null : Sentiment.fromSlug(sentiment.strip()).orElse(null);
+        if (parsed == null) {
+            throw new BusinessException(RatingErrorCode.RATING_INVALID_SENTIMENT);
+        }
+        return ratingService.getAudience(new RatingAudienceQuery(ratingId, parsed));
+    }
+
+    /**
      * 후기 목록. sentiment(like·dislike)는 보내지 않거나 빈 값이면 전체,
      * sort는 latest(기본)·score-high·score-low·likes(공감 많은 순).
      * 없는 값이면 RATING_INVALID_SENTIMENT·RATING_INVALID_SORT
@@ -100,7 +117,9 @@ public class RatingController {
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,
             @RequestParam(required = false) String sentiment,
             @RequestParam(defaultValue = "latest") String sort,
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "page는 0 이상이어야 합니다.")
+            @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
@@ -110,6 +129,22 @@ public class RatingController {
                 .orElseThrow(() -> new BusinessException(RatingErrorCode.RATING_INVALID_SORT));
         return ratingService.getReviews(
                 new RatingReviewQuery(ratingId, parsedSentiment, parsedSort, viewerId, page, size));
+    }
+
+    /**
+     * 내 후기 (호/불호와 상관없이 이 콘텐츠에 쓴 후기 하나). 쓴 후기가 없으면 204.
+     * 조회(GET)라 로그인 없이도 여기까지 오지만, 보는 사람을 알 수 없으면 401로 응답한다
+     */
+    @GetMapping("/{ratingId}/reviews/me")
+    public ResponseEntity<RatingReviewResponse> getMyReview(
+            @PathVariable Long ratingId,
+            @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
+        if (viewerId == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        return ratingService.getMyReview(ratingId, viewerId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /**

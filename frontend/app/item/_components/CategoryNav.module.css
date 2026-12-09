@@ -1,0 +1,7 @@
+/* 아이템 분류 고르기: 대분류 밑줄 탭 한 줄, 그 아래 소분류 칩 한 줄 */
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}

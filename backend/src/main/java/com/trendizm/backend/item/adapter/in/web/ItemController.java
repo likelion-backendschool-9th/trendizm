@@ -1,16 +1,20 @@
 package com.trendizm.backend.item.adapter.in.web;
 
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.global.error.CommonErrorCode;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.item.adapter.in.web.dto.CreateItemCommentRequest;
 import com.trendizm.backend.item.adapter.in.web.dto.CreateItemQuestionRequest;
 import com.trendizm.backend.item.adapter.in.web.dto.CreateItemRequest;
+import com.trendizm.backend.item.adapter.in.web.dto.UpdateItemCommentRequest;
 import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
+import com.trendizm.backend.item.application.dto.ItemBlockResponse;
 import com.trendizm.backend.item.application.dto.ItemCommentResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
 import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.ItemUnlockedResponse;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
 import com.trendizm.backend.item.application.port.ItemService;
@@ -25,6 +29,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -51,7 +56,8 @@ public class ItemController {
     private final ItemService itemService;
 
     /**
-     * 질문 글 목록 (최신순). category·subcategory는 slug 값(예: fashion, eyewear-accessories)이고
+     * 질문 글 목록 (최신순). 로그인했으면 내가 차단한 회원의 글은 빠진다.
+     * category·subcategory는 slug 값(예: fashion, eyewear-accessories)이고
      * 보내지 않거나 빈 값(?category=)이면 전체다.
      * 없는 slug면 ITEM_INVALID_CATEGORY
      */
@@ -59,15 +65,37 @@ public class ItemController {
     public PageResponse<ItemQuestionSummaryResponse> getQuestions(
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String subcategory,
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "page는 0 이상이어야 합니다.")
+            @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
-            @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
+            @Max(value = 100, message = "size는 100 이하여야 합니다.") int size,
+            @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
         ItemCategory parsedCategory = isBlank(category) ? null : ItemCategory.fromSlug(category.strip())
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_INVALID_CATEGORY));
         ItemSubcategory parsedSubcategory = isBlank(subcategory) ? null : ItemSubcategory.fromSlug(subcategory.strip())
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_INVALID_CATEGORY));
-        return itemService.getQuestions(new ItemQuestionQuery(parsedCategory, parsedSubcategory, page, size));
+        return itemService.getQuestions(new ItemQuestionQuery(parsedCategory, parsedSubcategory, page, size, viewerId));
+    }
+
+    /**
+     * 내가 연 추천 아이템(마이페이지 열어본 아이템). 최근에 연 것부터. 예: GET /api/items/unlocked/me?page=0&size=10
+     * 조회(GET)라 로그인 없이도 여기까지 오지만, 보는 사람을 알 수 없으면 401로 응답한다
+     */
+    @GetMapping("/unlocked/me")
+    public PageResponse<ItemUnlockedResponse> getMyUnlocks(
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "page는 0 이상이어야 합니다.")
+            @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
+            @RequestParam(defaultValue = "10")
+            @Min(value = 1, message = "size는 1 이상이어야 합니다.")
+            @Max(value = 50, message = "size는 50 이하여야 합니다.") int size,
+            @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long userId) {
+        if (userId == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        return itemService.getMyUnlocks(userId, page, size);
     }
 
     /** 이전/다음 글 (공개 글 기준). 예: { "previous": { "id": 2, "title": "..." }, "next": null } */
@@ -76,7 +104,7 @@ public class ItemController {
         return itemService.getAdjacentQuestions(itemId);
     }
 
-    /** 질문 글 상세. 볼 때마다 조회수(viewCount)가 1 오른다 */
+    /** 질문 글 상세. 조회수(viewCount)가 1 오른다. 로그인한 회원은 글마다 24시간에 한 번만 센다 */
     @GetMapping("/{itemId}")
     public ItemQuestionResponse getQuestion(
             @PathVariable Long itemId,
@@ -101,7 +129,9 @@ public class ItemController {
             @PathVariable Long itemId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,
             @RequestParam(defaultValue = "latest") String sort,
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "page는 0 이상이어야 합니다.")
+            @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "10")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
@@ -119,6 +149,89 @@ public class ItemController {
         return itemService.createComment(request.toCommand(itemId, userId));
     }
 
+    /** 내 댓글 수정(내용만) */
+    @PatchMapping("/comments/{commentId}")
+    public ItemCommentResponse updateComment(
+            @PathVariable Long commentId,
+            @AuthenticationPrincipal(expression = "id") Long userId,
+            @Valid @RequestBody UpdateItemCommentRequest request) {
+        return itemService.updateComment(request.toCommand(commentId, userId));
+    }
+
+    /** 내 댓글 삭제. 대댓글이 남아 있으면 "삭제된 댓글"로 흔적만 남는다 */
+    @DeleteMapping("/comments/{commentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteComment(@PathVariable Long commentId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.deleteComment(commentId, userId);
+    }
+
+    /** 질문 글 "나도 궁금해요". 내 글은 누를 수 없다(400) */
+    @PostMapping("/{itemId}/curious")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markCurious(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.markCurious(itemId, userId);
+    }
+
+    @DeleteMapping("/{itemId}/curious")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unmarkCurious(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.unmarkCurious(itemId, userId);
+    }
+
+    /** 질문 글 작성자를 차단한다(트렌드 아이템 안에서만). 내 글이면 400 */
+    @PostMapping("/{itemId}/block-author")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void blockQuestionAuthor(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.blockQuestionAuthor(itemId, userId);
+    }
+
+    @PostMapping("/comments/{commentId}/block-author")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void blockCommentAuthor(@PathVariable Long commentId,
+                                   @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.blockCommentAuthor(commentId, userId);
+    }
+
+    @PostMapping("/recommendations/{recommendationId}/block-author")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void blockRecommendationAuthor(@PathVariable Long recommendationId,
+                                          @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.blockRecommendationAuthor(recommendationId, userId);
+    }
+
+    /**
+     * 내가 차단한 회원 목록(최근 것부터). 예: [{ "id": 3, "nickname": "닉네임", "blockedAt": "..." }]
+     * 조회(GET)라 로그인 없이도 여기까지 오지만, 보는 사람을 알 수 없으면 401로 응답한다
+     */
+    @GetMapping("/blocks")
+    public List<ItemBlockResponse> getBlocks(@AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long userId) {
+        if (userId == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        return itemService.getBlocks(userId);
+    }
+
+    /** 차단 해제. id는 목록의 차단 번호다. 없거나 남의 차단이면 404 */
+    @DeleteMapping("/blocks/{blockId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unblock(@PathVariable Long blockId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.unblock(blockId, userId);
+    }
+
+    /** 질문자가 해결됐다고 표시한다. 질문자가 아니면 403 */
+    @PostMapping("/{itemId}/solved")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markSolved(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.changeSolved(itemId, userId, true);
+    }
+
+    /** 해결 표시를 푼다. 질문자가 아니면 403 */
+    @DeleteMapping("/{itemId}/solved")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unmarkSolved(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.changeSolved(itemId, userId, false);
+    }
+
     @PostMapping("/comments/{commentId}/likes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void likeComment(@PathVariable Long commentId, @AuthenticationPrincipal(expression = "id") Long userId) {
@@ -131,7 +244,7 @@ public class ItemController {
         itemService.unlikeComment(commentId, userId);
     }
 
-    /** 추천 아이템 목록 (등록순). 잠긴 아이템은 이름·판매처·설명·이미지·링크가 null이다 */
+    /** 추천 아이템 목록 ("추천해요" 많은 순). 잠긴 아이템은 이름·판매처·설명·이미지·링크가 null이다 */
     @GetMapping("/{itemId}/recommendations")
     public List<ItemResponse> getRecommendations(
             @PathVariable Long itemId,
@@ -162,5 +275,20 @@ public class ItemController {
             @PathVariable Long recommendationId,
             @AuthenticationPrincipal(expression = "id") Long userId) {
         return itemService.unlockRecommendation(recommendationId, userId);
+    }
+
+    /** "추천해요". 열어 본 아이템만 누를 수 있고(아니면 403 ITEM_LIKE_NOT_UNLOCKED), 내 아이템은 누를 수 없다(400 ITEM_LIKE_OWN_ITEM) */
+    @PostMapping("/recommendations/{recommendationId}/likes")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void likeRecommendation(@PathVariable Long recommendationId,
+                                   @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.likeRecommendation(recommendationId, userId);
+    }
+
+    @DeleteMapping("/recommendations/{recommendationId}/likes")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unlikeRecommendation(@PathVariable Long recommendationId,
+                                     @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.unlikeRecommendation(recommendationId, userId);
     }
 }

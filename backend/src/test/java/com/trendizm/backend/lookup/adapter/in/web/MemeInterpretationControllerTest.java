@@ -1,9 +1,11 @@
 package com.trendizm.backend.lookup.adapter.in.web;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -18,9 +20,11 @@ import com.trendizm.backend.lookup.application.dto.AddMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
 import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
+import com.trendizm.backend.lookup.application.dto.UpdateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
+import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -41,8 +45,10 @@ class MemeInterpretationControllerTest {
     private static final String CREATE = "/api/lookup/interpretations";
     private static final String LIST = "/api/lookup/memes/{memeId}/interpretations";
     private static final String VOTE = "/api/lookup/interpretations/{interpretationId}/vote";
+    private static final String DETAIL = "/api/lookup/interpretations/{interpretationId}";
     private static final MemeInterpretationResponse INTERPRETATION = new MemeInterpretationResponse(
-            1L, 3L, 7L, "밈장인", "알아서 잘 딱 깔끔하고 센스 있게", "내용", 0, 0, null, LocalDateTime.now(), LocalDateTime.now());
+            1L, 3L, 7L, "밈장인", "알아서 잘 딱 깔끔하고 센스 있게", "내용", 0, 0, null, 0, false, false,
+            LocalDateTime.now(), LocalDateTime.now());
 
     @Autowired
     private MockMvc mockMvc;
@@ -182,19 +188,36 @@ class MemeInterpretationControllerTest {
     @Test
     @DisplayName("의견 목록은 로그인 없이 볼 수 있다 (viewerId는 null)")
     void 목록() throws Exception {
-        given(interpretationService.getInterpretations(3L, null, 0, 20))
+        given(interpretationService.getInterpretations(3L, null, MemeInterpretationSort.TRUST, 0, 20))
                 .willReturn(new PageResponse<>(List.of(INTERPRETATION), 0, 20, 1, 1, false));
 
         mockMvc.perform(get(LIST, 3L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].meaning").value("알아서 잘 딱 깔끔하고 센스 있게"))
                 .andExpect(jsonPath("$.content[0].authorNickname").value("밈장인"));
+        mockMvc.perform(get(LIST, 3L).param("page", "2147483647"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+
+    @Test
+    @DisplayName("sort=latest면 최신순으로 넘기고, 없는 정렬이면 400 MEME_INVALID_SORT")
+    void 목록_정렬() throws Exception {
+        given(interpretationService.getInterpretations(3L, null, MemeInterpretationSort.LATEST, 0, 20))
+                .willReturn(new PageResponse<>(List.of(INTERPRETATION), 0, 20, 1, 1, false));
+
+        mockMvc.perform(get(LIST, 3L).param("sort", "latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(1));
+        mockMvc.perform(get(LIST, 3L).param("sort", "popular"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MEME_INVALID_SORT"));
     }
 
     @Test
     @DisplayName("없는 문서의 의견 목록은 404 MEME_NOT_FOUND")
     void 없는_문서_목록() throws Exception {
-        given(interpretationService.getInterpretations(99L, null, 0, 20))
+        given(interpretationService.getInterpretations(99L, null, MemeInterpretationSort.TRUST, 0, 20))
                 .willThrow(new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
 
         mockMvc.perform(get(LIST, 99L))
@@ -205,12 +228,75 @@ class MemeInterpretationControllerTest {
     @Test
     @DisplayName("로그인하고 목록을 보면 viewerId를 넘긴다 (myVote 표시용)")
     void 로그인_목록() throws Exception {
-        given(interpretationService.getInterpretations(3L, 7L, 0, 20))
+        given(interpretationService.getInterpretations(3L, 7L, MemeInterpretationSort.TRUST, 0, 20))
                 .willReturn(new PageResponse<>(List.of(INTERPRETATION.withMyVote("agree")), 0, 20, 1, 1, false));
 
         mockMvc.perform(get(LIST, 3L).with(user(LOGIN_USER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].myVote").value("agree"));
+    }
+
+    @Test
+    @DisplayName("의견 수정·삭제와 문서 삭제는 로그인한 회원 id로 부르고, 로그인하지 않으면 401")
+    void 수정_삭제() throws Exception {
+        String body = "{\"meaning\":\" 고친 뜻 \",\"content\":\"고친 내용\"}";
+        given(interpretationService.updateInterpretation(new UpdateMemeInterpretationCommand(1L, 7L, "고친 뜻", "고친 내용")))
+                .willReturn(INTERPRETATION);
+
+        mockMvc.perform(patch(DETAIL, 1L).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete(DETAIL, 1L)).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/lookup/memes/{memeId}", 3L)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(interpretationService);
+
+        mockMvc.perform(patch(DETAIL, 1L).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(1));
+        mockMvc.perform(delete(DETAIL, 1L).with(user(LOGIN_USER))).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/lookup/memes/{memeId}", 3L).with(user(LOGIN_USER))).andExpect(status().isNoContent());
+        verify(interpretationService).deleteInterpretation(1L, 7L);
+        verify(interpretationService).deleteMeme(3L, 7L);
+    }
+
+    @Test
+    @DisplayName("의견 하나는 로그인 없이 볼 수 있다 (viewerId는 null)")
+    void 단건() throws Exception {
+        given(interpretationService.getInterpretation(1L, null)).willReturn(INTERPRETATION);
+
+        mockMvc.perform(get(DETAIL, 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.memeId").value(3))
+                .andExpect(jsonPath("$.authorNickname").value("밈장인"))
+                .andExpect(jsonPath("$.myVote").isEmpty());
+    }
+
+    @Test
+    @DisplayName("로그인하고 의견 하나를 보면 viewerId를 넘긴다 (myVote 표시용)")
+    void 로그인_단건() throws Exception {
+        given(interpretationService.getInterpretation(1L, 7L)).willReturn(INTERPRETATION.withMyVote("disagree"));
+
+        mockMvc.perform(get(DETAIL, 1L).with(user(LOGIN_USER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.myVote").value("disagree"));
+    }
+
+    @Test
+    @DisplayName("없는 의견은 404 MEME_INTERPRETATION_NOT_FOUND")
+    void 없는_의견_단건() throws Exception {
+        given(interpretationService.getInterpretation(99L, null))
+                .willThrow(new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
+
+        mockMvc.perform(get(DETAIL, 99L))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("MEME_INTERPRETATION_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("의견 id가 숫자가 아니면 400 (서비스를 부르지 않는다)")
+    void 잘못된_의견_id() throws Exception {
+        mockMvc.perform(get(DETAIL, "abc"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(interpretationService);
     }
 
     @Test

@@ -1,8 +1,11 @@
 package com.trendizm.backend.rating.adapter.out.persistence;
 
 import com.trendizm.backend.rating.application.port.out.RatingRepository;
+import com.trendizm.backend.rating.application.port.out.ReviewContentId;
+import com.trendizm.backend.rating.application.port.out.ReviewCount;
 import com.trendizm.backend.rating.application.port.out.SentimentCount;
 import com.trendizm.backend.rating.domain.entity.Rating;
+import com.trendizm.backend.rating.domain.enums.RatingStatus;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
 import java.util.Collection;
 import java.util.List;
@@ -23,14 +26,22 @@ public interface JpaRatingRepository extends JpaRepository<Rating, Long>, Rating
     @Override
     @Modifying
     @Query(value = """
-            INSERT INTO ratings (content_id, user_id, sentiment, score, title, body, progress, created_at, updated_at)
-            VALUES (:contentId, :userId, :sentiment, :score, :title, :body, :progress,
+            INSERT INTO ratings (content_id, user_id, sentiment, score, title, body, progress, warning, status,
+                                 created_at, updated_at)
+            VALUES (:contentId, :userId, :sentiment, :score, :title, :body, :progress, :warning, 'PUBLIC',
                     CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             ON CONFLICT DO NOTHING
             """, nativeQuery = true)
     int insertIfAbsent(@Param("contentId") Long contentId, @Param("userId") Long userId,
                        @Param("sentiment") String sentiment, @Param("score") int score, @Param("title") String title,
-                       @Param("body") String body, @Param("progress") Integer progress);
+                       @Param("body") String body, @Param("progress") Integer progress,
+                       @Param("warning") String warning);
+
+    /** 이미 읽어 둔 엔티티가 예전 상태로 남지 않게 실행 전에 반영하고(flush) 실행 뒤에 비운다(clear) */
+    @Override
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Rating r set r.status = :status where r.id = :id and r.status <> :status")
+    int updateStatus(@Param("id") Long id, @Param("status") RatingStatus status);
 
     @Override
     @Query("""
@@ -38,6 +49,7 @@ public interface JpaRatingRepository extends JpaRepository<Rating, Long>, Rating
                 r.contentId, r.sentiment, count(r), avg(r.score))
             from Rating r
             where r.contentId in :contentIds
+              and r.status = com.trendizm.backend.rating.domain.enums.RatingStatus.PUBLIC
             group by r.contentId, r.sentiment
             """)
     List<SentimentCount> countGroupByContentIdAndSentiment(@Param("contentIds") Collection<Long> contentIds);
@@ -50,7 +62,7 @@ public interface JpaRatingRepository extends JpaRepository<Rating, Long>, Rating
                     partition by r.content_id, r.sentiment
                     order by (select count(*) from rating_likes l where l.rating_id = r.id) desc, r.id desc) as rn
                 from ratings r
-                where r.content_id in (:contentIds)
+                where r.content_id in (:contentIds) and r.status = 'PUBLIC'
             ) ranked
             where ranked.rn <= :limit
             """, nativeQuery = true)
@@ -60,18 +72,56 @@ public interface JpaRatingRepository extends JpaRepository<Rating, Long>, Rating
     @Query(value = """
             select r from Rating r
             where r.contentId = :contentId
+              and r.status = com.trendizm.backend.rating.domain.enums.RatingStatus.PUBLIC
             order by (select count(l) from RatingLike l where l.ratingId = r.id) desc, r.id desc
             """,
-            countQuery = "select count(r) from Rating r where r.contentId = :contentId")
+            countQuery = """
+            select count(r) from Rating r
+            where r.contentId = :contentId
+              and r.status = com.trendizm.backend.rating.domain.enums.RatingStatus.PUBLIC
+            """)
     Page<Rating> findByContentIdOrderByLikes(@Param("contentId") Long contentId, Pageable pageable);
 
     @Override
     @Query(value = """
             select r from Rating r
             where r.contentId = :contentId and r.sentiment = :sentiment
+              and r.status = com.trendizm.backend.rating.domain.enums.RatingStatus.PUBLIC
             order by (select count(l) from RatingLike l where l.ratingId = r.id) desc, r.id desc
             """,
-            countQuery = "select count(r) from Rating r where r.contentId = :contentId and r.sentiment = :sentiment")
+            countQuery = """
+            select count(r) from Rating r
+            where r.contentId = :contentId and r.sentiment = :sentiment
+              and r.status = com.trendizm.backend.rating.domain.enums.RatingStatus.PUBLIC
+            """)
     Page<Rating> findByContentIdAndSentimentOrderByLikes(@Param("contentId") Long contentId,
                                                          @Param("sentiment") Sentiment sentiment, Pageable pageable);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.rating.application.port.out.ReviewCount(r.userId, count(r))
+            from Rating r
+            where r.userId in :userIds
+            group by r.userId
+            """)
+    List<ReviewCount> countGroupByUserId(@Param("userIds") Collection<Long> userIds);
+
+    /** INDEX(content_id, status, sentiment, score)로 후기를 찾는다 */
+    @Override
+    @Query("""
+            select r.userId from Rating r
+            where r.contentId = :contentId and r.sentiment = :sentiment
+              and r.status = com.trendizm.backend.rating.domain.enums.RatingStatus.PUBLIC
+            """)
+    List<Long> findPublicUserIdsByContentIdAndSentiment(@Param("contentId") Long contentId,
+                                                        @Param("sentiment") Sentiment sentiment);
+
+    @Override
+    @Query("""
+            select new com.trendizm.backend.rating.application.port.out.ReviewContentId(r.id, r.contentId)
+            from Rating r
+            where r.id in :reviewIds and r.contentId in :contentIds
+            """)
+    List<ReviewContentId> findReviewContentIds(@Param("reviewIds") Collection<Long> reviewIds,
+                                               @Param("contentIds") Collection<Long> contentIds);
 }

@@ -1,0 +1,56 @@
+/* 밈 검색 입력 화면의 본문: 제목, 검색 방식 전환, 입력 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 720px;
+  /* 화면에 남는 높이의 가운데보다 조금 위에 놓는다 */
+  margin-block: auto;
+  padding-bottom: 6vh;
+}
+
+.head {
+  text-align: center;
+}
+
+.title {
+  font-size: var(--text-4xl);
+  font-weight: var(--weight-bold);
+}
+
+.desc {
+  margin-top: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--text-lg);
+}
+
+.modes {
+  margin-block: var(--space-8) var(--space-6);
+}
+
+/* 직접 검색 폼 */
+.manual {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 480px;
+  padding: var(--space-8);
+  border-radius: var(--radius-lg);
+}
+
+@media (max-width: 767px) {
+  .title {
+    font-size: var(--text-3xl);
+  }
+
+  .desc {
+    font-size: var(--text-base);
+  }
+
+  .manual {
+    padding: var(--space-5);
+  }
+}
