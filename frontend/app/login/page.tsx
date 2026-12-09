@@ -5,6 +5,7 @@ import { useState, useSyncExternalStore, type FormEvent } from "react";
 import styles from "@/app/login/page.module.css";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type LoginMember } from "@/lib/api/types";
+import { withNext } from "@/lib/nextParam";
 import { sameOriginUrl } from "@/lib/safeRedirect";
 
 // 와이어프레임: 로그인 (login). 가운데 좁은 폼이다(styles/components-b.css의 b-authw·b-authbox).
@@ -78,8 +79,21 @@ function useChangedNotice(): string {
 /** 탈퇴 처리 중인 계정으로 로그인했을 때 복구 요청에 다시 쓸 값. 화면 메모리에만 두고 저장하지 않는다 */
 type RestoreTarget = { email: string; password: string; rememberMe: boolean; message: string };
 
+/**
+ * 회원가입 링크. 받은 ?next=를 그대로 넘겨, 계정이 없어 가입한 사람도 끝나면 로그인 전에 있던 자리로 돌아오게 한다.
+ * 서버에서 그릴 때는 주소창을 모르므로 "/signup"으로 그리고, 브라우저에서 ?next=를 붙인다(useChangedNotice와 같은 방식)
+ */
+function useSignupHref(): string {
+  return useSyncExternalStore(
+    () => () => {},
+    () => withNext("/signup"),
+    () => "/signup",
+  );
+}
+
 export default function LoginPage() {
   const changedNotice = useChangedNotice();
+  const signupHref = useSignupHref();
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
   const [restoreTarget, setRestoreTarget] = useState<RestoreTarget | null>(null);
@@ -237,7 +251,7 @@ export default function LoginPage() {
         </form>
 
         <p className="b-auth-alt">
-          아직 계정이 없나요? <Link href="/signup">회원가입</Link>
+          아직 계정이 없나요? <Link href={signupHref}>회원가입</Link>
         </p>
       </div>
     </main>

@@ -7,6 +7,7 @@ import BModal from "@/components/BModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type LoginMember } from "@/lib/api/types";
 import { isValidNicknameFormat, NICKNAME_FORMAT_MESSAGE } from "@/lib/nickname";
+import { withNext } from "@/lib/nextParam";
 import { POLICY_LINKS } from "@/lib/policyLinks";
 
 // 와이어프레임: 회원가입. 가운데 좁은 폼이다(styles/components-b.css의 b-authw·b-authbox).
@@ -346,9 +347,9 @@ export default function SignupPage() {
           emailVerificationToken: verification.step === "verified" ? verification.token : undefined,
         },
       });
-      // 가입하면 바로 로그인 상태다. 헤더도 로그인 상태로 다시 그려지도록 전체 이동한다
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.assign("/signup/further");
+      // 가입하면 바로 로그인 상태다. 헤더도 로그인 상태로 다시 그려지도록 전체 이동한다.
+      // 로그인 화면에서 넘어왔으면 받은 ?next=를 추가 정보 입력에도 넘겨, 다 끝나면 그 자리로 돌아가게 한다
+      window.location.assign(withNext("/signup/further"));
     } catch (error) {
       setSubmitting(false);
       if (!(error instanceof ApiError)) {
