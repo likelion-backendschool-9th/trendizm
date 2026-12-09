@@ -91,6 +91,22 @@ class RatingReviewServiceTest {
     }
 
     @Test
+    @DisplayName("출시 예정 콘텐츠의 후기는 저장하지만 보상은 주지 않는다")
+    void 출시_예정_후기는_보상_없음() {
+        Long upcoming = ratingService.registerContent(new RegisterRatingContentCommand("drama",
+                "upcoming", "방영 예정 드라마", null, null, null, null, null)).id();
+
+        RatingReviewSaveResult result = ratingService.saveReview(new SaveRatingReviewCommand(upcoming, alice,
+                Sentiment.LIKE, 5, "기대돼요", "예고편이 좋아요", null, null));
+
+        assertThat(result.created()).isTrue();
+        assertThat(result.rewardPoint()).isZero();
+        assertThat(pointService.getBalance(alice).balance()).isZero();
+        assertThat(pointService.getHistories(alice, PointHistoryFilter.EARN, 0, 20).content()).isEmpty();
+        assertThat(ratingService.getMyReview(upcoming, alice)).isPresent();
+    }
+
+    @Test
     @DisplayName("이미 후기가 있으면 수정하고, 보상은 다시 주지 않는다")
     void 후기_수정() {
         Long reviewId = save(alice, Sentiment.LIKE, 5).review().id();

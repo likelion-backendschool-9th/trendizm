@@ -31,6 +31,8 @@ type ReviewAreaProps = {
   askProgress: boolean;
   /** 서버가 로그인 없이 그렸는지(renderedAsGuest). 그렇다면 폼 대신 로그인 안내를 보인다 */
   asGuest: boolean;
+  /** 첫 후기 보상(10P)을 주는 콘텐츠인지. 출시 예정 콘텐츠는 후기를 받되 보상은 주지 않는다(백엔드 saveReview) */
+  rewardable: boolean;
 };
 
 const PAGE_SIZE = 10;
@@ -55,6 +57,7 @@ export default function ReviewArea({
   initialMyReview,
   askProgress,
   asGuest,
+  rewardable,
 }: ReviewAreaProps) {
   const router = useRouter();
   const [sort, setSort] = useState<ReviewSort>("latest");
@@ -301,7 +304,13 @@ export default function ReviewArea({
         // 로그인하지 않았으면 폼을 다 채운 뒤 로그인 화면으로 넘어가며 쓴 내용이 사라지므로, 먼저 로그인을 권한다
         <section aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
           <h2 className="b-h-sec">후기 남기기</h2>
-          <LoginPrompt message="로그인하면 후기를 남길 수 있어요. 처음 쓰면 10P를 드려요." />
+          <LoginPrompt
+            message={
+              rewardable
+                ? "로그인하면 후기를 남길 수 있어요. 처음 쓰면 10P를 드려요."
+                : "로그인하면 기대평을 남길 수 있어요."
+            }
+          />
         </section>
       ) : myReview?.hiddenByAdmin ? (
         <HiddenReview review={myReview} />
@@ -313,6 +322,7 @@ export default function ReviewArea({
           sentiment={sentiment}
           myReview={myReview}
           askProgress={askProgress}
+          rewardable={rewardable}
           onSaved={afterSave}
           onInvalid={(text) => setNotice({ text, invalid: true })}
         />
@@ -368,6 +378,7 @@ function ReviewForm({
   sentiment,
   myReview,
   askProgress,
+  rewardable,
   onSaved,
   onInvalid,
 }: {
@@ -375,6 +386,7 @@ function ReviewForm({
   sentiment: Sentiment;
   myReview?: RatingReviewItem;
   askProgress: boolean;
+  rewardable: boolean;
   /** 저장에 성공하면 안내 문구와, 다른 탭으로 옮겨졌으면 그 탭을 넘긴다 */
   onSaved: (text: string, moved?: Sentiment) => Promise<void>;
   onInvalid: (text: string) => void;
@@ -572,8 +584,12 @@ function ReviewForm({
         </fieldset>
 
         <div className="b-toolbar">
-          {/* 보상은 처음 쓸 때 한 번만 준다. 이미 쓴 후기를 고치는 중에는 안내하지 않는다 */}
-          {!myReview && <span className="b-mut b-fs-small">처음 쓰면 10P를 드려요</span>}
+          {/* 보상은 처음 쓸 때 한 번만 준다. 이미 쓴 후기를 고치는 중에는 안내하지 않는다. 출시 예정 콘텐츠는 보상이 없다 */}
+          {!myReview && (
+            <span className="b-mut b-fs-small">
+              {rewardable ? "처음 쓰면 10P를 드려요" : "출시 전 기대평은 포인트를 드리지 않아요"}
+            </span>
+          )}
           <button type="submit" className={`b-btn b-btn-pri ${styles.submit}`} disabled={submitting}>
             {submitting ? "저장 중..." : myReview ? "수정하기" : "등록하기"}
           </button>

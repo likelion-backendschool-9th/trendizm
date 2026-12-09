@@ -161,6 +161,8 @@ export default function RatingDetail({
           initialMyReview={myReview}
           askProgress={PROGRESS_SUBCATEGORIES.has(content.subcategory.slug)}
           asGuest={asGuest}
+          // 출시 예정 콘텐츠의 후기는 보상이 없다(백엔드 RatingServiceImpl.saveReview)
+          rewardable={content.status.slug !== "upcoming"}
         />
 
         <Link href="/rating" className={`b-btn b-btn-sec ${styles.back}`}>
