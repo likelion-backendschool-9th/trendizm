@@ -115,19 +115,19 @@ export function ClusterReset() {
   if (selected.length === 0) {
     return null;
   }
-  return <ResetButton onClick={clear} />;
+  return <ResetButton onClick={clear} className={styles.titleReset} />;
 }
 
-function ResetButton({ onClick }: { onClick: () => void }) {
+function ResetButton({ onClick, className }: { onClick: () => void; className?: string }) {
   return (
     <button
       type="button"
       aria-label="선택 초기화"
       title="선택 초기화"
-      className="btn btn-ghost btn-icon btn-pill"
+      className={`btn btn-ghost btn-icon btn-pill${className ? ` ${className}` : ""}`}
       onClick={onClick}
     >
-      <Icon name="mop" size={21} />
+      <Icon name="mop" size={19} />
     </button>
   );
 }
@@ -183,14 +183,19 @@ export function FeedTabsFallback({
 
 /**
  * 오른쪽 아래에 떠 있는 클러스터 버튼. 칩 영역(이 컴포넌트를 감싼 요소)이 화면 위로 사라질 만큼 내리면 나타나고,
- * 누르면 같은 칩 목록을 연다(데스크톱: 버튼 위 작은 창, 좁은 화면: 아래에서 올라오는 시트). 바깥을 누르거나 Esc로 닫는다
+ * 누르면 버튼 자리에 같은 칩 목록을 연다(데스크톱: 작은 창, 좁은 화면: 아래에서 올라오는 시트).
+ * 창 머리에 제목·개수(countLabel), 선택 초기화, 닫기(X)가 있다. 닫기·바깥 누르기·Esc로 닫으면 다시 버튼이 된다
  */
-export function ClusterFloatingButton({ clusters }: { clusters: Cluster[] }) {
+export function ClusterFloatingButton({ clusters, countLabel }: { clusters: Cluster[]; countLabel: string }) {
   const { selected, clear } = useClusterSelection();
   const [shown, setShown] = useState(false);
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const markerRef = useRef<HTMLSpanElement>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // 닫은 뒤 키보드 초점을 버튼으로 돌려줄지(닫기 버튼·Esc로 닫았을 때)
+  const returnFocus = useRef(false);
   const panelId = useId();
 
   // 칩이 화면 위쪽으로 완전히 지나갔을 때만 보인다(아래에 있어서 안 보이는 처음 화면에서는 숨긴다).
@@ -223,10 +228,7 @@ export function ClusterFloatingButton({ clusters }: { clusters: Cluster[] }) {
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setOpen(false);
-        wrapRef.current
-          ?.querySelector<HTMLButtonElement>(`.${styles.fab}`)
-          ?.focus();
+        close();
       }
     }
     document.addEventListener("pointerdown", onPointerDown);
@@ -237,6 +239,21 @@ export function ClusterFloatingButton({ clusters }: { clusters: Cluster[] }) {
     };
   }, [open]);
 
+  // 열면 닫기 버튼에, 닫으면 떠 있는 버튼에 초점을 둔다
+  useEffect(() => {
+    if (open) {
+      closeRef.current?.focus();
+    } else if (returnFocus.current) {
+      returnFocus.current = false;
+      fabRef.current?.focus();
+    }
+  }, [open]);
+
+  function close() {
+    returnFocus.current = true;
+    setOpen(false);
+  }
+
   const marker = <span ref={markerRef} hidden />;
   if (!shown) {
     return marker;
@@ -246,38 +263,45 @@ export function ClusterFloatingButton({ clusters }: { clusters: Cluster[] }) {
     <>
       {marker}
       <div ref={wrapRef} className={styles.fabWrap}>
-        {open && (
-          <div
-            id={panelId}
-            role="dialog"
-            aria-label="클러스터 선택"
-            className={styles.fabPanel}
-          >
+        {open ? (
+          <div id={panelId} role="dialog" aria-label="클러스터 선택" className={styles.fabPanel}>
             <div className={styles.fabPanelHead}>
-              <p className={styles.fabPanelTitle}>알고리즘 클러스터</p>
-              {selected.length > 0 && <ResetButton onClick={clear} />}
+              <p className={styles.fabPanelTitle}>
+                알고리즘 클러스터 <span className={styles.keywordCount}>{countLabel}</span>
+              </p>
+              <div className={styles.fabPanelActions}>
+                {selected.length > 0 && <ResetButton onClick={clear} />}
+                <button
+                  ref={closeRef}
+                  type="button"
+                  aria-label="닫기"
+                  title="닫기"
+                  className="btn btn-ghost btn-icon btn-pill"
+                  onClick={close}
+                >
+                  <Icon name="close" size={20} />
+                </button>
+              </div>
             </div>
             <ClusterChips clusters={clusters} className={styles.fabChips} />
           </div>
+        ) : (
+          <button
+            ref={fabRef}
+            type="button"
+            aria-label="클러스터 선택"
+            aria-expanded={false}
+            className={styles.fab}
+            onClick={() => setOpen(true)}
+          >
+            <Icon name="layers" size={22} />
+            {selected.length > 0 && (
+              <span className={styles.fabCount} aria-label={`${selected.length}개 고름`}>
+                {selected.length}
+              </span>
+            )}
+          </button>
         )}
-        <button
-          type="button"
-          aria-label="클러스터 선택"
-          aria-expanded={open}
-          aria-controls={open ? panelId : undefined}
-          className={styles.fab}
-          onClick={() => setOpen((value) => !value)}
-        >
-          <Icon name={open ? "close" : "layers"} size={22} />
-          {selected.length > 0 && (
-            <span
-              className={styles.fabCount}
-              aria-label={`${selected.length}개 고름`}
-            >
-              {selected.length}
-            </span>
-          )}
-        </button>
       </div>
     </>
   );

@@ -12,11 +12,10 @@ import type {
   FeedKind,
   FeedPlatformInfo,
   PlatformLabels,
-  UserCluster,
 } from "@/app/feed/_lib/types";
 import { serverFetch } from "@/lib/api/server";
 import { ApiError } from "@/lib/api/types";
-import { fetchAsViewer, fetchMine } from "@/lib/api/viewer";
+import { fetchAsViewer } from "@/lib/api/viewer";
 
 /**
  * 피드 목록을 불러온 결과.
@@ -59,20 +58,15 @@ export async function loadPlatformLabels(): Promise<PlatformLabels> {
 export const KEYWORD_LIMIT = 10;
 
 /**
- * 피드 화면 위의 클러스터 칩.
- * - mine: 로그인 회원의 내 클러스터(연관도 순)면 true. 비로그인이거나 내 클러스터가 없으면 공개 피드가 많은 공개 클러스터이고 false다
+ * 피드 화면 위의 클러스터 칩. 로그인 회원은 내 클러스터(연관도 순), 비로그인이거나 내 클러스터가 없으면 공개 피드가 많은 공개 클러스터다.
  * 불러오지 못하면 빈 목록이다. 제목 옆 개수와 칩이 같이 쓰므로 한 요청 안에서는 한 번만 부른다(cache)
  */
-export const loadKeywords = cache(async (): Promise<{ clusters: Cluster[]; mine: boolean }> => {
+export const loadKeywords = cache(async (): Promise<Cluster[]> => {
   try {
-    const [clusters, myClusters] = await Promise.all([
-      fetchAsViewer<Cluster[]>("/api/feeds/clusters/preview"),
-      fetchMine<UserCluster[]>("/api/feeds/clusters/me").catch(() => null),
-    ]);
-    return { clusters: clusters.slice(0, KEYWORD_LIMIT), mine: (myClusters?.length ?? 0) > 0 };
+    return (await fetchAsViewer<Cluster[]>("/api/feeds/clusters/preview")).slice(0, KEYWORD_LIMIT);
   } catch (error) {
     unstable_rethrow(error);
-    return { clusters: [], mine: false };
+    return [];
   }
 });
 

@@ -32,3 +32,8 @@ export function appendClusterParams(query: URLSearchParams, ids: readonly number
   }
   return query;
 }
+
+/** 제목 옆의 칩 기준과 개수. 로그인하면 "(상위 10개)", 비로그인이면 "(인기 10개)" */
+export function clusterCountLabel(loggedIn: boolean, count: number): string {
+  return `(${loggedIn ? "상위" : "인기"} ${count}개)`;
+}

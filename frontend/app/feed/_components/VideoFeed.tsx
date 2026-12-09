@@ -9,7 +9,7 @@ import {
 } from "@/app/feed/_components/ClusterFilter";
 import FeedGrid from "@/app/feed/_components/FeedGrid";
 import styles from "@/app/feed/_components/VideoFeed.module.css";
-import { CLUSTER_PARAM, parseClusterIds, withClusters } from "@/app/feed/_lib/clusterFilter";
+import { CLUSTER_PARAM, clusterCountLabel, parseClusterIds, withClusters } from "@/app/feed/_lib/clusterFilter";
 import { FEED_CLOSED_MESSAGE, toFeedVideo } from "@/app/feed/_lib/format";
 import { loadFeeds, loadKeywords, loadPlatformLabels, requestTime, type FeedLoad } from "@/app/feed/_lib/load";
 import type { FeedKind, PlatformLabels } from "@/app/feed/_lib/types";
@@ -126,22 +126,18 @@ function SettingsButton() {
   );
 }
 
-/** 제목 옆의 칩 기준과 개수. 내 클러스터면 "상위 N개", 비로그인이거나 내 클러스터가 없으면 "인기 N개" */
+/** 제목 옆의 칩 기준과 개수. 로그인하면 "(상위 10개)", 비로그인이면 "(인기 10개)" */
 async function KeywordCount() {
-  const { clusters, mine } = await loadKeywords();
+  const [clusters, asGuest] = await Promise.all([loadKeywords(), renderedAsGuest()]);
   if (clusters.length === 0) {
     return null;
   }
-  return (
-    <span className={styles.keywordCount}>
-      · {mine ? "상위" : "인기"} {clusters.length}개
-    </span>
-  );
+  return <span className={styles.keywordCount}>{clusterCountLabel(!asGuest, clusters.length)}</span>;
 }
 
 /** 클러스터 칩. 누르면 그 클러스터의 영상만 보인다. 칩이 화면 위로 지나가면 오른쪽 아래 버튼으로 같은 칩을 고른다 */
 async function Keywords() {
-  const { clusters } = await loadKeywords();
+  const [clusters, asGuest] = await Promise.all([loadKeywords(), renderedAsGuest()]);
   if (clusters.length === 0) {
     return null;
   }
@@ -149,7 +145,7 @@ async function Keywords() {
     <div>
       <Suspense fallback={<ChipsFallback clusters={clusters} />}>
         <ClusterChips clusters={clusters} />
-        <ClusterFloatingButton clusters={clusters} />
+        <ClusterFloatingButton clusters={clusters} countLabel={clusterCountLabel(!asGuest, clusters.length)} />
       </Suspense>
     </div>
   );

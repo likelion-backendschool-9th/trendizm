@@ -29,6 +29,11 @@ header.head {
   white-space: nowrap;
 }
 
+/* 제목 줄의 선택 초기화. 설정 아이콘에 5px 더 붙인다 */
+.titleReset {
+  margin-left: -5px;
+}
+
 /* 칩은 화면 폭에 맞춰 줄을 바꾼다. 칩이 10개까지라 폭 구간마다 배치를 바꾸지 않고 하나로 둔다(창 폭을 바꿔도 칩이 자연스럽게 따라온다) */
 .keywordList {
   display: flex;
@@ -414,6 +419,17 @@ header.head {
   font-weight: var(--weight-semibold);
 }
 
+/* 창 제목 옆의 "(인기 10개)"는 제목 줄과 같은 작은 글씨로 둔다 */
+.fabPanelTitle .keywordCount {
+  font-weight: var(--weight-regular);
+}
+
+/* 창 머리 오른쪽: 선택 초기화, 닫기 */
+.fabPanelActions {
+  display: flex;
+  align-items: center;
+}
+
 .fabChips {
   display: flex;
   flex-wrap: wrap;
@@ -434,8 +450,7 @@ header.head {
     left: 0;
     width: auto;
     max-height: 60vh;
-    /* 아래쪽은 떠 있는 버튼(52px)이 칩을 가리지 않게 비운다 */
-    padding: var(--space-5) var(--gutter) calc(52px + var(--space-4) * 2);
+    padding: var(--space-5) var(--gutter);
     border-width: 1px 0 0;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
