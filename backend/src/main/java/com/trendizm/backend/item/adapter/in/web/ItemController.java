@@ -65,7 +65,9 @@ public class ItemController {
     public PageResponse<ItemQuestionSummaryResponse> getQuestions(
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String subcategory,
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "page는 0 이상이어야 합니다.")
+            @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size,
@@ -127,7 +129,9 @@ public class ItemController {
             @PathVariable Long itemId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,
             @RequestParam(defaultValue = "latest") String sort,
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "page는 0 이상이어야 합니다.")
+            @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "10")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {

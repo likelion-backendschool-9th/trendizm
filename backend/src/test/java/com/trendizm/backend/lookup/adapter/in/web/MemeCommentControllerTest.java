@@ -59,6 +59,9 @@ class MemeCommentControllerTest {
         mockMvc.perform(get(COMMENTS, 1L).with(user(LOGIN_USER)))
                 .andExpect(status().isOk());
         verify(commentService).getComments(1L, 7L, 0, 20);
+        mockMvc.perform(get(COMMENTS, 1L).param("page", "2147483647"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     }
 
     @Test

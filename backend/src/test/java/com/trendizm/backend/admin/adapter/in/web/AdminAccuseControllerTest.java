@@ -73,6 +73,9 @@ class AdminAccuseControllerTest {
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/admin/accuses").param("types", "memes").param("page", "-1").with(ADMIN))
                 .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/admin/accuses").param("types", "memes").param("page", "2147483647").with(ADMIN))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         for (String days : new String[] {"0", "3651"}) {
             mockMvc.perform(get("/api/admin/accuses").param("types", "memes").param("days", days).with(ADMIN))
                     .andExpect(status().isBadRequest());
