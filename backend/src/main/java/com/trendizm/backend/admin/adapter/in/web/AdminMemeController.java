@@ -6,8 +6,10 @@ import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.admin.application.dto.AdminMemeStats;
 import com.trendizm.backend.admin.application.dto.AdminMemeSummary;
-import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
 import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailRefreshResult;
+import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
+import com.trendizm.backend.lookup.application.dto.MemeAdminInterpretationResponse;
+import java.util.List;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -59,6 +61,16 @@ public class AdminMemeController {
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
         return memeService.getMemes(status, q, page, size);
+    }
+
+    /**
+     * 고른 문서의 의견. 지운 의견은 빼고 숨긴 의견은 넣는다. 신뢰도순으로 최대 50개.
+     * 없거나 작성자가 지운 문서는 404. 관리자가 숨긴 문서도 준다.
+     * 예: GET /api/admin/memes/3/interpretations
+     */
+    @GetMapping("/{memeId}/interpretations")
+    public List<MemeAdminInterpretationResponse> getInterpretations(@PathVariable Long memeId) {
+        return memeService.getInterpretations(memeId);
     }
 
     /** 문서 수: 전체, 공개 중(경고 문서 포함), 숨김, AI 확인 필요 */

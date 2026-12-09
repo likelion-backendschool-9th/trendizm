@@ -21,6 +21,8 @@ import com.trendizm.backend.admin.application.dto.AdminMemeSummary;
 import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailRefreshResult;
+import com.trendizm.backend.lookup.application.dto.MemeAdminInterpretationResponse;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -122,7 +124,7 @@ class AdminMemeControllerTest {
     @Test
     @DisplayName("로그인하지 않으면 401, 관리자가 아니면 403이고 서비스를 부르지 않는다")
     void 관리자만() throws Exception {
-        for (String path : new String[] {"/api/admin/memes", "/api/admin/memes/stats"}) {
+        for (String path : new String[] {"/api/admin/memes", "/api/admin/memes/stats", "/api/admin/memes/3/interpretations"}) {
             mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
             mockMvc.perform(get(path).with(user("member").roles("USER"))).andExpect(status().isForbidden());
         }
@@ -144,6 +146,26 @@ class AdminMemeControllerTest {
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(memeService);
+    }
+
+    @Test
+    @DisplayName("문서 의견은 숨긴 의견과 aiReviewed를 그대로 준다")
+    void 문서_의견() throws Exception {
+        when(memeService.getInterpretations(3L)).thenReturn(List.of(
+                new MemeAdminInterpretationResponse(9L, "높은 뜻", "높은 내용", "다른작성", 5, 0, "public",
+                        LocalDateTime.of(2026, 1, 2, 3, 4), true),
+                new MemeAdminInterpretationResponse(8L, "숨긴 뜻", "숨긴 내용", "의견작성", 9, 0, "hidden",
+                        LocalDateTime.of(2026, 1, 1, 0, 0), false)));
+
+        mockMvc.perform(get("/api/admin/memes/3/interpretations").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].meaning").value("높은 뜻"))
+                .andExpect(jsonPath("$[0].aiReviewed").value(true))
+                .andExpect(jsonPath("$[0].status").value("public"))
+                .andExpect(jsonPath("$[1].status").value("hidden"))
+                .andExpect(jsonPath("$[1].aiReviewed").value(false))
+                .andExpect(jsonPath("$[1].authorNickname").value("의견작성"));
+        verify(memeService).getInterpretations(3L);
     }
 
     @Test

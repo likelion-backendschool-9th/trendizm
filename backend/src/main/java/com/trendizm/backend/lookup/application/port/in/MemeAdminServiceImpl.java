@@ -3,6 +3,7 @@ package com.trendizm.backend.lookup.application.port.in;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.MemeActivityCounts;
+import com.trendizm.backend.lookup.application.dto.MemeAdminInterpretationResponse;
 import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
 import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
@@ -10,6 +11,8 @@ import com.trendizm.backend.lookup.application.dto.MemeTitleChangedEvent;
 import com.trendizm.backend.lookup.application.dto.MemeMemberActivity;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAdminService;
+import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
 import com.trendizm.backend.lookup.application.port.out.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
@@ -24,10 +27,12 @@ import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -54,8 +59,11 @@ public class MemeAdminServiceImpl implements MemeAdminService {
     private static final Sort LATEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt", "id");
     private static final String HTTPS = "https://";
     private static final List<MemeStatus> HIDDEN = List.of(MemeStatus.HIDDEN);
+    /** 관리자 패널에 한 번에 주는 의견 수. 신뢰도순 앞쪽만 본다 */
+    private static final int INTERPRETATION_LIMIT = 50;
 
     private final MemeRepository memeRepository;
+    private final MemberService memberService;
     private final MemeInterpretationRepository interpretationRepository;
     private final MemeCommentRepository commentRepository;
     private final MemeThumbnailService thumbnailService;
@@ -112,6 +120,38 @@ public class MemeAdminServiceImpl implements MemeAdminService {
         Map<Long, Long> comments = toMap(commentRepository.countGroupByUserId(memberIds));
         return memberIds.stream().distinct().collect(Collectors.toMap(Function.identity(), id ->
                 new MemeActivityCounts(interpretations.getOrDefault(id, 0L), comments.getOrDefault(id, 0L))));
+    }
+
+    /**
+     * 숨긴 문서도 의견을 준다. AI 검토 대상은 임베딩에 넣는 공개 상위 의견과 같은 조회다.
+     * 숨긴 의견은 그 조회에 없으므로 aiReviewed가 false다.
+     */
+    @Override
+    public List<MemeAdminInterpretationResponse> getInterpretations(Long memeId) {
+        requireExisting(memeId);
+        List<MemeInterpretation> opinions = interpretationRepository.findByMemeIdAndDeletedAtIsNullOrderByTrust(
+                memeId, PageRequest.of(0, INTERPRETATION_LIMIT));
+        Set<Long> reviewed = interpretationRepository
+                .findTopByMemeIdOrderByTrust(memeId, PageRequest.of(0, MemeEmbeddingServiceImpl.TOP_OPINIONS)).stream()
+                .map(MemeInterpretation::getId)
+                .collect(Collectors.toSet());
+        Map<Long, String> nicknames = nicknames(opinions.stream().map(MemeInterpretation::getUserId).toList());
+        return opinions.stream()
+                .map(opinion -> MemeAdminInterpretationResponse.from(opinion)
+                        .withAuthor(nicknames.get(opinion.getUserId()))
+                        .withAiReviewed(reviewed.contains(opinion.getId())))
+                .toList();
+    }
+
+    /** 회원 id → 닉네임. 탈퇴했거나 없는 회원은 "탈퇴한 회원" */
+    private Map<Long, String> nicknames(Collection<Long> userIds) {
+        Set<Long> ids = new HashSet<>(userIds);
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, MemberInfo> members = memberService.getMembers(ids);
+        return ids.stream().collect(Collectors.toMap(Function.identity(),
+                id -> MemeInterpretationServiceImpl.displayName(members.get(id))));
     }
 
     /** 의견 목록과 그 페이지의 밈 문서를 한 번에 읽는다 */

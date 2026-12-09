@@ -2,11 +2,13 @@ package com.trendizm.backend.lookup.application.port;
 
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.application.dto.MemeActivityCounts;
+import com.trendizm.backend.lookup.application.dto.MemeAdminInterpretationResponse;
 import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
 import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
 import com.trendizm.backend.lookup.application.dto.MemeMemberActivity;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 
 /** 관리자용 밈 문서 조회. 관리자 API(admin 패키지)가 부른다. 숨김·경고는 MemeModerationService */
@@ -55,6 +57,13 @@ public interface MemeAdminService {
      * 회원이 쓴 밈 의견. 최근 순(작성 시각, 같으면 id 내림차순). 숨긴 의견은 넣고 지운 의견은 뺀다.
      * 대상 이름(밈 단어)은 그 페이지를 한 번에 읽는다
      */
+    /**
+     * 문서의 의견. 작성자가 지운 의견은 빼고 관리자가 숨긴 의견은 넣는다. 신뢰도순으로 최대 50개.
+     * 관리자가 숨긴 문서도 준다. 없거나 작성자가 지운 문서는 MEME_NOT_FOUND.
+     * aiReviewed는 공개 의견 중 신뢰도 상위 3개(MemeEmbeddingServiceImpl.TOP_OPINIONS)만 true. 숨긴 의견은 false.
+     */
+    List<MemeAdminInterpretationResponse> getInterpretations(Long memeId);
+
     PageResponse<MemeMemberActivity> getMemberOpinions(Long memberId, int page, int size);
 
     /**

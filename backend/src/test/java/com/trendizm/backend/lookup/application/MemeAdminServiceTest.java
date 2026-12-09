@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.MemeAdminInterpretationResponse;
 import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
 import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
 import com.trendizm.backend.lookup.application.dto.MemeTitleChangedEvent;
@@ -15,8 +16,11 @@ import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
+import com.trendizm.backend.member.application.port.out.MemberRepository;
+import com.trendizm.backend.member.domain.entity.Member;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -38,6 +42,7 @@ class MemeAdminServiceTest {
     @Autowired private MemeAdminService memeAdminService;
     @Autowired private MemeRepository memeRepository;
     @Autowired private MemeInterpretationRepository interpretationRepository;
+    @Autowired private MemberRepository memberRepository;
     @Autowired private EntityManager entityManager;
     @Autowired private ApplicationEvents events;
 
@@ -234,5 +239,86 @@ class MemeAdminServiceTest {
                 .isEqualTo(MemeErrorCode.MEME_NOT_FOUND);
         assertThat(memeRepository.findById(deleted.getId()).orElseThrow().getTitle()).isEqualTo("옛 제목");
         assertThat(events.stream(MemeTitleChangedEvent.class)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("의견은 숨긴 것을 포함하고 지운 것은 빼며, 신뢰도순이다. aiReviewed는 공개 상위 3개만 true")
+    void 관리자_의견_목록() {
+        Member writer = memberRepository.save(Member.create("opinion-a@test.com", "encoded", "의견작성", false));
+        Member other = memberRepository.save(Member.create("opinion-b@test.com", "encoded", "다른작성", false));
+        MemeInterpretation low = interpretationRepository.save(
+                MemeInterpretation.create(open.getId(), writer.getId(), "낮은 뜻", "낮은 내용"));
+        MemeInterpretation mid = interpretationRepository.save(
+                MemeInterpretation.create(open.getId(), writer.getId(), "중간 뜻", "중간 내용"));
+        MemeInterpretation high = interpretationRepository.save(
+                MemeInterpretation.create(open.getId(), other.getId(), "높은 뜻", "높은 내용"));
+        MemeInterpretation tiedOlder = interpretationRepository.save(
+                MemeInterpretation.create(open.getId(), writer.getId(), "같은 뜻 먼저", "먼저"));
+        MemeInterpretation tiedNewer = interpretationRepository.save(
+                MemeInterpretation.create(open.getId(), writer.getId(), "같은 뜻 나중", "나중"));
+        MemeInterpretation hiddenOpinion = interpretationRepository.save(
+                MemeInterpretation.create(open.getId(), writer.getId(), "숨긴 뜻", "숨긴 내용"));
+        hiddenOpinion.hide();
+        MemeInterpretation deleted = interpretationRepository.save(
+                MemeInterpretation.create(open.getId(), writer.getId(), "지운 뜻", "지운 내용"));
+        deleted.markDeleted(LocalDateTime.now());
+        entityManager.flush();
+
+        interpretationRepository.addVoteCounts(low.getId(), 1, 0);
+        interpretationRepository.addVoteCounts(mid.getId(), 3, 0);
+        interpretationRepository.addVoteCounts(high.getId(), 5, 0);
+        interpretationRepository.addVoteCounts(tiedOlder.getId(), 2, 0);
+        interpretationRepository.addVoteCounts(tiedNewer.getId(), 2, 0);
+        interpretationRepository.addVoteCounts(hiddenOpinion.getId(), 9, 0);
+
+        List<MemeAdminInterpretationResponse> rows = memeAdminService.getInterpretations(open.getId());
+
+        assertThat(rows).extracting(MemeAdminInterpretationResponse::meaning)
+                .containsExactly("숨긴 뜻", "높은 뜻", "중간 뜻", "같은 뜻 나중", "같은 뜻 먼저", "낮은 뜻");
+        assertThat(rows).extracting(MemeAdminInterpretationResponse::aiReviewed)
+                .containsExactly(false, true, true, true, false, false);
+        assertThat(rows.getFirst().status()).isEqualTo("hidden");
+        assertThat(rows.getFirst().agreeCount()).isEqualTo(9);
+        assertThat(rows.getFirst().authorNickname()).isEqualTo("의견작성");
+        assertThat(rows.get(1).authorNickname()).isEqualTo("다른작성");
+        assertThat(rows.get(1).content()).isEqualTo("높은 내용");
+        assertThat(rows.get(1).createdAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("의견은 신뢰도순으로 최대 50개다. 관리자가 숨긴 문서도 주고, 없거나 지운 문서는 MEME_NOT_FOUND")
+    void 의견_상한과_문서_상태() {
+        Meme many = memeRepository.save(Meme.create("오십의견", WRITER, "https://example.com/post/fifty", null));
+        List<MemeInterpretation> saved = new ArrayList<>();
+        for (int i = 0; i < 51; i++) {
+            saved.add(interpretationRepository.save(MemeInterpretation.create(many.getId(), WRITER, "뜻" + i, "내용")));
+        }
+        entityManager.flush();
+        for (int i = 1; i < saved.size(); i++) {
+            interpretationRepository.addVoteCounts(saved.get(i).getId(), i, 0);
+        }
+
+        List<MemeAdminInterpretationResponse> rows = memeAdminService.getInterpretations(many.getId());
+
+        assertThat(rows).hasSize(50);
+        assertThat(rows.getFirst().meaning()).isEqualTo("뜻50");
+        assertThat(rows).extracting(MemeAdminInterpretationResponse::meaning).doesNotContain("뜻0");
+        assertThat(rows).filteredOn(MemeAdminInterpretationResponse::aiReviewed).hasSize(3);
+
+        interpretationRepository.save(MemeInterpretation.create(hidden.getId(), WRITER, "숨긴 문서 뜻", "내용"));
+        assertThat(memeAdminService.getInterpretations(hidden.getId()))
+                .extracting(MemeAdminInterpretationResponse::meaning)
+                .containsExactly("숨긴 문서 뜻");
+
+        Meme deleted = memeRepository.save(Meme.create("지운의견문서", WRITER, "https://example.com/post/gone", null));
+        deleted.markDeleted(LocalDateTime.now());
+        assertThatThrownBy(() -> memeAdminService.getInterpretations(deleted.getId()))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(MemeErrorCode.MEME_NOT_FOUND);
+        assertThatThrownBy(() -> memeAdminService.getInterpretations(-1L))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(MemeErrorCode.MEME_NOT_FOUND);
     }
 }
