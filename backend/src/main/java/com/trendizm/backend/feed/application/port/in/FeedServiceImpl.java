@@ -25,6 +25,7 @@ import com.trendizm.backend.member.application.port.MemberService;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.EnumSet;
 import java.util.List;
@@ -117,6 +118,30 @@ public class FeedServiceImpl implements FeedService {
         }
         boolean more = !personal.isEmpty() || !open.isEmpty();
         return new FeedCursorPage(content, more ? new FeedCursor(lastPersonal, lastOpen).format() : null);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public FeedCursorPage getClusterFeeds(Long viewerId, FeedType type, Collection<Long> clusterIds, String cursor,
+                                          int size) {
+        FeedCursor position = FeedCursor.parse(cursor)
+                .orElseThrow(() -> new BusinessException(FeedErrorCode.FEED_INVALID_CURSOR));
+        if (!clusterRepository.existsByIsPublicTrue()) {
+            throw new BusinessException(FeedErrorCode.FEED_NOT_OPEN);
+        }
+        // 모아 둔 클릭은 반영하지 않는다(getFeeds와 다르다). 칩을 누를 때마다 부르는데, 여기서 반영하면 회원 클러스터가 다시 계산돼
+        // 거르는 도중에 칩 목록이 바뀐다. 반영은 피드 페이지에 새로 들어올 때(getFeeds)와 스케줄러가 한다
+        OpenKey after = position.open();
+        List<Feed> feeds = feedRepository.findClusterFeeds(clusterIds, preferenceClusterIds(viewerId), SHOWN,
+                formatsOf(type), after == null ? FeedRepository.FIRST_PAGE_PUBLISHED_AT : after.publishedAt(),
+                after == null ? Long.MAX_VALUE : after.id(), PageRequest.of(0, size + 1));
+        List<Feed> page = feeds.subList(0, Math.min(size, feeds.size()));
+        String next = null;
+        if (feeds.size() > size) {
+            Feed last = page.get(page.size() - 1);
+            next = new FeedCursor(null, new OpenKey(last.getSortPublishedAt(), last.getId())).format();
+        }
+        return new FeedCursorPage(page.stream().map(FeedResponse::from).toList(), next);
     }
 
     /** 개인화 목록의 몫: MAX_PERSONAL_SHARE × min(n, FULL_SHARE_CLUSTERS) / FULL_SHARE_CLUSTERS */

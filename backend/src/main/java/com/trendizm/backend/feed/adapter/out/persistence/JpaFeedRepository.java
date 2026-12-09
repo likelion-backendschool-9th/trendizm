@@ -82,6 +82,20 @@ public interface JpaFeedRepository extends JpaRepository<Feed, Long>, FeedReposi
                              Pageable pageable);
 
     @Override
+    @Query("select f from Feed f"
+            + " where f.status = :status and f.format in :formats"
+            + " and exists (select 1 from FeedCluster fc join Cluster c on c.id = fc.clusterId"
+            + "             where fc.feedId = f.id and fc.clusterId in :clusterIds and " + OPEN + ")"
+            + " and (" + SORT_PUBLISHED_AT + " < :afterPublishedAt"
+            + "      or (" + SORT_PUBLISHED_AT + " = :afterPublishedAt and f.id < :afterId))"
+            + " order by " + SORT_PUBLISHED_AT + " desc, f.id desc")
+    List<Feed> findClusterFeeds(@Param("clusterIds") Collection<Long> clusterIds,
+                                @Param("preferenceClusterIds") Collection<Long> preferenceClusterIds,
+                                @Param("status") FeedStatus status, @Param("formats") Collection<FeedFormat> formats,
+                                @Param("afterPublishedAt") LocalDateTime afterPublishedAt,
+                                @Param("afterId") Long afterId, Pageable pageable);
+
+    @Override
     @Query("select f.thumbnail from Feed f where f.thumbnail is not null")
     List<String> findAllThumbnails();
 

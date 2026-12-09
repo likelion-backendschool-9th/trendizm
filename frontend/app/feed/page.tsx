@@ -8,6 +8,6 @@ export const metadata: Metadata = {
   title: "트렌드 피드",
 };
 
-export default function FeedPage() {
-  return <VideoFeed variant="all" />;
+export default function FeedPage({ searchParams }: PageProps<"/feed">) {
+  return <VideoFeed variant="all" searchParams={searchParams} />;
 }

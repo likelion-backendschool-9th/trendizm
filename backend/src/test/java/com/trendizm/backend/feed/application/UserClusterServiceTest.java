@@ -3,6 +3,7 @@ package com.trendizm.backend.feed.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.BDDMockito.given;
 
 import com.trendizm.backend.feed.application.dto.ClusterResponse;
 import com.trendizm.backend.feed.application.dto.UserClusterSummary;
@@ -19,7 +20,9 @@ import com.trendizm.backend.feed.domain.entity.UserCluster;
 import com.trendizm.backend.feed.domain.enums.FeedFormat;
 import com.trendizm.backend.feed.domain.enums.FeedPlatform;
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.feed.application.port.in.lib.PreferenceQuestions;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.member.application.port.MemberService;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +30,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -47,6 +51,9 @@ class UserClusterServiceTest {
     @Autowired private UserClusterRepository userClusterRepository;
     @Autowired private FeedRepository feedRepository;
     @Autowired private FeedClusterRepository feedClusterRepository;
+
+    /** 회원 취향(다른 도메인). 기본은 고른 값 없음이다 */
+    @MockitoBean private MemberService memberService;
 
     private Long soccer;
     private Long camping;
@@ -152,15 +159,24 @@ class UserClusterServiceTest {
     }
 
     @Test
-    @DisplayName("키워드 목록: 로그인 회원은 내 클러스터를 연관도 순으로 30개까지 주고(비공개 포함), 클러스터가 없는 회원은 비로그인과 같다")
+    @DisplayName("키워드 목록: 로그인 회원은 내 클러스터 중 열린 클러스터를 연관도 순으로 30개까지 주고, 클러스터가 없는 회원은 비로그인과 같다")
     void 키워드_목록_회원() {
         feed("a", false, camping);
         userClusterRepository.save(UserCluster.create(USER, 9_999_999L, 90));
 
+        // 방어는 비공개라 빠진다(눌러도 영상이 없다)
+        assertThat(userClusterService.getPreviewClusters(USER))
+                .extracting(ClusterResponse::id, ClusterResponse::isPublic)
+                .containsExactly(tuple(soccer, true));
+        // 취향에 방어가 있으면 열린 클러스터라 나온다
+        given(memberService.findProfileValues(USER, PreferenceQuestions.CODES)).willReturn(List.of("방어"));
         assertThat(userClusterService.getPreviewClusters(USER))
                 .extracting(ClusterResponse::id, ClusterResponse::isPublic)
                 .containsExactly(tuple(soccer, true), tuple(yellowtail, false));
         assertThat(userClusterService.getPreviewClusters(3L)).extracting(ClusterResponse::id).containsExactly(camping);
+        // 열린 클러스터가 없는 회원(비공개 클러스터만 있음)도 비로그인과 같다
+        userClusterRepository.save(UserCluster.create(5L, game, 90));
+        assertThat(userClusterService.getPreviewClusters(5L)).extracting(ClusterResponse::id).containsExactly(camping);
 
         for (int i = 0; i < UserClusterService.PREVIEW_SIZE + 5; i++) {
             userClusterRepository.save(UserCluster.create(4L, cluster("키워드 " + i, true), 100 - i));

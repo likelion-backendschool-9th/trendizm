@@ -243,6 +243,52 @@ class FeedServiceTest {
     }
 
     @Test
+    @DisplayName("클러스터로 거르면 고른 클러스터 중 하나라도 이어진 피드를 게시일 최신순으로 준다. 숨긴 피드와 열리지 않은 클러스터는 뺀다")
+    void 클러스터_거르기() {
+        // 맛집: H, C, A(D는 숨김) / 우주: A, E. 둘 다 고르면 A는 한 번만
+        assertThat(ids(feedService.getClusterFeeds(null, null, List.of(food), null, 20))).containsExactly(h, c, a);
+        assertThat(ids(feedService.getClusterFeeds(null, null, List.of(food, space), null, 20)))
+                .containsExactly(h, c, a, e);
+        // 방어는 비공개라 거르는 데 쓰지 않는다. 없는 id도 무시한다
+        assertThat(ids(feedService.getClusterFeeds(null, null, List.of(yellowtail, 9_999_999L), null, 20))).isEmpty();
+        assertThat(ids(feedService.getClusterFeeds(null, null, List.of(space, yellowtail), null, 20)))
+                .containsExactly(a, e);
+    }
+
+    @Test
+    @DisplayName("클러스터로 거른 목록도 개인화와 섞지 않고 커서로 이어 받는다. 형식과 회원 취향(열린 클러스터)을 따른다")
+    void 클러스터_거르기_커서와_취향() {
+        FeedCursorPage first = feedService.getClusterFeeds(USER, null, List.of(food, space), null, 2);
+        assertThat(ids(first)).containsExactly(h, c);
+        FeedCursorPage second = feedService.getClusterFeeds(USER, null, List.of(food, space), first.nextCursor(), 2);
+        assertThat(ids(second)).containsExactly(a, e);
+        assertThat(second.nextCursor()).isNull();
+
+        jdbcTemplate.update("UPDATE feeds SET format = 'LONG' WHERE id IN (?, ?)", a, e);
+        assertThat(ids(feedService.getClusterFeeds(null, FeedType.LONG, List.of(food), null, 20))).containsExactly(a);
+
+        // 취향에 방어가 있으면 방어가 열려서 거를 수 있다
+        given(memberService.findProfileValues(USER, PreferenceQuestions.CODES)).willReturn(List.of("방어"));
+        assertThat(ids(feedService.getClusterFeeds(USER, null, List.of(yellowtail), null, 20))).containsExactly(b, a);
+
+        assertError(() -> feedService.getClusterFeeds(null, null, List.of(food), "abc", 20),
+                FeedErrorCode.FEED_INVALID_CURSOR);
+    }
+
+    @Test
+    @DisplayName("클러스터로 거른 목록은 처음부터 불러도 모아 둔 클릭을 반영하지 않는다(거르는 도중에 칩 목록이 바뀌지 않게)")
+    void 클러스터_거르기는_클릭을_반영하지_않음() {
+        feedClickService.recordClick(CLICKER, a);
+
+        feedService.getClusterFeeds(CLICKER, null, List.of(food), null, 20);
+        assertThat(userClusterRepository.countByUserId(CLICKER)).isZero();
+
+        // 피드 페이지에 새로 들어오면(getFeeds) 그때 반영한다
+        feedService.getFeeds(CLICKER, null, null, 20);
+        assertThat(userClusterRepository.countByUserId(CLICKER)).isPositive();
+    }
+
+    @Test
     @DisplayName("로그인 회원도 type의 형식만 보여 준다. 개인화 목록과 공개 목록 모두 거른다")
     void 로그인_형식() {
         given(memberService.findProfileValues(USER, PreferenceQuestions.CODES)).willReturn(List.of("게임"));
