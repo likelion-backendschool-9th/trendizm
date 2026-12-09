@@ -5,7 +5,7 @@ import { useState, useSyncExternalStore, type FormEvent } from "react";
 import styles from "@/app/login/page.module.css";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type LoginMember } from "@/lib/api/types";
-import { sameOriginUrl } from "@/lib/safeRedirect";
+import { nextDestination, useWithNext } from "@/lib/nextParam";
 
 // 와이어프레임: 로그인 (login). 가운데 좁은 폼이다(styles/components-b.css의 b-authw·b-authbox).
 // 오류 상태: 필수값 또는 이메일 형식 오류는 해당 입력 필드 아래에 표시한다.
@@ -33,15 +33,6 @@ const FIELDS: { name: FieldName; type: string; label: string; placeholder: strin
 ];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/**
- * 로그인 후 돌아갈 주소. 같은 사이트 안의 주소만 쓴다(열린 리다이렉트 방지, lib/safeRedirect.ts).
- * useSearchParams 대신 제출 순간에 주소창을 읽는다. 훅을 쓰면 운영 빌드에서 Suspense가 필요하다.
- */
-function nextPath(): string {
-  const next = new URLSearchParams(window.location.search).get("next");
-  return sameOriginUrl(next, window.location.origin);
-}
 
 /** 서버에 보내기 전에 입력칸을 검사한다. 메시지는 백엔드 검증 메시지와 같게 둔다 */
 function validate(email: string, password: string): Errors {
@@ -80,6 +71,8 @@ type RestoreTarget = { email: string; password: string; rememberMe: boolean; mes
 
 export default function LoginPage() {
   const changedNotice = useChangedNotice();
+  // 회원가입으로 가도 받은 ?next=를 넘겨, 가입을 마치면 로그인 전에 있던 자리로 돌아오게 한다
+  const signupHref = useWithNext("/signup");
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
   const [restoreTarget, setRestoreTarget] = useState<RestoreTarget | null>(null);
@@ -92,7 +85,7 @@ export default function LoginPage() {
     try {
       const { email, password, rememberMe } = restoreTarget;
       await apiFetch<LoginMember>("/api/auth/restore", { method: "POST", body: { email, password, rememberMe } });
-      window.location.assign(nextPath());
+      window.location.assign(nextDestination());
     } catch (error) {
       setSubmitting(false);
       setRestoreTarget(null);
@@ -126,7 +119,7 @@ export default function LoginPage() {
         body: { email, password, rememberMe },
       });
       // 헤더 등 화면 전체가 로그인 상태로 다시 그려지도록 전체 이동한다
-      window.location.assign(nextPath());
+      window.location.assign(nextDestination());
     } catch (error) {
       setSubmitting(false);
       if (error instanceof ApiError && error.code === "MEMBER_WITHDRAWN_RESTORABLE") {
@@ -237,7 +230,7 @@ export default function LoginPage() {
         </form>
 
         <p className="b-auth-alt">
-          아직 계정이 없나요? <Link href="/signup">회원가입</Link>
+          아직 계정이 없나요? <Link href={signupHref}>회원가입</Link>
         </p>
       </div>
     </main>

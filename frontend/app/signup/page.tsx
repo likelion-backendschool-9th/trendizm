@@ -7,6 +7,7 @@ import BModal from "@/components/BModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type LoginMember } from "@/lib/api/types";
 import { isValidNicknameFormat, NICKNAME_FORMAT_MESSAGE } from "@/lib/nickname";
+import { useWithNext, withNext } from "@/lib/nextParam";
 import { POLICY_LINKS } from "@/lib/policyLinks";
 
 // 와이어프레임: 회원가입. 가운데 좁은 폼이다(styles/components-b.css의 b-authw·b-authbox).
@@ -146,6 +147,8 @@ function readValues(form: HTMLFormElement): Values {
 }
 
 export default function SignupPage() {
+  // 로그인 화면에서 ?next=를 받아 왔으면 "로그인"으로 돌아갈 때도 넘겨, 로그인 뒤 쓰려던 자리로 돌아오게 한다(#309 리뷰)
+  const loginHref = useWithNext("/login");
   const [errors, setErrors] = useState<Errors>({});
   /** 중복 확인에서 쓸 수 있다고 나온 칸. 그 칸을 고치기 시작하면 지운다 */
   const [available, setAvailable] = useState<Partial<Record<CheckedName, boolean>>>({});
@@ -346,9 +349,9 @@ export default function SignupPage() {
           emailVerificationToken: verification.step === "verified" ? verification.token : undefined,
         },
       });
-      // 가입하면 바로 로그인 상태다. 헤더도 로그인 상태로 다시 그려지도록 전체 이동한다
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.assign("/signup/further");
+      // 가입하면 바로 로그인 상태다. 헤더도 로그인 상태로 다시 그려지도록 전체 이동한다.
+      // 로그인 화면에서 넘어왔으면 받은 ?next=를 추가 정보 입력에도 넘겨, 다 끝나면 그 자리로 돌아가게 한다
+      window.location.assign(withNext("/signup/further"));
     } catch (error) {
       setSubmitting(false);
       if (!(error instanceof ApiError)) {
@@ -588,7 +591,7 @@ export default function SignupPage() {
         </form>
 
         <p className="b-auth-alt">
-          이미 계정이 있나요? <Link href="/login">로그인</Link>
+          이미 계정이 있나요? <Link href={loginHref}>로그인</Link>
         </p>
 
         <BModal

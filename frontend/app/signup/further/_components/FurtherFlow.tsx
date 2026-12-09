@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import styles from "@/app/signup/further/_components/FurtherFlow.module.css";
 import Icon from "@/components/Icon";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
+import { nextDestination, useNextDestination } from "@/lib/nextParam";
 import {
   FURTHER_USAGE_NOTICE,
   toAnswers,
@@ -20,9 +20,11 @@ import {
 // - 건너뛰기: 그 질문의 답을 비우고 다음 질문으로 간다. 마지막 질문에서는 그대로 끝낸다.
 // - 이전: 앞 질문으로 돌아간다. 골랐던 답은 남아 있다.
 // - 완료(마지막 질문): 고른 답을 저장하고(PUT /api/members/me/further) 첫 화면으로 간다. 실패하면 이 화면에 남아 다시 누를 수 있다.
+// - 주소에 ?next=가 있으면(로그인 안내 → 로그인 → 회원가입으로 왔으면) 완료·건너뛰기 뒤 첫 화면 대신 그 자리로 간다(lib/nextParam.ts).
 // 질문과 선택지는 백엔드 테이블에 있다(GET /api/members/me/further, #142). 전에 저장한 답이 있으면 골라 둔 채로 시작한다.
 
 export default function FurtherFlow() {
+  const doneHref = useNextDestination();
   const [further, setFurther] = useState<MemberFurther | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -49,7 +51,7 @@ export default function FurtherFlow() {
     return (
       <main className={`container-medium ${styles.page} ${styles.state}`}>
         <p className="text-danger">질문을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>
-        <Link href="/" className="section-more">
+        <Link href={doneHref} className="section-more">
           첫 화면으로 <Icon name="chevron-right" size={14} strokeWidth={2} />
         </Link>
       </main>
@@ -62,7 +64,7 @@ export default function FurtherFlow() {
 }
 
 function FurtherSteps({ questions, initialAnswers }: { questions: FurtherQuestion[]; initialAnswers: Answers }) {
-  const router = useRouter();
+  const doneHref = useNextDestination();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>(initialAnswers);
   const [saving, setSaving] = useState(false);
@@ -97,7 +99,8 @@ function FurtherSteps({ questions, initialAnswers }: { questions: FurtherQuestio
         method: "PUT",
         body: { optionIds: Object.values(finalAnswers).flat() },
       });
-      router.push("/");
+      // 헤더·첫 화면이 새 취향으로 다시 그려지도록 전체 이동한다. ?next=가 있으면 그 자리(#칸 포함)로 간다
+      window.location.assign(nextDestination());
     } catch (error) {
       setSaveError(
         error instanceof ApiError && error.status < 500
@@ -138,7 +141,7 @@ function FurtherSteps({ questions, initialAnswers }: { questions: FurtherQuestio
             </span>
           </h1>
           {/* 저장하지 않고 첫 화면으로 간다. */}
-          <Link href="/" className="section-more">
+          <Link href={doneHref} className="section-more">
             지금은 건너뛰기 <Icon name="chevron-right" size={14} strokeWidth={2} />
           </Link>
         </div>
