@@ -15,8 +15,8 @@
 set -eu
 
 # 썸네일 파이프라인 테스트(PythonLinkThumbnailPipelineTest)가 python3로 가짜 파이프라인을 실행한다.
-# 운영 이미지(backend/Dockerfile)와 같은 버전이다. 버전을 바꿀 때는 두 곳을 함께 바꾼다
-apk add --no-cache python3=3.14.10-r2
+# 운영 이미지(backend/Dockerfile)와 같은 파일로 같은 버전을 설치한다(작업 폴더는 backend, #317)
+sh ./install-python.sh
 
 GRADLE="./gradlew --no-daemon -Dorg.gradle.java.installations.auto-detect=false"
 LOG=/tmp/compile.log
