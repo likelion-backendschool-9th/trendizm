@@ -308,7 +308,7 @@ export default function ReviewArea({
         // 출시 예정 콘텐츠는 아직 보지 않은 것이라 후기를 받지 않는다(#272). 로그인해도 쓸 수 없으므로 로그인 안내보다 먼저 본다
         <section id="review-form" aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
           <h2 className="b-h-sec">후기 남기기</h2>
-          <p className={`b-mut b-fs-small ${styles.notReleased}`}>아직 공개되지 않은 콘텐츠입니다. 나중에 다시 찾아주세요.</p>
+          <p className={styles.notReleased}>아직 공개되지 않은 콘텐츠입니다. 나중에 다시 찾아주세요.</p>
         </section>
       ) : asGuest ? (
         // 로그인하지 않았으면 폼을 다 채운 뒤 로그인 화면으로 넘어가며 쓴 내용이 사라지므로, 먼저 로그인을 권한다

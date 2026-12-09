@@ -188,9 +188,11 @@
   margin-left: auto;
 }
 
-/* 출시 예정 콘텐츠의 후기 안내(#272). 폼 자리에 한 줄로 둔다 */
+/* 출시 예정 콘텐츠의 후기 안내(#272). 폼 자리에 한 줄로 두고, 비로그인 로그인 안내(components/LoginPrompt)와 같은 모양으로 맞춘다 */
 .notReleased {
   padding: 14px 16px;
   border-radius: var(--b-r-2);
   background: var(--b-bg-2);
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
 }
