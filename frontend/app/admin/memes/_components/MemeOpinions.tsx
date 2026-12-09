@@ -22,7 +22,9 @@ export default function MemeOpinions({
   onChanged: (message: string) => void;
 }) {
   const [reload, setReload] = useState(0);
-  const [loaded, setLoaded] = useState<{ key: string; rows: AdminMemeInterpretation[] } | null>(null);
+  // 받은 목록은 문서 id로 묶는다. 숨김·해제 뒤 같은 문서를 다시 받는 동안에는 이전 줄을 그대로 보여 준다.
+  // 요청마다 비우면 확인 창이 초점을 돌려준 [숨김] 버튼이 "불러오는 중"으로 바뀌며 사라져 초점이 body로 빠진다.
+  const [loaded, setLoaded] = useState<{ memeId: number; rows: AdminMemeInterpretation[] } | null>(null);
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
   const [changing, setChanging] = useState<AdminMemeInterpretation | null>(null);
   const [opened, setOpened] = useState(0);
@@ -35,7 +37,7 @@ export default function MemeOpinions({
     let cancelled = false;
     apiFetch<AdminMemeInterpretation[]>(`/api/admin/memes/${meme.id}/interpretations`)
       .then((rows) => {
-        if (!cancelled) setLoaded({ key: requestKey, rows });
+        if (!cancelled) setLoaded({ memeId: meme.id, rows });
       })
       .catch((caught) => {
         if (!cancelled) {
@@ -50,7 +52,7 @@ export default function MemeOpinions({
     };
   }, [meme.id, requestKey]);
 
-  const opinions = loaded?.key === requestKey ? loaded.rows : null;
+  const opinions = loaded?.memeId === meme.id ? loaded.rows : null;
   const error = failed?.key === requestKey ? failed.message : "";
 
   if (meme.status === "hidden") {
