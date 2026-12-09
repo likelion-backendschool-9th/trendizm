@@ -222,6 +222,26 @@ sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER"
 
 질문 문구를 고칠 때는 같은 방법으로 `UPDATE`를 실행한다(이 파일은 이미 있는 행을 바꾸지 않는다). 운영에서 고친 내용은 SQL 파일과 `data.example.sql`에도 반영해 둔다.
 
+### 포인트 DB 안전장치 (#9, 2026-12-09 적용함)
+
+포인트 지갑 잔액 0 이상, 충전 한 건에 지급 한 번, 후기 하나에 보상 한 번을 DB 규칙(CHECK, 부분 유니크)으로도 막는다.
+코드에서도 막고 있지만, 코드를 잘못 고치거나 DB를 직접 고쳐도 잘못된 값이 들어가지 않게 하는 마지막 안전장치다.
+ddl-auto로는 생기지 않으므로 직접 실행한다. 내용은 `backend/src/main/resources/db/point-constraints.sql`이다. 다시 실행해도 된다(이미 있으면 건너뛴다).
+운영에는 이미 적용했다. DB를 새로 만들었을 때(서버를 한 번 켜서 테이블이 생긴 뒤)만 다시 실행한다.
+
+```bash
+# 1) 규칙을 어기는 데이터가 없는지 먼저 확인한다(셋 다 0건이어야 한다)
+sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM point_wallets WHERE balance < 0;"'
+sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT charge_id, count(*) FROM point_histories WHERE type = '"'"'CHARGE'"'"' GROUP BY charge_id HAVING count(*) > 1;"'
+sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT rating_id, count(*) FROM point_histories WHERE type = '"'"'REWARD'"'"' GROUP BY rating_id HAVING count(*) > 1;"'
+
+# 2) 규칙을 건다(SQL 파일은 백엔드 jar 안에 있다)
+sudo -u trendizm sh -c "docker exec trendizm-backend-1 unzip -p /app/app.jar BOOT-INF/classes/db/point-constraints.sql \
+  | docker exec -i trendizm-postgres-1 sh -c 'psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\"'"
+```
+
+되돌릴 때: `ALTER TABLE point_wallets DROP CONSTRAINT ck_point_wallets_balance_non_negative;`, `DROP INDEX uk_point_histories_charge_once;`, `DROP INDEX uk_point_histories_reward_once;`
+
 ### 순위 썸네일 파이프라인 키 (#6)
 
 관리자 API `POST /api/admin/rankings/snapshots-ranked?platform={플랫폼}`은 그 플랫폼 링크의 썸네일 주소를 플랫폼마다 정해진 파이프라인 파일로 찾는다. 백엔드가 플랫폼의 키 설정(서버 `.env` → `compose.prod.yaml`의 환경 변수)을 읽고, 파이프라인 파일을 실행할 때 같은 이름의 환경 변수로 넘긴다. 이미 파일이 있는 링크는 다시 찾지 않는다.
