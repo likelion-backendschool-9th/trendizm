@@ -160,10 +160,18 @@
       <td><a href="https://github.com/songmin04" target="_blank">@songmin04</a></td>
     </tr>
     <tr>
-      <td width="220">회원·인증(BFF), 공통 응답·예외 처리, 알림(SSE), CI, 서버 배포</td>
-      <td width="220">밈 검색(문서, 의견, 투표, 댓글, 썸네일)</td>
-      <td width="220">백엔드 아키텍처·프론트엔드 골격 세팅, 트렌드 순위 수집·조회, 피드 및 클러스터, ArchUnit 규칙, 협업 문서</td>
-      <td width="220">트렌드 아이템, 포인트, 호·불호 평점</td>
+      <td width="220" valign="top">
+        회원·인증(BFF), 공통 응답·예외 처리, SSE 실시간 알림, 보안 헤더, 메일 인증, CI, 서버 배포(Docker·GHCR·GitHub Actions), H2 테스트 설정, 로컬 개발용 Docker Compose, k6 부하 테스트, 인트로 소개 화면
+      </td>
+      <td width="220" valign="top">
+        밈 검색, 신고·제재, 밈 임베딩(pgvector), RAG 챗봇(답변 스트리밍, 대화 저장, 답변 정지, 하루 질문 상한), AI 밈 문서 검토, 관리자 기능, 활동 기록, 사용자화 정보 수정 화면, UTF-8 요청 400 처리
+      </td>
+      <td width="220" valign="top">
+        백엔드 및 프론트엔드 아키텍처 세팅, 트렌드 순위 수집·조회, 피드 및 클러스터, 화면 디자인, ArchUnit 구조·의존 규칙 테스트, 외부 제약사항 관리 및 기획 시 문제사항 정리, nginx 업로드 폴더 정책 수립
+      </td>
+      <td width="220" valign="top">
+        트렌드 아이템, 추천 아이템, 포인트 관리, PG 결제대행사 연동 및 웹훅 관리, 컴포넌트 재구성 및 리팩토링(UX 기반), 호·불호 평점, 토큰 재발급 뒤 다시 불러오기 공통화, 요청 글 제어 문자 검사, 운영 포인트 DB 안전장치
+      </td>
     </tr>
   </tbody>
 </table>
@@ -172,12 +180,15 @@
 
 | 구분 | 기술 |
 | --- | --- |
-| 백엔드 | Java 21, Spring Boot 4.1.2, Spring Web MVC, Spring Data JPA, Spring Security, JWT(jjwt 0.12.6) |
+| 백엔드 | Java 21, Spring Boot 4.1.2, Spring Web MVC, Spring Data JPA, Spring Data Redis, Spring Security, Spring Mail, JWT(jjwt 0.12.6) |
 | 프론트엔드 | Next.js 16.4.6, React 19.3.0, TypeScript 5 |
-| 데이터베이스 | PostgreSQL 17, Redis 7.4 |
-| AI | Gemini API (밈 의견 요약) |
-| 테스트·품질 | JUnit 5, ArchUnit 1.5.1, H2, ESLint 9 |
-| 빌드 | Gradle, npm |
+| 데이터베이스 | PostgreSQL 17(pgvector 0.8.7), Redis 7.4 |
+| AI | Gemini API (밈 임베딩, RAG 챗봇, AI 밈 문서 검토, 피드 영상 분석) |
+| 실시간 | SSE (알림, 챗봇 답변 스트리밍) |
+| 결제·메일 | 포트원 V2(포인트 충전, 결제 웹훅), SMTP(회원가입 인증, 비밀번호 찾기) |
+| 데이터 수집 | Python 3.14, YouTube Data API, X API (트렌드 순위·피드 수집 파이프라인) |
+| 테스트·품질 | JUnit 6, ArchUnit 1.5.1, H2, ESLint 9, k6(부하 테스트) |
+| 빌드 | Gradle 9.8, npm(Node.js 22) |
 | 배포 | Docker Compose, GitHub Actions, GitHub Container Registry, nginx |
 
 백엔드는 헥사고날 아키텍처(포트·어댑터)로 구성했습니다. 브라우저는 Next.js 서버만 호출하고 Next.js 서버가 백엔드에 요청을 전달하는 BFF 방식을 사용합니다.
