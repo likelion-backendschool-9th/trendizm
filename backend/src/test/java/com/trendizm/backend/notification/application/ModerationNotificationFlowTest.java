@@ -121,7 +121,7 @@ class ModerationNotificationFlowTest {
         assertThat(notification.memeId()).isEqualTo(memeId);
         assertThat(notification.interpretationId()).isEqualTo(interpretationId);
         assertThat(notification.targetId()).isEqualTo(interpretationId);
-        assertThat(notification.message()).isEqualTo("작성한 해석이 ‘혐오·비하’ 사유로 숨김 처리됐어요.");
+        assertThat(notification.message()).isEqualTo("작성한 의견이 ‘혐오·비하’ 사유로 숨김 처리됐어요.");
         assertThat(notificationService.getUnreadCount(writer)).isEqualTo(1);
     }
 
@@ -215,7 +215,7 @@ class ModerationNotificationFlowTest {
                     .extracting(NotificationResponse::targetId, NotificationResponse::count)
                     .containsExactly(tuple(interpretationId, 3));
             assertThat(notificationsOf(writer)).extracting(NotificationResponse::message)
-                    .containsExactly("작성한 해석이 ‘신고 누적’ 사유로 숨김 처리됐어요.");
+                    .containsExactly("작성한 의견이 ‘신고 누적’ 사유로 숨김 처리됐어요.");
         } finally {
             accuseService.changeAutoHideSetting(false, 10);
         }
