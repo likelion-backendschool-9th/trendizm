@@ -274,6 +274,7 @@ async function ClusterSection({ state }: { state: FeedScreenQuery }) {
       <ClusterTable
         key={`${state.open}|${state.cq}|${state.cpage}`}
         clusters={clusters}
+        filter={{ open: state.open, query: state.cq }}
         empty={
           <div className="empty">
             <p className="empty-title">
