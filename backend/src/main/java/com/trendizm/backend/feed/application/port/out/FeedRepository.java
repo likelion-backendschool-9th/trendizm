@@ -85,6 +85,15 @@ public interface FeedRepository {
                              Collection<FeedFormat> formats, LocalDateTime afterPublishedAt, Long afterId,
                              Pageable pageable);
 
+    /**
+     * 클러스터로 거른 목록(피드 화면의 칩): 상태가 status이고 clusterIds 중 열린 클러스터에 하나라도 이어진 피드(OR).
+     * 개인화 점수는 쓰지 않고 게시일 최신순, 같으면 id 내림차순이다. 맞는 클러스터가 여러 개여도 피드는 한 번만 나온다.
+     * clusterIds는 비어 있으면 안 된다. 열리지 않은 클러스터(비공개, 없는 id)는 거르는 데 쓰지 않는다
+     */
+    List<Feed> findClusterFeeds(Collection<Long> clusterIds, Collection<Long> preferenceClusterIds, FeedStatus status,
+                                Collection<FeedFormat> formats, LocalDateTime afterPublishedAt, Long afterId,
+                                Pageable pageable);
+
     /** findOpenFeeds에서 아무 피드도 빼지 않을 때 넘기는 회원 id. 회원 id는 1부터다 */
     Long NO_USER = 0L;
 

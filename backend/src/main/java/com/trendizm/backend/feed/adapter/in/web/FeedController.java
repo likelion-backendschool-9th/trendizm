@@ -13,6 +13,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import java.util.LinkedHashSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -40,6 +41,9 @@ public class FeedController {
     /** 비로그인 요청이면 principal이 문자열 "anonymousUser"라서 null로 바꾼다 */
     private static final String OPTIONAL_USER_ID = "#this == 'anonymousUser' ? null : id";
 
+    /** 한 번에 거를 수 있는 클러스터 수. 피드 화면의 칩(키워드 목록, 최대 30개)보다 크지 않으면 된다 */
+    private static final int MAX_CLUSTER_FILTER = 30;
+
     private final FeedService feedService;
     private final FeedClickService feedClickService;
 
@@ -49,6 +53,8 @@ public class FeedController {
      * - 공개 클러스터가 하나도 없으면 503 FEED_NOT_OPEN(점검 중 안내)
      * - type이 long·short가 아니면 400 FEED_INVALID_TYPE
      * - cursor 형식이 틀리면 400 FEED_INVALID_CURSOR
+     * cluster(클러스터 id, 여러 개면 cluster=1&cluster=2)를 넘기면 그 클러스터 중 하나라도 이어진 피드만 게시일 최신순으로 준다
+     * (FeedService.getClusterFeeds). 다음 페이지도 같은 cluster로 부른다. 최대 MAX_CLUSTER_FILTER개.
      */
     @GetMapping
     public FeedCursorPage getFeeds(
@@ -59,10 +65,16 @@ public class FeedController {
             @Pattern(regexp = TextPattern.NO_CONTROL, message = "cursor에 쓸 수 없는 문자가 들어 있습니다.") String cursor,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
-            @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {
+            @Max(value = 100, message = "size는 100 이하여야 합니다.") int size,
+            @RequestParam(name = "cluster", required = false)
+            @Size(max = MAX_CLUSTER_FILTER, message = "cluster는 " + MAX_CLUSTER_FILTER + "개 이하여야 합니다.")
+            List<@Positive(message = "cluster는 1 이상이어야 합니다.") Long> clusterIds) {
         FeedType parsedType = type == null ? null : FeedType.fromSlug(type.strip())
                 .orElseThrow(() -> new BusinessException(FeedErrorCode.FEED_INVALID_TYPE));
-        return feedService.getFeeds(viewerId, parsedType, cursor, size);
+        if (clusterIds == null || clusterIds.isEmpty()) {
+            return feedService.getFeeds(viewerId, parsedType, cursor, size);
+        }
+        return feedService.getClusterFeeds(viewerId, parsedType, new LinkedHashSet<>(clusterIds), cursor, size);
     }
 
     /**

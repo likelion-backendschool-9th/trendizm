@@ -3,6 +3,7 @@ package com.trendizm.backend.feed.adapter.in.web;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -17,7 +18,9 @@ import com.trendizm.backend.feed.application.dto.FeedPlatformInfo;
 import com.trendizm.backend.feed.application.port.FeedClickService;
 import com.trendizm.backend.feed.application.port.FeedService;
 import com.trendizm.backend.feed.application.port.FeedType;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -76,6 +79,29 @@ class FeedControllerTest {
             mockMvc.perform(get("/api/feeds").param("type", type))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("FEED_INVALID_TYPE"));
+        }
+        verifyNoInteractions(feedService);
+    }
+
+    @Test
+    @DisplayName("cluster를 넘기면 클러스터로 거른 목록을 부른다. 같은 id는 한 번만 넘기고, 없으면 원래 목록이다")
+    void 클러스터() throws Exception {
+        given(feedService.getClusterFeeds(any(), any(), any(), any(), anyInt()))
+                .willReturn(new FeedCursorPage(List.of(), null));
+
+        mockMvc.perform(get("/api/feeds").param("type", "short").param("cluster", "3", "1", "3").param("cursor", "p-.o-")
+                        .with(user(LOGIN_USER)))
+                .andExpect(status().isOk());
+        verify(feedService).getClusterFeeds(7L, FeedType.SHORT, new LinkedHashSet<>(List.of(3L, 1L)), "p-.o-", 20);
+        verify(feedService, never()).getFeeds(any(), any(), any(), anyInt());
+    }
+
+    @Test
+    @DisplayName("cluster가 1보다 작거나 숫자가 아니거나 30개를 넘으면 400이고 목록을 부르지 않는다")
+    void 클러스터_오류() throws Exception {
+        String[] tooMany = IntStream.rangeClosed(1, 31).mapToObj(String::valueOf).toArray(String[]::new);
+        for (String[] clusters : List.of(new String[] {"0"}, new String[] {"abc"}, tooMany)) {
+            mockMvc.perform(get("/api/feeds").param("cluster", clusters)).andExpect(status().isBadRequest());
         }
         verifyNoInteractions(feedService);
     }
