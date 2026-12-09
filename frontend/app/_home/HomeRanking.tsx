@@ -7,7 +7,7 @@ import { serverFetch } from "@/lib/api/server";
 // 메인페이지의 플랫폼별 트렌드 순위. 세 플랫폼의 1~3위를 세 칸에 나란히 보여 준다.
 // 카테고리는 플랫폼마다 따로 있어서(GET /api/rankings/tabs?platform=) 칸마다 그 플랫폼의 첫 카테고리 순위를 쓴다.
 // 칸은 순위가 있는 플랫폼을 탭 순서대로 먼저 채우고, 모자라면 불러오지 못한 플랫폼, 순위가 없는 플랫폼 순으로 채운다.
-// 그래서 수집하지 않는 플랫폼이 앞 탭에 있어도 순위가 있는 플랫폼이 밀려나지 않는다. 나머지 플랫폼은 아래 한 줄로 이름만 알린다.
+// 그래서 수집하지 않는 플랫폼이 앞 탭에 있어도 순위가 있는 플랫폼이 밀려나지 않는다. 나머지 플랫폼은 아래 한 줄로 이름만 알리고, 카테고리가 없는 플랫폼은 준비 중으로 알린다.
 // serverFetch를 부르므로 app/page.tsx에서 <Suspense>로 감싼다.
 // 순위 변화(NEW, ↑2)는 응답에 없어서 그리지 않는다.
 
@@ -49,7 +49,10 @@ export default async function HomeRanking() {
   const shown = [0, 1, 2]
     .flatMap((group) => loaded.filter((entry) => order(entry) === group))
     .slice(0, PLATFORM_COUNT);
-  const rest = tabs.platforms.filter((platform) => !shown.some((entry) => entry.platform.slug === platform.slug));
+  const rest = loaded.filter((entry) => !shown.includes(entry));
+  // 카테고리가 하나도 없는 플랫폼은 아직 수집을 시작하지 않은 것이라 준비 중으로 따로 알린다(Threads·X)
+  const preparing = rest.filter(({ column }) => !column.failed && column.category === null).map(({ platform }) => platform);
+  const others = rest.filter((entry) => !preparing.includes(entry.platform)).map(({ platform }) => platform);
 
   return (
     <>
@@ -58,9 +61,14 @@ export default async function HomeRanking() {
           <RankColumn key={platform.slug} platform={platform} column={column} />
         ))}
       </div>
-      {rest.length > 0 && (
+      {others.length > 0 && (
         <p className="b-mut b-fs-meta">
-          {rest.map((platform) => platform.label).join(" · ")}의 트렌드도 전체 순위에서 확인하세요.
+          {others.map((platform) => platform.label).join(" · ")}의 트렌드도 전체 순위에서 확인하세요.
+        </p>
+      )}
+      {preparing.length > 0 && (
+        <p className="b-mut b-fs-meta">
+          {preparing.map((platform) => platform.label).join(" · ")} 순위는 준비 중이에요.
         </p>
       )}
     </>

@@ -93,11 +93,11 @@ export default function RankingList({
       </nav>
 
       {tabs.categories.length === 0 ? (
-        // 카테고리는 플랫폼마다 따로 있다. 이 플랫폼에 하나도 없으면 다른 플랫폼의 것을 보여 주지 않고 그대로 알린다
+        // 카테고리는 플랫폼마다 따로 있다. 하나도 없으면 아직 수집을 시작하지 않은 플랫폼이라 준비 중으로 알린다(Threads·X)
         <div className={`panel empty ${styles.empty}`}>
           <Icon name="trend" size={28} />
-          <p className="empty-title">이 플랫폼에는 아직 카테고리가 없습니다.</p>
-          <p>카테고리가 생기면 이 자리에 순위를 보여 드려요.</p>
+          <p className="empty-title">이 플랫폼의 순위는 준비 중입니다.</p>
+          <p>수집을 시작하면 이 자리에 순위를 보여 드려요.</p>
         </div>
       ) : rankings.length === 0 ? (
         <div className={`panel empty ${styles.empty}`}>
