@@ -50,18 +50,19 @@ public record NotificationResponse(
     }
 
     /** 문구는 저장하지 않고 조회할 때 만든다. 동의 수가 바뀌면 문구도 따라 바뀐다 */
+    // 회원에게 보이는 문구는 화면과 같이 "의견"이라고 부른다(#320). 신고 대상 이름 "밈 해석"(ACCUSE_*)은 저장된 값이라 그대로 둔다
     private static String message(Notification notification) {
         // enum switch는 익명 클래스(NotificationResponse$1)를 만들어 'DTO는 record' 규칙(ArchitectureTest)에 걸려서 if로 쓴다
         String subject = notification.getSubject();
         NotificationType type = notification.getType();
         if (type == NotificationType.MEME_VOTE) {
-            return "‘%s’에 쓴 해석에 동의 %d개가 달렸어요.".formatted(subject, notification.getEventCount());
+            return "‘%s’에 쓴 의견에 동의 %d개가 달렸어요.".formatted(subject, notification.getEventCount());
         }
         if (type == NotificationType.MEME_HIDDEN) {
             return "등록한 밈 문서가 ‘%s’ 사유로 숨김 처리됐어요.".formatted(subject);
         }
         if (type == NotificationType.INTERPRETATION_HIDDEN) {
-            return "작성한 해석이 ‘%s’ 사유로 숨김 처리됐어요.".formatted(subject);
+            return "작성한 의견이 ‘%s’ 사유로 숨김 처리됐어요.".formatted(subject);
         }
         if (type == NotificationType.COMMENT_DELETED) {
             return "작성한 댓글이 ‘%s’ 사유로 삭제됐어요.".formatted(subject);
@@ -93,6 +94,6 @@ public record NotificationResponse(
         if (type == NotificationType.ACCUSE_AUTO_HIDDEN) {
             return "%s 신고가 %d건 쌓여 자동으로 숨겼어요. 확인해 주세요.".formatted(subject, notification.getEventCount());
         }
-        return "‘%s’에 새 해석이 달렸어요.".formatted(subject);
+        return "‘%s’에 새 의견이 달렸어요.".formatted(subject);
     }
 }
