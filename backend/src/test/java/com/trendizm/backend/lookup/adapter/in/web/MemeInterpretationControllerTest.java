@@ -195,6 +195,9 @@ class MemeInterpretationControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].meaning").value("알아서 잘 딱 깔끔하고 센스 있게"))
                 .andExpect(jsonPath("$.content[0].authorNickname").value("밈장인"));
+        mockMvc.perform(get(LIST, 3L).param("page", "2147483647"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     }
 
     @Test

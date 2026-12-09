@@ -12,14 +12,19 @@ import type { ItemRecommendation } from "@/app/item/_lib/types";
 import BModal from "@/components/BModal";
 import { useBToast } from "@/components/BToast";
 import Icon from "@/components/Icon";
+import LoginPrompt from "@/components/LoginPrompt";
 import BlockButton from "@/app/item/[id]/_components/BlockButton";
 import ReportButton from "@/components/ReportButton";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
+import { REVIEW_REWARD_POINT } from "@/lib/points";
+import { useScrollToHash } from "@/lib/useScrollToHash";
 
 type RecommendationsProps = {
   questionId: number;
   recommendations: ItemRecommendation[];
+  /** 서버가 로그인 없이 그렸는지(renderedAsGuest). 그렇다면 [아이템 추천하기]를 눌러도 폼 대신 로그인 안내를 보인다 */
+  asGuest: boolean;
 };
 
 // 추천 아이템 목록 (서버가 "추천해요" 많은 순으로 준다). 잠긴 카드는 열기 버튼(100P)만 보이고, 열면 서버에서 다시 받아 열린 카드로 바뀐다.
@@ -27,12 +32,16 @@ type RecommendationsProps = {
 // 신고도 열어 본 아이템에만 있다(내용을 보고 신고하게. 서버도 열지 않은 아이템은 ITEM_ACCUSE_NOT_UNLOCKED로 막는다). 내 추천에는 없다.
 // 누르면 그 자리에서 버튼·수만 바꾸고 순서는 그대로 둔다(다시 받아 정렬하면 누른 카드가 움직여서). 새 순서는 다음에 열 때 반영된다.
 // 카드마다 id(recommendation-{id})를 달아 목록 캐러셀에서 누른 카드로 바로 이동할 수 있게 한다.
-// 로그인하지 않았으면 apiFetch가 로그인 화면으로 보낸다.
+// 로그인하지 않았으면(asGuest) 추천 폼 대신 로그인 안내를 보인다(다 쓰고 등록할 때 로그인 화면으로 넘어가며 쓴 내용이 사라지지 않게).
+// 열기·추천해요·신고·차단은 누르면 apiFetch가 로그인 화면으로 보낸다.
 // 추천 아이템 카드는 한 장씩 넘기지 않고 전부 세로로 늘어놓는다. 위 이동(#recommendation-{id})으로 카드에 바로 갈 수 있어야 해서다.
 export default function Recommendations({
   questionId,
   recommendations,
+  asGuest,
 }: RecommendationsProps) {
+  // 로그인 뒤 "#recommendations"로 돌아오면 추천 아이템 칸으로 옮긴다(LoginPrompt anchor)
+  useScrollToHash("recommendations");
   const router = useRouter();
   const [unlockingId, setUnlockingId] = useState<number | null>(null);
   /** 열기 전에 확인 팝업으로 묻고 있는 카드 */
@@ -57,7 +66,7 @@ export default function Recommendations({
       router.refresh();
     } catch (error) {
       if (error instanceof ApiError && error.code === "INSUFFICIENT_POINT_BALANCE") {
-        setMessage("포인트가 부족해요. 호불호 평점에 후기를 처음 쓰면 10P를 받을 수 있어요.");
+        setMessage(`포인트가 부족해요. 호불호 평점에 후기를 처음 쓰면 ${REVIEW_REWARD_POINT}P를 받을 수 있어요.`);
       } else if (error instanceof ApiError && error.status !== 401) {
         setMessage(error.message);
       }
@@ -122,7 +131,8 @@ export default function Recommendations({
         </button>
       </div>
 
-      {formOpen && (
+      {formOpen && asGuest && <LoginPrompt message="로그인하면 아이템을 추천할 수 있어요." anchor="recommendations" />}
+      {formOpen && !asGuest && (
         <RecommendForm
           questionId={questionId}
           onCancel={() => setFormOpen(false)}

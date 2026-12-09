@@ -46,7 +46,9 @@ public class MemeCommentController {
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,
             @RequestParam(required = false)
             @Min(value = 1, message = "before는 1 이상이어야 합니다.") Long before,
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "page는 0 이상이어야 합니다.")
+            @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {

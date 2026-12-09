@@ -77,6 +77,9 @@ class NotificationControllerTest {
     void 목록_size_제한() throws Exception {
         mockMvc.perform(get("/api/notifications").param("size", "51").with(user(LOGIN_USER)))
                 .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/notifications").param("page", "2147483647").with(user(LOGIN_USER)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         verifyNoInteractions(notificationService);
     }
 

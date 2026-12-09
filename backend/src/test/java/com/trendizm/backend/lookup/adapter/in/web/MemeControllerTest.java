@@ -174,6 +174,9 @@ class MemeControllerTest {
         mockMvc.perform(get("/api/lookup/memes").param("page", "1000001"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        mockMvc.perform(get("/api/lookup/memes").param("q", "알잘딱").param("page", "2147483647"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         verifyNoInteractions(memeService);
     }
 

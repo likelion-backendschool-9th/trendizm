@@ -182,3 +182,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 후기 저장 버튼. 왼쪽 보상 안내가 없을 때(내 후기 수정)도 오른쪽 끝에 둔다 */
+.submit {
+  margin-left: auto;
+}
