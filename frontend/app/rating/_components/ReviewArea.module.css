@@ -187,3 +187,10 @@
 .submit {
   margin-left: auto;
 }
+
+/* 출시 예정 콘텐츠의 후기 안내(#272). 폼 자리에 한 줄로 둔다 */
+.notReleased {
+  padding: 14px 16px;
+  border-radius: var(--b-r-2);
+  background: var(--b-bg-2);
+}

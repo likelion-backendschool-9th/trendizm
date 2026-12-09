@@ -218,6 +218,10 @@ public class RatingServiceImpl implements RatingService {
     @Transactional
     public RatingReviewSaveResult saveReview(SaveRatingReviewCommand command) {
         RatingContent content = getPublicContent(command.contentId());
+        // 출시 예정 콘텐츠는 아직 보지 않은 것이라 후기를 받지 않는다(#272). 새로 쓰기와 수정 모두 막는다
+        if (content.getStatus() == RatingContentStatus.UPCOMING) {
+            throw new BusinessException(RatingErrorCode.RATING_CONTENT_NOT_RELEASED);
+        }
         // 값 검사(별점 1~5 등)는 엔티티가 한다. 네이티브 INSERT 전에 같은 검사를 거치도록 먼저 만들어 본다
         Rating checked = Rating.create(command.contentId(), command.userId(), command.sentiment(), command.score(),
                 command.title(), command.body(), command.progress(), command.warning());
@@ -239,9 +243,7 @@ public class RatingServiceImpl implements RatingService {
         }
 
         int reward = 0;
-        // 출시 예정(UPCOMING) 콘텐츠의 후기는 기대평으로 받되 보상은 주지 않는다. 보지 않고 쓴 후기로 포인트를 모으지 못하게 한다.
-        // 보상은 처음 쓸 때만 주므로, 출시 전에 쓴 후기를 출시 뒤에 고쳐도 보상은 없다
-        if (created && content.getStatus() != RatingContentStatus.UPCOMING) {
+        if (created) {
             // rewardForReview는 같은 후기에 한 번만 지급한다
             pointService.rewardForReview(command.userId(), review.getId(), REVIEW_REWARD_POINT);
             reward = REVIEW_REWARD_POINT;
