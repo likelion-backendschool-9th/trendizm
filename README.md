@@ -209,7 +209,7 @@
 <table>
   <thead>
     <tr>
-      <th><img height="200" src="https://avatars.githubusercontent.com/u/292057490" /></th>
+      <th><img height="190" src="https://avatars.githubusercontent.com/u/292057490" /></th>
       <th><img height="200" src="https://avatars.githubusercontent.com/u/298500711" /></th>
       <th><img height="200" src="https://avatars.githubusercontent.com/u/153496507" /></th>
       <th><img height="200" src="https://avatars.githubusercontent.com/u/167386894" /></th>
