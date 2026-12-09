@@ -24,6 +24,20 @@ export type AdminMemeAiFlag = {
   explanation: string | null;
 };
 
+/** GET /api/admin/memes/{memeId}/interpretations 의 의견 하나. 숨긴 의견도 들어 있다 */
+export type AdminMemeInterpretation = {
+  id: number;
+  meaning: string;
+  content: string;
+  authorNickname: string;
+  agreeCount: number;
+  disagreeCount: number;
+  status: "public" | "hidden";
+  createdAt: string;
+  /** 공개 의견 중 AI가 검토하는 신뢰도 상위 의견이면 true. 숨긴 의견은 false */
+  aiReviewed: boolean;
+};
+
 /** GET /api/admin/memes/stats */
 export type AdminMemeStats = {
   total: number;
