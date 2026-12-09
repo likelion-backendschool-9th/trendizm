@@ -13,12 +13,13 @@ import { logout } from "@/lib/logout";
 
 // 와이어프레임: 공통 · 헤더 (header)
 // 현재 주소로 관리자 화면 여부와 선택된 메뉴를 정해야 해서 클라이언트 컴포넌트로 둔다.
-// 로그인했으면 로그인/회원가입 대신 알림, 닉네임(마이페이지), 로그아웃을 보인다.
+// 로그인했으면 로그인/회원가입 대신 알림, 닉네임(마이페이지), 로그아웃을 보인다. 관리자(role ADMIN)면 관리자 화면 링크도 보인다(#292).
+// 링크를 숨기는 것은 편의이고, 관리자가 아니면 막는 것은 proxy.ts(404)다.
 // 로그인 여부는 처음 그릴 때 한 번 /api/auth/me로 확인한다. 로그인·가입·로그아웃은 전체 이동을 하므로 그때 다시 확인된다.
 // 안 읽은 알림 수(SSE 연결)는 여기서 한 번만 받아 두 알림 버튼에 넘긴다.
 // 데스크톱·모바일 헤더를 둘 다 그리고 CSS로 하나를 숨기므로, 알림 버튼마다 연결하면 탭 하나가 연결을 2개 연다.
 // 와이어프레임에 없던 것: 알림(종 아이콘). WBS 11.2·11.6으로 추가된 기능이고 로그인했을 때만 보인다(NotificationBell.tsx).
-// 모바일 헤더는 왼쪽에 홈 버튼(로고 마크), 오른쪽에 로그인(로그인했으면 알림·마이페이지·로그아웃)을 둔다. 화면 위에 붙어 있다가 아래로 내리면 숨고 위로 올리면 다시 나온다.
+// 모바일 헤더는 왼쪽에 홈 버튼(로고 마크), 오른쪽에 로그인(로그인했으면 알림·마이페이지·[관리자면 관리자 화면]·로그아웃)을 둔다. 화면 위에 붙어 있다가 아래로 내리면 숨고 위로 올리면 다시 나온다.
 // 데스크톱 헤더는 화면 폭을 다 쓰고, 그 아래 왼쪽에 사이드바(SiteSidebar.tsx)가 붙는다. 크기·여백은 SiteHeader.module.css 머리말 참고.
 
 /** 로그아웃은 미리 불러오기(prefetch)로 실행되지 않게 링크가 아닌 버튼 + POST로 둔다. */
@@ -86,7 +87,7 @@ export default function SiteHeader() {
   return (
     <>
       <header className={styles.header} data-hidden={scrollingDown ? "" : undefined}>
-        {/* 데스크톱: 로고 + (로그인했으면 알림·닉네임·로그아웃, 아니면 로그인·회원가입) */}
+        {/* 데스크톱: 로고 + (로그인했으면 알림·닉네임·[관리자면 관리자 페이지]·로그아웃, 아니면 로그인·회원가입) */}
         <div className={`${styles.bar} ${styles.desktop}`}>
           <Link href="/" className={styles.logo}>
             <Logo size={24} priority flow />
@@ -104,6 +105,13 @@ export default function SiteHeader() {
                   </span>
                   <span className={`truncate ${styles.nickname}`}>{member.nickname}</span>
                 </Link>
+                {/* 관리자 화면은 로그인 정보로 그리는 동적 화면이라 미리 받아 둘 이득이 없고, prefetch마다 proxy가 권한 확인 요청을 한 번 더 보낸다 */}
+                {member.role === "ADMIN" && (
+                  <Link href="/admin" prefetch={false} className={`btn btn-ghost btn-sm btn-pill ${styles.accountButton}`}>
+                    <Icon name="shield" size={16} />
+                    관리자 페이지
+                  </Link>
+                )}
                 <LogoutButton className={styles.accountButton} />
               </>
             ) : (
@@ -119,7 +127,7 @@ export default function SiteHeader() {
           </div>
         </div>
 
-        {/* 모바일: 왼쪽 홈 버튼(로고 마크) + 오른쪽 로그인(로그인했으면 알림·마이페이지·로그아웃).
+        {/* 모바일: 왼쪽 홈 버튼(로고 마크) + 오른쪽 로그인(로그인했으면 알림·마이페이지·[관리자면 방패 아이콘]·로그아웃).
             하단 메뉴에는 마이페이지가 없어서, 저장한 콘텐츠·포인트·최근 본 밈은 여기 마이페이지로 들어간다(#270) */}
         <div className={`${styles.bar} ${styles.mobile}`}>
           <Link href="/" aria-label="trendizm 홈" className={styles.mobileHome}>
@@ -133,6 +141,11 @@ export default function SiteHeader() {
                   {firstLetter(member.nickname)}
                 </span>
               </Link>
+              {member.role === "ADMIN" && (
+                <Link href="/admin" prefetch={false} aria-label="관리자 페이지" className="btn btn-ghost btn-icon btn-pill">
+                  <Icon name="shield" />
+                </Link>
+              )}
               <LogoutButton />
             </div>
           ) : (
