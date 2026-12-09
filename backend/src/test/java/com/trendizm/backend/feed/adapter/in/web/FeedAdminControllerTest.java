@@ -47,24 +47,24 @@ class FeedAdminControllerTest {
     @Test
     @DisplayName("조건 전체를 공개·비공개로 바꾸면 바뀐 개수를 주고, 필터를 그대로 넘긴다")
     void 조건_전체_변경() throws Exception {
-        when(clusterService.openAll(false, "방어")).thenReturn(new ClusterBulkChange(12));
-        when(clusterService.closeAll(null, null)).thenReturn(new ClusterBulkChange(3));
+        when(clusterService.openAll(false, "방어", 40L)).thenReturn(new ClusterBulkChange(12));
+        when(clusterService.closeAll(null, null, 7L)).thenReturn(new ClusterBulkChange(3));
 
         mockMvc.perform(post("/api/admin/feeds/clusters/open-all")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"public\":false,\"query\":\"방어\"}")
+                        .content("{\"public\":false,\"query\":\"방어\",\"expectedTotal\":40}")
                         .with(ADMIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.changed").value(12));
         mockMvc.perform(post("/api/admin/feeds/clusters/close-all")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}")
+                        .content("{\"expectedTotal\":7}")
                         .with(ADMIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.changed").value(3));
 
-        verify(clusterService).openAll(false, "방어");
-        verify(clusterService).closeAll(null, null);
+        verify(clusterService).openAll(false, "방어", 40L);
+        verify(clusterService).closeAll(null, null, 7L);
     }
 
     @Test
@@ -72,12 +72,29 @@ class FeedAdminControllerTest {
     void 잘못된_검색어() throws Exception {
         mockMvc.perform(post("/api/admin/feeds/clusters/open-all")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"query\":\"" + "가".repeat(51) + "\"}")
+                        .content("{\"expectedTotal\":1,\"query\":\"" + "가".repeat(51) + "\"}")
                         .with(ADMIN))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(post("/api/admin/feeds/clusters/close-all")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"query\":\"a\\u0000b\"}")
+                        .content("{\"expectedTotal\":1,\"query\":\"a\\u0000b\"}")
+                        .with(ADMIN))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(clusterService);
+    }
+
+    @Test
+    @DisplayName("화면에서 본 개수(expectedTotal)가 없거나 음수면 400이고 서비스를 부르지 않는다")
+    void 본_개수_없음() throws Exception {
+        mockMvc.perform(post("/api/admin/feeds/clusters/open-all")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"public\":false}")
+                        .with(ADMIN))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/admin/feeds/clusters/close-all")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedTotal\":-1}")
                         .with(ADMIN))
                 .andExpect(status().isBadRequest());
 

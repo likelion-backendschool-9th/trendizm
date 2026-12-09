@@ -245,7 +245,7 @@ async function ClusterSection({ state }: { state: FeedScreenQuery }) {
 
   return (
     <AdminStack>
-      <AdminHeading description={`한 페이지에 ${CLUSTER_PAGE_SIZE}개씩 보여요. 한 번에 100개까지 바꿀 수 있어요.`}>
+      <AdminHeading description={`한 페이지에 ${CLUSTER_PAGE_SIZE}개씩 보여요. 이 페이지에서 고르면 100개까지, '모두 고르기'로는 조건에 맞는 전체를 바꿀 수 있어요.`}>
         클러스터
       </AdminHeading>
       {publicCount === 0 && (

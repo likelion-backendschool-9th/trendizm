@@ -35,6 +35,12 @@ public interface ClusterRepository {
     Page<Cluster> findByIsPublicAndNameContainingIgnoreCaseOrderByIdDesc(boolean isPublic, String name,
                                                                         Pageable pageable);
 
+    /** 목록(findByNameContainingIgnoreCaseOrderByIdDesc)과 같은 조건의 개수. 전체 공개·비공개 전에 화면에서 본 수와 비교한다 */
+    long countByNameContainingIgnoreCase(String name);
+
+    /** 목록(findByIsPublicAndNameContainingIgnoreCaseOrderByIdDesc)과 같은 조건의 개수 */
+    long countByIsPublicAndNameContainingIgnoreCase(boolean isPublic, String name);
+
     /**
      * 이름 패턴에 맞고 지금 공개 여부가 current인 클러스터만 target으로 바꾼다. 바뀐 행 수를 돌려준다.
      * pattern은 목록 조회(ContainingIgnoreCase)와 같다. %로 감싸고, %·_·\는 이스케이프한 값이다. 대소문자는 쿼리에서 무시한다.

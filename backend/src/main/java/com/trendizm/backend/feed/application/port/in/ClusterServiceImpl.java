@@ -64,8 +64,9 @@ public class ClusterServiceImpl implements ClusterService {
 
     @Override
     @Transactional
-    public ClusterBulkChange openAll(Boolean isPublic, String query) {
+    public ClusterBulkChange openAll(Boolean isPublic, String query, long expectedTotal) {
         requireNotCollecting();
+        requireSameList(isPublic, query, expectedTotal);
         // 공개만 고른 목록에는 비공개가 없어서 바꿀 것이 없다
         if (Boolean.TRUE.equals(isPublic)) {
             return new ClusterBulkChange(0);
@@ -75,8 +76,9 @@ public class ClusterServiceImpl implements ClusterService {
 
     @Override
     @Transactional
-    public ClusterBulkChange closeAll(Boolean isPublic, String query) {
+    public ClusterBulkChange closeAll(Boolean isPublic, String query, long expectedTotal) {
         requireNotCollecting();
+        requireSameList(isPublic, query, expectedTotal);
         // 비공개만 고른 목록에는 공개가 없어서 바꿀 것이 없다
         if (Boolean.FALSE.equals(isPublic)) {
             return new ClusterBulkChange(0);
@@ -91,6 +93,21 @@ public class ClusterServiceImpl implements ClusterService {
     private void requireNotCollecting() {
         if (feedCollectService.getCollectStatus().state().isActive()) {
             throw new BusinessException(FeedErrorCode.FEED_COLLECT_RUNNING);
+        }
+    }
+
+    /**
+     * 화면에서 본 목록의 전체 개수(expectedTotal)가 지금 같은 조건으로 센 수와 다르면 FEED_CLUSTER_LIST_CHANGED(409).
+     * 수집이 끝나 클러스터가 늘었거나 다른 관리자가 바꿨으면, 확인 창에 보인 수보다 많이(보지 않은 클러스터까지) 바뀌기 때문이다.
+     * 센 뒤 UPDATE까지의 틈에 수집이 클러스터를 만드는 경우는 requireNotCollecting이 막는다(#315 리뷰)
+     */
+    private void requireSameList(Boolean isPublic, String query, long expectedTotal) {
+        String name = query == null ? "" : query.strip();
+        long total = isPublic == null
+                ? clusterRepository.countByNameContainingIgnoreCase(name)
+                : clusterRepository.countByIsPublicAndNameContainingIgnoreCase(isPublic, name);
+        if (total != expectedTotal) {
+            throw new BusinessException(FeedErrorCode.FEED_CLUSTER_LIST_CHANGED);
         }
     }
 

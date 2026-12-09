@@ -104,6 +104,8 @@ export default function ClusterTable({
         body: {
           public: filter.open === "public" ? true : filter.open === "private" ? false : null,
           query: filter.query || null,
+          // 화면에서 본 전체 개수. 그사이 목록이 바뀌었으면 서버가 409(FEED_CLUSTER_LIST_CHANGED)로 막는다(#315 리뷰)
+          expectedTotal: clusters.totalElements,
         },
       });
       // 몇 개만 바꿀 때(change)처럼 선택을 비운다. 남겨 두면 "이 페이지 n개를 골랐어요"가 다시 떠서,
@@ -118,6 +120,14 @@ export default function ClusterTable({
       // 오류 문구는 표 위에 보이므로 확인 창을 닫아야 읽을 수 있다(예: 수집 중 409 FEED_COLLECT_RUNNING)
       setConfirming(null);
       setError(caught instanceof ApiError ? caught.message : "클러스터를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.");
+      // 409(수집 중, 목록이 바뀜)면 본 범위가 맞지 않으니 전체 선택을 풀고 목록을 다시 받는다. 관리자가 바뀐 개수를 보고 다시 고르게 한다
+      if (caught instanceof ApiError && caught.status === 409) {
+        setAllAcross(false);
+        setSelected([]);
+        // 선택을 비우면 버튼이 꺼져 초점이 빠지므로, 성공했을 때처럼 다시 그린 뒤 제목으로 옮긴다
+        if (focusId !== undefined) armFocus(focusId);
+        startRefresh(() => router.refresh());
+      }
     } finally {
       setSubmitting(null);
     }

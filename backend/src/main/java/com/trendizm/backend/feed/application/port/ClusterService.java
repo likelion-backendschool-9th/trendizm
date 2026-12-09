@@ -34,9 +34,10 @@ public interface ClusterService {
      * 목록과 같은 조건(isPublic, 이름 일부)에 맞는 클러스터 중 지금 비공개인 것만 공개로 바꾼다.
      * 이미 공개인 것은 개수에 넣지 않는다. 맞는 것이 없으면 0이다.
      * 피드 수집 중이면 FEED_COLLECT_RUNNING(수집이 비공개로 만드는 새 클러스터까지 바뀌지 않게).
+     * expectedTotal은 화면에서 본 목록의 전체 개수다. 같은 조건으로 센 수와 다르면 FEED_CLUSTER_LIST_CHANGED(보지 않은 클러스터까지 바뀌지 않게).
      */
-    ClusterBulkChange openAll(Boolean isPublic, String query);
+    ClusterBulkChange openAll(Boolean isPublic, String query, long expectedTotal);
 
     /** 목록과 같은 조건에 맞는 클러스터 중 지금 공개인 것만 비공개로 바꾼다. 이미 비공개인 것은 개수에 넣지 않는다. 수집 중이면 FEED_COLLECT_RUNNING */
-    ClusterBulkChange closeAll(Boolean isPublic, String query);
+    ClusterBulkChange closeAll(Boolean isPublic, String query, long expectedTotal);
 }

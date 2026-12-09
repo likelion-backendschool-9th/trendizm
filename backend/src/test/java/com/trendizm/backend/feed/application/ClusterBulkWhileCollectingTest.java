@@ -47,11 +47,11 @@ class ClusterBulkWhileCollectingTest {
     void 수집_중에는_전체_변경_불가() {
         given(feedCollectService.getCollectStatus()).willReturn(progress(FeedCollectJobState.RUNNING));
 
-        assertThatThrownBy(() -> clusterService.openAll(null, null))
+        assertThatThrownBy(() -> clusterService.openAll(null, null, 1))
                 .isInstanceOf(BusinessException.class)
                 .extracting(error -> ((BusinessException) error).getErrorCode())
                 .isEqualTo(FeedErrorCode.FEED_COLLECT_RUNNING);
-        assertThatThrownBy(() -> clusterService.closeAll(null, null))
+        assertThatThrownBy(() -> clusterService.closeAll(null, null, 1))
                 .isInstanceOf(BusinessException.class)
                 .extracting(error -> ((BusinessException) error).getErrorCode())
                 .isEqualTo(FeedErrorCode.FEED_COLLECT_RUNNING);
@@ -63,7 +63,7 @@ class ClusterBulkWhileCollectingTest {
     @DisplayName("수집이 끝났으면 전체 공개가 된다. id 목록으로 바꾸는 기존 API는 수집 중에도 된다")
     void 수집이_아니면_전체_변경() {
         given(feedCollectService.getCollectStatus()).willReturn(progress(FeedCollectJobState.COMPLETED));
-        assertThat(clusterService.openAll(null, null).changed()).isEqualTo(1);
+        assertThat(clusterService.openAll(null, null, 1).changed()).isEqualTo(1);
 
         given(feedCollectService.getCollectStatus()).willReturn(progress(FeedCollectJobState.RUNNING));
         assertThat(clusterService.closeClusters(List.of(food))).singleElement()

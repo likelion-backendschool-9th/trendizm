@@ -115,17 +115,18 @@ public class FeedAdminController {
 
     /**
      * 목록과 같은 조건에 맞는 클러스터 중 비공개인 것을 모두 공개로 바꾼다. 이미 공개인 것은 바꾸지 않는다.
-     * 예: { "public": false, "query": "방어" } → { "changed": 12 }
+     * 예: { "public": false, "query": "방어", "expectedTotal": 40 } → { "changed": 12 }
      * - 피드 수집 중이면 409 FEED_COLLECT_RUNNING. 수집이 만드는 새 클러스터까지 바뀌지 않게 한다
+     * - expectedTotal(화면에서 본 전체 개수)이 지금 개수와 다르면 409 FEED_CLUSTER_LIST_CHANGED
      */
     @PostMapping("/clusters/open-all")
     public ClusterBulkChange openAllClusters(@Valid @RequestBody ClusterBulkFilterRequest request) {
-        return clusterService.openAll(request.isPublic(), request.query());
+        return clusterService.openAll(request.isPublic(), request.query(), request.expectedTotal());
     }
 
     /** 목록과 같은 조건에 맞는 클러스터 중 공개인 것을 모두 비공개로 바꾼다. 응답은 공개(/clusters/open-all)와 같다 */
     @PostMapping("/clusters/close-all")
     public ClusterBulkChange closeAllClusters(@Valid @RequestBody ClusterBulkFilterRequest request) {
-        return clusterService.closeAll(request.isPublic(), request.query());
+        return clusterService.closeAll(request.isPublic(), request.query(), request.expectedTotal());
     }
 }
