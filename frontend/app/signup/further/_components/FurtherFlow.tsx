@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import styles from "@/app/signup/further/_components/FurtherFlow.module.css";
 import Icon from "@/components/Icon";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { nextDestination } from "@/lib/nextParam";
+import { nextDestination, useNextDestination } from "@/lib/nextParam";
 import {
   FURTHER_USAGE_NOTICE,
   toAnswers,
@@ -23,20 +23,8 @@ import {
 // - 주소에 ?next=가 있으면(로그인 안내 → 로그인 → 회원가입으로 왔으면) 완료·건너뛰기 뒤 첫 화면 대신 그 자리로 간다(lib/nextParam.ts).
 // 질문과 선택지는 백엔드 테이블에 있다(GET /api/members/me/further, #142). 전에 저장한 답이 있으면 골라 둔 채로 시작한다.
 
-/**
- * 건너뛰기·첫 화면으로 링크가 갈 곳. ?next=가 있으면 그 자리, 없으면 첫 화면.
- * 서버에서 그릴 때는 주소창을 모르므로 "/"로 그리고, 브라우저에서 바꾼다(로그인 화면 useChangedNotice와 같은 방식)
- */
-function useDoneHref(): string {
-  return useSyncExternalStore(
-    () => () => {},
-    () => nextDestination(),
-    () => "/",
-  );
-}
-
 export default function FurtherFlow() {
-  const doneHref = useDoneHref();
+  const doneHref = useNextDestination();
   const [further, setFurther] = useState<MemberFurther | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -76,7 +64,7 @@ export default function FurtherFlow() {
 }
 
 function FurtherSteps({ questions, initialAnswers }: { questions: FurtherQuestion[]; initialAnswers: Answers }) {
-  const doneHref = useDoneHref();
+  const doneHref = useNextDestination();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>(initialAnswers);
   const [saving, setSaving] = useState(false);

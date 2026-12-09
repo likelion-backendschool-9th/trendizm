@@ -33,3 +33,15 @@ export function useWithNext(path: string): string {
     () => path,
   );
 }
+
+/**
+ * 화면에 그리는 링크용 nextDestination. 추가 정보 입력의 건너뛰기·첫 화면으로 링크처럼 끝나고 갈 곳으로 보낼 때 쓴다.
+ * 서버에서 그릴 때는 주소창을 모르므로 첫 화면("/")으로 그리고, 브라우저에서 바꾼다
+ */
+export function useNextDestination(): string {
+  return useSyncExternalStore(
+    () => () => {},
+    () => nextDestination(),
+    () => "/",
+  );
+}
