@@ -42,13 +42,20 @@ function sameIds(a: readonly number[], b: readonly number[]) {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
-/** 고른 클러스터와 바꾸는 방법 */
-function useClusterSelection() {
+/**
+ * 고른 클러스터와 바꾸는 방법. clusters를 넘기면 그 안에 있는(지금 칩으로 보이는) 것만 고른 것으로 본다.
+ * 주소의 id가 지금 칩에 없으면(로그인 전후로 칩이 바뀜, 다른 사람이 보낸 주소) 서버도 그 id로 거르지 않으므로(VideoFeed의 Feeds)
+ * 화면에 보이는 칩과 실제로 거르는 조건이 늘 같다
+ */
+function useClusterSelection(clusters?: readonly Cluster[]) {
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
   const raw = params.get(CLUSTER_PARAM);
-  const fromUrl = useMemo(() => parseClusterIds(raw), [raw]);
+  const fromUrl = useMemo(
+    () => parseClusterIds(raw).filter((id) => !clusters || clusters.some((cluster) => cluster.id === id)),
+    [raw, clusters],
+  );
   const waiting = useSyncExternalStore(
     subscribe,
     () => pending,
@@ -90,7 +97,7 @@ export function ClusterChips({
   clusters: Cluster[];
   className?: string;
 }) {
-  const { selected, toggle } = useClusterSelection();
+  const { selected, toggle } = useClusterSelection(clusters);
   return (
     <ul className={className ?? styles.keywordList}>
       {clusters.map((cluster) => (
@@ -110,8 +117,8 @@ export function ClusterChips({
 }
 
 /** 선택 초기화. 고른 칩이 없으면 보이지 않는다 */
-export function ClusterReset() {
-  const { selected, clear } = useClusterSelection();
+export function ClusterReset({ clusters }: { clusters: Cluster[] }) {
+  const { selected, clear } = useClusterSelection(clusters);
   if (selected.length === 0) {
     return null;
   }
@@ -187,7 +194,7 @@ export function FeedTabsFallback({
  * 창 머리에 제목·개수(countLabel), 선택 초기화, 닫기(X)가 있다. 닫기·바깥 누르기·Esc로 닫으면 다시 버튼이 된다
  */
 export function ClusterFloatingButton({ clusters, countLabel }: { clusters: Cluster[]; countLabel: string }) {
-  const { selected, clear } = useClusterSelection();
+  const { selected, clear } = useClusterSelection(clusters);
   const [shown, setShown] = useState(false);
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);

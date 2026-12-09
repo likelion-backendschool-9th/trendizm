@@ -276,6 +276,19 @@ class FeedServiceTest {
     }
 
     @Test
+    @DisplayName("클러스터로 거른 목록은 처음부터 불러도 모아 둔 클릭을 반영하지 않는다(거르는 도중에 칩 목록이 바뀌지 않게)")
+    void 클러스터_거르기는_클릭을_반영하지_않음() {
+        feedClickService.recordClick(CLICKER, a);
+
+        feedService.getClusterFeeds(CLICKER, null, List.of(food), null, 20);
+        assertThat(userClusterRepository.countByUserId(CLICKER)).isZero();
+
+        // 피드 페이지에 새로 들어오면(getFeeds) 그때 반영한다
+        feedService.getFeeds(CLICKER, null, null, 20);
+        assertThat(userClusterRepository.countByUserId(CLICKER)).isPositive();
+    }
+
+    @Test
     @DisplayName("로그인 회원도 type의 형식만 보여 준다. 개인화 목록과 공개 목록 모두 거른다")
     void 로그인_형식() {
         given(memberService.findProfileValues(USER, PreferenceQuestions.CODES)).willReturn(List.of("게임"));

@@ -4,6 +4,7 @@ import com.trendizm.backend.feed.application.dto.ClusterResponse;
 import com.trendizm.backend.feed.application.dto.UserClusterSummary;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.UserClusterService;
+import com.trendizm.backend.feed.application.port.in.lib.PreferenceQuestions;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
 import com.trendizm.backend.feed.application.port.out.UserClusterRepository;
 import com.trendizm.backend.feed.domain.entity.Cluster;
@@ -12,6 +13,7 @@ import com.trendizm.backend.feed.domain.entity.UserCluster;
 import com.trendizm.backend.feed.domain.enums.FeedStatus;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.member.application.port.MemberService;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -36,6 +38,8 @@ public class UserClusterServiceImpl implements UserClusterService {
 
     private final ClusterRepository clusterRepository;
     private final UserClusterRepository userClusterRepository;
+    /** 다른 도메인(member)은 in 포트로만 부른다 */
+    private final MemberService memberService;
 
     @Override
     public PageResponse<ClusterResponse> searchClusters(String query, int page) {
@@ -55,18 +59,25 @@ public class UserClusterServiceImpl implements UserClusterService {
                 .toList();
     }
 
-    /** 그 회원의 클러스터를 getMyClusters와 같은 순서로 PREVIEW_SIZE개. 없는 클러스터를 가리키는 줄은 뺀다 */
+    /**
+     * 그 회원의 클러스터를 getMyClusters와 같은 순서로 PREVIEW_SIZE개. 없는 클러스터를 가리키는 줄은 뺀다.
+     * 칩을 누르면 그 클러스터로 피드를 거르므로(FeedService.getClusterFeeds), 피드 목록과 같은 열린 클러스터만 남긴다:
+     * 공개 클러스터이거나 회원 취향(PreferenceQuestions)에서 고른 값과 이름이 같은 클러스터.
+     * 클릭으로 들어온 비공개 클러스터(수집 때 새로 생겼거나 관리자가 닫은 것)는 눌러도 영상이 없어서 뺀다
+     */
     private List<ClusterResponse> myPreviewClusters(Long userId) {
         List<UserCluster> rows = userClusterRepository.findByUserIdOrderByRelevanceDescClusterIdAsc(userId);
         if (rows.isEmpty()) {
             return List.of();
         }
+        Set<String> preferences = Set.copyOf(memberService.findProfileValues(userId, PreferenceQuestions.CODES));
         Map<Long, Cluster> clusters = clusterRepository.findByIdIn(rows.stream().map(UserCluster::getClusterId).toList())
                 .stream()
                 .collect(Collectors.toMap(Cluster::getId, Function.identity()));
         return rows.stream()
                 .map(row -> clusters.get(row.getClusterId()))
                 .filter(Objects::nonNull)
+                .filter(cluster -> cluster.isPublic() || preferences.contains(cluster.getName()))
                 .limit(PREVIEW_SIZE)
                 .map(ClusterResponse::from)
                 .toList();

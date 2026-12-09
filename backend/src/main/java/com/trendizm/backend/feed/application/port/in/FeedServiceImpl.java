@@ -129,9 +129,8 @@ public class FeedServiceImpl implements FeedService {
         if (!clusterRepository.existsByIsPublicTrue()) {
             throw new BusinessException(FeedErrorCode.FEED_NOT_OPEN);
         }
-        if (viewerId != null && cursor == null) {
-            feedClickService.flushClicks(viewerId);
-        }
+        // 모아 둔 클릭은 반영하지 않는다(getFeeds와 다르다). 칩을 누를 때마다 부르는데, 여기서 반영하면 회원 클러스터가 다시 계산돼
+        // 거르는 도중에 칩 목록이 바뀐다. 반영은 피드 페이지에 새로 들어올 때(getFeeds)와 스케줄러가 한다
         OpenKey after = position.open();
         List<Feed> feeds = feedRepository.findClusterFeeds(clusterIds, preferenceClusterIds(viewerId), SHOWN,
                 formatsOf(type), after == null ? FeedRepository.FIRST_PAGE_PUBLISHED_AT : after.publishedAt(),

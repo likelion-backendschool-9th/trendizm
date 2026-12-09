@@ -64,7 +64,7 @@ export default function VideoFeed({ variant, searchParams }: { variant: Variant;
               <KeywordSettings />
             </Suspense>
             <Suspense fallback={null}>
-              <ClusterReset />
+              <KeywordReset />
             </Suspense>
           </div>
           <Suspense fallback={<FeedTabsFallback tabs={TABS} current={variant} />}>
@@ -135,6 +135,12 @@ async function KeywordCount() {
   return <span className={styles.keywordCount}>{clusterCountLabel(!asGuest, clusters.length)}</span>;
 }
 
+/** 선택 초기화. 지금 칩에 있는 클러스터를 골랐을 때만 보인다 */
+async function KeywordReset() {
+  const clusters = await loadKeywords();
+  return clusters.length === 0 ? null : <ClusterReset clusters={clusters} />;
+}
+
 /** 클러스터 칩. 누르면 그 클러스터의 영상만 보인다. 칩이 화면 위로 지나가면 오른쪽 아래 버튼으로 같은 칩을 고른다 */
 async function Keywords() {
   const [clusters, asGuest] = await Promise.all([loadKeywords(), renderedAsGuest()]);
@@ -183,7 +189,10 @@ function KeywordsSkeleton() {
 
 async function Feeds({ variant, searchParams }: { variant: Variant; searchParams: SearchParams }) {
   const asGuest = await renderedAsGuest();
-  const clusterIds = parseClusterIds((await searchParams)[CLUSTER_PARAM]);
+  // 주소의 id 중 지금 칩에 있는 것만 쓴다. 로그인 전후로 칩이 바뀌었거나 다른 사람이 보낸 주소면, 화면에 없는 칩으로
+  // 걸러져서 풀 방법이 없어진다. 칩 목록(loadKeywords)은 같은 요청 안에서 한 번만 부른다(cache)
+  const [chips, query] = await Promise.all([loadKeywords(), searchParams]);
+  const clusterIds = parseClusterIds(query[CLUSTER_PARAM]).filter((id) => chips.some((chip) => chip.id === id));
 
   if (variant === "all") {
     const [labels, shorts, longs] = await Promise.all([

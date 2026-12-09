@@ -33,7 +33,8 @@ public interface FeedService {
      * clusterIds 중 열린 클러스터(공개 클러스터와 회원 취향과 이름이 같은 클러스터)에 하나라도 이어진 피드를 게시일 최신순으로 준다(OR).
      * 개인화 목록과 섞지 않는다. 비공개이거나 없는 클러스터 id는 무시하고, 남는 게 없으면 빈 목록이다.
      * type·cursor·size와 오류는 getFeeds와 같다. 커서는 getFeeds와 형식이 같지만 공개 목록 위치만 쓴다.
-     * clusterIds는 비어 있으면 안 된다(비어 있으면 getFeeds를 부른다)
+     * clusterIds는 비어 있으면 안 된다(비어 있으면 getFeeds를 부른다).
+     * getFeeds와 달리 처음부터 불러도 모아 둔 클릭을 반영하지 않는다(거르는 도중에 칩 목록이 바뀌지 않게)
      */
     FeedCursorPage getClusterFeeds(Long viewerId, FeedType type, Collection<Long> clusterIds, String cursor, int size);
 
