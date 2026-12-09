@@ -10,9 +10,15 @@
 // 절대 주소가 필요하므로, 주소의 출처는 nginx가 넘겨 주는 X-Forwarded-Host·X-Forwarded-Proto(없으면 Host)로 만든다
 // (bff.ts isCrossSiteWrite와 같은 기준).
 //
+// 주소만 보고 없는 화면임을 알 수 있으면(숫자가 아닌 글 번호, 없는 카테고리) 화면을 그리기 전에 404로 바꾼다(#274, knownMissing).
+// 화면 안의 notFound()는 Suspense 안이라 이미 200으로 보내기 시작한 뒤에 불려 상태가 200으로 남기 때문이다(noindex는 붙는다).
+// 숫자 글 번호가 실제로 있는지는 여기서 묻지 않는다. 화면마다 백엔드 요청이 하나 더 늘고, 상세 조회는 조회수를 올린다.
+//
 // /admin은 로그인에 더해 관리자인지도 본다(adminOnly). 관리자가 아니면 없는 주소처럼 404를 보인다.
 // 데이터는 백엔드가 API마다 막지만, 화면 틀과 아직 API를 연결하지 않은 화면은 그대로 보이기 때문이다.
 import { NextResponse, type NextRequest } from "next/server";
+import * as itemCategories from "@/app/item/_lib/categories";
+import * as ratingCategories from "@/app/rating/_lib/categories";
 import { BACKEND_URL } from "@/lib/api/bff";
 import type { LoginMember } from "@/lib/api/types";
 
@@ -23,6 +29,13 @@ const ROLE_CHECK_TIMEOUT_MS = 5_000;
 const PRIVATE = { "Cache-Control": "private, no-store" };
 
 export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  if (knownMissing(pathname)) {
+    return rewriteToNotFound(request);
+  }
+  if (!isLoginRequired(pathname)) {
+    return NextResponse.next();
+  }
   const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
   if (accessToken) {
     return isAdminPath(request.nextUrl.pathname) ? adminOnly(request, accessToken) : NextResponse.next();
@@ -65,6 +78,71 @@ function toSession(request: NextRequest) {
   url.pathname = "/api/auth/session";
   url.search = new URLSearchParams({ next: request.nextUrl.pathname + request.nextUrl.search }).toString();
   return NextResponse.redirect(url);
+}
+
+/** 로그인이 필요한 화면. 아래 config의 로그인 화면 목록과 같게 둔다 */
+function isLoginRequired(pathname: string) {
+  return pathname === "/chat"
+    || pathname === "/mypage" || pathname.startsWith("/mypage/")
+    || isAdminPath(pathname)
+    || pathname === "/item/new"
+    || /^\/lookup\/[^/]+\/new$/.test(pathname);
+}
+
+const NUMBER = /^\d+$/;
+
+/**
+ * 주소만 보고 없는 화면임을 알 수 있는지. 화면의 notFound() 조건과 같은 것만 본다.
+ * - /item/{id}, /rating/{id}/like|dislike, /lookup/{단어}/{id}: id가 숫자가 아니면 없음
+ * - /item/cate/{대분류}[/{소분류}], /rating/cate/{대분류}[/{소분류}]: 카테고리 목록(_lib/categories.ts)에 없으면 없음
+ * 그 밖의 주소(숫자 id의 글이 없을 때, 순위 카테고리처럼 백엔드에서 받는 목록)는 화면이 그리면서 판단한다.
+ */
+function knownMissing(pathname: string) {
+  const parts = pathname.split("/").filter(Boolean).map((part) => {
+    try {
+      return decodeURIComponent(part);
+    } catch {
+      return part;
+    }
+  });
+  const [section, second, third, fourth] = parts;
+  if (section === "item") {
+    if (second === "cate") {
+      return parts.length >= 3 && parts.length <= 4 && !knownCategory(itemCategories, third, fourth);
+    }
+    return parts.length === 2 && second !== "new" && !NUMBER.test(second);
+  }
+  if (section === "rating") {
+    if (second === "cate") {
+      return parts.length >= 3 && parts.length <= 4 && !knownCategory(ratingCategories, third, fourth);
+    }
+    return parts.length === 3 && (third === "like" || third === "dislike") && !NUMBER.test(second);
+  }
+  if (section === "lookup") {
+    return parts.length === 3 && third !== "new" && !NUMBER.test(third);
+  }
+  return false;
+}
+
+type CategoryLookup<C> = {
+  findCategory: (slug: string) => C | undefined;
+  findSubcategory: (category: C, slug: string) => unknown;
+};
+
+function knownCategory<C>(lookup: CategoryLookup<C>, categorySlug: string, subcategorySlug: string | undefined) {
+  const category = lookup.findCategory(categorySlug);
+  if (!category) {
+    return false;
+  }
+  return subcategorySlug === undefined || lookup.findSubcategory(category, subcategorySlug) !== undefined;
+}
+
+/** 없는 경로(/404)로 바꿔 그려 app/not-found.tsx가 404 상태로 나오게 한다. 브라우저 주소는 그대로다 */
+function rewriteToNotFound(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  url.pathname = "/404";
+  url.search = "";
+  return NextResponse.rewrite(url);
 }
 
 function isAdminPath(pathname: string) {
@@ -150,7 +228,7 @@ function publicUrl(request: NextRequest): URL {
  * config는 빌드할 때 그대로 읽히므로 상수로 빼지 않고 값을 직접 적는다.
  */
 export const config = {
-  // 로그인이 필요한 화면. 새 화면을 만들면 여기에 추가하고, 로그인 전 화면에서 거기로 가는 링크는 prefetch={false}로 둔다
+  // 로그인이 필요한 화면. 새 화면을 만들면 여기와 isLoginRequired에 추가하고, 로그인 전 화면에서 거기로 가는 링크는 prefetch={false}로 둔다
   matcher: [
     {
       source: "/chat",
@@ -177,6 +255,28 @@ export const config = {
     },
     {
       source: "/lookup/:word/new",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    // 주소만 보고 없는 화면을 404로 바꾸는 곳(knownMissing). 로그인은 보지 않는다
+    {
+      source: "/item/:path+",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
+      source: "/rating/:path+",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
+      source: "/lookup/:word/:id",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },
