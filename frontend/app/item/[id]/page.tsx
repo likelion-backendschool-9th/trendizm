@@ -211,6 +211,7 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
               commentCount={question.commentCount}
               initialPage={comments}
               pageSize={COMMENT_PAGE_SIZE}
+              asGuest={asGuest}
             />
 
             <nav aria-label="글 이동">

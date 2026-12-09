@@ -6,6 +6,7 @@ import styles from "@/app/item/[id]/_components/Comments.module.css";
 import { formatDate } from "@/app/item/_lib/format";
 import type { ItemComment, ItemCommentSort } from "@/app/item/_lib/types";
 import { useBToast } from "@/components/BToast";
+import LoginPrompt from "@/components/LoginPrompt";
 import ReportModal from "@/components/ReportModal";
 import BlockConfirm from "@/app/item/_components/BlockConfirm";
 import { apiFetch } from "@/lib/api/client";
@@ -17,6 +18,8 @@ type CommentsProps = {
   /** 서버에서 받은 첫 페이지(최신 댓글) */
   initialPage: PageResponse<ItemComment>;
   pageSize: number;
+  /** 서버가 로그인 없이 그렸는지(renderedAsGuest). 그렇다면 댓글·답글 입력칸 대신 로그인 안내를 보인다 */
+  asGuest: boolean;
 };
 
 // 댓글 목록(최신순·공감순, 대댓글은 오래된 순)과 작성·답글·공감.
@@ -30,6 +33,7 @@ export default function Comments({
   commentCount,
   initialPage,
   pageSize,
+  asGuest,
 }: CommentsProps) {
   const router = useRouter();
   const [comments, setComments] = useState(initialPage.content);
@@ -155,7 +159,12 @@ export default function Comments({
         </div>
       </div>
 
-      <CommentForm questionId={questionId} placeholder="궁금한 점이나 의견을 남겨 주세요" onDone={reload} />
+      {/* 로그인하지 않았으면 다 쓴 뒤 로그인 화면으로 넘어가며 쓴 내용이 사라지므로, 입력칸 대신 로그인을 권한다 */}
+      {asGuest ? (
+        <LoginPrompt message="로그인하면 댓글을 남길 수 있어요." />
+      ) : (
+        <CommentForm questionId={questionId} placeholder="궁금한 점이나 의견을 남겨 주세요" onDone={reload} />
+      )}
 
       {comments.length === 0 ? (
         <div className="b-empty">
@@ -176,6 +185,7 @@ export default function Comments({
               onEdit={editComment}
               onDelete={deleteComment}
               onReplied={reload}
+              asGuest={asGuest}
             />
           ))}
         </ul>
@@ -267,11 +277,13 @@ function CommentItem({
   questionId,
   comment,
   onReplied,
+  asGuest,
   ...actions
 }: CommentActions & {
   questionId: number;
   comment: ItemComment;
   onReplied: () => Promise<void>;
+  asGuest: boolean;
 }) {
   const [replying, setReplying] = useState(false);
 
@@ -287,7 +299,12 @@ function CommentItem({
         }
       />
 
-      {replying && (
+      {replying && asGuest && (
+        <div className={styles.replyForm}>
+          <LoginPrompt message="로그인하면 답글을 남길 수 있어요." />
+        </div>
+      )}
+      {replying && !asGuest && (
         <div className={styles.replyForm}>
           <CommentForm
             questionId={questionId}

@@ -160,6 +160,7 @@ export default function RatingDetail({
           initialPage={reviews}
           initialMyReview={myReview}
           askProgress={PROGRESS_SUBCATEGORIES.has(content.subcategory.slug)}
+          asGuest={asGuest}
         />
 
         <Link href="/rating" className={`b-btn b-btn-sec ${styles.back}`}>

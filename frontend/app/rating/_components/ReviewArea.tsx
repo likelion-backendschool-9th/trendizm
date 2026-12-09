@@ -15,6 +15,7 @@ import {
 } from "@/app/rating/_lib/types";
 import { useBToast } from "@/components/BToast";
 import Icon from "@/components/Icon";
+import LoginPrompt from "@/components/LoginPrompt";
 import ReportModal from "@/components/ReportModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type PageResponse } from "@/lib/api/types";
@@ -28,6 +29,8 @@ type ReviewAreaProps = {
   initialMyReview: RatingReviewItem | null;
   /** "몇 화까지 봤는지"를 물어볼지 (회차가 있는 소분류) */
   askProgress: boolean;
+  /** 서버가 로그인 없이 그렸는지(renderedAsGuest). 그렇다면 폼 대신 로그인 안내를 보인다 */
+  asGuest: boolean;
 };
 
 const PAGE_SIZE = 10;
@@ -51,6 +54,7 @@ export default function ReviewArea({
   initialPage,
   initialMyReview,
   askProgress,
+  asGuest,
 }: ReviewAreaProps) {
   const router = useRouter();
   const [sort, setSort] = useState<ReviewSort>("latest");
@@ -293,7 +297,13 @@ export default function ReviewArea({
         </p>
       )}
 
-      {myReview?.hiddenByAdmin ? (
+      {asGuest ? (
+        // 로그인하지 않았으면 폼을 다 채운 뒤 로그인 화면으로 넘어가며 쓴 내용이 사라지므로, 먼저 로그인을 권한다
+        <section aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
+          <h2 className="b-h-sec">후기 남기기</h2>
+          <LoginPrompt message="로그인하면 후기를 남길 수 있어요. 처음 쓰면 10P를 드려요." />
+        </section>
+      ) : myReview?.hiddenByAdmin ? (
         <HiddenReview review={myReview} />
       ) : (
         <ReviewForm
