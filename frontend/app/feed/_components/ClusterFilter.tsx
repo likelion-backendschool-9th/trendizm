@@ -289,14 +289,15 @@ export function ClusterFloatingButton({ clusters, countLabel }: { clusters: Clus
           <button
             ref={fabRef}
             type="button"
-            aria-label="클러스터 선택"
+            // 버튼에 aria-label이 있으면 안의 글자(개수 뱃지)는 읽지 않아서 개수를 라벨에 넣는다
+            aria-label={selected.length > 0 ? `클러스터 선택, ${selected.length}개 고름` : "클러스터 선택"}
             aria-expanded={false}
             className={styles.fab}
             onClick={() => setOpen(true)}
           >
             <Icon name="layers" size={22} />
             {selected.length > 0 && (
-              <span className={styles.fabCount} aria-label={`${selected.length}개 고름`}>
+              <span className={styles.fabCount} aria-hidden>
                 {selected.length}
               </span>
             )}
