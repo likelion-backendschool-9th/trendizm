@@ -81,6 +81,12 @@ sudo -u trendizm docker volume rm trendizm_postgres-data
 
 그다음 Actions에서 다시 배포한다. Redis(로그인 상태)는 그대로 두므로 기존 토큰은 재발급 때 회원이 없어 실패하고, 다시 로그인하면 된다.
 
+배포가 끝나면 아래 SQL을 다시 실행한다. ddl-auto는 테이블만 다시 만들고, 넣어 둔 데이터와 DB 규칙(CHECK, 부분 유니크)은 만들지 않는다.
+
+1. [사용자화 정보 질문](#사용자화-정보-질문-142-배포-뒤-한-번)
+2. [포인트 DB 안전장치](#포인트-db-안전장치-9-2026-12-09-적용함) (새 DB라 1번 확인은 건너뛰어도 된다)
+3. [피드 수집 파이프라인](#피드-수집-파이프라인-12)의 5번 클러스터 초기값 (1번 질문을 넣은 뒤)
+
 ### pgvector 이미지로 바꾼 뒤 (#65)
 
 DB 이미지를 `postgres:17.11-alpine`에서 `pgvector/pgvector:0.8.7-pg17-bookworm`(PostgreSQL 17.12)으로 바꿨다. 같은 17 버전이라 데이터 폴더는 그대로 쓴다.
@@ -238,6 +244,10 @@ sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER"
 # 2) 규칙을 건다(SQL 파일은 백엔드 jar 안에 있다)
 sudo -u trendizm sh -c "docker exec trendizm-backend-1 unzip -p /app/app.jar BOOT-INF/classes/db/point-constraints.sql \
   | docker exec -i trendizm-postgres-1 sh -c 'psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\"'"
+
+# 3) 확인: 1 | 2 가 나오면 된다(CHECK 1개, 인덱스 2개)
+#    2)는 psql의 종료 코드만 보여서, jar에서 파일을 못 꺼내도 오류 없이 끝난다. 이 숫자로 실제로 걸렸는지 본다
+sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tc "SELECT (SELECT count(*) FROM pg_constraint WHERE conname = '"'"'ck_point_wallets_balance_non_negative'"'"'), (SELECT count(*) FROM pg_indexes WHERE indexname IN ('"'"'uk_point_histories_charge_once'"'"', '"'"'uk_point_histories_reward_once'"'"'))"'
 ```
 
 되돌릴 때: `ALTER TABLE point_wallets DROP CONSTRAINT ck_point_wallets_balance_non_negative;`, `DROP INDEX uk_point_histories_charge_once;`, `DROP INDEX uk_point_histories_reward_once;`
