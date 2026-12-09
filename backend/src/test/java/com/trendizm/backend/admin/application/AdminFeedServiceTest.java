@@ -34,7 +34,7 @@ class AdminFeedServiceTest {
     @Test
     @DisplayName("검색어 앞뒤의 보이지 않는 글자(NBSP·폭 없는 공백)는 admin이 지우고 feed에 넘긴다")
     void 검색어_앞뒤_공백() {
-        assertThat(adminFeedService.getFeeds("all", null, null, " " + KEY + "​", 0, 20).content())
+        assertThat(adminFeedService.getFeeds("all", null, null, " " + KEY + "​", null, 0, 20).content())
                 .extracting(FeedAdminSummary::title)
                 .containsExactly(KEY + " 영상");
     }

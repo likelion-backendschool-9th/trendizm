@@ -28,6 +28,9 @@ public enum FeedErrorCode implements ErrorCode {
     /** 관리자 피드 목록: status가 all·public·hidden이 아님 */
     FEED_INVALID_STATUS(HttpStatus.BAD_REQUEST, "상태는 all, public, hidden 중 하나여야 합니다."),
 
+    /** 관리자 피드 목록: sort가 collected·published가 아님 */
+    FEED_INVALID_SORT(HttpStatus.BAD_REQUEST, "정렬은 collected 또는 published여야 합니다."),
+
     /** 피드 목록: 공개 클러스터가 하나도 없음. 관리자가 아직 피드를 열지 않았다(화면은 점검 중 안내를 보여 준다) */
     FEED_NOT_OPEN(HttpStatus.SERVICE_UNAVAILABLE, "피드를 준비하고 있습니다."),
 

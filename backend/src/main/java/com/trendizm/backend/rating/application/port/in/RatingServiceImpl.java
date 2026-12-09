@@ -217,7 +217,11 @@ public class RatingServiceImpl implements RatingService {
     @Override
     @Transactional
     public RatingReviewSaveResult saveReview(SaveRatingReviewCommand command) {
-        getPublicContent(command.contentId());
+        RatingContent content = getPublicContent(command.contentId());
+        // 출시 예정 콘텐츠는 아직 보지 않은 것이라 후기를 받지 않는다(#272). 새로 쓰기와 수정 모두 막는다
+        if (content.getStatus() == RatingContentStatus.UPCOMING) {
+            throw new BusinessException(RatingErrorCode.RATING_CONTENT_NOT_RELEASED);
+        }
         // 값 검사(별점 1~5 등)는 엔티티가 한다. 네이티브 INSERT 전에 같은 검사를 거치도록 먼저 만들어 본다
         Rating checked = Rating.create(command.contentId(), command.userId(), command.sentiment(), command.score(),
                 command.title(), command.body(), command.progress(), command.warning());

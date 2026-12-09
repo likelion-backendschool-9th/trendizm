@@ -129,6 +129,12 @@ class ItemControllerTest {
         mockMvc.perform(get("/api/items").param("subcategory", "CLOTHING"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ITEM_INVALID_CATEGORY"));
+        mockMvc.perform(get("/api/items").param("page", "2147483647"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        mockMvc.perform(get("/api/items/1/comments").param("page", "2147483647"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         verifyNoInteractions(itemService);
     }
 

@@ -200,7 +200,7 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
               </div>
             </article>
 
-            <Recommendations questionId={question.id} recommendations={recommendations} />
+            <Recommendations questionId={question.id} recommendations={recommendations} asGuest={asGuest} />
 
             <Comments
               // 댓글 목록은 처음 받은 값을 상태에 담아 두므로, 토큰 재발급 뒤 다시 그려도 공감 여부가 그대로 남는다.
@@ -211,6 +211,7 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
               commentCount={question.commentCount}
               initialPage={comments}
               pageSize={COMMENT_PAGE_SIZE}
+              asGuest={asGuest}
             />
 
             <nav aria-label="글 이동">

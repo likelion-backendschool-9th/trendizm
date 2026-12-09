@@ -53,9 +53,18 @@ public class FeedAdminServiceImpl implements FeedAdminService {
 
     @Override
     public PageResponse<FeedAdminSummary> getFeeds(String status, String format, String platform, String query,
-                                                   int page, int size) {
-        Page<Feed> feeds = feedRepository.findForAdmin(statuses(status), formats(format), platforms(platform),
-                keyword(query), PageRequest.of(page, size, LATEST_FIRST));
+                                                   String sort, int page, int size) {
+        List<FeedStatus> statuses = statuses(status);
+        List<FeedFormat> formats = formats(format);
+        List<FeedPlatform> platforms = platforms(platform);
+        String keyword = keyword(query);
+        Page<Feed> feeds = switch (sortOf(sort)) {
+            case "collected" -> feedRepository.findForAdmin(statuses, formats, platforms, keyword,
+                    PageRequest.of(page, size, LATEST_FIRST));
+            case "published" -> feedRepository.findForAdminOrderByPublishedAt(statuses, formats, platforms, keyword,
+                    PageRequest.of(page, size));
+            default -> throw new BusinessException(FeedErrorCode.FEED_INVALID_SORT);
+        };
         return toResponse(feeds);
     }
 
@@ -114,6 +123,12 @@ public class FeedAdminServiceImpl implements FeedAdminService {
 
     private static FeedAdminCluster toCluster(Cluster cluster, int relevance) {
         return cluster == null ? null : new FeedAdminCluster(cluster.getName(), relevance, cluster.isPublic());
+    }
+
+    /** 비우면 collected. 허용 값(collected·published) 검사는 getFeeds의 switch 한 곳에서 한다(statuses()와 같은 방식) */
+    private static String sortOf(String sort) {
+        String value = blankToNull(sort);
+        return value == null ? "collected" : value;
     }
 
     private static List<FeedStatus> statuses(String status) {

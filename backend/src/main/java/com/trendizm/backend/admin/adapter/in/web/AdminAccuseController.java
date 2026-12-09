@@ -46,7 +46,9 @@ public class AdminAccuseController {
             @RequestParam(defaultValue = "90")
             @Min(value = 1, message = "days는 1 이상이어야 합니다.")
             @Max(value = 3650, message = "days는 3650 이하여야 합니다.") int days,
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "page는 0 이상이어야 합니다.")
+            @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size) {

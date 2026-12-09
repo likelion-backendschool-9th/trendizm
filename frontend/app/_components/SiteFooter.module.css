@@ -60,6 +60,14 @@
   color: var(--color-text-tertiary);
 }
 
+/* 아직 화면이 없는 링크 옆의 "준비 중" 배지 */
+.links .soon {
+  height: 18px;
+  margin-left: var(--space-2);
+  color: var(--gray-700);
+  vertical-align: 1px;
+}
+
 .bottom {
   display: flex;
   flex-wrap: wrap;

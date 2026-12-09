@@ -15,9 +15,12 @@ import {
 } from "@/app/rating/_lib/types";
 import { useBToast } from "@/components/BToast";
 import Icon from "@/components/Icon";
+import LoginPrompt from "@/components/LoginPrompt";
 import ReportModal from "@/components/ReportModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type PageResponse } from "@/lib/api/types";
+import { REVIEW_REWARD_POINT } from "@/lib/points";
+import { useScrollToHash } from "@/lib/useScrollToHash";
 
 type ReviewAreaProps = {
   contentId: number;
@@ -28,6 +31,10 @@ type ReviewAreaProps = {
   initialMyReview: RatingReviewItem | null;
   /** "몇 화까지 봤는지"를 물어볼지 (회차가 있는 소분류) */
   askProgress: boolean;
+  /** 서버가 로그인 없이 그렸는지(renderedAsGuest). 그렇다면 폼 대신 로그인 안내를 보인다 */
+  asGuest: boolean;
+  /** 공개된 콘텐츠인지. 출시 예정 콘텐츠는 후기를 받지 않아 폼 대신 안내를 보인다(백엔드 saveReview, RATING_CONTENT_NOT_RELEASED) */
+  released: boolean;
 };
 
 const PAGE_SIZE = 10;
@@ -51,8 +58,12 @@ export default function ReviewArea({
   initialPage,
   initialMyReview,
   askProgress,
+  asGuest,
+  released,
 }: ReviewAreaProps) {
   const router = useRouter();
+  // 로그인 뒤 "#review-form"으로 돌아오면 후기 폼으로 옮긴다(LoginPrompt anchor)
+  useScrollToHash("review-form");
   const [sort, setSort] = useState<ReviewSort>("latest");
   const [reviews, setReviews] = useState(initialPage.content);
   const [page, setPage] = useState(initialPage.page);
@@ -174,7 +185,7 @@ export default function ReviewArea({
             {/* 내 후기가 숨겨졌으면 새로 쓸 수 없으므로 작성을 권하지 않는다 */}
             <p>
               아직 {SENTIMENT_NAME[sentiment]} 후기가 없어요.
-              {!myReview?.hiddenByAdmin && " 첫 후기를 남겨 보세요."}
+              {released && !myReview?.hiddenByAdmin && " 첫 후기를 남겨 보세요."}
             </p>
           </div>
         ) : (
@@ -293,7 +304,22 @@ export default function ReviewArea({
         </p>
       )}
 
-      {myReview?.hiddenByAdmin ? (
+      {!released ? (
+        // 출시 예정 콘텐츠는 아직 보지 않은 것이라 후기를 받지 않는다(#272). 로그인해도 쓸 수 없으므로 로그인 안내보다 먼저 본다
+        <section id="review-form" aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
+          <h2 className="b-h-sec">후기 남기기</h2>
+          <p className={styles.notReleased}>아직 공개되지 않은 콘텐츠입니다. 나중에 다시 찾아주세요.</p>
+        </section>
+      ) : asGuest ? (
+        // 로그인하지 않았으면 폼을 다 채운 뒤 로그인 화면으로 넘어가며 쓴 내용이 사라지므로, 먼저 로그인을 권한다
+        <section id="review-form" aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
+          <h2 className="b-h-sec">후기 남기기</h2>
+          <LoginPrompt
+            message={`로그인하면 후기를 남길 수 있어요. 처음 쓰면 ${REVIEW_REWARD_POINT}P를 드려요.`}
+            anchor="review-form"
+          />
+        </section>
+      ) : myReview?.hiddenByAdmin ? (
         <HiddenReview review={myReview} />
       ) : (
         <ReviewForm
@@ -427,7 +453,7 @@ function ReviewForm({
   const invalid = (name: string) => (error?.fieldMessage(name) ? true : undefined);
 
   return (
-    <section aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
+    <section id="review-form" aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
       <div>
         <h2 className="b-h-sec">{myReview ? "내 후기 수정" : "후기 남기기"}</h2>
         <p className="b-mut b-fs-small">콘텐츠마다 후기는 하나예요. 이미 쓴 후기가 있으면 수정돼요.</p>
@@ -562,8 +588,9 @@ function ReviewForm({
         </fieldset>
 
         <div className="b-toolbar">
-          <span className="b-mut b-fs-small">처음 쓰면 10P를 드려요</span>
-          <button type="submit" className="b-btn b-btn-pri" disabled={submitting}>
+          {/* 보상은 처음 쓸 때 한 번만 준다. 이미 쓴 후기를 고치는 중에는 안내하지 않는다 */}
+          {!myReview && <span className="b-mut b-fs-small">처음 쓰면 {REVIEW_REWARD_POINT}P를 드려요</span>}
+          <button type="submit" className={`b-btn b-btn-pri ${styles.submit}`} disabled={submitting}>
             {submitting ? "저장 중..." : myReview ? "수정하기" : "등록하기"}
           </button>
         </div>
