@@ -81,6 +81,12 @@ sudo -u trendizm docker volume rm trendizm_postgres-data
 
 그다음 Actions에서 다시 배포한다. Redis(로그인 상태)는 그대로 두므로 기존 토큰은 재발급 때 회원이 없어 실패하고, 다시 로그인하면 된다.
 
+배포가 끝나면 아래 SQL을 다시 실행한다. ddl-auto는 테이블만 다시 만들고, 넣어 둔 데이터와 DB 규칙(CHECK, 부분 유니크)은 만들지 않는다.
+
+1. [사용자화 정보 질문](#사용자화-정보-질문-142-배포-뒤-한-번)
+2. [포인트 DB 안전장치](#포인트-db-안전장치-9-2026-12-09-적용함) (새 DB라 1번 확인은 건너뛰어도 된다)
+3. [피드 수집 파이프라인](#피드-수집-파이프라인-12)의 5번 클러스터 초기값 (1번 질문을 넣은 뒤)
+
 ### pgvector 이미지로 바꾼 뒤 (#65)
 
 DB 이미지를 `postgres:17.11-alpine`에서 `pgvector/pgvector:0.8.7-pg17-bookworm`(PostgreSQL 17.12)으로 바꿨다. 같은 17 버전이라 데이터 폴더는 그대로 쓴다.
@@ -221,6 +227,30 @@ sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER"
 ```
 
 질문 문구를 고칠 때는 같은 방법으로 `UPDATE`를 실행한다(이 파일은 이미 있는 행을 바꾸지 않는다). 운영에서 고친 내용은 SQL 파일과 `data.example.sql`에도 반영해 둔다.
+
+### 포인트 DB 안전장치 (#9, 2026-12-09 적용함)
+
+포인트 지갑 잔액 0 이상, 충전 한 건에 지급 한 번, 후기 하나에 보상 한 번을 DB 규칙(CHECK, 부분 유니크)으로도 막는다.
+코드에서도 막고 있지만, 코드를 잘못 고치거나 DB를 직접 고쳐도 잘못된 값이 들어가지 않게 하는 마지막 안전장치다.
+ddl-auto로는 생기지 않으므로 직접 실행한다. 내용은 `backend/src/main/resources/db/point-constraints.sql`이다. 다시 실행해도 된다(이미 있으면 건너뛴다).
+운영에는 이미 적용했다. DB를 새로 만들었을 때(서버를 한 번 켜서 테이블이 생긴 뒤)만 다시 실행한다.
+
+```bash
+# 1) 규칙을 어기는 데이터가 없는지 먼저 확인한다(셋 다 0건이어야 한다)
+sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM point_wallets WHERE balance < 0;"'
+sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT charge_id, count(*) FROM point_histories WHERE type = '"'"'CHARGE'"'"' GROUP BY charge_id HAVING count(*) > 1;"'
+sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT rating_id, count(*) FROM point_histories WHERE type = '"'"'REWARD'"'"' GROUP BY rating_id HAVING count(*) > 1;"'
+
+# 2) 규칙을 건다(SQL 파일은 백엔드 jar 안에 있다)
+sudo -u trendizm sh -c "docker exec trendizm-backend-1 unzip -p /app/app.jar BOOT-INF/classes/db/point-constraints.sql \
+  | docker exec -i trendizm-postgres-1 sh -c 'psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\"'"
+
+# 3) 확인: 1 | 2 가 나오면 된다(CHECK 1개, 인덱스 2개)
+#    2)는 psql의 종료 코드만 보여서, jar에서 파일을 못 꺼내도 오류 없이 끝난다. 이 숫자로 실제로 걸렸는지 본다
+sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tc "SELECT (SELECT count(*) FROM pg_constraint WHERE conname = '"'"'ck_point_wallets_balance_non_negative'"'"'), (SELECT count(*) FROM pg_indexes WHERE indexname IN ('"'"'uk_point_histories_charge_once'"'"', '"'"'uk_point_histories_reward_once'"'"'))"'
+```
+
+되돌릴 때: `ALTER TABLE point_wallets DROP CONSTRAINT ck_point_wallets_balance_non_negative;`, `DROP INDEX uk_point_histories_charge_once;`, `DROP INDEX uk_point_histories_reward_once;`
 
 ### 순위 썸네일 파이프라인 키 (#6)
 
