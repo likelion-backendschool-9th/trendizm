@@ -116,6 +116,7 @@ public class FeedAdminController {
     /**
      * 목록과 같은 조건에 맞는 클러스터 중 비공개인 것을 모두 공개로 바꾼다. 이미 공개인 것은 바꾸지 않는다.
      * 예: { "public": false, "query": "방어" } → { "changed": 12 }
+     * - 피드 수집 중이면 409 FEED_COLLECT_RUNNING. 수집이 만드는 새 클러스터까지 바뀌지 않게 한다
      */
     @PostMapping("/clusters/open-all")
     public ClusterBulkChange openAllClusters(@Valid @RequestBody ClusterBulkFilterRequest request) {

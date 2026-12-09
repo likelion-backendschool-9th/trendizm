@@ -5,6 +5,7 @@ import com.trendizm.backend.feed.application.dto.ClusterResponse;
 import com.trendizm.backend.feed.application.dto.ClusterSummary;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.ClusterService;
+import com.trendizm.backend.feed.application.port.FeedCollectService;
 import com.trendizm.backend.feed.application.port.out.ClusterFeedCount;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
 import com.trendizm.backend.feed.application.port.out.FeedClusterRepository;
@@ -32,6 +33,7 @@ public class ClusterServiceImpl implements ClusterService {
 
     private final ClusterRepository clusterRepository;
     private final FeedClusterRepository feedClusterRepository;
+    private final FeedCollectService feedCollectService;
 
     @Override
     public PageResponse<ClusterSummary> getClusters(Boolean isPublic, String query, int page) {
@@ -63,6 +65,7 @@ public class ClusterServiceImpl implements ClusterService {
     @Override
     @Transactional
     public ClusterBulkChange openAll(Boolean isPublic, String query) {
+        requireNotCollecting();
         // 공개만 고른 목록에는 비공개가 없어서 바꿀 것이 없다
         if (Boolean.TRUE.equals(isPublic)) {
             return new ClusterBulkChange(0);
@@ -73,11 +76,22 @@ public class ClusterServiceImpl implements ClusterService {
     @Override
     @Transactional
     public ClusterBulkChange closeAll(Boolean isPublic, String query) {
+        requireNotCollecting();
         // 비공개만 고른 목록에는 공개가 없어서 바꿀 것이 없다
         if (Boolean.FALSE.equals(isPublic)) {
             return new ClusterBulkChange(0);
         }
         return new ClusterBulkChange(clusterRepository.updatePublicByNamePattern(false, true, namePattern(query)));
+    }
+
+    /**
+     * 수집 중이면 FEED_COLLECT_RUNNING(409). 수집은 클러스터를 비공개로 계속 만들어서, 그 사이 전체를 바꾸면
+     * 관리자가 화면에서 본 수보다 많이, 아직 보지 않은 새 클러스터까지 바뀐다
+     */
+    private void requireNotCollecting() {
+        if (feedCollectService.getCollectStatus().state().isActive()) {
+            throw new BusinessException(FeedErrorCode.FEED_COLLECT_RUNNING);
+        }
     }
 
     /**

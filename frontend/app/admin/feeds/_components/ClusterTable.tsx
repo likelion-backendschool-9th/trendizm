@@ -43,6 +43,9 @@ export default function ClusterTable({
   const tooMany = !allAcross && picked.length > MAX_CLUSTER_SELECTION;
   const selectionCount = allAcross ? clusters.totalElements : picked.length;
   const label = filterLabel(filter.open, filter.query);
+  // 전체를 골랐을 때 바뀔 것이 없는 조합(공개만 보며 [공개로], 비공개만 보며 [비공개로])은 버튼을 끈다
+  const nothingToChange = (mode: "open" | "close") =>
+    allAcross && (mode === "open" ? filter.open === "public" : filter.open === "private");
   const armFocus = useRefreshFocus(refreshing, clusters.content[0]?.id, actionRef, titleRef, emptyRef);
 
   function toggle(id: number) {
@@ -103,13 +106,17 @@ export default function ClusterTable({
           query: filter.query || null,
         },
       });
+      // 몇 개만 바꿀 때(change)처럼 선택을 비운다. 남겨 두면 "이 페이지 n개를 골랐어요"가 다시 떠서,
+      // 이어서 누른 [비공개로]가 방금 바꾼 클러스터를 되돌린다. 버튼이 꺼지면 초점은 useRefreshFocus가 제목으로 옮긴다
       setAllAcross(false);
-      setSelected(ids);
+      setSelected([]);
       setNotice(`클러스터 ${result.changed}개를 ${mode === "open" ? "공개" : "비공개"}로 바꿨어요.`);
       setConfirming(null);
       if (focusId !== undefined) armFocus(focusId);
       startRefresh(() => router.refresh());
     } catch (caught) {
+      // 오류 문구는 표 위에 보이므로 확인 창을 닫아야 읽을 수 있다(예: 수집 중 409 FEED_COLLECT_RUNNING)
+      setConfirming(null);
       setError(caught instanceof ApiError ? caught.message : "클러스터를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setSubmitting(null);
@@ -166,7 +173,7 @@ export default function ClusterTable({
           ref={openRef}
           type="button"
           className="btn btn-primary btn-sm"
-          disabled={busy || selectionCount === 0 || tooMany}
+          disabled={busy || selectionCount === 0 || tooMany || nothingToChange("open")}
           onClick={() => ask("open")}
         >
           {submitting === "open" ? "바꾸는 중..." : "공개로"}
@@ -175,7 +182,7 @@ export default function ClusterTable({
           ref={closeRef}
           type="button"
           className="btn btn-secondary btn-sm"
-          disabled={busy || selectionCount === 0 || tooMany}
+          disabled={busy || selectionCount === 0 || tooMany || nothingToChange("close")}
           onClick={() => ask("close")}
         >
           {submitting === "close" ? "바꾸는 중..." : "비공개로"}
@@ -231,7 +238,12 @@ export default function ClusterTable({
         open={confirming !== null}
         busy={submitting !== null}
         onClose={() => setConfirming(null)}
-        title={`클러스터 ${formatCount(clusters.totalElements)}개를 ${word}로 바꿀까요?`}
+        // "전체" 필터에는 이미 그 상태인 클러스터도 들어 있어서, 실제로 바뀌는 것은 반대 상태인 것뿐임을 밝힌다
+        title={
+          filter.open === "all"
+            ? `조건에 맞는 클러스터 ${formatCount(clusters.totalElements)}개 중 ${confirming === "close" ? "공개" : "비공개"}인 것을 모두 ${word}로 바꿀까요?`
+            : `클러스터 ${formatCount(clusters.totalElements)}개를 ${word}로 바꿀까요?`
+        }
         actions={
           <>
             <button
