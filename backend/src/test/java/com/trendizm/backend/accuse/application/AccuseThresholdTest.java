@@ -30,7 +30,7 @@ class AccuseThresholdTest {
     private ApplicationEvents events;
 
     private void accuse(String target, Long targetId, Long userId) {
-        accuseService.accuse(new CreateAccuseCommand(target, targetId, OWNER, userId, "hate", null));
+        accuseService.accuseLookupMeme(new CreateAccuseCommand(target, targetId, OWNER, userId, "hate", null));
     }
 
     private List<AccuseThresholdReachedEvent> reached() {

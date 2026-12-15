@@ -39,7 +39,8 @@ class AccuseAdminQueryTest {
     private EntityManager entityManager;
 
     private Long accuse(String target, Long targetId, Long userId, String reason, String description) {
-        return accuseService.accuse(new CreateAccuseCommand(target, targetId, 99L, userId, reason, description)).id();
+        return accuseService.accuseLookupMeme(
+                new CreateAccuseCommand(target, targetId, 99L, userId, reason, description)).id();
     }
 
     private void setCreatedAt(Long accuseId, LocalDateTime createdAt) {

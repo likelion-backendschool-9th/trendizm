@@ -37,24 +37,24 @@ public interface AccuseService {
      * AccuseAutoHideReachedEvent도 발행한다(#210).
      * 응답은 밈 신고(/api/lookup/memes/{memeId}/accuses) 응답이다. 다른 URL은 아래 URL별 메서드를 쓴다
      */
-    LookupMemeAccusesResponse accuse(CreateAccuseCommand command);
+    LookupMemeAccusesResponse accuseLookupMeme(CreateAccuseCommand command);
 
-    /** accuse와 같다. 해석 신고(/api/lookup/interpretations/{interpretationId}/accuses) 응답으로 준다 */
+    /** accuseLookupMeme과 같다. 해석 신고(/api/lookup/interpretations/{interpretationId}/accuses) 응답으로 준다 */
     LookupInterpretationAccusesResponse accuseLookupInterpretation(CreateAccuseCommand command);
 
-    /** accuse와 같다. 밈 댓글 신고(/api/lookup/comments/{commentId}/accuses) 응답으로 준다 */
+    /** accuseLookupMeme과 같다. 밈 댓글 신고(/api/lookup/comments/{commentId}/accuses) 응답으로 준다 */
     LookupCommentAccusesResponse accuseLookupComment(CreateAccuseCommand command);
 
-    /** accuse와 같다. 평가 리뷰 신고(/api/ratings/reviews/{reviewId}/accuses) 응답으로 준다 */
+    /** accuseLookupMeme과 같다. 평가 리뷰 신고(/api/ratings/reviews/{reviewId}/accuses) 응답으로 준다 */
     RatingsReviewAccusesResponse accuseRatingsReview(CreateAccuseCommand command);
 
-    /** accuse와 같다. 질문 신고(/api/items/{itemId}/accuses) 응답으로 준다 */
+    /** accuseLookupMeme과 같다. 질문 신고(/api/items/{itemId}/accuses) 응답으로 준다 */
     ItemAccusesResponse accuseItem(CreateAccuseCommand command);
 
-    /** accuse와 같다. 추천 신고(/api/items/recommendations/{recommendationId}/accuses) 응답으로 준다 */
+    /** accuseLookupMeme과 같다. 추천 신고(/api/items/recommendations/{recommendationId}/accuses) 응답으로 준다 */
     ItemsRecommendationAccusesResponse accuseItemsRecommendation(CreateAccuseCommand command);
 
-    /** accuse와 같다. 질문 댓글 신고(/api/items/comments/{commentId}/accuses) 응답으로 준다 */
+    /** accuseLookupMeme과 같다. 질문 댓글 신고(/api/items/comments/{commentId}/accuses) 응답으로 준다 */
     ItemsCommentAccusesResponse accuseItemsComment(CreateAccuseCommand command);
 
     /**

@@ -83,7 +83,7 @@ class AdminItemServiceTest {
     }
 
     private void accuse(Long questionId, Long userId) {
-        accuseService.accuse(new CreateAccuseCommand(QUESTIONS, questionId, null, userId, "hate", null));
+        accuseService.accuseLookupMeme(new CreateAccuseCommand(QUESTIONS, questionId, null, userId, "hate", null));
     }
 
     @Test

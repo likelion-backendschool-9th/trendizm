@@ -33,7 +33,7 @@ class AccuseAutoHideTest {
     @Autowired private EntityManager entityManager;
 
     private void accuse(Long targetId, Long userId) {
-        accuseService.accuse(new CreateAccuseCommand(TARGET, targetId, 99L, userId, "hate", null));
+        accuseService.accuseLookupMeme(new CreateAccuseCommand(TARGET, targetId, 99L, userId, "hate", null));
     }
 
     private List<AccuseAutoHideReachedEvent> reached() {

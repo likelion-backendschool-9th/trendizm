@@ -55,7 +55,8 @@ class AdminReceivedAccuseTest {
     }
 
     private Long accuse(String target, Long targetId, String reason, String content) {
-        return accuseService.accuse(new CreateAccuseCommand(target, targetId, writer, reporter, reason, null, content))
+        return accuseService.accuseLookupMeme(
+                new CreateAccuseCommand(target, targetId, writer, reporter, reason, null, content))
                 .id();
     }
 

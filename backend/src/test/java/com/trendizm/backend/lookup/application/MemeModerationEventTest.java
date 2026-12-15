@@ -113,7 +113,8 @@ class MemeModerationEventTest {
     @Test
     @DisplayName("작성자가 먼저 지운 댓글을 관리자가 지우면 남은 대기 신고만 닫고, 작성자 알림은 발행하지 않는다")
     void 작성자가_지운_댓글() {
-        accuseService.accuse(new CreateAccuseCommand(MemeComment.TABLE_NAME, reply.getId(), COMMENTER, 999L, "hate", null));
+        accuseService.accuseLookupMeme(
+                new CreateAccuseCommand(MemeComment.TABLE_NAME, reply.getId(), COMMENTER, 999L, "hate", null));
         reply.markDeleted();
 
         moderationService.deleteComment(reply.getId(), "hate");

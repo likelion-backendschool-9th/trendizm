@@ -97,7 +97,7 @@ class AdminModerationServiceTest {
     }
 
     private void accuse(String target, Long targetId) {
-        accuseService.accuse(new CreateAccuseCommand(target, targetId, null, reporter, "hate", null));
+        accuseService.accuseLookupMeme(new CreateAccuseCommand(target, targetId, null, reporter, "hate", null));
     }
 
     private String closeAction(String target, Long targetId) {
@@ -288,7 +288,7 @@ class AdminModerationServiceTest {
         accuse("memes", meme.getId());
         moderationService.changeVisibility("memes", meme.getId(), true, "hate");
         events.clear();
-        accuseService.accuse(new CreateAccuseCommand("memes", meme.getId(), null, 987_654L, "ad", null));
+        accuseService.accuseLookupMeme(new CreateAccuseCommand("memes", meme.getId(), null, 987_654L, "ad", null));
 
         moderationService.autoHide("memes", meme.getId());
 

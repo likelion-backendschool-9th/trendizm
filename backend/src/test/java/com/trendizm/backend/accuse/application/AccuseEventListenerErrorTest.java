@@ -37,7 +37,7 @@ class AccuseEventListenerErrorTest {
     }
 
     private void accuse(Long userId) {
-        accuseService.accuse(new CreateAccuseCommand("memes", 10L, 99L, userId, "hate", null));
+        accuseService.accuseLookupMeme(new CreateAccuseCommand("memes", 10L, 99L, userId, "hate", null));
     }
 
     @Test

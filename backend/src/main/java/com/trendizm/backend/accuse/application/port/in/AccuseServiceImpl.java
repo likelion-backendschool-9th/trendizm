@@ -78,7 +78,7 @@ public class AccuseServiceImpl implements AccuseService {
      */
     @Override
     @Transactional
-    public LookupMemeAccusesResponse accuse(CreateAccuseCommand command) {
+    public LookupMemeAccusesResponse accuseLookupMeme(CreateAccuseCommand command) {
         return LookupMemeAccusesResponse.from(save(command));
     }
 

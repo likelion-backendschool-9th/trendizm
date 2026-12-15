@@ -86,7 +86,7 @@ class ItemModerationServiceTest {
 
     /** 신고 저장 규칙은 AccuseServiceTest에서 보므로 여기서는 accuse에 바로 넣는다 */
     private void accuse(String target, Long targetId, Long userId) {
-        accuseService.accuse(new CreateAccuseCommand(target, targetId, null, userId, "hate", null));
+        accuseService.accuseLookupMeme(new CreateAccuseCommand(target, targetId, null, userId, "hate", null));
     }
 
     private String closeAction(String target, Long targetId) {

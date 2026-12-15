@@ -1,7 +1,6 @@
 package com.trendizm.backend.lookup.application.dto;
 
 import com.trendizm.backend.lookup.domain.entity.Meme;
-import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import java.time.LocalDateTime;
 
 /**
@@ -22,7 +21,11 @@ public record LookupMemesResponse(
         TopOpinion topOpinion
 ) {
 
-    /** @param commentCount 댓글 목록 API의 totalElements와 같은 수(대댓글은 세지 않는다) */
+    /**
+     * 의견 하나와 작성자 닉네임, 댓글 수를 합친 값이라 엔티티 하나로 만들 수 없어서 서비스(MemeServiceImpl)가 만든다.
+     *
+     * @param commentCount 댓글 목록 API의 totalElements와 같은 수(대댓글은 세지 않는다)
+     */
     public record TopOpinion(
             Long id,
             String meaning,
@@ -31,11 +34,6 @@ public record LookupMemesResponse(
             long commentCount,
             LocalDateTime createdAt
     ) {
-
-        public static TopOpinion from(MemeInterpretation interpretation, String authorNickname, long commentCount) {
-            return new TopOpinion(interpretation.getId(), interpretation.getMeaning(), authorNickname,
-                    interpretation.getAgreeCount(), commentCount, interpretation.getCreatedAt());
-        }
     }
 
     /** 의견 정보는 서비스에서 채운다: from(meme).withOpinions(...) */

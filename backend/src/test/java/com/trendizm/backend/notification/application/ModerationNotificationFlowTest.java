@@ -104,7 +104,7 @@ class ModerationNotificationFlowTest {
     }
 
     private void accuse(String target, Long targetId, Long userId) {
-        accuseService.accuse(new CreateAccuseCommand(target, targetId, writer, userId, "hate", null));
+        accuseService.accuseLookupMeme(new CreateAccuseCommand(target, targetId, writer, userId, "hate", null));
         awaitNotifications();
     }
 

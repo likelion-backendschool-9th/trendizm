@@ -100,10 +100,13 @@ public class MemeServiceImpl implements MemeService {
                 opinions.stream().map(MemeInterpretation::getId).toList()));
         Map<Long, MemberResponse> authors = memberService.getMembers(
                 opinions.stream().map(MemeInterpretation::getUserId).collect(Collectors.toSet()));
-        return opinions.stream().collect(Collectors.toMap(MemeInterpretation::getMemeId, opinion -> TopOpinion.from(
-                opinion,
+        return opinions.stream().collect(Collectors.toMap(MemeInterpretation::getMemeId, opinion -> new TopOpinion(
+                opinion.getId(),
+                opinion.getMeaning(),
                 MemeInterpretationServiceImpl.displayName(authors.get(opinion.getUserId())),
-                commentCounts.getOrDefault(opinion.getId(), 0L))));
+                opinion.getAgreeCount(),
+                commentCounts.getOrDefault(opinion.getId(), 0L),
+                opinion.getCreatedAt())));
     }
 
     private static Map<Long, Long> toMap(List<CountByKey> counts) {

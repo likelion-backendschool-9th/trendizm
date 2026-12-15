@@ -110,7 +110,7 @@ class AdminAccuseServiceTest {
     }
 
     private void accuse(String target, Long targetId, Long userId, String reason) {
-        accuseService.accuse(new CreateAccuseCommand(target, targetId, null, userId, reason,
+        accuseService.accuseLookupMeme(new CreateAccuseCommand(target, targetId, null, userId, reason,
                 reason.equals("etc") ? "기타 사유" : null));
     }
 

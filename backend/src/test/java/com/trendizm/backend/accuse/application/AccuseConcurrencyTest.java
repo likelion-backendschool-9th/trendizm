@@ -47,7 +47,7 @@ class AccuseConcurrencyTest {
                 Callable<ErrorCode> request = () -> {
                     start.await();
                     try {
-                        accuseService.accuse(command);
+                        accuseService.accuseLookupMeme(command);
                         return null;
                     } catch (BusinessException e) {
                         return e.getErrorCode();

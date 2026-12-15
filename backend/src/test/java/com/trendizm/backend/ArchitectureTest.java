@@ -13,6 +13,7 @@ import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaEnumConstant;
 import com.tngtech.archunit.core.domain.JavaField;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -25,6 +26,11 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.Transient;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.RecordComponent;
+import java.lang.reflect.Type;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -152,12 +158,11 @@ class ArchitectureTest {
     }
 
     @Test
-    @DisplayName("application/dto 바로 아래 파일은 XxxRequest·XxxResponse만 둔다 (그 안에 넣은 record와 dto.command는 제외)")
+    @DisplayName("application/dto 바로 아래 파일은 XxxResponse만 둔다 (그 안에 넣은 record와 dto.command는 제외)")
     void dto_이름_규칙() {
         classes().that().resideInAPackage(ROOT + ".*.application.dto")
                 .and().areTopLevelClasses()
                 .should().haveSimpleNameEndingWith("Response")
-                .orShould().haveSimpleNameEndingWith("Request")
                 .check(classes);
     }
 
@@ -170,11 +175,20 @@ class ArchitectureTest {
     }
 
     @Test
-    @DisplayName("같은 도메인 엔티티를 참조하는 XxxResponse는 정적 팩토리 from(entity)로 만든다 (엔티티를 참조하지 않는 묶음 응답은 제외)")
+    @DisplayName("같은 도메인 엔티티를 참조하는 XxxResponse(그 안에 넣은 record 포함)는 정적 팩토리 from(entity)로 만든다 (엔티티를 참조하지 않는 묶음 응답은 제외)")
     void Response는_from으로_만든다() {
         classes().that().resideInAPackage(ROOT + "..application.dto..")
-                .and().haveSimpleNameEndingWith("Response")
+                .and(areResponsesOrNestedInResponse())
                 .should(haveFromEntityFactory())
+                .check(classes);
+    }
+
+    @Test
+    @DisplayName("같은 도메인의 응답 record 하나를 받는 of(X)는 X를 옮기는 사본이라 X와 필드 이름·타입·순서가 같다 (다른 도메인 값을 바꿔 담는 of는 제외)")
+    void 사본_응답은_원본과_필드가_같다() {
+        classes().that().resideInAPackage(ROOT + ".*.application.dto")
+                .and().areAssignableTo(Record.class)
+                .should(haveSameComponentsAsCopySource())
                 .check(classes);
     }
 
@@ -273,6 +287,114 @@ class ArchitectureTest {
                         javaClass.getName() + "에 public static from(" + domainPackage + "의 엔티티)가 없다"));
             }
         };
+    }
+
+    /** 이름이 Response로 끝나는 클래스와, 맨 바깥 클래스가 그런 클래스인 중첩 클래스(예: ItemsResponse.Create) */
+    private static DescribedPredicate<JavaClass> areResponsesOrNestedInResponse() {
+        return new DescribedPredicate<>("XxxResponse이거나 XxxResponse 안에 넣은 클래스") {
+            @Override
+            public boolean test(JavaClass javaClass) {
+                JavaClass outermost = javaClass;
+                while (outermost.getEnclosingClass().isPresent()) {
+                    outermost = outermost.getEnclosingClass().get();
+                }
+                return outermost.getSimpleName().endsWith("Response");
+            }
+        };
+    }
+
+    /**
+     * 같은 도메인의 application/dto에 있는 다른 record 하나만 받는 static of(X)는, 여러 URL이 같은 값을 돌려줄 때
+     * 공통으로 만든 X를 URL 응답으로 옮기는 사본으로 본다. X에 필드를 추가하고 사본에 빠뜨리면 컴파일과 다른 테스트는
+     * 통과하므로 여기서 막는다. 사본이 자기 자신을 담는 자리(예: 대댓글 목록)는 X의 같은 자리에 X가 있으면 같다고 본다.
+     * 다른 도메인의 값을 받아 일부만 담거나 바꿔 담는 of(예: AdminMemeResponse.AiFlag)는 사본이 아니라서 검사하지 않는다.
+     */
+    private static ArchCondition<JavaClass> haveSameComponentsAsCopySource() {
+        return new ArchCondition<>("같은 도메인의 응답 record 하나를 받는 of(X)가 있으면 X와 필드 이름·타입·순서가 같다") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                String dtoPackage = ROOT + "." + domainOf(javaClass) + ".application.dto";
+                for (JavaMethod method : javaClass.getMethods()) {
+                    if (!method.getName().equals("of")
+                            || !method.getModifiers().contains(JavaModifier.STATIC)
+                            || !method.getRawReturnType().equals(javaClass)
+                            || method.getRawParameterTypes().size() != 1) {
+                        continue;
+                    }
+                    JavaClass source = method.getRawParameterTypes().get(0);
+                    if (source.equals(javaClass)
+                            || !source.isAssignableTo(Record.class)
+                            || !source.getPackageName().equals(dtoPackage)) {
+                        continue;
+                    }
+                    Class<?> copy = javaClass.reflect();
+                    Class<?> original = source.reflect();
+                    events.add(new SimpleConditionEvent(method, sameComponents(copy, original),
+                            method.getFullName() + "는 " + source.getSimpleName() + "를 옮기는 사본인데 필드가 다르다. "
+                                    + describeDifference(copy, original)));
+                }
+            }
+        };
+    }
+
+    private static boolean sameComponents(Class<?> copy, Class<?> original) {
+        RecordComponent[] copyComponents = copy.getRecordComponents();
+        RecordComponent[] originalComponents = original.getRecordComponents();
+        if (copyComponents.length != originalComponents.length) {
+            return false;
+        }
+        for (int i = 0; i < copyComponents.length; i++) {
+            RecordComponent copyComponent = copyComponents[i];
+            RecordComponent originalComponent = originalComponents[i];
+            if (!copyComponent.getName().equals(originalComponent.getName())
+                    || !sameType(copyComponent.getGenericType(), originalComponent.getGenericType(), copy, original)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 사본 자리에 사본 자신이 있으면 원본 자리에 원본이 있을 때 같다고 본다. 제네릭 타입은 타입 인자까지 비교한다 */
+    private static boolean sameType(Type copyType, Type originalType, Class<?> copy, Class<?> original) {
+        if (copyType.equals(copy)) {
+            return originalType.equals(original);
+        }
+        if (copyType instanceof ParameterizedType copyParameterized
+                && originalType instanceof ParameterizedType originalParameterized) {
+            Type[] copyArguments = copyParameterized.getActualTypeArguments();
+            Type[] originalArguments = originalParameterized.getActualTypeArguments();
+            if (!copyParameterized.getRawType().equals(originalParameterized.getRawType())
+                    || copyArguments.length != originalArguments.length) {
+                return false;
+            }
+            for (int i = 0; i < copyArguments.length; i++) {
+                if (!sameType(copyArguments[i], originalArguments[i], copy, original)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return copyType.equals(originalType);
+    }
+
+    /** 한쪽에만 있는 필드를 보여 준다. 필드는 같고 순서만 다르면 두 순서를 보여 준다 */
+    private static String describeDifference(Class<?> copy, Class<?> original) {
+        List<String> copyFields = describeComponents(copy);
+        List<String> originalFields = describeComponents(original);
+        List<String> onlyCopy = copyFields.stream().filter(field -> !originalFields.contains(field)).toList();
+        List<String> onlyOriginal = originalFields.stream().filter(field -> !copyFields.contains(field)).toList();
+        if (onlyCopy.isEmpty() && onlyOriginal.isEmpty()) {
+            return "순서가 다르다. 사본 " + copyFields + ", 원본 " + originalFields;
+        }
+        return "사본에만 " + onlyCopy + ", 원본에만 " + onlyOriginal;
+    }
+
+    /** "타입 이름" 목록. 타입은 패키지를 빼고 쓴다 (예: List<ItemPreviewResponse> topRecommendations) */
+    private static List<String> describeComponents(Class<?> record) {
+        return Arrays.stream(record.getRecordComponents())
+                .map(component -> component.getGenericType().getTypeName().replaceAll("\\b[a-z][a-z0-9_]*\\.", "")
+                        + " " + component.getName())
+                .toList();
     }
 
     private static ArchCondition<JavaClass> haveProtectedNoArgConstructor() {

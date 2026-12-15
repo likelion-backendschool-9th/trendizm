@@ -36,7 +36,8 @@ public class MemeAccuseServiceImpl implements MemeAccuseService {
         Meme meme = memeRepository.findById(command.targetId())
                 .filter(found -> !found.isHidden())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
-        return accuseService.accuse(toAccuseCommand(Meme.TABLE_NAME, meme.getId(), meme.getUserId(), null, command));
+        return accuseService.accuseLookupMeme(
+                toAccuseCommand(Meme.TABLE_NAME, meme.getId(), meme.getUserId(), null, command));
     }
 
     @Override

@@ -65,7 +65,7 @@ class ReceivedAccuseQueryTest {
 
     private Long accuse(String target, Long targetId, Long owner, Long reporter, String reason, String content) {
         String description = "etc".equals(reason) ? "기타 사유" : null;
-        return accuseService.accuse(
+        return accuseService.accuseLookupMeme(
                 new CreateAccuseCommand(target, targetId, owner, reporter, reason, description, content)).id();
     }
 
