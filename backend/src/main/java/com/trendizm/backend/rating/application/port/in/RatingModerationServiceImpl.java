@@ -1,12 +1,12 @@
 package com.trendizm.backend.rating.application.port.in;
 
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.rating.application.dto.RatingAccuseTarget;
-import com.trendizm.backend.rating.application.dto.RatingMemberActivity;
+import com.trendizm.backend.rating.application.dto.RatingAccuseTargetResponse;
+import com.trendizm.backend.rating.application.dto.RatingMemberActivityResponse;
 import com.trendizm.backend.rating.application.port.RatingModerationService;
 import com.trendizm.backend.rating.application.port.out.RatingContentRepository;
 import com.trendizm.backend.rating.application.port.out.RatingRepository;
-import com.trendizm.backend.rating.application.port.out.ReviewCount;
+import com.trendizm.backend.rating.application.port.out.external.ReviewCount;
 import com.trendizm.backend.rating.domain.entity.Rating;
 import com.trendizm.backend.rating.domain.entity.RatingContent;
 import java.util.Collection;
@@ -34,7 +34,7 @@ public class RatingModerationServiceImpl implements RatingModerationService {
 
     /** 후기 → 콘텐츠 순으로 묶음 조회한다(쿼리 2번) */
     @Override
-    public List<RatingAccuseTarget> getReviewTargets(Collection<Long> reviewIds) {
+    public List<RatingAccuseTargetResponse> getReviewTargets(Collection<Long> reviewIds) {
         if (reviewIds.isEmpty()) {
             return List.of();
         }
@@ -45,7 +45,7 @@ public class RatingModerationServiceImpl implements RatingModerationService {
         return reviews.stream()
                 .map(review -> {
                     RatingContent content = contents.get(review.getContentId());
-                    return new RatingAccuseTarget(review.getId(), review.getUserId(), review.getTitle(),
+                    return new RatingAccuseTargetResponse(review.getId(), review.getUserId(), review.getTitle(),
                             review.getBody(), review.getWarning(), status(review, content),
                             review.getContentId(), content == null ? null : content.getTitle(),
                             review.getSentiment().getSlug(), review.getUpdatedAt());
@@ -61,7 +61,7 @@ public class RatingModerationServiceImpl implements RatingModerationService {
 
     /** 후기 목록과 그 페이지의 콘텐츠를 한 번에 읽는다 */
     @Override
-    public PageResponse<RatingMemberActivity> getMemberReviews(Long memberId, int page, int size) {
+    public PageResponse<RatingMemberActivityResponse> getMemberReviews(Long memberId, int page, int size) {
         Page<Rating> reviews = ratingRepository.findByUserId(memberId, PageRequest.of(page, size, LATEST_FIRST));
         List<Long> contentIds = reviews.getContent().stream().map(Rating::getContentId).distinct().toList();
         Map<Long, RatingContent> contents = contentIds.isEmpty() ? Map.of() : contentRepository.findByIdIn(contentIds)
@@ -69,7 +69,7 @@ public class RatingModerationServiceImpl implements RatingModerationService {
         return PageResponse.from(reviews, review -> {
             RatingContent content = contents.get(review.getContentId());
             boolean hidden = !review.isPublic();
-            return new RatingMemberActivity(review.getId(), review.getCreatedAt(), review.getTitle(), review.getBody(),
+            return new RatingMemberActivityResponse(review.getId(), review.getCreatedAt(), review.getTitle(), review.getBody(),
                     hidden, review.getContentId(), content == null ? "" : content.getTitle(),
                     !hidden && content != null && content.isPublic(),
                     review.getSentiment().name().toLowerCase(Locale.ROOT));

@@ -1,6 +1,6 @@
 package com.trendizm.backend.item.adapter.out.redis;
 
-import com.trendizm.backend.item.application.port.out.ItemViewStore;
+import com.trendizm.backend.item.application.port.out.external.ItemViewStore;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

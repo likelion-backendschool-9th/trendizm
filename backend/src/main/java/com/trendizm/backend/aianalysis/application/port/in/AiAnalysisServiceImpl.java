@@ -1,20 +1,20 @@
 package com.trendizm.backend.aianalysis.application.port.in;
 
-import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
+import com.trendizm.backend.aianalysis.application.dto.AdminMemesAiBackfillResponse;
 import com.trendizm.backend.aianalysis.application.dto.AiAnalysisResponse;
-import com.trendizm.backend.aianalysis.application.dto.AnalysisVerdict;
 import com.trendizm.backend.aianalysis.application.exception.AiAnalysisErrorCode;
 import com.trendizm.backend.aianalysis.application.port.AiAnalysisService;
 import com.trendizm.backend.aianalysis.application.port.out.AiAnalysisRepository;
-import com.trendizm.backend.aianalysis.application.port.out.AnalysisGenerator;
-import com.trendizm.backend.aianalysis.application.port.out.AnalysisQuotaStore;
+import com.trendizm.backend.aianalysis.application.port.out.external.AnalysisGenerator;
+import com.trendizm.backend.aianalysis.application.port.out.external.AnalysisQuotaStore;
+import com.trendizm.backend.aianalysis.application.port.out.external.AnalysisVerdict;
 import com.trendizm.backend.aianalysis.domain.entity.AiAnalysis;
 import com.trendizm.backend.aianalysis.domain.enums.AiAnalysisReason;
 import com.trendizm.backend.aianalysis.domain.enums.AiAnalysisStatus;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.MemeDeletedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
+import com.trendizm.backend.lookup.application.event.MemeDeletedEvent;
+import com.trendizm.backend.lookup.application.event.MemeOpinionsChangedEvent;
 import com.trendizm.backend.lookup.application.port.MemeTextService;
 import jakarta.annotation.PreDestroy;
 import java.nio.charset.StandardCharsets;
@@ -192,7 +192,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
     /** 대기열에 넣기만 한다. DB는 lookup in 포트가 자기 트랜잭션으로 읽는다(여기서 트랜잭션을 열면 넣는 동안 연결을 쥔다) */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public AiAnalysisBackfillResult backfillMemes(Long afterId, int limit) {
+    public AdminMemesAiBackfillResponse backfillMemes(Long afterId, int limit) {
         if (!generator.isEnabled()) {
             throw new BusinessException(AiAnalysisErrorCode.AI_ANALYSIS_DISABLED);
         }
@@ -212,7 +212,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
             }
         }
         Long next = ids.size() < size ? null : ids.getLast();
-        return new AiAnalysisBackfillResult(queuedCount, next);
+        return new AdminMemesAiBackfillResponse(queuedCount, next);
     }
 
     @Override

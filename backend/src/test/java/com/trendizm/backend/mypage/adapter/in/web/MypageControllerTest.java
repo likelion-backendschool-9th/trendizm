@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
-import com.trendizm.backend.mypage.application.dto.MypageSummary;
+import com.trendizm.backend.mypage.application.dto.MypageResponse;
 import com.trendizm.backend.mypage.application.port.MypageService;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -38,7 +38,7 @@ class MypageControllerTest {
     @Test
     @DisplayName("로그인한 회원의 활동 요약(보유 포인트, 작성한 댓글 수)을 준다")
     void 요약() throws Exception {
-        when(mypageService.getSummary(3L)).thenReturn(new MypageSummary(1200, 8));
+        when(mypageService.getSummary(3L)).thenReturn(new MypageResponse(1200, 8));
 
         mockMvc.perform(get("/api/mypage").with(MEMBER))
                 .andExpect(status().isOk())

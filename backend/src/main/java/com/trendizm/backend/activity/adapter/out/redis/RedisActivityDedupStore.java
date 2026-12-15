@@ -1,6 +1,6 @@
 package com.trendizm.backend.activity.adapter.out.redis;
 
-import com.trendizm.backend.activity.application.port.out.ActivityDedupStore;
+import com.trendizm.backend.activity.application.port.out.external.ActivityDedupStore;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

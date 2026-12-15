@@ -1,8 +1,8 @@
 package com.trendizm.backend.chat.application.port;
 
-import com.trendizm.backend.chat.application.dto.AskQuestionCommand;
-import com.trendizm.backend.chat.application.dto.ChatCancelResult;
-import com.trendizm.backend.chat.application.dto.ChatQuotaResult;
+import com.trendizm.backend.chat.application.dto.ChatMessageCancelResponse;
+import com.trendizm.backend.chat.application.dto.ChatQuotaResponse;
+import com.trendizm.backend.chat.application.dto.command.AskQuestionCommand;
 
 /** 질문을 받아 등록된 밈 문서를 근거로 답변을 만든다(RAG) (in 포트) */
 public interface ChatAnswerService {
@@ -20,10 +20,10 @@ public interface ChatAnswerService {
      * 만들고 있는 답변을 정지한다. 취소되면 저장하지 않고 listener에 CHAT_ANSWER_CANCELED를 보낸다.
      * 이미 저장하기 시작했으면 canceled=false이고 답변은 그대로 끝난다. 질문 수는 돌려주지 않는다
      */
-    ChatCancelResult cancel(Long userId, String requestId);
+    ChatMessageCancelResponse cancel(Long userId, String requestId);
 
     /** AI를 쓸 수 있는지와 오늘 남은 질문 수. 한국 시간 자정에 다시 채워진다 */
-    ChatQuotaResult getQuota(Long userId);
+    ChatQuotaResponse getQuota(Long userId);
 
     /**
      * 다른 기능(AI 판단 보조)이 답변 모델(Flash Lite)을 부르기 전에 서버 전체 하루 호출 수를 calls만큼 미리 쓴다.

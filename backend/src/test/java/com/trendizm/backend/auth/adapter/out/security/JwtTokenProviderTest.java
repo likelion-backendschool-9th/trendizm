@@ -3,7 +3,7 @@ package com.trendizm.backend.auth.adapter.out.security;
 import com.trendizm.backend.auth.config.JwtProperties;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.trendizm.backend.auth.application.dto.AccessTokenClaims;
+import com.trendizm.backend.auth.application.port.out.external.AccessTokenClaims;
 import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

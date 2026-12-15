@@ -5,17 +5,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.item.application.dto.CreateItemAccuseCommand;
-import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
-import com.trendizm.backend.item.application.dto.ItemCommentResponse;
-import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.ItemCommentsResponse;
+import com.trendizm.backend.item.application.dto.ItemsCommentResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemAccuseCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.UpdateItemCommentCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,7 +58,7 @@ class ItemCommentEditServiceTest {
         return itemService.createComment(new CreateItemCommentCommand(questionId, parentId, userId, content)).id();
     }
 
-    private List<ItemCommentResponse> comments(Long viewerId, ItemCommentSort sort) {
+    private List<ItemCommentsResponse> comments(Long viewerId, ItemCommentSort sort) {
         return itemService.getComments(questionId, viewerId, sort, 0, 10).content();
     }
 
@@ -71,7 +72,7 @@ class ItemCommentEditServiceTest {
     void 댓글_수정() {
         Long commentId = comment(null, writer, "처음 내용");
 
-        ItemCommentResponse updated = itemService.updateComment(new UpdateItemCommentCommand(commentId, writer, "고친 내용"));
+        ItemsCommentResponse updated = itemService.updateComment(new UpdateItemCommentCommand(commentId, writer, "고친 내용"));
 
         assertThat(updated.content()).isEqualTo("고친 내용");
         assertThat(updated.mine()).isTrue();
@@ -100,8 +101,8 @@ class ItemCommentEditServiceTest {
 
         itemService.deleteComment(commentId, writer);
 
-        assertThat(comments(null, ItemCommentSort.LATEST)).extracting(ItemCommentResponse::id).containsExactly(keep);
-        assertThat(comments(null, ItemCommentSort.LIKES)).extracting(ItemCommentResponse::id).containsExactly(keep);
+        assertThat(comments(null, ItemCommentSort.LATEST)).extracting(ItemCommentsResponse::id).containsExactly(keep);
+        assertThat(comments(null, ItemCommentSort.LIKES)).extracting(ItemCommentsResponse::id).containsExactly(keep);
         assertThat(itemService.getQuestion(questionId, null).commentCount()).isEqualTo(1);
     }
 
@@ -122,7 +123,7 @@ class ItemCommentEditServiceTest {
             assertThat(parent.authorNickname()).isNull();
             assertThat(parent.likeCount()).isZero();
             assertThat(parent.mine()).isFalse();
-            assertThat(parent.replies()).extracting(ItemCommentResponse::content).containsExactly("남는 답글");
+            assertThat(parent.replies()).extracting(ItemCommentsResponse::content).containsExactly("남는 답글");
         });
         assertThat(itemService.getQuestion(questionId, null).commentCount()).isEqualTo(1);
     }

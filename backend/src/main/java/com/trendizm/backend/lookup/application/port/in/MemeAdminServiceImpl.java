@@ -2,24 +2,24 @@ package com.trendizm.backend.lookup.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.lookup.application.dto.MemeActivityCounts;
-import com.trendizm.backend.lookup.application.dto.MemeAdminInterpretationResponse;
-import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
-import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
-import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
-import com.trendizm.backend.lookup.application.dto.MemeTitleChangedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeMemberActivity;
+import com.trendizm.backend.lookup.application.dto.MemeActivityCountsResponse;
+import com.trendizm.backend.lookup.application.dto.AdminMemeInterpretationsResponse;
+import com.trendizm.backend.lookup.application.dto.MemeAdminStatsResponse;
+import com.trendizm.backend.lookup.application.dto.MemeAdminSummaryResponse;
+import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResponse;
+import com.trendizm.backend.lookup.application.event.MemeTitleChangedEvent;
+import com.trendizm.backend.lookup.application.dto.MemeMemberActivityResponse;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAdminService;
-import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberResponse;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
-import com.trendizm.backend.lookup.application.port.out.CountByKey;
+import com.trendizm.backend.lookup.application.port.out.external.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
-import com.trendizm.backend.lookup.application.port.out.MemeStatusCount;
-import com.trendizm.backend.lookup.application.port.out.ThumbnailStorage;
+import com.trendizm.backend.lookup.application.port.out.external.MemeStatusCount;
+import com.trendizm.backend.lookup.application.port.out.external.ThumbnailStorage;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
@@ -73,20 +73,20 @@ public class MemeAdminServiceImpl implements MemeAdminService {
 
     /** 문서를 한 페이지 가져온 뒤 그 문서들의 의견 수를 한 번에 센다(쿼리 3번: 목록, 전체 수, 의견 수) */
     @Override
-    public PageResponse<MemeAdminSummary> getMemes(String status, String keyword, int page, int size) {
+    public PageResponse<MemeAdminSummaryResponse> getMemes(String status, String keyword, int page, int size) {
         return toSummaries(findMemes(parseStatuses(status), keyword, PageRequest.of(page, size, LATEST_FIRST)));
     }
 
-    private PageResponse<MemeAdminSummary> toSummaries(Page<Meme> memes) {
+    private PageResponse<MemeAdminSummaryResponse> toSummaries(Page<Meme> memes) {
         Map<Long, Long> counts = memes.isEmpty() ? Map.of()
                 : toMap(interpretationRepository.countPublicGroupByMemeId(memes.map(Meme::getId).getContent()));
-        return PageResponse.from(memes, meme -> new MemeAdminSummary(meme.getId(), meme.getWord(), meme.getTitle(),
+        return PageResponse.from(memes, meme -> new MemeAdminSummaryResponse(meme.getId(), meme.getWord(), meme.getTitle(),
                 meme.getSourceUrl(), meme.getThumbnail(), meme.getStatus().name().toLowerCase(Locale.ROOT),
                 counts.getOrDefault(meme.getId(), 0L), meme.getCreatedAt()));
     }
 
     @Override
-    public PageResponse<MemeAdminSummary> getMemesIn(Collection<Long> ids, String keyword, int page, int size) {
+    public PageResponse<MemeAdminSummaryResponse> getMemesIn(Collection<Long> ids, String keyword, int page, int size) {
         String word = keyword == null ? "" : Meme.normalizeWord(keyword);
         String urlKeyword = word.isEmpty() ? "" : sourceUrlKeyword(word).toLowerCase(Locale.ROOT);
         List<Meme> matched = ids.isEmpty() ? List.of() : memeRepository.findByIdIn(ids).stream()
@@ -102,24 +102,24 @@ public class MemeAdminServiceImpl implements MemeAdminService {
     }
 
     @Override
-    public MemeAdminStats getStats() {
+    public MemeAdminStatsResponse getStats() {
         Map<Boolean, Long> counts = memeRepository.countGroupByStatus().stream()
                 .collect(Collectors.partitioningBy(row -> Meme.VISIBLE_STATUSES.contains(row.status()),
                         Collectors.summingLong(MemeStatusCount::count)));
         long visible = counts.get(true);
         long hidden = counts.get(false);
-        return new MemeAdminStats(visible + hidden, visible, hidden);
+        return new MemeAdminStatsResponse(visible + hidden, visible, hidden);
     }
 
     @Override
-    public Map<Long, MemeActivityCounts> getActivityCounts(Collection<Long> memberIds) {
+    public Map<Long, MemeActivityCountsResponse> getActivityCounts(Collection<Long> memberIds) {
         if (memberIds.isEmpty()) {
             return Map.of();
         }
         Map<Long, Long> interpretations = toMap(interpretationRepository.countGroupByUserId(memberIds));
         Map<Long, Long> comments = toMap(commentRepository.countGroupByUserId(memberIds));
         return memberIds.stream().distinct().collect(Collectors.toMap(Function.identity(), id ->
-                new MemeActivityCounts(interpretations.getOrDefault(id, 0L), comments.getOrDefault(id, 0L))));
+                new MemeActivityCountsResponse(interpretations.getOrDefault(id, 0L), comments.getOrDefault(id, 0L))));
     }
 
     /**
@@ -127,7 +127,7 @@ public class MemeAdminServiceImpl implements MemeAdminService {
      * 숨긴 의견은 그 조회에 없으므로 aiReviewed가 false다.
      */
     @Override
-    public List<MemeAdminInterpretationResponse> getInterpretations(Long memeId) {
+    public List<AdminMemeInterpretationsResponse> getInterpretations(Long memeId) {
         requireExisting(memeId);
         List<MemeInterpretation> opinions = interpretationRepository.findByMemeIdAndDeletedAtIsNullOrderByTrust(
                 memeId, PageRequest.of(0, INTERPRETATION_LIMIT));
@@ -137,7 +137,7 @@ public class MemeAdminServiceImpl implements MemeAdminService {
                 .collect(Collectors.toSet());
         Map<Long, String> nicknames = nicknames(opinions.stream().map(MemeInterpretation::getUserId).toList());
         return opinions.stream()
-                .map(opinion -> MemeAdminInterpretationResponse.from(opinion)
+                .map(opinion -> AdminMemeInterpretationsResponse.from(opinion)
                         .withAuthor(nicknames.get(opinion.getUserId()))
                         .withAiReviewed(reviewed.contains(opinion.getId())))
                 .toList();
@@ -149,27 +149,27 @@ public class MemeAdminServiceImpl implements MemeAdminService {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        Map<Long, MemberInfo> members = memberService.getMembers(ids);
+        Map<Long, MemberResponse> members = memberService.getMembers(ids);
         return ids.stream().collect(Collectors.toMap(Function.identity(),
                 id -> MemeInterpretationServiceImpl.displayName(members.get(id))));
     }
 
     /** 의견 목록과 그 페이지의 밈 문서를 한 번에 읽는다 */
     @Override
-    public PageResponse<MemeMemberActivity> getMemberOpinions(Long memberId, int page, int size) {
+    public PageResponse<MemeMemberActivityResponse> getMemberOpinions(Long memberId, int page, int size) {
         Page<MemeInterpretation> opinions = interpretationRepository.findByUserIdAndDeletedAtIsNull(memberId, latest(page, size));
         Map<Long, Meme> memes = memesById(opinions.getContent().stream().map(MemeInterpretation::getMemeId).distinct().toList());
         return PageResponse.from(opinions, opinion -> {
             Meme meme = memes.get(opinion.getMemeId());
             boolean hidden = opinion.isHidden();
-            return new MemeMemberActivity(opinion.getId(), opinion.getCreatedAt(), opinion.getMeaning(), opinion.getContent(),
+            return new MemeMemberActivityResponse(opinion.getId(), opinion.getCreatedAt(), opinion.getMeaning(), opinion.getContent(),
                     hidden, opinion.getMemeId(), meme == null ? "" : meme.getWord(), !hidden && visible(meme));
         });
     }
 
     /** 댓글 목록, 그 의견, 밈 문서를 페이지 단위로 한 번씩 읽는다 */
     @Override
-    public PageResponse<MemeMemberActivity> getMemberComments(Long memberId, int page, int size) {
+    public PageResponse<MemeMemberActivityResponse> getMemberComments(Long memberId, int page, int size) {
         Page<MemeComment> comments = commentRepository.findByUserIdAndDeletedAtIsNull(memberId, latest(page, size));
         List<Long> interpretationIds = comments.getContent().stream().map(MemeComment::getInterpretationId).distinct().toList();
         Map<Long, MemeInterpretation> interpretations = interpretationIds.isEmpty() ? Map.of()
@@ -181,7 +181,7 @@ public class MemeAdminServiceImpl implements MemeAdminService {
             Meme meme = interpretation == null ? null : memes.get(interpretation.getMemeId());
             long targetId = interpretation == null ? 0L : interpretation.getMemeId();
             boolean openable = interpretation != null && !interpretation.isHidden() && !interpretation.isDeleted() && visible(meme);
-            return new MemeMemberActivity(comment.getId(), comment.getCreatedAt(), null, comment.getContent(),
+            return new MemeMemberActivityResponse(comment.getId(), comment.getCreatedAt(), null, comment.getContent(),
                     false, targetId, meme == null ? "" : meme.getWord(), openable);
         });
     }
@@ -242,7 +242,7 @@ public class MemeAdminServiceImpl implements MemeAdminService {
 
     @Override
     @Transactional
-    public MemeAdminSummary changeTitle(Long memeId, String title) {
+    public MemeAdminSummaryResponse changeTitle(Long memeId, String title) {
         Meme meme = requireEditable(memeId);
         meme.changeTitle(title);
         // 제목은 AI 검색 임베딩 텍스트에 들어간다. 커밋된 뒤 다시 만든다(같은 텍스트면 Gemini를 부르지 않는다)
@@ -252,7 +252,7 @@ public class MemeAdminServiceImpl implements MemeAdminService {
 
     @Override
     @Transactional
-    public MemeAdminSummary removeThumbnail(Long memeId) {
+    public MemeAdminSummaryResponse removeThumbnail(Long memeId) {
         Meme meme = requireEditable(memeId);
         String filename = meme.getThumbnail();
         if (filename != null) {
@@ -268,15 +268,15 @@ public class MemeAdminServiceImpl implements MemeAdminService {
      */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public MemeThumbnailRefreshResult refreshThumbnail(Long memeId) {
+    public MemeThumbnailRefreshResponse refreshThumbnail(Long memeId) {
         String sourceUrl = requireExisting(memeId).getSourceUrl();
         Optional<String> saved = thumbnailService.saveFromSource(sourceUrl);
         if (saved.isEmpty()) {
-            return new MemeThumbnailRefreshResult(false, summaryOf(requireExisting(memeId)));
+            return new MemeThumbnailRefreshResponse(false, summaryOf(requireExisting(memeId)));
         }
         String filename = saved.get();
         try {
-            MemeAdminSummary summary = transactionTemplate.execute(status -> {
+            MemeAdminSummaryResponse summary = transactionTemplate.execute(status -> {
                 Meme locked = requireEditable(memeId);
                 String previous = locked.getThumbnail();
                 locked.changeThumbnail(filename);
@@ -285,7 +285,7 @@ public class MemeAdminServiceImpl implements MemeAdminService {
                 }
                 return summaryOf(locked);
             });
-            return new MemeThumbnailRefreshResult(true, summary);
+            return new MemeThumbnailRefreshResponse(true, summary);
         } catch (RuntimeException e) {
             try {
                 thumbnailStorage.delete(filename);
@@ -308,10 +308,10 @@ public class MemeAdminServiceImpl implements MemeAdminService {
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
     }
 
-    private MemeAdminSummary summaryOf(Meme meme) {
+    private MemeAdminSummaryResponse summaryOf(Meme meme) {
         long interpretations = toMap(interpretationRepository.countPublicGroupByMemeId(List.of(meme.getId())))
                 .getOrDefault(meme.getId(), 0L);
-        return new MemeAdminSummary(meme.getId(), meme.getWord(), meme.getTitle(), meme.getSourceUrl(),
+        return new MemeAdminSummaryResponse(meme.getId(), meme.getWord(), meme.getTitle(), meme.getSourceUrl(),
                 meme.getThumbnail(), meme.getStatus().name().toLowerCase(Locale.ROOT), interpretations, meme.getCreatedAt());
     }
 

@@ -6,11 +6,13 @@ import static org.assertj.core.groups.Tuple.tuple;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.ranking.application.dto.RankingDraft;
-import com.trendizm.backend.ranking.application.dto.RankingLinkDraft;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsLinkResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsNewResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsResponse;
 import com.trendizm.backend.ranking.application.dto.RankingLinkResponse;
 import com.trendizm.backend.ranking.application.dto.RankingResponse;
-import com.trendizm.backend.ranking.application.dto.RankingSnapshot;
+import com.trendizm.backend.ranking.application.dto.command.RankingDraft;
+import com.trendizm.backend.ranking.application.dto.command.RankingLinkDraft;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.RankingEditService;
 import com.trendizm.backend.ranking.application.port.RankingService;
@@ -104,7 +106,7 @@ class RankingEditServiceTest {
                 new RankingLinkDraft(linkB.getId(), "B", URL_B), new RankingLinkDraft(null, null, URL_NEW))));
         drafts.addAll(keep(3, 10));
 
-        RankingSnapshot result = editService.saveBoard("youtube", "food", COLLECTED_AT, drafts);
+        AdminRankingsResponse result = editService.saveBoard("youtube", "food", COLLECTED_AT, drafts);
 
         assertThat(snapshot()).extracting(TrendRanking::getId).containsExactly(ids(2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12));
         assertThat(snapshot()).extracting(TrendRanking::getRank).containsExactlyElementsOf(range(1, 12));
@@ -138,7 +140,7 @@ class RankingEditServiceTest {
         List<RankingDraft> drafts = new ArrayList<>(keep(1, 2));
         drafts.addAll(keep(4, 10));
 
-        RankingSnapshot result = editService.saveBoard("youtube", "food", COLLECTED_AT, drafts);
+        AdminRankingsResponse result = editService.saveBoard("youtube", "food", COLLECTED_AT, drafts);
 
         assertThat(rankingRepository.findById(ranks[3].getId())).isEmpty();
         assertThat(linkRepository.findById(rank3Link.getId())).isEmpty();
@@ -188,7 +190,7 @@ class RankingEditServiceTest {
         drafts.add(new RankingDraft(ranks[11].getId(), "Tmi", List.of(
                 new RankingLinkDraft(linkD.getId(), "D 고침", URL_D), new RankingLinkDraft(null, "새 링크", URL_NEW))));
 
-        RankingSnapshot result = editService.saveBoard("youtube", "food", COLLECTED_AT, drafts);
+        AdminRankingsResponse result = editService.saveBoard("youtube", "food", COLLECTED_AT, drafts);
 
         assertThat(rankingRepository.findById(ranks[1].getId())).isEmpty();
         assertThat(linkRepository.findById(linkA.getId())).isEmpty();
@@ -302,7 +304,7 @@ class RankingEditServiceTest {
     void 새_수집분() {
         LocalDateTime before = LocalDateTime.now(TrendRanking.COLLECTED_AT_ZONE).truncatedTo(ChronoUnit.SECONDS);
 
-        RankingSnapshot created = editService.createSnapshot("youtube", "food", List.of(
+        AdminRankingsNewResponse created = editService.createSnapshot("youtube", "food", List.of(
                 new RankingDraft(null, " 새 키워드 ", List.of(new RankingLinkDraft(null, "제목", URL_NEW))),
                 new RankingDraft(null, "둘째", List.of())));
 
@@ -336,7 +338,7 @@ class RankingEditServiceTest {
     @Test
     @DisplayName("링크 고치기: 제목·주소를 바꾸고 빈 제목은 없앤다. 같은 순위에 같은 주소가 있으면 409, 다른 순위와는 겹쳐도 된다")
     void 링크_고치기() {
-        RankingLinkResponse updated = editService.updateLink(linkA.getId(), "  새 제목 ", " https://www.youtube.com/watch?v=a2 ");
+        AdminRankingsLinkResponse updated = editService.updateLink(linkA.getId(), "  새 제목 ", " https://www.youtube.com/watch?v=a2 ");
 
         assertThat(updated.title()).isEqualTo("새 제목");
         assertThat(updated.url()).isEqualTo("https://www.youtube.com/watch?v=a2");

@@ -13,8 +13,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
-import com.trendizm.backend.point.application.port.out.PgPayment;
-import com.trendizm.backend.point.application.port.out.PgWebhook;
+import com.trendizm.backend.point.application.port.out.external.PgPayment;
+import com.trendizm.backend.point.application.port.out.external.PgWebhook;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;

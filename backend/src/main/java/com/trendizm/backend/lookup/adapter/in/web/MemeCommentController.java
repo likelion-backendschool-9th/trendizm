@@ -3,7 +3,8 @@ package com.trendizm.backend.lookup.adapter.in.web;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.lookup.adapter.in.web.dto.CreateMemeCommentRequest;
 import com.trendizm.backend.lookup.adapter.in.web.dto.UpdateMemeCommentRequest;
-import com.trendizm.backend.lookup.application.dto.MemeCommentResponse;
+import com.trendizm.backend.lookup.application.dto.LookupCommentResponse;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationCommentsResponse;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -41,7 +42,7 @@ public class MemeCommentController {
      * before(마지막으로 받은 댓글 id)를 주면 그보다 오래된 댓글을 이어서 준다("더 보기"). 이때 page는 쓰지 않는다
      */
     @GetMapping("/interpretations/{interpretationId}/comments")
-    public PageResponse<MemeCommentResponse> getComments(
+    public PageResponse<LookupInterpretationCommentsResponse> getComments(
             @PathVariable Long interpretationId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,
             @RequestParam(required = false)
@@ -60,7 +61,7 @@ public class MemeCommentController {
     /** 댓글 작성. parentId가 있으면 대댓글 */
     @PostMapping("/interpretations/{interpretationId}/comments")
     @ResponseStatus(HttpStatus.CREATED)
-    public MemeCommentResponse createComment(
+    public LookupInterpretationCommentsResponse createComment(
             @PathVariable Long interpretationId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateMemeCommentRequest request) {
@@ -69,7 +70,7 @@ public class MemeCommentController {
 
     /** 내 댓글 수정 */
     @PatchMapping("/comments/{commentId}")
-    public MemeCommentResponse updateComment(
+    public LookupCommentResponse updateComment(
             @PathVariable Long commentId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody UpdateMemeCommentRequest request) {

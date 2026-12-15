@@ -9,8 +9,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.trendizm.backend.auth.application.port.out.TokenProvider;
-import com.trendizm.backend.member.application.dto.MemberProfile;
+import com.trendizm.backend.auth.application.port.out.external.TokenProvider;
+import com.trendizm.backend.member.application.dto.MemberProfileResponse;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.FurtherQuestionOptionRepository;
 import com.trendizm.backend.member.application.port.out.FurtherQuestionRepository;
@@ -277,11 +277,11 @@ class MemberFurtherControllerTest {
                 .andExpect(status().isOk());
         Long silent = memberRepository.save(Member.create("silent@test.com", "encoded", "조용한회원", false)).getId();
 
-        Map<Long, MemberProfile> profiles = memberService.findProfiles(List.of(memberId, silent, 999_999L));
+        Map<Long, MemberProfileResponse> profiles = memberService.findProfiles(List.of(memberId, silent, 999_999L));
 
-        assertThat(profiles.get(memberId)).isEqualTo(new MemberProfile("20대 초반", null, null));
-        assertThat(profiles.get(silent)).isEqualTo(MemberProfile.EMPTY);
-        assertThat(profiles.get(999_999L)).isEqualTo(MemberProfile.EMPTY);
+        assertThat(profiles.get(memberId)).isEqualTo(new MemberProfileResponse("20대 초반", null, null));
+        assertThat(profiles.get(silent)).isEqualTo(MemberProfileResponse.EMPTY);
+        assertThat(profiles.get(999_999L)).isEqualTo(MemberProfileResponse.EMPTY);
     }
 
     @Test

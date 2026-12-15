@@ -1,8 +1,8 @@
 package com.trendizm.backend.chat.adapter.in.web;
 
 import com.trendizm.backend.chat.adapter.in.web.dto.AskQuestionRequest;
-import com.trendizm.backend.chat.application.dto.ChatCancelResult;
-import com.trendizm.backend.chat.application.dto.ChatQuotaResult;
+import com.trendizm.backend.chat.application.dto.ChatMessageCancelResponse;
+import com.trendizm.backend.chat.application.dto.ChatQuotaResponse;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
@@ -51,8 +51,8 @@ public class ChatAnswerController {
 
     /** 만들고 있는 답변을 정지한다. requestId는 질문할 때 보낸 값이다. 이미 저장하기 시작했으면 { "canceled": false } */
     @PostMapping("/messages/{requestId}/cancel")
-    public ChatCancelResult cancel(@AuthenticationPrincipal(expression = "id") Long userId,
-                                   @PathVariable
+    public ChatMessageCancelResponse cancel(@AuthenticationPrincipal(expression = "id") Long userId,
+                                            @PathVariable
                                    @Pattern(regexp = AskQuestionRequest.REQUEST_ID, message = "requestId는 16진수 32자여야 합니다.")
                                    String requestId) {
         return chatAnswerService.cancel(userId, requestId);
@@ -60,7 +60,7 @@ public class ChatAnswerController {
 
     /** AI를 쓸 수 있는지와 오늘 남은 질문 수 (한국 시간 자정에 다시 채워진다) */
     @GetMapping("/quota")
-    public ChatQuotaResult getQuota(@AuthenticationPrincipal(expression = "id") Long userId) {
+    public ChatQuotaResponse getQuota(@AuthenticationPrincipal(expression = "id") Long userId) {
         return chatAnswerService.getQuota(userId);
     }
 }

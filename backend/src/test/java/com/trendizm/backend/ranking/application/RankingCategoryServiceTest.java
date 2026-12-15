@@ -6,8 +6,8 @@ import static org.assertj.core.groups.Tuple.tuple;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.ranking.application.dto.RankingCategoryDraft;
 import com.trendizm.backend.ranking.application.dto.RankingCategoryResponse;
+import com.trendizm.backend.ranking.application.dto.command.RankingCategoryDraft;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.RankingService;
 import com.trendizm.backend.ranking.application.port.out.RankingRepository;

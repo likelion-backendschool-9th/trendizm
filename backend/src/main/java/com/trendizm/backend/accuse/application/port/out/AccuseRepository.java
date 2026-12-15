@@ -1,5 +1,10 @@
 package com.trendizm.backend.accuse.application.port.out;
 
+import com.trendizm.backend.accuse.application.port.out.external.AccuseReasonCount;
+import com.trendizm.backend.accuse.application.port.out.external.ClosedAccuseAction;
+import com.trendizm.backend.accuse.application.port.out.external.ClosedAccuseTarget;
+import com.trendizm.backend.accuse.application.port.out.external.OpenAccuseCount;
+import com.trendizm.backend.accuse.application.port.out.external.TargetAccuseCount;
 import com.trendizm.backend.accuse.domain.entity.Accuse;
 import com.trendizm.backend.accuse.domain.enums.AccuseCloseAction;
 import java.time.LocalDateTime;

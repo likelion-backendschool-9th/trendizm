@@ -3,19 +3,19 @@ package com.trendizm.backend.notification.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.admin.adapter.in.event.AccuseAutoHideListener;
-import com.trendizm.backend.lookup.application.dto.CreateMemeCommentCommand;
-import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationsResponse;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeCommentCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.notification.adapter.in.event.NotificationDispatcher;
-import com.trendizm.backend.notification.application.dto.NotificationResponse;
+import com.trendizm.backend.notification.application.dto.NotificationsResponse;
 import com.trendizm.backend.notification.application.port.NotificationService;
 import java.time.Duration;
 import java.util.List;
@@ -77,7 +77,7 @@ class ModerationNotificationFlowTest {
         writer = register("writer");
         admin = register("admin");
         jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", admin);
-        MemeInterpretationResponse first = interpretationService.createInterpretation(new CreateMemeInterpretationCommand(
+        LookupInterpretationsResponse first = interpretationService.createInterpretation(new CreateMemeInterpretationCommand(
                 "TMI", writer, "Too Much Information", "내용", "https://youtu.be/tmi01", null));
         memeId = first.memeId();
         interpretationId = first.id();
@@ -99,7 +99,7 @@ class ModerationNotificationFlowTest {
         }
     }
 
-    private List<NotificationResponse> notificationsOf(Long receiverId) {
+    private List<NotificationsResponse> notificationsOf(Long receiverId) {
         return notificationService.getNotifications(receiverId, 0, 20).content();
     }
 
@@ -114,9 +114,9 @@ class ModerationNotificationFlowTest {
         moderationService.changeInterpretationVisibility(interpretationId, true, "hate");
         awaitNotifications();
 
-        List<NotificationResponse> notifications = notificationsOf(writer);
+        List<NotificationsResponse> notifications = notificationsOf(writer);
         assertThat(notifications).hasSize(1);
-        NotificationResponse notification = notifications.getFirst();
+        NotificationsResponse notification = notifications.getFirst();
         assertThat(notification.type()).isEqualTo("interpretation-hidden");
         assertThat(notification.memeId()).isEqualTo(memeId);
         assertThat(notification.interpretationId()).isEqualTo(interpretationId);
@@ -133,7 +133,7 @@ class ModerationNotificationFlowTest {
         moderationService.changeMemeVisibility(memeId, true, "ad");
         awaitNotifications();
 
-        List<NotificationResponse> notifications = notificationsOf(writer);
+        List<NotificationsResponse> notifications = notificationsOf(writer);
         assertThat(notifications).hasSize(1);
         assertThat(notifications.getFirst().type()).isEqualTo("meme-hidden");
         assertThat(notifications.getFirst().interpretationId()).isNull();
@@ -151,7 +151,7 @@ class ModerationNotificationFlowTest {
         moderationService.deleteComment(commentId, "etc");
         awaitNotifications();
 
-        List<NotificationResponse> notifications = notificationsOf(commenter);
+        List<NotificationsResponse> notifications = notificationsOf(commenter);
         assertThat(notifications).hasSize(1);
         assertThat(notifications.getFirst().type()).isEqualTo("comment-deleted");
         assertThat(notifications.getFirst().memeId()).isEqualTo(memeId);
@@ -183,9 +183,9 @@ class ModerationNotificationFlowTest {
 
         accuse("meme_interpretations", interpretationId, reporters[2]);
 
-        List<NotificationResponse> notifications = notificationsOf(admin);
+        List<NotificationsResponse> notifications = notificationsOf(admin);
         assertThat(notifications).hasSize(1);
-        NotificationResponse notification = notifications.getFirst();
+        NotificationsResponse notification = notifications.getFirst();
         assertThat(notification.type()).isEqualTo("accuse-reached");
         assertThat(notification.targetId()).isEqualTo(interpretationId);
         assertThat(notification.memeId()).isNull();
@@ -207,14 +207,14 @@ class ModerationNotificationFlowTest {
             }
             awaitAutoHide();
 
-            assertThat(notificationsOf(admin)).extracting(NotificationResponse::type, NotificationResponse::message)
+            assertThat(notificationsOf(admin)).extracting(NotificationsResponse::type, NotificationsResponse::message)
                     .containsExactlyInAnyOrder(
                             tuple("accuse-reached", "밈 해석 신고가 3건 쌓였어요. 확인해 주세요."),
                             tuple("accuse-auto-hidden", "밈 해석 신고가 3건 쌓여 자동으로 숨겼어요. 확인해 주세요."));
             assertThat(notificationsOf(admin)).filteredOn(n -> n.type().equals("accuse-auto-hidden"))
-                    .extracting(NotificationResponse::targetId, NotificationResponse::count)
+                    .extracting(NotificationsResponse::targetId, NotificationsResponse::count)
                     .containsExactly(tuple(interpretationId, 3));
-            assertThat(notificationsOf(writer)).extracting(NotificationResponse::message)
+            assertThat(notificationsOf(writer)).extracting(NotificationsResponse::message)
                     .containsExactly("작성한 의견이 ‘신고 누적’ 사유로 숨김 처리됐어요.");
         } finally {
             accuseService.changeAutoHideSetting(false, 10);
@@ -246,7 +246,7 @@ class ModerationNotificationFlowTest {
             accuse("memes", memeId, register(name));
         }
 
-        assertThat(notificationsOf(admin)).extracting(NotificationResponse::message)
+        assertThat(notificationsOf(admin)).extracting(NotificationsResponse::message)
                 .containsExactly("밈 문서 신고가 3건 쌓였어요. 확인해 주세요.");
         assertThat(notificationsOf(quietAdmin)).isEmpty();
         assertThat(notificationsOf(leftAdmin)).isEmpty();

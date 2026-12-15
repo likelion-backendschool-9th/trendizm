@@ -1,8 +1,8 @@
 package com.trendizm.backend.aianalysis.adapter.out.ai;
 
-import com.trendizm.backend.aianalysis.application.dto.AnalysisVerdict;
 import com.trendizm.backend.aianalysis.application.exception.AiAnalysisErrorCode;
-import com.trendizm.backend.aianalysis.application.port.out.AnalysisGenerator;
+import com.trendizm.backend.aianalysis.application.port.out.external.AnalysisGenerator;
+import com.trendizm.backend.aianalysis.application.port.out.external.AnalysisVerdict;
 import com.trendizm.backend.global.error.BusinessException;
 import java.net.http.HttpClient;
 import java.time.Duration;

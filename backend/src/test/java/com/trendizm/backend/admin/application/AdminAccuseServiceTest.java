@@ -4,28 +4,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
-import com.trendizm.backend.admin.application.dto.AdminAccuseDetail;
-import com.trendizm.backend.admin.application.dto.AdminAccuseRecommendation;
-import com.trendizm.backend.admin.application.dto.AdminAccuseSummary;
+import com.trendizm.backend.admin.application.dto.AdminAccuseRecommendationResponse;
+import com.trendizm.backend.admin.application.dto.AdminAccuseResponse;
+import com.trendizm.backend.admin.application.dto.AdminAccusesResponse;
 import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminAccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
-import com.trendizm.backend.lookup.application.dto.UpdateMemeCommentCommand;
-import com.trendizm.backend.lookup.application.dto.UpdateMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeAccuseCommand;
+import com.trendizm.backend.lookup.application.dto.command.UpdateMemeCommentCommand;
+import com.trendizm.backend.lookup.application.dto.command.UpdateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
@@ -35,10 +35,10 @@ import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.command.RegisterRatingContentCommand;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.port.RatingService;
 import com.trendizm.backend.rating.domain.entity.Rating;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
@@ -130,12 +130,12 @@ class AdminAccuseServiceTest {
         accuse(Rating.TABLE_NAME, reviewId, reporter1, "false_info");
         accuse(MemeComment.TABLE_NAME, memeComment.getId(), reporter1, "hate");
 
-        PageResponse<AdminAccuseSummary> page = adminAccuseService.getAccuses(POSTS, "open", 90, 0, 20);
+        PageResponse<AdminAccusesResponse> page = adminAccuseService.getAccuses(POSTS, "open", 90, 0, 20);
 
         assertThat(page.totalElements()).isEqualTo(3);
-        assertThat(page.content()).extracting(AdminAccuseSummary::type)
+        assertThat(page.content()).extracting(AdminAccusesResponse::type)
                 .containsExactly("memes", "item-questions", "rating-reviews");
-        AdminAccuseSummary memeCard = page.content().get(0);
+        AdminAccusesResponse memeCard = page.content().get(0);
         assertThat(memeCard.typeLabel()).isEqualTo("밈 문서");
         assertThat(memeCard.count()).isEqualTo(3);
         assertThat(memeCard.reasonCounts()).containsExactly(Map.entry("hate", 2L), Map.entry("etc", 1L));
@@ -145,10 +145,10 @@ class AdminAccuseServiceTest {
         assertThat(memeCard.status()).isEqualTo("public");
         assertThat(memeCard.authorNickname()).isEqualTo("작성자");
         assertThat(memeCard.closeAction()).isNull();
-        AdminAccuseSummary question = page.content().get(1);
+        AdminAccusesResponse question = page.content().get(1);
         assertThat(question.title()).isEqualTo("양말 추천해주세요");
         assertThat(question.contextId()).isEqualTo(questionId);
-        AdminAccuseSummary review = page.content().get(2);
+        AdminAccusesResponse review = page.content().get(2);
         assertThat(review.title()).isEqualTo("전개가 너무 느려요");
         assertThat(review.contextTitle()).isEqualTo("여름의 끝에서");
     }
@@ -164,7 +164,7 @@ class AdminAccuseServiceTest {
         memeAccuseService.accuseComment(new CreateMemeAccuseCommand(commentId, reporter2, "hate", null));
 
         assertThat(adminAccuseService.getAccuseDetails("meme-comments", commentId, "open"))
-                .extracting(AdminAccuseDetail::reporterId, AdminAccuseDetail::targetContent)
+                .extracting(AdminAccuseResponse::reporterId, AdminAccuseResponse::targetContent)
                 .containsExactlyInAnyOrder(tuple(reporter1, "밈 댓글"), tuple(reporter2, "고친 댓글"));
         assertThat(commentCard().text()).isEqualTo("고친 댓글");
         assertThat(commentCard().editedAfterAccuse()).isTrue();
@@ -173,10 +173,10 @@ class AdminAccuseServiceTest {
         assertThat(commentCard().status()).isEqualTo("deleted");
         assertThat(commentCard().editedAfterAccuse()).isFalse();
         assertThat(adminAccuseService.getAccuseDetails("meme-comments", commentId, "open"))
-                .extracting(AdminAccuseDetail::targetContent).contains("밈 댓글");
+                .extracting(AdminAccuseResponse::targetContent).contains("밈 댓글");
     }
 
-    private AdminAccuseSummary commentCard() {
+    private AdminAccusesResponse commentCard() {
         return adminAccuseService.getAccuses(List.of("meme-comments"), "open", 90, 0, 20).content().get(0);
     }
 
@@ -189,9 +189,9 @@ class AdminAccuseServiceTest {
         String text = adminAccuseService.getAccuses(List.of("meme-interpretations"), "open", 90, 0, 20).content().get(0).text();
         assertThat(text).isEqualTo("너무 많은 정보\n\n설명");
         assertThat(adminAccuseService.getAccuseDetails("meme-interpretations", opinion.getId(), "open"))
-                .extracting(AdminAccuseDetail::targetContent).containsExactly(text);
+                .extracting(AdminAccuseResponse::targetContent).containsExactly(text);
         assertThat(adminAccuseService.getAccuseDetails("memes", meme.getId(), "open"))
-                .extracting(AdminAccuseDetail::targetContent).containsOnlyNulls();
+                .extracting(AdminAccuseResponse::targetContent).containsOnlyNulls();
     }
 
     @Test
@@ -204,10 +204,10 @@ class AdminAccuseServiceTest {
         assertThat(opinionCard().editedAfterAccuse()).isTrue();
         assertThat(opinionCard().text()).isEqualTo("고친 뜻\n\n설명");
         assertThat(adminAccuseService.getAccuseDetails("meme-interpretations", id, "open"))
-                .extracting(AdminAccuseDetail::targetContent).containsExactly("너무 많은 정보\n\n설명");
+                .extracting(AdminAccuseResponse::targetContent).containsExactly("너무 많은 정보\n\n설명");
     }
 
-    private AdminAccuseSummary opinionCard() {
+    private AdminAccusesResponse opinionCard() {
         return adminAccuseService.getAccuses(List.of("meme-interpretations"), "open", 90, 0, 20).content().get(0);
     }
 
@@ -222,12 +222,12 @@ class AdminAccuseServiceTest {
         itemService.changeRecommendationVisibility(itemId, false);
         accuse(Item.TABLE_NAME, itemId, reporter2, "ad");
 
-        List<AdminAccuseSummary> cards = adminAccuseService.getAccuses(POSTS, "open", 90, 0, 20).content();
+        List<AdminAccusesResponse> cards = adminAccuseService.getAccuses(POSTS, "open", 90, 0, 20).content();
 
-        AdminAccuseSummary item = cards.stream().filter(card -> card.type().equals("item-recommendations"))
+        AdminAccusesResponse item = cards.stream().filter(card -> card.type().equals("item-recommendations"))
                 .findFirst().orElseThrow();
         assertThat(item.status()).isEqualTo("hidden");
-        assertThat(item.recommendation()).isEqualTo(new AdminAccuseRecommendation("무신사", "https://shop.example.com/1",
+        assertThat(item.recommendation()).isEqualTo(new AdminAccuseRecommendationResponse("무신사", "https://shop.example.com/1",
                 "https://img.example.com/1.png", List.of("none")));
         assertThat(cards.stream().filter(card -> card.type().equals("item-questions")).findFirst().orElseThrow()
                 .recommendation()).isNull();
@@ -243,15 +243,15 @@ class AdminAccuseServiceTest {
         List<String> types = List.of("item-recommendations", "item-comments");
 
         assertThat(adminAccuseService.getAccuses(types, "open", 90, 0, 20).content())
-                .extracting(AdminAccuseSummary::contextHidden).containsExactly(false, false);
+                .extracting(AdminAccusesResponse::contextHidden).containsExactly(false, false);
 
         accuse(ItemQuestion.TABLE_NAME, questionId, reporter1, "ad");
         itemService.changeQuestionVisibility(questionId, false);
 
         assertThat(adminAccuseService.getAccuses(types, "open", 90, 0, 20).content())
-                .extracting(AdminAccuseSummary::contextHidden).containsExactly(true, true);
+                .extracting(AdminAccusesResponse::contextHidden).containsExactly(true, true);
         assertThat(adminAccuseService.getAccuses(List.of("item-questions"), "closed", 90, 0, 20).content())
-                .extracting(AdminAccuseSummary::contextHidden).containsExactly(true);
+                .extracting(AdminAccusesResponse::contextHidden).containsExactly(true);
     }
 
     @Test
@@ -263,7 +263,7 @@ class AdminAccuseServiceTest {
         accuse(Rating.TABLE_NAME, reviewId, reporter1, "hate");
 
         assertThat(adminAccuseService.getAccuses(List.of("rating-reviews"), "open", 90, 0, 20).content())
-                .extracting(AdminAccuseSummary::targetId, AdminAccuseSummary::warning)
+                .extracting(AdminAccusesResponse::targetId, AdminAccusesResponse::warning)
                 .containsExactlyInAnyOrder(tuple(warned, "12화 결말 포함"), tuple(reviewId, null));
     }
 
@@ -274,12 +274,12 @@ class AdminAccuseServiceTest {
         accuse(MemeComment.TABLE_NAME, memeComment.getId(), reporter2, "hate");
         accuse(ItemComment.TABLE_NAME, itemCommentId, reporter1, "ad");
 
-        List<AdminAccuseSummary> cards = adminAccuseService.getAccuses(COMMENTS, "open", 90, 0, 20).content();
+        List<AdminAccusesResponse> cards = adminAccuseService.getAccuses(COMMENTS, "open", 90, 0, 20).content();
 
-        assertThat(cards).extracting(AdminAccuseSummary::type).containsExactly("meme-comments", "item-comments");
-        assertThat(cards).extracting(AdminAccuseSummary::text).containsExactly("밈 댓글", "아이템 댓글");
-        assertThat(cards).extracting(AdminAccuseSummary::title).containsOnlyNulls();
-        assertThat(cards).extracting(AdminAccuseSummary::contextTitle)
+        assertThat(cards).extracting(AdminAccusesResponse::type).containsExactly("meme-comments", "item-comments");
+        assertThat(cards).extracting(AdminAccusesResponse::text).containsExactly("밈 댓글", "아이템 댓글");
+        assertThat(cards).extracting(AdminAccusesResponse::title).containsOnlyNulls();
+        assertThat(cards).extracting(AdminAccusesResponse::contextTitle)
                 .containsExactly(meme.getWord(), "양말 추천해주세요");
     }
 
@@ -299,7 +299,7 @@ class AdminAccuseServiceTest {
         jdbcTemplate.update("UPDATE ratings SET updated_at = ? WHERE id = ?", LocalDateTime.of(2026, 11, 2, 9, 0), reviewId);
         entityManager.clear();
 
-        AdminAccuseSummary edited = adminAccuseService.getAccuses(List.of("rating-reviews"), "open", 90, 0, 20).content().get(0);
+        AdminAccusesResponse edited = adminAccuseService.getAccuses(List.of("rating-reviews"), "open", 90, 0, 20).content().get(0);
         assertThat(edited.editedAfterAccuse()).isTrue();
     }
 
@@ -342,13 +342,13 @@ class AdminAccuseServiceTest {
         accuse(ItemQuestion.TABLE_NAME, questionId, reporter1, "ad");
         accuseService.closeOpenAccuses(Meme.TABLE_NAME, meme.getId(), "hidden");
 
-        List<AdminAccuseSummary> closed = adminAccuseService.getAccuses(POSTS, "closed", 90, 0, 20).content();
+        List<AdminAccusesResponse> closed = adminAccuseService.getAccuses(POSTS, "closed", 90, 0, 20).content();
 
-        assertThat(closed).extracting(AdminAccuseSummary::type).containsExactly("memes");
+        assertThat(closed).extracting(AdminAccusesResponse::type).containsExactly("memes");
         assertThat(closed.get(0).closeAction()).isEqualTo("hidden");
         assertThat(closed.get(0).count()).isEqualTo(1);
         assertThat(adminAccuseService.getAccuses(POSTS, " OPEN ", 90, 0, 20).content())
-                .extracting(AdminAccuseSummary::type).containsExactly("item-questions");
+                .extracting(AdminAccusesResponse::type).containsExactly("item-questions");
     }
 
     @Test
@@ -375,9 +375,9 @@ class AdminAccuseServiceTest {
         accuse(Meme.TABLE_NAME, meme.getId(), reporter1, "etc");
         accuse(Meme.TABLE_NAME, meme.getId(), 999_999L, "hate");
 
-        List<AdminAccuseDetail> details = adminAccuseService.getAccuseDetails("memes", meme.getId(), "open");
+        List<AdminAccuseResponse> details = adminAccuseService.getAccuseDetails("memes", meme.getId(), "open");
 
-        assertThat(details).extracting(AdminAccuseDetail::reporterNickname).containsExactly("신고자1", "탈퇴한 회원");
+        assertThat(details).extracting(AdminAccuseResponse::reporterNickname).containsExactly("신고자1", "탈퇴한 회원");
         assertThat(details.get(0).reason()).isEqualTo("etc");
         assertThat(details.get(0).description()).isEqualTo("기타 사유");
         assertThat(adminAccuseService.getAccuseDetails("memes", meme.getId(), "closed")).isEmpty();
@@ -390,8 +390,8 @@ class AdminAccuseServiceTest {
 
         adminAccuseService.dismiss("item-comments", itemCommentId);
 
-        List<AdminAccuseDetail> closed = adminAccuseService.getAccuseDetails("item-comments", itemCommentId, "closed");
-        assertThat(closed).extracting(AdminAccuseDetail::closeAction).containsExactly("dismissed");
+        List<AdminAccuseResponse> closed = adminAccuseService.getAccuseDetails("item-comments", itemCommentId, "closed");
+        assertThat(closed).extracting(AdminAccuseResponse::closeAction).containsExactly("dismissed");
         assertThat(itemService.getComments(questionId, reporter1, 0, 20).content()).hasSize(1);
         assertError(() -> adminAccuseService.dismiss("item-comments", itemCommentId), AdminErrorCode.ADMIN_ACCUSE_NOT_FOUND);
         assertError(() -> adminAccuseService.dismiss("memes", itemCommentId), AdminErrorCode.ADMIN_ACCUSE_NOT_FOUND);
@@ -408,9 +408,9 @@ class AdminAccuseServiceTest {
 
         adminAccuseService.confirmAutoHide("memes", meme.getId());
 
-        List<AdminAccuseDetail> closed = adminAccuseService.getAccuseDetails("memes", meme.getId(), "closed");
-        assertThat(closed).extracting(AdminAccuseDetail::closeAction).containsExactly("hidden", "hidden");
-        AdminAccuseSummary card = adminAccuseService.getAccuses(List.of("memes"), "closed", 90, 0, 20).content().get(0);
+        List<AdminAccuseResponse> closed = adminAccuseService.getAccuseDetails("memes", meme.getId(), "closed");
+        assertThat(closed).extracting(AdminAccuseResponse::closeAction).containsExactly("hidden", "hidden");
+        AdminAccusesResponse card = adminAccuseService.getAccuses(List.of("memes"), "closed", 90, 0, 20).content().get(0);
         assertThat(card.closeAction()).isEqualTo("hidden");
         assertThat(card.status()).isEqualTo("hidden");
         assertError(() -> adminAccuseService.confirmAutoHide("memes", meme.getId()),
@@ -430,7 +430,7 @@ class AdminAccuseServiceTest {
         assertError(() -> adminAccuseService.confirmAutoHide("memes", -1L),
                 AdminErrorCode.ADMIN_AUTO_HIDE_TARGET_NOT_HIDDEN);
         assertThat(adminAccuseService.getAccuseDetails("memes", meme.getId(), "closed"))
-                .extracting(AdminAccuseDetail::closeAction).containsExactly("auto_hidden");
+                .extracting(AdminAccuseResponse::closeAction).containsExactly("auto_hidden");
     }
 
     @Test
@@ -438,7 +438,7 @@ class AdminAccuseServiceTest {
     void 대상_없음() {
         accuse(Meme.TABLE_NAME, -1L, reporter1, "hate");
 
-        AdminAccuseSummary card = adminAccuseService.getAccuses(List.of("memes"), "open", 90, 0, 20).content().get(0);
+        AdminAccusesResponse card = adminAccuseService.getAccuses(List.of("memes"), "open", 90, 0, 20).content().get(0);
 
         assertThat(card.count()).isEqualTo(1);
         assertThat(card.title()).isNull();

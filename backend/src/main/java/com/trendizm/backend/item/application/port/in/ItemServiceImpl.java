@@ -3,39 +3,42 @@ package com.trendizm.backend.item.application.port.in;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
-import com.trendizm.backend.item.application.dto.ItemQuestionLinkResponse;
-import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
-import com.trendizm.backend.item.application.dto.ItemCommentAddedEvent;
-import com.trendizm.backend.item.application.dto.ItemCommentResponse;
-import com.trendizm.backend.item.application.dto.ItemPreviewResponse;
-import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
-import com.trendizm.backend.item.application.dto.ItemBlockResponse;
-import com.trendizm.backend.item.application.dto.ItemQuestionConditions;
-import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
-import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
-import com.trendizm.backend.item.application.dto.ItemRecommendationAddedEvent;
 import com.trendizm.backend.item.application.dto.ItemResponse;
-import com.trendizm.backend.item.application.dto.ItemUnlockedResponse;
-import com.trendizm.backend.item.application.dto.ItemUnlockedEvent;
-import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.ItemsCommentResponse;
+import com.trendizm.backend.item.application.dto.ItemsRecommendationUnlockResponse;
+import com.trendizm.backend.item.application.dto.ItemsResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.ItemAdjacentResponse;
+import com.trendizm.backend.item.application.dto.ItemQuestionLinkResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.event.ItemCommentAddedEvent;
+import com.trendizm.backend.item.application.dto.ItemCommentsResponse;
+import com.trendizm.backend.item.application.dto.ItemPreviewResponse;
+import com.trendizm.backend.item.application.dto.command.ItemQuestionQuery;
+import com.trendizm.backend.item.application.dto.ItemsBlocksResponse;
+import com.trendizm.backend.item.application.dto.ItemQuestionConditionsResponse;
+import com.trendizm.backend.item.application.dto.ItemRecommendationsResponse;
+import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
+import com.trendizm.backend.item.application.event.ItemRecommendationAddedEvent;
+import com.trendizm.backend.item.application.dto.ItemsUnlockedMeResponse;
+import com.trendizm.backend.item.application.event.ItemUnlockedEvent;
+import com.trendizm.backend.item.application.dto.command.UpdateItemCommentCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
 import com.trendizm.backend.item.application.port.ItemService;
-import com.trendizm.backend.item.application.port.out.CountByKey;
+import com.trendizm.backend.item.application.port.out.external.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemCommentLikeRepository;
 import com.trendizm.backend.item.application.port.out.ItemCommentRepository;
 import com.trendizm.backend.item.application.port.out.ItemLikeRepository;
-import com.trendizm.backend.item.application.port.out.ItemAdDisclosureRow;
-import com.trendizm.backend.item.application.port.out.ItemPreviewRow;
+import com.trendizm.backend.item.application.port.out.external.ItemAdDisclosureRow;
+import com.trendizm.backend.item.application.port.out.external.ItemPreviewRow;
 import com.trendizm.backend.item.application.port.out.ItemQuestionCuriousRepository;
 import com.trendizm.backend.item.application.port.out.ItemUserBlockRepository;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
 import com.trendizm.backend.item.application.port.out.ItemRepository;
 import com.trendizm.backend.item.application.port.out.ItemUnlockRepository;
-import com.trendizm.backend.item.application.port.out.ItemViewStore;
+import com.trendizm.backend.item.application.port.out.external.ItemViewStore;
 import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
@@ -44,10 +47,10 @@ import com.trendizm.backend.item.domain.entity.ItemUnlock;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemQuestionStatus;
 import com.trendizm.backend.item.domain.enums.ItemStatus;
-import com.trendizm.backend.member.application.dto.MemberInfo;
-import com.trendizm.backend.member.application.dto.MemberProfile;
+import com.trendizm.backend.member.application.dto.MemberProfileResponse;
+import com.trendizm.backend.member.application.dto.MemberResponse;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.point.application.dto.UnlockPaymentCommand;
+import com.trendizm.backend.point.application.dto.command.UnlockPaymentCommand;
 import com.trendizm.backend.point.application.port.PointService;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -102,10 +105,10 @@ public class ItemServiceImpl implements ItemService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
-    public PageResponse<ItemQuestionSummaryResponse> getQuestions(ItemQuestionQuery query) {
+    public PageResponse<ItemsResponse> getQuestions(ItemQuestionQuery query) {
         Pageable pageable = PageRequest.of(query.page(), query.size(), Sort.by(Sort.Direction.DESC, "id"));
         Page<ItemQuestion> questions = findPublicQuestions(query, pageable);
-        return PageResponse.from(questions, summarizer(questions.getContent()));
+        return PageResponse.from(questions, summarizer(questions.getContent()).andThen(ItemsResponse::of));
     }
 
     @Override
@@ -138,7 +141,7 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     @Transactional
-    public ItemQuestionResponse getQuestion(Long questionId, Long viewerId) {
+    public ItemResponse getQuestion(Long questionId, Long viewerId) {
         getPublicQuestion(questionId);
         // 화면은 추천 아이템을 열거나 댓글을 쓴 뒤에도 이 조회를 다시 부른다. 로그인하지 않은 사람은 구분할 수 없어 매번 센다
         if (viewerId == null || viewStore.markViewed(questionId, viewerId)) {
@@ -149,7 +152,7 @@ public class ItemServiceImpl implements ItemService {
     }
 
     @Override
-    public ItemAdjacentQuestions getAdjacentQuestions(Long questionId) {
+    public ItemAdjacentResponse getAdjacentQuestions(Long questionId) {
         getPublicQuestion(questionId);
         ItemQuestionLinkResponse previous = questionRepository
                 .findFirstByStatusAndIdLessThanOrderByIdDesc(ItemQuestionStatus.PUBLIC, questionId)
@@ -157,18 +160,18 @@ public class ItemServiceImpl implements ItemService {
         ItemQuestionLinkResponse next = questionRepository
                 .findFirstByStatusAndIdGreaterThanOrderByIdAsc(ItemQuestionStatus.PUBLIC, questionId)
                 .map(ItemQuestionLinkResponse::from).orElse(null);
-        return new ItemAdjacentQuestions(previous, next);
+        return new ItemAdjacentResponse(previous, next);
     }
 
     @Override
     @Transactional
-    public ItemQuestionResponse createQuestion(CreateItemQuestionCommand command) {
-        ItemQuestionConditions conditions = command.conditions() == null
-                ? ItemQuestionConditions.EMPTY : command.conditions();
+    public ItemsResponse.Create createQuestion(CreateItemQuestionCommand command) {
+        ItemQuestionConditionsResponse conditions = command.conditions() == null
+                ? ItemQuestionConditionsResponse.EMPTY : command.conditions();
         ItemQuestion question = questionRepository.save(ItemQuestion.create(
                 command.userId(), command.subcategory(), command.title(), command.content(),
                 conditions.style(), conditions.color(), conditions.feel(), conditions.material()));
-        return toResponse(question, command.userId());
+        return ItemsResponse.Create.of(toResponse(question, command.userId()));
     }
 
     @Override
@@ -200,8 +203,8 @@ public class ItemServiceImpl implements ItemService {
     }
 
     @Override
-    public PageResponse<ItemCommentResponse> getComments(Long questionId, Long viewerId, ItemCommentSort sort,
-                                                         int page, int size) {
+    public PageResponse<ItemCommentsResponse> getComments(Long questionId, Long viewerId, ItemCommentSort sort,
+                                                          int page, int size) {
         getPublicQuestion(questionId);
         Page<ItemComment> comments = sort == ItemCommentSort.LIKES
                 ? commentRepository.findVisibleCommentsOrderByLikes(questionId, PageRequest.of(page, size))
@@ -215,9 +218,9 @@ public class ItemServiceImpl implements ItemService {
 
         List<ItemComment> all = new ArrayList<>(comments.getContent());
         all.addAll(replies);
-        Function<ItemComment, ItemCommentResponse> toResponse = commentResponses(all, viewerId);
+        Function<ItemComment, ItemCommentsResponse> toResponse = commentResponses(all, viewerId);
 
-        Map<Long, List<ItemCommentResponse>> repliesByParent = replies.stream()
+        Map<Long, List<ItemCommentsResponse>> repliesByParent = replies.stream()
                 .collect(Collectors.groupingBy(ItemComment::getParentId, LinkedHashMap::new,
                         Collectors.mapping(toResponse, Collectors.toList())));
 
@@ -227,7 +230,7 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     @Transactional
-    public ItemCommentResponse createComment(CreateItemCommentCommand command) {
+    public ItemCommentsResponse createComment(CreateItemCommentCommand command) {
         ItemQuestion question = getPublicQuestion(command.questionId());
         Long parentAuthorId = null;
         if (command.parentId() != null) {
@@ -255,12 +258,12 @@ public class ItemServiceImpl implements ItemService {
     /** 내용만 바꾸고 변경 감지로 저장한다 */
     @Override
     @Transactional
-    public ItemCommentResponse updateComment(UpdateItemCommentCommand command) {
+    public ItemsCommentResponse updateComment(UpdateItemCommentCommand command) {
         ItemComment comment = getOwnComment(command.commentId(), command.userId());
         comment.edit(command.content());
         // updated_at은 flush할 때 채워지므로, 응답에 새 수정 시각이 나가도록 먼저 반영한다
         commentRepository.flush();
-        return commentResponses(List.of(comment), command.userId()).apply(comment);
+        return commentResponses(List.of(comment), command.userId()).andThen(ItemsCommentResponse::of).apply(comment);
     }
 
     @Override
@@ -326,11 +329,11 @@ public class ItemServiceImpl implements ItemService {
     }
 
     @Override
-    public List<ItemBlockResponse> getBlocks(Long userId) {
+    public List<ItemsBlocksResponse> getBlocks(Long userId) {
         List<ItemUserBlock> blocks = blockRepository.findByBlockerIdOrderByIdDesc(userId);
         Map<Long, String> names = nicknames(blocks.stream().map(ItemUserBlock::getBlockedId).toList());
         return blocks.stream()
-                .map(block -> ItemBlockResponse.from(block).withNickname(names.get(block.getBlockedId())))
+                .map(block -> ItemsBlocksResponse.from(block).withNickname(names.get(block.getBlockedId())))
                 .toList();
     }
 
@@ -362,7 +365,7 @@ public class ItemServiceImpl implements ItemService {
     }
 
     @Override
-    public PageResponse<ItemUnlockedResponse> getMyUnlocks(Long userId, int page, int size) {
+    public PageResponse<ItemsUnlockedMeResponse> getMyUnlocks(Long userId, int page, int size) {
         Page<ItemUnlock> unlocks = unlockRepository.findByUserId(userId,
                 PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         // 한 페이지의 아이템과 질문 글을 한 번에 읽는다(줄마다 조회하지 않게)
@@ -375,13 +378,13 @@ public class ItemServiceImpl implements ItemService {
                         .collect(Collectors.toMap(ItemQuestion::getId, Function.identity()));
         return PageResponse.from(unlocks, unlock -> {
             Item item = items.get(unlock.getItemId());
-            return ItemUnlockedResponse.from(unlock)
+            return ItemsUnlockedMeResponse.from(unlock)
                     .withItem(item, item == null ? null : questions.get(item.getQuestionId()));
         });
     }
 
     @Override
-    public List<ItemResponse> getRecommendations(Long questionId, Long viewerId) {
+    public List<ItemRecommendationsResponse> getRecommendations(Long questionId, Long viewerId) {
         getPublicQuestion(questionId);
         // 보는 사람이 차단한 회원의 추천은 뺀다
         Set<Long> blocked = blockedIds(viewerId);
@@ -413,7 +416,7 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     @Transactional
-    public ItemResponse unlockRecommendation(Long recommendationId, Long userId) {
+    public ItemsRecommendationUnlockResponse unlockRecommendation(Long recommendationId, Long userId) {
         Item item = itemRepository.findById(recommendationId)
                 .filter(Item::isPublic)
                 .filter(found -> isPublicQuestion(found.getQuestionId()))
@@ -422,7 +425,7 @@ public class ItemServiceImpl implements ItemService {
 
         // 내가 등록한 아이템은 포인트 없이 처음부터 열려 있다 (팀 결정 11/18)
         if (item.isOwnedBy(userId)) {
-            return toResponse(item, author, userId, false);
+            return toUnlockResponse(item, author, userId);
         }
 
         // 열람 기록을 없을 때만 넣는다. 0이면 이미 열람했거나, 같은 회원의 다른 요청이 먼저 결제를 끝낸 경우다
@@ -440,7 +443,7 @@ public class ItemServiceImpl implements ItemService {
                     eventPublisher.publishEvent(new ItemUnlockedEvent(question.getId(), question.getTitle(),
                             item.getId(), item.getUserId(), userId, earnAmount)));
         }
-        return toResponse(item, author, userId, true);
+        return toUnlockResponse(item, author, userId);
     }
 
     @Override
@@ -474,14 +477,14 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     @Transactional
-    public ItemResponse createRecommendation(CreateItemCommand command) {
+    public ItemRecommendationsResponse createRecommendation(CreateItemCommand command) {
         ItemQuestion question = getPublicQuestion(command.questionId());
         if (!ItemAdDisclosure.isValidSelection(command.adDisclosures())) {
             throw new BusinessException(ItemErrorCode.ITEM_AD_DISCLOSURE_CONFLICT);
         }
         // 등록자 연령대·성별을 등록할 때 복사해 둔다(잠긴 카드·캐러셀에 보인다). 답하지 않았거나 "선택 안 함"이면 null
-        MemberProfile profile = memberService.findProfiles(List.of(command.userId()))
-                .getOrDefault(command.userId(), MemberProfile.EMPTY);
+        MemberProfileResponse profile = memberService.findProfiles(List.of(command.userId()))
+                .getOrDefault(command.userId(), MemberProfileResponse.EMPTY);
         Item item = itemRepository.save(Item.create(command.questionId(), command.userId(), command.title(),
                 command.seller(), command.price(), command.tags(), command.description(),
                 command.imageUrl(), command.linkUrl(), command.adDisclosures(), profile.ageGroup(), profile.gender()));
@@ -596,12 +599,12 @@ public class ItemServiceImpl implements ItemService {
                 .thenComparing(Item::getId);
     }
 
-    private ItemQuestionResponse toResponse(ItemQuestion question, Long viewerId) {
+    private ItemResponse toResponse(ItemQuestion question, Long viewerId) {
         boolean mine = question.getUserId().equals(viewerId);
         // 내 글은 신고할 수 없으니 신고 여부를 조회하지 않는다
         boolean accused = !mine && !accuseService.getAccusedTargetIds(
                 ItemQuestion.TABLE_NAME, List.of(question.getId()), viewerId).isEmpty();
-        return ItemQuestionResponse.from(question)
+        return ItemResponse.from(question)
                 .withAuthor(nickname(question.getUserId()))
                 .withMine(mine)
                 .withAccusedByMe(accused)
@@ -613,16 +616,21 @@ public class ItemServiceImpl implements ItemService {
     }
 
     /** 등록자 본인과 열람한 회원에게만 열린 상태로 보여 준다 */
-    private ItemResponse toResponse(Item item, String authorNickname, Long viewerId, boolean unlocked) {
+    private ItemRecommendationsResponse toResponse(Item item, String authorNickname, Long viewerId, boolean unlocked) {
         boolean mine = item.isOwnedBy(viewerId);
-        ItemResponse response = ItemResponse.from(item).withAuthor(authorNickname).withMine(mine);
+        ItemRecommendationsResponse response = ItemRecommendationsResponse.from(item).withAuthor(authorNickname).withMine(mine);
         return mine || unlocked ? response : response.lock();
     }
 
+    /** 열람 응답. 내 아이템이거나 방금 열람해서 늘 열린 상태다 */
+    private ItemsRecommendationUnlockResponse toUnlockResponse(Item item, String authorNickname, Long viewerId) {
+        return ItemsRecommendationUnlockResponse.from(item).withAuthor(authorNickname).withMine(item.isOwnedBy(viewerId));
+    }
+
     /** 댓글들을 응답으로 바꾸는 함수. 작성자 닉네임·공감 수·내가 공감했는지를 한 번에 조회해 둔다 */
-    private Function<ItemComment, ItemCommentResponse> commentResponses(Collection<ItemComment> comments, Long viewerId) {
+    private Function<ItemComment, ItemCommentsResponse> commentResponses(Collection<ItemComment> comments, Long viewerId) {
         if (comments.isEmpty()) {
-            return ItemCommentResponse::from;
+            return ItemCommentsResponse::from;
         }
         List<Long> commentIds = comments.stream().map(ItemComment::getId).toList();
         Map<Long, String> authors = nicknames(comments.stream().map(ItemComment::getUserId).toList());
@@ -640,7 +648,7 @@ public class ItemServiceImpl implements ItemService {
         Set<Long> blocked = blockedIds(viewerId);
 
         return comment -> {
-            ItemCommentResponse response = ItemCommentResponse.from(comment)
+            ItemCommentsResponse response = ItemCommentsResponse.from(comment)
                     .withAuthor(authors.get(comment.getUserId()))
                     .withLikes(likeCounts.getOrDefault(comment.getId(), 0L), likedByViewer.contains(comment.getId()))
                     .withViewer(comment.getUserId().equals(viewerId), accused.contains(comment.getId()));
@@ -655,7 +663,7 @@ public class ItemServiceImpl implements ItemService {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        Map<Long, MemberInfo> members = memberService.getMembers(ids);
+        Map<Long, MemberResponse> members = memberService.getMembers(ids);
         return ids.stream().collect(Collectors.toMap(Function.identity(), id -> displayName(members.get(id))));
     }
 
@@ -663,7 +671,7 @@ public class ItemServiceImpl implements ItemService {
         return nicknames(List.of(userId)).get(userId);
     }
 
-    private static String displayName(MemberInfo member) {
+    private static String displayName(MemberResponse member) {
         return member == null || member.withdrawn() ? UNKNOWN_AUTHOR : member.nickname();
     }
 

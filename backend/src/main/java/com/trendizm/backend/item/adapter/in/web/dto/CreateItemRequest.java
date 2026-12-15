@@ -2,7 +2,7 @@ package com.trendizm.backend.item.adapter.in.web.dto;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.validation.TextPattern;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import jakarta.validation.constraints.NotBlank;

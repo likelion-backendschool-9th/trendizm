@@ -4,17 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemPreviewResponse;
-import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
-import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
-import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.ItemRecommendationsResponse;
+import com.trendizm.backend.item.application.dto.ItemsResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.ItemQuestionQuery;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.point.application.port.PointService;
 import java.util.List;
@@ -70,7 +70,7 @@ class ItemLikeServiceTest {
         return itemId;
     }
 
-    private ItemResponse seenBy(Long itemId, Long viewerId) {
+    private ItemRecommendationsResponse seenBy(Long itemId, Long viewerId) {
         return itemService.getRecommendations(questionId, viewerId).stream()
                 .filter(item -> item.id().equals(itemId)).findFirst().orElseThrow();
     }
@@ -135,7 +135,7 @@ class ItemLikeServiceTest {
         itemService.likeRecommendation(second, bob);
         itemService.likeRecommendation(third, alice);
 
-        assertThat(itemService.getRecommendations(questionId, null)).extracting(ItemResponse::id)
+        assertThat(itemService.getRecommendations(questionId, null)).extracting(ItemRecommendationsResponse::id)
                 .containsExactly(second, third, first);
     }
 
@@ -150,7 +150,7 @@ class ItemLikeServiceTest {
         itemService.likeRecommendation(popular, alice);
         itemService.likeRecommendation(popular, bob);
 
-        ItemQuestionSummaryResponse summary = itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 10))
+        ItemsResponse summary = itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 10))
                 .content().stream().filter(q -> q.id().equals(questionId)).findFirst().orElseThrow();
 
         assertThat(summary.recommendationCount()).isEqualTo(6);
@@ -172,7 +172,7 @@ class ItemLikeServiceTest {
                 new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING, "장갑 추천해주세요", "따뜻한 장갑")).id();
 
         java.util.Map<Long, List<Long>> previews = itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 10))
-                .content().stream().collect(java.util.stream.Collectors.toMap(ItemQuestionSummaryResponse::id,
+                .content().stream().collect(java.util.stream.Collectors.toMap(ItemsResponse::id,
                         q -> q.topRecommendations().stream().map(ItemPreviewResponse::id).toList()));
 
         assertThat(previews.get(questionId)).containsExactly(first);

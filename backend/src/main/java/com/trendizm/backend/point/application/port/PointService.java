@@ -1,9 +1,9 @@
 package com.trendizm.backend.point.application.port;
 
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.point.application.dto.PointBalanceResponse;
-import com.trendizm.backend.point.application.dto.PointHistoryResponse;
-import com.trendizm.backend.point.application.dto.UnlockPaymentCommand;
+import com.trendizm.backend.point.application.dto.PointsMeResponse;
+import com.trendizm.backend.point.application.dto.PointsResponse;
+import com.trendizm.backend.point.application.dto.command.UnlockPaymentCommand;
 
 /**
  * 포인트 유스케이스 (in 포트). 다른 도메인은 포인트를 이 인터페이스로만 바꾼다.
@@ -13,10 +13,10 @@ import com.trendizm.backend.point.application.dto.UnlockPaymentCommand;
 public interface PointService {
 
     /** 지갑이 없으면 0 */
-    PointBalanceResponse getBalance(Long userId);
+    PointsMeResponse getBalance(Long userId);
 
     /** 최신순. page는 0부터 */
-    PageResponse<PointHistoryResponse> getHistories(Long userId, PointHistoryFilter filter, int page, int size);
+    PageResponse<PointsResponse> getHistories(Long userId, PointHistoryFilter filter, int page, int size);
 
     /**
      * 추천 아이템 열람 결제. 열람자 차감(UNLOCK)과 등록자 적립(EARN)을 호출한 쪽의 트랜잭션 안에서 함께 처리한다.

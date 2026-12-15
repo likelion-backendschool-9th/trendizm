@@ -3,10 +3,10 @@ package com.trendizm.backend.chat.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
-import com.trendizm.backend.chat.application.dto.ChatConversationResponse;
+import com.trendizm.backend.chat.application.dto.ChatAnswerSourceResponse;
+import com.trendizm.backend.chat.application.dto.ChatConversationMessagesResponse;
+import com.trendizm.backend.chat.application.dto.ChatConversationsResponse;
 import com.trendizm.backend.chat.application.dto.ChatMessageResponse;
-import com.trendizm.backend.chat.application.dto.ChatMessagesResult;
 import com.trendizm.backend.chat.application.exception.ChatErrorCode;
 import com.trendizm.backend.chat.application.port.ChatService;
 import com.trendizm.backend.chat.application.port.out.ChatConversationRepository;
@@ -106,9 +106,9 @@ class ChatServiceTest {
         ChatConversation sameTimeLater = conversationRepository.save(ChatConversation.create(ME, "같은 시각", T0));
         conversationRepository.save(ChatConversation.create(OTHER, "남의 대화", T0.plusHours(5)));
 
-        PageResponse<ChatConversationResponse> page = chatService.getConversations(ME, 0, 20);
+        PageResponse<ChatConversationsResponse> page = chatService.getConversations(ME, 0, 20);
 
-        assertThat(page.content()).extracting(ChatConversationResponse::id)
+        assertThat(page.content()).extracting(ChatConversationsResponse::id)
                 .containsExactly(latest.getId(), sameTimeLater.getId(), mine.getId());
         assertThat(page.content().getLast().title()).isEqualTo("럭키비키 뜻이 뭐야?");
         assertThat(page.content().getLast().lastMessageAt()).isEqualTo(T0);
@@ -122,8 +122,8 @@ class ChatServiceTest {
         assertThat(messages).extracting(ChatMessageResponse::role)
                 .containsExactly("user", "assistant", "user", "assistant");
         assertThat(messages).extracting(ChatMessageResponse::grounded).containsExactly(false, true, false, false);
-        assertThat(messages.get(1).sources()).extracting(ChatAnswerSource::word).containsExactly("럭키비키", "중꺾마");
-        assertThat(messages.get(1).sources().getFirst()).isEqualTo(new ChatAnswerSource(
+        assertThat(messages.get(1).sources()).extracting(ChatAnswerSourceResponse::word).containsExactly("럭키비키", "중꺾마");
+        assertThat(messages.get(1).sources().getFirst()).isEqualTo(new ChatAnswerSourceResponse(
                 "memes", lucky.getId(), 0.83, "럭키비키", "원영적 사고", "https://youtube.com/watch?v=lucky01", false));
         assertThat(messages.get(0).sources()).isEmpty();
         assertThat(messages.get(3).sources()).isEmpty();
@@ -136,32 +136,32 @@ class ChatServiceTest {
 
         ChatMessageResponse answer = messagesOf(ME, mine.getId()).get(1);
 
-        assertThat(answer.sources()).extracting(ChatAnswerSource::word).containsExactly("중꺾마");
+        assertThat(answer.sources()).extracting(ChatAnswerSourceResponse::word).containsExactly("중꺾마");
         assertThat(answer.grounded()).isTrue();
     }
 
     @Test
     @DisplayName("메시지는 최근 것부터 size개씩 끊어 주고, 묶음 안은 쓴 순서다. 첫 메시지 id를 before로 넘기면 그 이전 묶음이다")
     void 메시지_끊어_읽기() {
-        ChatMessagesResult latest = chatService.getMessages(ME, mine.getId(), null, 3);
+        ChatConversationMessagesResponse latest = chatService.getMessages(ME, mine.getId(), null, 3);
 
         assertThat(latest.hasMore()).isTrue();
         assertThat(latest.messages()).extracting(ChatMessageResponse::content)
                 .containsExactly("긍정적으로 생각하는 말이에요.", "그거 어디서 나왔어?", "등록된 문서가 없어요.");
         assertThat(latest.messages().getFirst().sources()).hasSize(2);
 
-        ChatMessagesResult older = chatService.getMessages(ME, mine.getId(), latest.messages().getFirst().id(), 3);
+        ChatConversationMessagesResponse older = chatService.getMessages(ME, mine.getId(), latest.messages().getFirst().id(), 3);
 
         assertThat(older.hasMore()).isFalse();
         assertThat(older.messages()).extracting(ChatMessageResponse::content).containsExactly("럭키비키 뜻이 뭐야?");
         assertThat(chatService.getMessages(ME, mine.getId(), older.messages().getFirst().id(), 3))
-                .isEqualTo(new ChatMessagesResult(List.of(), false));
+                .isEqualTo(new ChatConversationMessagesResponse(List.of(), false));
     }
 
     @Test
     @DisplayName("메시지가 딱 size개면 hasMore는 false다")
     void 메시지_딱_맞음() {
-        ChatMessagesResult all = chatService.getMessages(ME, mine.getId(), null, 4);
+        ChatConversationMessagesResponse all = chatService.getMessages(ME, mine.getId(), null, 4);
 
         assertThat(all.messages()).hasSize(4);
         assertThat(all.hasMore()).isFalse();
@@ -172,7 +172,7 @@ class ChatServiceTest {
     void 빈_대화() {
         ChatConversation empty = conversationRepository.save(ChatConversation.create(ME, "빈 대화", T0));
 
-        assertThat(chatService.getMessages(ME, empty.getId(), null, 50)).isEqualTo(new ChatMessagesResult(List.of(), false));
+        assertThat(chatService.getMessages(ME, empty.getId(), null, 50)).isEqualTo(new ChatConversationMessagesResponse(List.of(), false));
     }
 
     @Test

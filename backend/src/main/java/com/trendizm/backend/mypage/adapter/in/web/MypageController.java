@@ -1,6 +1,6 @@
 package com.trendizm.backend.mypage.adapter.in.web;
 
-import com.trendizm.backend.mypage.application.dto.MypageSummary;
+import com.trendizm.backend.mypage.application.dto.MypageResponse;
 import com.trendizm.backend.mypage.application.port.MypageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,7 +18,7 @@ public class MypageController {
 
     /** 활동 요약: 보유 포인트, 작성한 댓글 수 */
     @GetMapping
-    public MypageSummary getSummary(@AuthenticationPrincipal(expression = "id") Long userId) {
+    public MypageResponse getSummary(@AuthenticationPrincipal(expression = "id") Long userId) {
         return mypageService.getSummary(userId);
     }
 }

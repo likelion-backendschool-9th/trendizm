@@ -9,21 +9,21 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
-import com.trendizm.backend.aianalysis.application.dto.AnalysisVerdict;
+import com.trendizm.backend.aianalysis.application.dto.AdminMemesAiBackfillResponse;
 import com.trendizm.backend.aianalysis.application.exception.AiAnalysisErrorCode;
 import com.trendizm.backend.aianalysis.application.port.AiAnalysisService;
 import com.trendizm.backend.aianalysis.application.port.in.AiAnalysisServiceImpl;
 import com.trendizm.backend.aianalysis.application.port.out.AiAnalysisRepository;
-import com.trendizm.backend.aianalysis.application.port.out.AnalysisGenerator;
+import com.trendizm.backend.aianalysis.application.port.out.external.AnalysisGenerator;
+import com.trendizm.backend.aianalysis.application.port.out.external.AnalysisVerdict;
 import com.trendizm.backend.aianalysis.domain.entity.AiAnalysis;
 import com.trendizm.backend.aianalysis.domain.enums.AiAnalysisReason;
 import com.trendizm.backend.aianalysis.domain.enums.AiAnalysisStatus;
 import com.trendizm.backend.aianalysis.support.InMemoryAnalysisQuotaStore;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.MemeDeletedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
+import com.trendizm.backend.lookup.application.event.MemeDeletedEvent;
+import com.trendizm.backend.lookup.application.event.MemeOpinionsChangedEvent;
 import com.trendizm.backend.lookup.application.port.MemeTextService;
 import java.util.List;
 import java.util.Map;
@@ -282,9 +282,9 @@ class AiAnalysisServiceTest {
         when(memeTextService.getVisibleMemeIds(0L, 2)).thenReturn(List.of(1L, 2L));
         when(memeTextService.getVisibleMemeIds(2L, 2)).thenReturn(List.of());
 
-        AiAnalysisBackfillResult first = aiAnalysisService.backfillMemes(0L, 2);
+        AdminMemesAiBackfillResponse first = aiAnalysisService.backfillMemes(0L, 2);
         awaitIdle();
-        AiAnalysisBackfillResult last = aiAnalysisService.backfillMemes(2L, 2);
+        AdminMemesAiBackfillResponse last = aiAnalysisService.backfillMemes(2L, 2);
 
         assertThat(first.queued()).isEqualTo(1);
         assertThat(first.nextAfterId()).isEqualTo(2L);

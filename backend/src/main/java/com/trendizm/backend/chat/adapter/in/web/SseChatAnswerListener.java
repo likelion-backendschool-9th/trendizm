@@ -1,7 +1,7 @@
 package com.trendizm.backend.chat.adapter.in.web;
 
-import com.trendizm.backend.chat.application.dto.ChatAnswerResult;
-import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
+import com.trendizm.backend.chat.application.dto.ChatAnswerResponse;
+import com.trendizm.backend.chat.application.dto.ChatAnswerSourceResponse;
 import com.trendizm.backend.chat.application.port.ChatAnswerListener;
 import com.trendizm.backend.global.error.ErrorCode;
 import com.trendizm.backend.global.error.ErrorResponse;
@@ -20,7 +20,7 @@ class SseChatAnswerListener implements ChatAnswerListener {
     private final SseEmitter emitter;
 
     @Override
-    public void onSources(List<ChatAnswerSource> sources) {
+    public void onSources(List<ChatAnswerSourceResponse> sources) {
         send("sources", new Sources(sources));
     }
 
@@ -30,7 +30,7 @@ class SseChatAnswerListener implements ChatAnswerListener {
     }
 
     @Override
-    public void onDone(ChatAnswerResult result) {
+    public void onDone(ChatAnswerResponse result) {
         send("done", result);
         emitter.complete();
     }
@@ -51,7 +51,7 @@ class SseChatAnswerListener implements ChatAnswerListener {
         }
     }
 
-    record Sources(List<ChatAnswerSource> sources) {
+    record Sources(List<ChatAnswerSourceResponse> sources) {
     }
 
     record Delta(String text) {

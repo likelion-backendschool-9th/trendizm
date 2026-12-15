@@ -1,7 +1,7 @@
 package com.trendizm.backend.rating.adapter.out.persistence;
 
 import com.trendizm.backend.rating.application.port.out.RatingLikeRepository;
-import com.trendizm.backend.rating.application.port.out.ReviewLikeCount;
+import com.trendizm.backend.rating.application.port.out.external.ReviewLikeCount;
 import com.trendizm.backend.rating.domain.entity.RatingLike;
 import java.util.Collection;
 import java.util.List;
@@ -33,7 +33,7 @@ public interface JpaRatingLikeRepository extends JpaRepository<RatingLike, Long>
 
     @Override
     @Query("""
-            select new com.trendizm.backend.rating.application.port.out.ReviewLikeCount(l.ratingId, count(l))
+            select new com.trendizm.backend.rating.application.port.out.external.ReviewLikeCount(l.ratingId, count(l))
             from RatingLike l
             where l.ratingId in :ratingIds
             group by l.ratingId

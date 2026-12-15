@@ -1,5 +1,6 @@
 package com.trendizm.backend.item.application.port.out;
 
+import com.trendizm.backend.item.application.port.out.external.CountByKey;
 import java.util.Collection;
 import java.util.List;
 

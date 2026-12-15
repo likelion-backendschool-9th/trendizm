@@ -1,14 +1,14 @@
 package com.trendizm.backend.member.application.port;
 
-import com.trendizm.backend.member.application.dto.MemberContact;
-import com.trendizm.backend.member.application.dto.MemberCredentials;
-import com.trendizm.backend.member.application.dto.MemberInfo;
-import com.trendizm.backend.member.application.dto.MemberProfile;
-import com.trendizm.backend.member.application.dto.MemberProfileValueCount;
+import com.trendizm.backend.member.application.dto.MemberContactResponse;
+import com.trendizm.backend.member.application.dto.MemberCredentialsResponse;
 import com.trendizm.backend.member.application.dto.MemberProfileResponse;
-import com.trendizm.backend.member.application.dto.MemberSuspension;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
-import com.trendizm.backend.member.application.dto.UpdateProfileCommand;
+import com.trendizm.backend.member.application.dto.MemberResponse;
+import com.trendizm.backend.member.application.dto.MembersMeResponse;
+import com.trendizm.backend.member.application.dto.MemberProfileValueCountResponse;
+import com.trendizm.backend.member.application.dto.MemberSuspensionResponse;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.UpdateProfileCommand;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -28,7 +28,7 @@ public interface MemberService {
     boolean isNotificationEnabled(Long memberId);
 
     /** 지금 걸려 있는 이용 제한. 제한 중이 아니면(기간이 끝났으면) empty. auth가 로그인·재발급을 막을 때 쓴다 */
-    Optional<MemberSuspension> findSuspension(Long memberId);
+    Optional<MemberSuspensionResponse> findSuspension(Long memberId);
 
     /**
      * 탈퇴한 지 30일(Member.RESTORE_PERIOD)이 지난 회원의 개인정보를 익명값으로 바꾼다. 바꾼 회원 수를 돌려준다.
@@ -41,21 +41,21 @@ public interface MemberService {
     List<Long> getAdminIds();
 
     /** 탈퇴 회원도 반환한다(withdrawn = true). 없으면 MEMBER_NOT_FOUND */
-    MemberInfo getMember(Long memberId);
+    MemberResponse getMember(Long memberId);
 
     /**
      * 목록에 작성자 닉네임을 붙일 때 쓴다. 회원 id → 회원 정보. 없는 id는 결과에서 빠진다.
-     * 예: Map<Long, MemberInfo> members = memberService.getMembers(userIds);
+     * 예: Map<Long, MemberResponse> members = memberService.getMembers(userIds);
      *     members.get(comment.getUserId())
      */
-    Map<Long, MemberInfo> getMembers(Collection<Long> memberIds);
+    Map<Long, MemberResponse> getMembers(Collection<Long> memberIds);
 
     /**
      * 관리자 화면에 닉네임·이메일을 붙일 때 쓴다. getMembers는 이메일을 담지 않는다.
      * 회원 id → 닉네임·이메일. 없는 id는 결과에서 빠지고, 탈퇴 회원도 포함한다.
      * 예: memberService.getMemberContacts(userIds).get(chargeUserId)
      */
-    Map<Long, MemberContact> getMemberContacts(Collection<Long> memberIds);
+    Map<Long, MemberContactResponse> getMemberContacts(Collection<Long> memberIds);
 
     /**
      * 닉네임이나 이메일에 keyword가 들어간 회원 id. 탈퇴 회원도 포함한다. 대소문자는 구분하지 않는다.
@@ -73,10 +73,10 @@ public interface MemberService {
 
     /**
      * 회원들의 사용자화 정보(연령대·성별·MBTI, #142). 요청한 id마다 하나씩 돌려준다.
-     * 답하지 않았거나 "선택 안 함"류를 고른 항목, 없는 회원은 null(MemberProfile.EMPTY)이다.
+     * 답하지 않았거나 "선택 안 함"류를 고른 항목, 없는 회원은 null(MemberProfileResponse.EMPTY)이다.
      * 예: 평점 집단 특성 TOP5, 추천 아이템의 등록자 연령대·성별
      */
-    Map<Long, MemberProfile> findProfiles(Collection<Long> memberIds);
+    Map<Long, MemberProfileResponse> findProfiles(Collection<Long> memberIds);
 
     /**
      * 회원들이 항목(attributes, 예: ageGroup·hobbies)마다 고른 값별 회원 수. 순서는 보장하지 않는다.
@@ -85,7 +85,7 @@ public interface MemberService {
      * 참여자가 적으면 숫자로 회원이 짐작될 수 있어, 사용자 화면에 보일 때는 부르는 쪽이 적은 경우를 숨긴다
      * 예: 관리자 평점 관리에서 콘텐츠에 좋아요한 회원들의 특성
      */
-    List<MemberProfileValueCount> countProfileValues(Collection<Long> memberIds, Collection<String> attributes);
+    List<MemberProfileValueCountResponse> countProfileValues(Collection<Long> memberIds, Collection<String> attributes);
 
     /**
      * 회원 한 명이 항목(attributes, 예: hobbies·interests)에서 고른 값. 선택지 이름 그대로이고 먼저 저장한 값부터, 같은 값은 한 번만.
@@ -111,13 +111,13 @@ public interface MemberService {
      * 로그인 확인용. auth(로그인)에서만 호출한다. 대소문자·앞뒤 공백은 무시하고 찾는다.
      * 탈퇴 회원도 반환하므로(withdrawn = true) 호출하는 쪽에서 거른다.
      */
-    Optional<MemberCredentials> findCredentials(String email);
+    Optional<MemberCredentialsResponse> findCredentials(String email);
 
     /**
      * 비밀번호 변경 전 현재 비밀번호 확인용. auth에서만 호출한다.
      * 탈퇴 회원도 반환한다(withdrawn = true). 없으면 MEMBER_NOT_FOUND
      */
-    MemberCredentials getCredentials(Long memberId);
+    MemberCredentialsResponse getCredentials(Long memberId);
 
     /**
      * 비밀번호를 바꾸고 바꾼 시각을 기록한다. encodedPassword는 암호화한 값이어야 한다. 바꿨으면 true.
@@ -134,13 +134,13 @@ public interface MemberService {
     boolean resetPassword(Long memberId, String encodedPassword, Instant issuedAt, Instant changedAt);
 
     /** 마이페이지 내 정보. 회원이 없거나 탈퇴했으면 UNAUTHORIZED(남은 토큰으로 부른 경우) */
-    MemberProfileResponse getProfile(Long memberId);
+    MembersMeResponse getProfile(Long memberId);
 
     /**
      * 마이페이지 내 정보 수정. command의 null 항목은 그대로 둔다.
      * 다른 회원이 쓰는 닉네임이면 DUPLICATE_NICKNAME(409), 회원이 없거나 탈퇴했으면 UNAUTHORIZED
      */
-    MemberProfileResponse updateProfile(Long memberId, UpdateProfileCommand command);
+    MembersMeResponse updateProfile(Long memberId, UpdateProfileCommand command);
 
     /**
      * 탈퇴(소프트 삭제). 탈퇴했으면 true. 비밀번호·이용 제한·관리자 확인은 auth가 먼저 하고, 확인한 암호화 비밀번호를 넘긴다.

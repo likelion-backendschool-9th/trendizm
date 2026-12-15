@@ -1,9 +1,9 @@
 package com.trendizm.backend.item.application.port;
 
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.item.application.dto.ItemAccuseTarget;
-import com.trendizm.backend.item.application.dto.ItemActivityCounts;
-import com.trendizm.backend.item.application.dto.ItemMemberActivity;
+import com.trendizm.backend.item.application.dto.ItemAccuseTargetResponse;
+import com.trendizm.backend.item.application.dto.ItemActivityCountsResponse;
+import com.trendizm.backend.item.application.dto.ItemMemberActivityResponse;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -17,13 +17,13 @@ import java.util.Map;
 public interface ItemModerationService {
 
     /** 관리자 신고 목록에 붙일 질문 글 정보. 없는 id는 빠진다. 숨긴 글도 준다 */
-    List<ItemAccuseTarget> getQuestionTargets(Collection<Long> questionIds);
+    List<ItemAccuseTargetResponse> getQuestionTargets(Collection<Long> questionIds);
 
     /** 관리자 신고 목록에 붙일 추천 아이템 정보(속한 질문 글 포함). 없는 id는 빠진다. 숨긴 아이템도 준다 */
-    List<ItemAccuseTarget> getRecommendationTargets(Collection<Long> itemIds);
+    List<ItemAccuseTargetResponse> getRecommendationTargets(Collection<Long> itemIds);
 
     /** 관리자 신고 목록에 붙일 댓글·대댓글 정보(속한 질문 글 포함). 없는 id는 빠진다. 삭제된 댓글도 준다 */
-    List<ItemAccuseTarget> getCommentTargets(Collection<Long> commentIds);
+    List<ItemAccuseTargetResponse> getCommentTargets(Collection<Long> commentIds);
 
     /**
      * 댓글·대댓글을 지운다. 행은 남기고 공감을 정리한 뒤 삭제 표시만 한다(화면에는 "삭제된 댓글").
@@ -40,20 +40,20 @@ public interface ItemModerationService {
     void changeAdminAd(Long itemId, boolean marked);
 
     /** 회원별 활동 수(관리자 회원 관리). 받은 회원 id는 활동이 없어도 모두 결과에 있다 */
-    Map<Long, ItemActivityCounts> getActivityCounts(Collection<Long> memberIds);
+    Map<Long, ItemActivityCountsResponse> getActivityCounts(Collection<Long> memberIds);
 
     /** 회원이 쓴 질문 글. 최근 순(작성 시각, 같으면 id 내림차순). 숨긴 글도 넣는다 */
-    PageResponse<ItemMemberActivity> getMemberQuestions(Long memberId, int page, int size);
+    PageResponse<ItemMemberActivityResponse> getMemberQuestions(Long memberId, int page, int size);
 
     /**
      * 회원이 등록한 추천 아이템. 최근 순(작성 시각, 같으면 id 내림차순). 숨긴 아이템도 넣는다.
      * 질문 제목은 그 페이지를 한 번에 읽는다
      */
-    PageResponse<ItemMemberActivity> getMemberRecommendations(Long memberId, int page, int size);
+    PageResponse<ItemMemberActivityResponse> getMemberRecommendations(Long memberId, int page, int size);
 
     /**
      * 회원이 쓴 아이템 댓글·대댓글. 최근 순(작성 시각, 같으면 id 내림차순). 지운 댓글은 뺀다.
      * 질문 제목은 그 페이지를 한 번에 읽는다
      */
-    PageResponse<ItemMemberActivity> getMemberComments(Long memberId, int page, int size);
+    PageResponse<ItemMemberActivityResponse> getMemberComments(Long memberId, int page, int size);
 }

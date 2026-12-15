@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.BDDMockito.given;
 
-import com.trendizm.backend.activity.application.dto.PopularSearch;
+import com.trendizm.backend.activity.application.dto.ActivityPopularSearchesResponse;
 import com.trendizm.backend.activity.application.port.ActivityService;
 import com.trendizm.backend.activity.support.InMemorySearchCounter;
 import com.trendizm.backend.auth.support.MutableClock;
@@ -100,8 +100,8 @@ class PopularSearchTest {
         searchByVisitors("문서없는말", 5);
 
         assertThat(activityService.getPopularSearches()).containsExactly(
-                new PopularSearch(1, "럭키비키", 0, true),
-                new PopularSearch(2, "킹받네", 0, true));
+                new ActivityPopularSearchesResponse(1, "럭키비키", 0, true),
+                new ActivityPopularSearchesResponse(2, "킹받네", 0, true));
     }
 
 
@@ -115,16 +115,16 @@ class PopularSearchTest {
         searchByVisitors("킹받네", 6);
         searchByVisitors("럭키비키", 3);
         assertThat(activityService.getPopularSearches()).containsExactly(
-                new PopularSearch(1, "킹받네", 1, false),
-                new PopularSearch(2, "럭키비키", -1, false));
+                new ActivityPopularSearchesResponse(1, "킹받네", 1, false),
+                new ActivityPopularSearchesResponse(2, "럭키비키", -1, false));
 
         // 5분 안에는 새 검색이 있어도 같은 결과
         searchByVisitors("럭키비키", 10);
         clock.advance(Duration.ofMinutes(4));
-        assertThat(activityService.getPopularSearches()).extracting(PopularSearch::keyword)
+        assertThat(activityService.getPopularSearches()).extracting(ActivityPopularSearchesResponse::keyword)
                 .containsExactly("킹받네", "럭키비키");
         clock.advance(Duration.ofMinutes(2));
-        assertThat(activityService.getPopularSearches()).extracting(PopularSearch::keyword)
+        assertThat(activityService.getPopularSearches()).extracting(ActivityPopularSearchesResponse::keyword)
                 .containsExactly("럭키비키", "킹받네");
     }
 
@@ -133,7 +133,7 @@ class PopularSearchTest {
     @DisplayName("인기 검색어: 다시 계산하는 요청은 하나뿐이고, 그동안 다른 요청은 기다리지 않고 직전 결과를 받는다")
     void 다시_계산은_한_번() throws Exception {
         searchByVisitors("럭키비키", 3);
-        assertThat(activityService.getPopularSearches()).extracting(PopularSearch::keyword).containsExactly("럭키비키");
+        assertThat(activityService.getPopularSearches()).extracting(ActivityPopularSearchesResponse::keyword).containsExactly("럭키비키");
 
         searchByVisitors("킹받네", 5);
         clock.advance(Duration.ofMinutes(6));
@@ -148,12 +148,12 @@ class PopularSearchTest {
         });
         ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
-            Future<List<PopularSearch>> first = executor.submit(activityService::getPopularSearches);
+            Future<List<ActivityPopularSearchesResponse>> first = executor.submit(activityService::getPopularSearches);
             assertThat(reading.await(5, TimeUnit.SECONDS)).isTrue();
             // 첫 요청이 다시 계산하는 중: 다른 요청은 직전 결과를 바로 받는다
-            assertThat(activityService.getPopularSearches()).extracting(PopularSearch::keyword).containsExactly("럭키비키");
+            assertThat(activityService.getPopularSearches()).extracting(ActivityPopularSearchesResponse::keyword).containsExactly("럭키비키");
             release.countDown();
-            assertThat(first.get(5, TimeUnit.SECONDS)).extracting(PopularSearch::keyword).containsExactly("킹받네", "럭키비키");
+            assertThat(first.get(5, TimeUnit.SECONDS)).extracting(ActivityPopularSearchesResponse::keyword).containsExactly("킹받네", "럭키비키");
         } finally {
             release.countDown();
             executor.shutdownNow();
@@ -165,18 +165,18 @@ class PopularSearchTest {
     @DisplayName("인기 검색어: 집계를 읽지 못하면 직전 결과를 주고(빈 결과를 5분 동안 보이지 않는다) 30초 뒤 다시 읽는다")
     void 집계_조회_실패() {
         searchByVisitors("럭키비키", 3);
-        assertThat(activityService.getPopularSearches()).extracting(PopularSearch::keyword).containsExactly("럭키비키");
+        assertThat(activityService.getPopularSearches()).extracting(ActivityPopularSearchesResponse::keyword).containsExactly("럭키비키");
 
         clock.advance(Duration.ofMinutes(6));
         searchCounter.failReads(true);
-        assertThat(activityService.getPopularSearches()).extracting(PopularSearch::keyword).containsExactly("럭키비키");
+        assertThat(activityService.getPopularSearches()).extracting(ActivityPopularSearchesResponse::keyword).containsExactly("럭키비키");
         // 복구돼도 30초까지는 직전 결과를 쓰고, 그 뒤에 새로 읽는다
         searchCounter.failReads(false);
         searchByVisitors("킹받네", 5);
         clock.advance(Duration.ofSeconds(20));
-        assertThat(activityService.getPopularSearches()).extracting(PopularSearch::keyword).containsExactly("럭키비키");
+        assertThat(activityService.getPopularSearches()).extracting(ActivityPopularSearchesResponse::keyword).containsExactly("럭키비키");
         clock.advance(Duration.ofSeconds(11));
-        assertThat(activityService.getPopularSearches()).extracting(PopularSearch::keyword).containsExactly("킹받네", "럭키비키");
+        assertThat(activityService.getPopularSearches()).extracting(ActivityPopularSearchesResponse::keyword).containsExactly("킹받네", "럭키비키");
     }
 
 

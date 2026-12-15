@@ -2,9 +2,9 @@ package com.trendizm.backend.accuse.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.dto.ReceivedAccuseResponse;
-import com.trendizm.backend.accuse.application.dto.ReceivedAccuseStats;
+import com.trendizm.backend.accuse.application.dto.ReceivedAccuseStatsResponse;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.response.PageResponse;
 import jakarta.persistence.EntityManager;
@@ -98,9 +98,9 @@ class ReceivedAccuseQueryTest {
     @Test
     @DisplayName("요약: 처리 대기, 조치(숨김·삭제), 광고 표시를 따로 센다. 기각·단어 경고·처리 결과 없이 닫힌 신고는 조치에 넣지 않는다")
     void 요약() {
-        assertThat(accuseService.getReceivedAccuseStats(OWNER)).isEqualTo(new ReceivedAccuseStats(1, 1, 1));
-        assertThat(accuseService.getReceivedAccuseStats(OTHER_OWNER)).isEqualTo(new ReceivedAccuseStats(1, 0, 0));
-        assertThat(accuseService.getReceivedAccuseStats(-1L)).isEqualTo(new ReceivedAccuseStats(0, 0, 0));
+        assertThat(accuseService.getReceivedAccuseStats(OWNER)).isEqualTo(new ReceivedAccuseStatsResponse(1, 1, 1));
+        assertThat(accuseService.getReceivedAccuseStats(OTHER_OWNER)).isEqualTo(new ReceivedAccuseStatsResponse(1, 0, 0));
+        assertThat(accuseService.getReceivedAccuseStats(-1L)).isEqualTo(new ReceivedAccuseStatsResponse(0, 0, 0));
     }
 
     @Test
@@ -117,7 +117,7 @@ class ReceivedAccuseQueryTest {
         accuse("items", 9L, owner, 2L, "ad", null);
         accuseService.closeOpenAccuses("items", 9L, "ad_marked");
 
-        assertThat(accuseService.getReceivedAccuseStats(owner)).isEqualTo(new ReceivedAccuseStats(0, 2, 1));
+        assertThat(accuseService.getReceivedAccuseStats(owner)).isEqualTo(new ReceivedAccuseStatsResponse(0, 2, 1));
         assertThat(accuseService.getReceivedAccuses(owner, 0, 10).totalElements()).isEqualTo(6);
     }
 

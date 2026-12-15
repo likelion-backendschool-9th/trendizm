@@ -22,19 +22,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.ranking.application.dto.RankingCategoryDraft;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsCategoriesResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsLinkResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsLinkThumbnailResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsNewResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsTabsResponse;
+import com.trendizm.backend.ranking.application.dto.command.RankingCategoryDraft;
 import com.trendizm.backend.ranking.application.dto.RankingCategoryResponse;
-import com.trendizm.backend.ranking.application.dto.RankingDraft;
-import com.trendizm.backend.ranking.application.dto.RankingImportResult;
-import com.trendizm.backend.ranking.application.dto.RankingLinkDraft;
-import com.trendizm.backend.ranking.application.dto.RankingLinkResponse;
-import com.trendizm.backend.ranking.application.dto.RankingSnapshot;
-import com.trendizm.backend.ranking.application.dto.RankingTabs.PlatformTab;
-import com.trendizm.backend.ranking.application.dto.RankingTabs;
-import com.trendizm.backend.ranking.application.dto.RankingServerCsv;
-import com.trendizm.backend.ranking.application.dto.RankingThumbnailStatus;
-import com.trendizm.backend.ranking.application.dto.RankingThumbnailStatus.FailedLink;
-import com.trendizm.backend.ranking.application.dto.internal.RankingImportRow;
+import com.trendizm.backend.ranking.application.dto.command.RankingDraft;
+import com.trendizm.backend.ranking.application.dto.command.RankingLinkDraft;
+import com.trendizm.backend.ranking.application.dto.RankingsResponse;
+import com.trendizm.backend.ranking.application.dto.RankingsTabsResponse.PlatformTab;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsServerResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsSnapshotsRankedResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsSnapshotsRankedResponse.FailedLink;
+import com.trendizm.backend.ranking.application.dto.command.RankingImportRow;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.RankingEditService;
 import com.trendizm.backend.ranking.application.port.RankingService;
@@ -94,7 +97,7 @@ class RankingAdminControllerTest {
                 + "\"[\"\"user_a\"\", null]\",\"[\"\"첫 줄\\n둘째 줄\"\", \"\"제목, 쉼표\"\"]\",2026-11-23 12:16,2026-11-16 12:04:14\n"
                 + "\n"
                 + "instagram,밈,1,l을가져가,8230,\"[\"\"Dd9DDsuiq7u\"\"]\",[],,2026-11-23 12:16,2026-11-16 12:04:14\n";
-        given(rankingService.importRankings(any())).willReturn(new RankingImportResult(
+        given(rankingService.importRankings(any())).willReturn(new AdminRankingsResponse.Import(
                 LocalDateTime.of(2026, 11, 23, 12, 16), 2, 3, List.of(), List.of()));
 
         mockMvc.perform(upload(csv.getBytes(StandardCharsets.UTF_8)).with(ADMIN))
@@ -131,7 +134,7 @@ class RankingAdminControllerTest {
                 + "instagram,챌린지,1,곶감,[],10,\"[\"\"Da0E9_oBZM-\"\", \"\"DZrXQRiSv6q\"\"]\",\"[null, null]\","
                 + "\"[\"\"캡션\"\", \"\"구글 제목\"\"]\",\"[null, \"\"542 likes, 260 comments\"\"]\","
                 + "\"[\"\"2026-11-20 09:15:30\"\", null]\",2026-12-01 11:43,2026-11-24 00:00:00\n";
-        given(rankingService.importRankings(any())).willReturn(new RankingImportResult(
+        given(rankingService.importRankings(any())).willReturn(new AdminRankingsResponse.Import(
                 LocalDateTime.of(2026, 12, 1, 11, 43), 1, 2, List.of(), List.of()));
 
         mockMvc.perform(upload(csv.getBytes(StandardCharsets.UTF_8)).with(ADMIN))
@@ -154,7 +157,7 @@ class RankingAdminControllerTest {
                 + " ,, ,,,,,,,\n"
                 + ",,,\n"
                 + ",,,,,,,,,\n";
-        given(rankingService.importRankings(any())).willReturn(new RankingImportResult(
+        given(rankingService.importRankings(any())).willReturn(new AdminRankingsResponse.Import(
                 LocalDateTime.of(2026, 11, 23, 12, 16), 1, 0, List.of(), List.of()));
 
         mockMvc.perform(upload(csv.getBytes(StandardCharsets.UTF_8)).with(ADMIN))
@@ -261,7 +264,7 @@ class RankingAdminControllerTest {
     @Test
     @DisplayName("관리자 탭은 GET /tabs?platform=으로 받고(미분류 포함), 관리자만 볼 수 있다")
     void 관리자_탭() throws Exception {
-        given(rankingService.getAdminTabs("instagram")).willReturn(new RankingTabs(
+        given(rankingService.getAdminTabs("instagram")).willReturn(new AdminRankingsTabsResponse(
                 List.of(new PlatformTab("instagram", "Instagram")),
                 List.of(new RankingCategoryResponse(1L, "challenge", "챌린지"),
                         new RankingCategoryResponse(9L, "uncategorized", "미분류"))));
@@ -278,7 +281,7 @@ class RankingAdminControllerTest {
     @Test
     @DisplayName("관리자 스냅샷은 GET /?platform=&category=로 받고(미분류 포함), 관리자만 볼 수 있다")
     void 관리자_스냅샷() throws Exception {
-        given(rankingService.getAdminSnapshot("instagram", "uncategorized")).willReturn(new RankingSnapshot(
+        given(rankingService.getAdminSnapshot("instagram", "uncategorized")).willReturn(new AdminRankingsResponse(
                 "instagram", 9L, null, LocalDateTime.of(2026, 12, 1, 11, 43), List.of()));
 
         mockMvc.perform(get("/api/admin/rankings").param("platform", "instagram").param("category", "uncategorized")
@@ -295,7 +298,7 @@ class RankingAdminControllerTest {
     @Test
     @DisplayName("서버의 최신 순위 CSV는 GET /server?platform=으로 받고, platform이 없으면 400 INVALID_INPUT")
     void 서버_CSV() throws Exception {
-        given(rankingService.getServerCsv("instagram")).willReturn(new RankingServerCsv(
+        given(rankingService.getServerCsv("instagram")).willReturn(new AdminRankingsServerResponse(
                 "ranking_instagram_20261201_111323", "ranking_instagram.csv", "platform,category\n"));
 
         mockMvc.perform(get("/api/admin/rankings/server").param("platform", "instagram").with(ADMIN))
@@ -314,7 +317,7 @@ class RankingAdminControllerTest {
     @Test
     @DisplayName("썸네일 갱신은 platform 쿼리로 플랫폼을 골라 본문 없이 부르고, 작업을 시작한 직후 상태를 202로 준다")
     void 썸네일_갱신_시작() throws Exception {
-        given(rankingThumbnailService.startRefresh("instagram")).willReturn(new RankingThumbnailStatus(
+        given(rankingThumbnailService.startRefresh("instagram")).willReturn(new AdminRankingsSnapshotsRankedResponse(
                 ThumbnailRefreshState.RUNNING, "instagram", Instant.parse("2026-12-01T05:00:00Z"), null,
                 0, 0, 0, 0, 0, null, List.of()));
 
@@ -349,7 +352,7 @@ class RankingAdminControllerTest {
     @Test
     @DisplayName("썸네일 갱신 상태는 GET으로 플랫폼마다의 목록을 받는다. 진행 중이면 단계(message)와 처리한 개수를 준다")
     void 썸네일_갱신_상태() throws Exception {
-        given(rankingThumbnailService.getRefreshStatuses()).willReturn(List.of(new RankingThumbnailStatus(
+        given(rankingThumbnailService.getRefreshStatuses()).willReturn(List.of(new AdminRankingsSnapshotsRankedResponse(
                 ThumbnailRefreshState.RUNNING, "instagram", Instant.parse("2026-12-01T05:00:00Z"), null,
                 368, 120, 100, 18, 2, null,
                 List.of(new FailedLink(7L, "instagram", "https://www.instagram.com/p/A1/")))));
@@ -386,7 +389,7 @@ class RankingAdminControllerTest {
     @Test
     @DisplayName("카테고리 적용: platform 쿼리와 본문의 목록(순서대로, 새 것은 id 없음)을 넘기고 바뀐 관리자 탭을 준다")
     void 카테고리_적용() throws Exception {
-        given(rankingService.saveCategories(any(), any(), anyBoolean())).willReturn(new RankingTabs(
+        given(rankingService.saveCategories(any(), any(), anyBoolean())).willReturn(new AdminRankingsCategoriesResponse(
                 List.of(new PlatformTab("youtube", "YouTube")),
                 List.of(new RankingCategoryResponse(2L, "food", "맛집"), new RankingCategoryResponse(9L, "k-pop", "케이팝"))));
 
@@ -404,7 +407,7 @@ class RankingAdminControllerTest {
     @Test
     @DisplayName("카테고리 적용: createUncategorized가 true면 미분류 만들기를 넘긴다")
     void 카테고리_적용_미분류_만들기() throws Exception {
-        given(rankingService.saveCategories(any(), any(), anyBoolean())).willReturn(new RankingTabs(List.of(), List.of()));
+        given(rankingService.saveCategories(any(), any(), anyBoolean())).willReturn(new AdminRankingsCategoriesResponse(List.of(), List.of()));
 
         mockMvc.perform(json(put("/api/admin/rankings/categories").param("platform", "x"),
                         "{\"categories\":[],\"createUncategorized\":true}").with(ADMIN))
@@ -416,7 +419,7 @@ class RankingAdminControllerTest {
     @Test
     @DisplayName("카테고리 적용: 개수에는 한도가 없어서 11개도 서비스로 넘긴다")
     void 카테고리_적용_개수_한도_없음() throws Exception {
-        given(rankingService.saveCategories(any(), any(), anyBoolean())).willReturn(new RankingTabs(List.of(), List.of()));
+        given(rankingService.saveCategories(any(), any(), anyBoolean())).willReturn(new AdminRankingsCategoriesResponse(List.of(), List.of()));
         String eleven = String.join(",", java.util.stream.IntStream.range(0, 11)
                 .mapToObj(index -> "{\"slug\":\"c" + index + "\",\"title\":\"카테고리" + index + "\"}").toList());
 
@@ -484,7 +487,7 @@ class RankingAdminControllerTest {
     @DisplayName("편집판 저장: platform·category 쿼리와 본문의 수집 시각, 순위 목록(순서가 순위, 새 것은 id 없음)을 넘긴다")
     void 편집판_저장() throws Exception {
         LocalDateTime collectedAt = LocalDateTime.of(2026, 12, 1, 11, 43, 5);
-        given(rankingEditService.saveBoard(any(), any(), any(), any())).willReturn(snapshot(collectedAt));
+        given(rankingEditService.saveBoard(any(), any(), any(), any())).willReturn(AdminRankingsResponse.of(snapshot(collectedAt)));
 
         mockMvc.perform(json(put("/api/admin/rankings").param("platform", "youtube").param("category", "food"),
                         "{\"collectedAt\":\"2026-12-01T11:43:05\",\"rankings\":["
@@ -533,7 +536,8 @@ class RankingAdminControllerTest {
     @DisplayName("새 수집분: 순위 목록을 넘기고 201로 새 스냅샷을 준다. 빈 목록은 400")
     void 새_수집분() throws Exception {
         LocalDateTime collectedAt = LocalDateTime.of(2026, 12, 3, 15, 30, 12);
-        given(rankingEditService.createSnapshot(any(), any(), any())).willReturn(snapshot(collectedAt));
+        given(rankingEditService.createSnapshot(any(), any(), any()))
+                .willReturn(new AdminRankingsNewResponse("youtube", 2L, null, collectedAt, List.of()));
 
         mockMvc.perform(json(post("/api/admin/rankings/new").param("platform", "x").param("category", "meme"),
                         "{\"rankings\":[{\"keyword\":\"새 키워드\",\"links\":[{\"title\":\"제목\",\"url\":\"https://x.com/i/status/1\"}]}]}")
@@ -552,7 +556,7 @@ class RankingAdminControllerTest {
     @DisplayName("링크 고치기: 제목·주소를 넘기고 바뀐 링크를 준다. 주소가 없거나 http(s)가 아니면 400")
     void 링크_고치기() throws Exception {
         given(rankingEditService.updateLink(any(), any(), any())).willReturn(
-                new RankingLinkResponse(100L, "새 제목", "https://www.youtube.com/watch?v=b", null, null, null));
+                new AdminRankingsLinkResponse(100L, "새 제목", "https://www.youtube.com/watch?v=b", null, null, null));
 
         mockMvc.perform(json(patch("/api/admin/rankings/links/100"),
                         "{\"title\":\"새 제목\",\"url\":\"https://www.youtube.com/watch?v=b\"}").with(ADMIN))
@@ -570,7 +574,7 @@ class RankingAdminControllerTest {
     @DisplayName("썸네일 직접 올리기: 이미지 파일 내용 그대로와 Content-Type을 넘긴다. 이미지가 아닌 Content-Type은 415")
     void 썸네일_직접_올리기() throws Exception {
         byte[] image = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2};
-        given(rankingThumbnailService.uploadThumbnail(any(), any(), any())).willReturn(new RankingLinkResponse(
+        given(rankingThumbnailService.uploadThumbnail(any(), any(), any())).willReturn(new AdminRankingsLinkThumbnailResponse(
                 100L, null, "https://www.instagram.com/p/A1/", "/images/thumbs/a.png", null, null));
 
         mockMvc.perform(put("/api/admin/rankings/links/100/thumbnail").contentType(MediaType.IMAGE_PNG).content(image)
@@ -591,7 +595,7 @@ class RankingAdminControllerTest {
     @Test
     @DisplayName("썸네일 지우기: 링크 id를 넘기고 thumbnailUrl이 null인 링크를 준다. 없는 링크면 404")
     void 썸네일_지우기() throws Exception {
-        given(rankingThumbnailService.deleteThumbnail(100L)).willReturn(new RankingLinkResponse(
+        given(rankingThumbnailService.deleteThumbnail(100L)).willReturn(new AdminRankingsLinkThumbnailResponse(
                 100L, null, "https://www.instagram.com/p/A1/", null, null, null));
         given(rankingThumbnailService.deleteThumbnail(404L))
                 .willThrow(new BusinessException(RankingErrorCode.RANKING_LINK_NOT_FOUND));
@@ -627,8 +631,8 @@ class RankingAdminControllerTest {
         verifyNoInteractions(rankingEditService, rankingThumbnailService);
     }
 
-    private static RankingSnapshot snapshot(LocalDateTime collectedAt) {
-        return new RankingSnapshot("youtube", 2L, null, collectedAt, List.of());
+    private static RankingsResponse snapshot(LocalDateTime collectedAt) {
+        return new RankingsResponse("youtube", 2L, null, collectedAt, List.of());
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {

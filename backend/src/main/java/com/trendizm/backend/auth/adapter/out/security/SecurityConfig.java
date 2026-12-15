@@ -1,7 +1,7 @@
 package com.trendizm.backend.auth.adapter.out.security;
 
 import com.trendizm.backend.auth.adapter.in.security.JwtAuthenticationFilter;
-import com.trendizm.backend.auth.application.port.out.TokenProvider;
+import com.trendizm.backend.auth.application.port.out.external.TokenProvider;
 import com.trendizm.backend.auth.config.JwtProperties;
 import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;

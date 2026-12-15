@@ -15,7 +15,7 @@ import com.trendizm.backend.chat.domain.entity.ChatConversation;
 import com.trendizm.backend.chat.domain.entity.ChatMessage;
 import com.trendizm.backend.chat.domain.entity.ChatMessageSource;
 import com.trendizm.backend.chat.domain.enums.ChatRole;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;

@@ -11,8 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.point.application.dto.PointBalanceResponse;
-import com.trendizm.backend.point.application.dto.PointHistoryResponse;
+import com.trendizm.backend.point.application.dto.PointsMeResponse;
+import com.trendizm.backend.point.application.dto.PointsResponse;
 import com.trendizm.backend.point.application.port.PointHistoryFilter;
 import com.trendizm.backend.point.application.port.PointService;
 import java.time.LocalDateTime;
@@ -40,7 +40,7 @@ class PointControllerTest {
     @Test
     @DisplayName("로그인한 회원의 보유 포인트를 돌려준다")
     void 보유_포인트() throws Exception {
-        given(pointService.getBalance(7L)).willReturn(new PointBalanceResponse(1200));
+        given(pointService.getBalance(7L)).willReturn(new PointsMeResponse(1200));
 
         mockMvc.perform(get("/api/points/me").with(user(LOGIN_USER)))
                 .andExpect(status().isOk())
@@ -50,7 +50,7 @@ class PointControllerTest {
     @Test
     @DisplayName("포인트 내역은 type 필터와 페이지 값을 서비스에 넘긴다")
     void 포인트_내역() throws Exception {
-        PointHistoryResponse history = new PointHistoryResponse(3L, "UNLOCK", -100, 900, LocalDateTime.now());
+        PointsResponse history = new PointsResponse(3L, "UNLOCK", -100, 900, LocalDateTime.now());
         given(pointService.getHistories(eq(7L), eq(PointHistoryFilter.USE), eq(1), eq(10)))
                 .willReturn(new PageResponse<>(List.of(history), 1, 10, 11, 2, false));
 

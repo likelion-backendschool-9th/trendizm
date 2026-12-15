@@ -5,12 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.rating.application.dto.RatingContentAdminSummary;
-import com.trendizm.backend.rating.application.dto.RatingParticipants;
-import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.RatingContentAdminSummaryResponse;
+import com.trendizm.backend.rating.application.dto.RatingParticipantsResponse;
+import com.trendizm.backend.rating.application.dto.command.RegisterRatingContentCommand;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.application.port.RatingAdminService;
 import com.trendizm.backend.rating.application.port.RatingService;
@@ -89,9 +89,9 @@ class RatingAdminServiceTest {
                 null, null)).review().id();
     }
 
-    private Map<Long, RatingContentAdminSummary> contents(String visibility, String category) {
+    private Map<Long, RatingContentAdminSummaryResponse> contents(String visibility, String category) {
         return ratingAdminService.getContents(visibility, category, KEY, 0, 20).content().stream()
-                .collect(Collectors.toMap(RatingContentAdminSummary::id, content -> content));
+                .collect(Collectors.toMap(RatingContentAdminSummaryResponse::id, content -> content));
     }
 
     private static void assertError(Runnable call, ErrorCode code) {
@@ -102,7 +102,7 @@ class RatingAdminServiceTest {
     @Test
     @DisplayName("목록은 숨긴 콘텐츠도 주고, 좋아요·싫어요는 공개 후기만 센다")
     void 목록() {
-        Map<Long, RatingContentAdminSummary> all = contents("all", null);
+        Map<Long, RatingContentAdminSummaryResponse> all = contents("all", null);
 
         assertThat(all).containsOnlyKeys(popular, hidden, empty, game);
         assertThat(all.get(popular).likeCount()).isEqualTo(2);
@@ -123,7 +123,7 @@ class RatingAdminServiceTest {
         assertThat(contents(" PUBLIC ", "media")).containsOnlyKeys(popular, empty);
         assertThat(contents("all", "game")).containsOnlyKeys(game);
         assertThat(ratingAdminService.getContents("all", null, " " + KEY + " 인기 ", 0, 20).content())
-                .extracting(RatingContentAdminSummary::id).containsExactly(popular);
+                .extracting(RatingContentAdminSummaryResponse::id).containsExactly(popular);
     }
 
     @Test
@@ -141,7 +141,7 @@ class RatingAdminServiceTest {
     @DisplayName("참여도 순위는 공개 콘텐츠를 참여자 많은 순으로 주고, 숨긴 콘텐츠와 참여자 없는 콘텐츠는 넣지 않는다")
     void 참여도_순위() {
         List<Long> ranking = ratingAdminService.getTopContents(10).stream()
-                .map(RatingContentAdminSummary::id).toList();
+                .map(RatingContentAdminSummaryResponse::id).toList();
 
         assertThat(ranking).contains(popular, game).doesNotContain(hidden, empty);
         assertThat(ranking.indexOf(popular)).isLessThan(ranking.indexOf(game));
@@ -164,7 +164,7 @@ class RatingAdminServiceTest {
     @Test
     @DisplayName("참여자는 공개 후기를 남긴 회원을 좋아요·싫어요로 나눠 주고, 숨긴 콘텐츠도 된다")
     void 참여자() {
-        RatingParticipants participants = ratingAdminService.getParticipants(popular);
+        RatingParticipantsResponse participants = ratingAdminService.getParticipants(popular);
 
         assertThat(participants.likeUserIds()).containsExactlyInAnyOrder(m1, m2);
         assertThat(participants.dislikeUserIds()).containsExactly(m3);

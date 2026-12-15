@@ -2,15 +2,15 @@ package com.trendizm.backend.point.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.point.application.dto.PointChargeAdminDetail;
-import com.trendizm.backend.point.application.dto.PointChargeAdminItem;
-import com.trendizm.backend.point.application.dto.PointChargeAdminStats;
+import com.trendizm.backend.point.application.dto.AdminPointsStatsResponse;
+import com.trendizm.backend.point.application.dto.PointChargeAdminDetailResponse;
+import com.trendizm.backend.point.application.dto.PointChargeAdminItemResponse;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
 import com.trendizm.backend.point.application.port.PointChargeQueryService;
-import com.trendizm.backend.point.application.port.out.PaymentGateway;
 import com.trendizm.backend.point.application.port.out.PointChargeRepository;
 import com.trendizm.backend.point.application.port.out.PointLotRepository;
 import com.trendizm.backend.point.application.port.out.PointWalletRepository;
+import com.trendizm.backend.point.application.port.out.external.PaymentGateway;
 import com.trendizm.backend.point.domain.enums.GrantStatus;
 import com.trendizm.backend.point.domain.enums.PaymentStatus;
 import java.time.Clock;
@@ -45,20 +45,20 @@ public class PointChargeQueryServiceImpl implements PointChargeQueryService {
     private final Clock clock;
 
     @Override
-    public PageResponse<PointChargeAdminItem> search(String filter, String keyword, List<Long> userIds, int page, int size) {
+    public PageResponse<PointChargeAdminItemResponse> search(String filter, String keyword, List<Long> userIds, int page, int size) {
         String normalized = requireFilter(filter);
         String query = keyword == null ? "" : keyword;
         List<Long> members = query.isEmpty() || userIds == null || userIds.isEmpty() ? NO_MEMBER : userIds;
         return PageResponse.from(
                 chargeRepository.searchForAdmin(normalized, query, members, PageRequest.of(page, size, LATEST_FIRST)),
-                PointChargeAdminItem::from);
+                PointChargeAdminItemResponse::from);
     }
 
     @Override
-    public PointChargeAdminStats getStats() {
+    public AdminPointsStatsResponse getStats() {
         LocalDateTime from = monthStart();
         LocalDateTime to = from.plusMonths(1);
-        return new PointChargeAdminStats(
+        return new AdminPointsStatsResponse(
                 amount(chargeRepository.sumAmountApprovedBetween(from, to)),
                 amount(chargeRepository.sumRefundedBetween(from, to)),
                 chargeRepository.countRefunding(),
@@ -67,11 +67,11 @@ public class PointChargeQueryServiceImpl implements PointChargeQueryService {
 
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public PointChargeAdminDetail getCharge(Long chargeId) {
-        PointChargeAdminItem item = chargeRepository.findById(chargeId)
-                .map(PointChargeAdminItem::from)
+    public PointChargeAdminDetailResponse getCharge(Long chargeId) {
+        PointChargeAdminItemResponse item = chargeRepository.findById(chargeId)
+                .map(PointChargeAdminItemResponse::from)
                 .orElseThrow(() -> new BusinessException(PointErrorCode.POINT_CHARGE_NOT_FOUND));
-        return PointChargeAdminDetail.of(item, refundable(item));
+        return PointChargeAdminDetailResponse.of(item, refundable(item));
     }
 
     /**
@@ -79,7 +79,7 @@ public class PointChargeQueryServiceImpl implements PointChargeQueryService {
      * 지급됐으면 min(그 충전에서 남은 포인트, 지갑 잔액), 금액 불일치면 PG에서 아직 하나도 취소되지 않은 결제 금액, 그 밖은 0.
      * PG에 연결하지 못했을 때만 null(다시 열면 바뀔 수 있음). 0은 "환불·취소할 돈이 없음"이다
      */
-    private Integer refundable(PointChargeAdminItem item) {
+    private Integer refundable(PointChargeAdminItemResponse item) {
         if (GrantStatus.GRANTED.name().equals(item.grantStatus())) {
             int remaining = lotRepository.findByChargeId(item.id()).map(lot -> lot.getRemaining()).orElse(0);
             int balance = walletRepository.findByUserId(item.userId()).map(wallet -> wallet.getBalance()).orElse(0);

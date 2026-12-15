@@ -1,9 +1,9 @@
 package com.trendizm.backend.item.adapter.out.persistence;
 
-import com.trendizm.backend.item.application.port.out.CountByKey;
-import com.trendizm.backend.item.application.port.out.ItemAdDisclosureRow;
-import com.trendizm.backend.item.application.port.out.ItemPreviewRow;
 import com.trendizm.backend.item.application.port.out.ItemRepository;
+import com.trendizm.backend.item.application.port.out.external.CountByKey;
+import com.trendizm.backend.item.application.port.out.external.ItemAdDisclosureRow;
+import com.trendizm.backend.item.application.port.out.external.ItemPreviewRow;
 import com.trendizm.backend.item.domain.entity.Item;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
@@ -24,7 +24,7 @@ public interface JpaItemRepository extends JpaRepository<Item, Long>, ItemReposi
 
     @Override
     @Query("""
-            select new com.trendizm.backend.item.application.port.out.CountByKey(i.questionId, count(i))
+            select new com.trendizm.backend.item.application.port.out.external.CountByKey(i.questionId, count(i))
             from Item i
             where i.questionId in :questionIds
               and i.status = com.trendizm.backend.item.domain.enums.ItemStatus.PUBLIC
@@ -61,7 +61,7 @@ public interface JpaItemRepository extends JpaRepository<Item, Long>, ItemReposi
 
     @Override
     @Query("""
-            select new com.trendizm.backend.item.application.port.out.CountByKey(i.userId, count(i))
+            select new com.trendizm.backend.item.application.port.out.external.CountByKey(i.userId, count(i))
             from Item i
             where i.userId in :userIds
             group by i.userId

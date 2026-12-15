@@ -1,13 +1,13 @@
 package com.trendizm.backend.auth.application.port.in;
 
-import com.trendizm.backend.auth.application.dto.PasswordResetEntry;
 import com.trendizm.backend.auth.application.exception.AuthErrorCode;
 import com.trendizm.backend.auth.application.port.PasswordResetService;
-import com.trendizm.backend.auth.application.port.out.EmailVerificationStore;
-import com.trendizm.backend.auth.application.port.out.PasswordResetStore;
-import com.trendizm.backend.auth.application.port.out.VerificationMailSender;
+import com.trendizm.backend.auth.application.port.out.external.EmailVerificationStore;
+import com.trendizm.backend.auth.application.port.out.external.PasswordResetEntry;
+import com.trendizm.backend.auth.application.port.out.external.PasswordResetStore;
+import com.trendizm.backend.auth.application.port.out.external.VerificationMailSender;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.member.application.dto.MemberCredentials;
+import com.trendizm.backend.member.application.dto.MemberCredentialsResponse;
 import com.trendizm.backend.member.application.port.MemberService;
 import jakarta.annotation.PreDestroy;
 import java.nio.charset.StandardCharsets;
@@ -115,7 +115,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             }
             throw new BusinessException(AuthErrorCode.PASSWORD_RESET_LIMIT);
         }
-        MemberCredentials credentials = memberService.findCredentials(normalized).orElse(null);
+        MemberCredentialsResponse credentials = memberService.findCredentials(normalized).orElse(null);
         // 탈퇴 회원(익명화 전 포함)에게는 보내지 않는다. 복구는 로그인 화면에서 비밀번호로 한다
         if (credentials == null || credentials.withdrawn()) {
             return;

@@ -1,7 +1,9 @@
 package com.trendizm.backend.point.application.port;
 
-import com.trendizm.backend.point.application.dto.PointChargeResponse;
-import com.trendizm.backend.point.application.dto.RefundableCharge;
+import com.trendizm.backend.point.application.dto.PointsChargeRefundResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesConfirmResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesRefundableResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesResponse;
 import java.util.List;
 
 /**
@@ -17,7 +19,7 @@ public interface PointChargeService {
      * 충전 주문을 만든다(READY). 주문 번호는 서버가 만든다.
      * 금액이 1,000~100,000원이 아니거나 1,000원 단위가 아니면 POINT_CHARGE_INVALID_AMOUNT, PG 설정이 없으면 POINT_PG_UNAVAILABLE
      */
-    PointChargeResponse createCharge(Long userId, int amount);
+    PointsChargesResponse createCharge(Long userId, int amount);
 
     /**
      * 결제창이 끝난 뒤 화면이 부른다. PG에 결제를 조회해 확인되면 포인트를 지급하고 PAID 주문을 돌려준다.
@@ -26,7 +28,7 @@ public interface PointChargeService {
      * 결제 시도 실패·취소·금액 불일치면 POINT_CHARGE_FAILED, PG에 연결하지 못하면 POINT_PG_UNAVAILABLE.
      * 결제 시도 실패는 주문을 READY로 두므로, 같은 주문으로 다시 결제에 성공하면 그때 지급한다
      */
-    PointChargeResponse confirmCharge(Long userId, String orderId);
+    PointsChargesConfirmResponse confirmCharge(Long userId, String orderId);
 
     /**
      * 포트원 웹훅. 본문은 받은 바이트 그대로, 헤더는 webhook-id·webhook-timestamp·webhook-signature 값(없으면 null)이다.
@@ -37,7 +39,7 @@ public interface PointChargeService {
     void handleWebhook(byte[] body, String webhookId, String webhookTimestamp, String webhookSignature);
 
     /** 회원이 지금 직접 환불할 수 있는 충전(결제 확인 후 7일 안, 남은 포인트가 있음). 최근 것부터 */
-    List<RefundableCharge> getRefundableCharges(Long userId);
+    List<PointsChargesRefundableResponse> getRefundableCharges(Long userId);
 
     /**
      * 회원이 자기 충전을 환불한다. 그 충전에서 남은 포인트만큼 PG 결제를 일부 취소하고 포인트를 뺀다(REFUND).
@@ -47,7 +49,7 @@ public interface PointChargeService {
      * (취소됐는지 알 수 없어 포인트는 뺀 채로 환불 중으로 두고, 마무리 스케줄러가 PG에 다시 조회해 정한다).
      * PG가 취소를 접수만 했으면(REQUESTED) 환불 중인 주문(grantStatus GRANTED, refundedAmount 있음, refundedAt 없음)을 돌려주고 스케줄러가 마무리한다
      */
-    PointChargeResponse refund(Long userId, Long chargeId);
+    PointsChargeRefundResponse refund(Long userId, Long chargeId);
 
     /**
      * 관리자 환불. 관리자 API(admin)가 부른다. 처리한 관리자(adminId)와 사유(reason)를 충전에 남긴다.
@@ -57,7 +59,7 @@ public interface PointChargeService {
      * - 그 밖(결제 전, 취소된 결제, 이미 환불했거나 환불 중): POINT_REFUND_NOT_ALLOWED
      * 사유가 비었거나 200자를 넘거나 제어 문자가 있으면 POINT_REFUND_REASON_INVALID. PG 오류는 회원 환불과 같다
      */
-    PointChargeResponse refundByAdmin(Long chargeId, Long adminId, String reason);
+    PointsChargesResponse refundByAdmin(Long chargeId, Long adminId, String reason);
 
     /**
      * 환불 중인 충전 하나를 PG에 다시 조회해 정한다(관리자 확인용). PG의 취소 금액이 환불 금액과 같으면 마무리(REFUNDED),
@@ -65,7 +67,7 @@ public interface PointChargeService {
      * 금액 불일치 결제의 관리자 취소도 같지만 포인트가 없어서, 마무리하면 CANCELLED / NOT_GRANTED, 되돌리면 취소 전 상태로만 돌아간다.
      * 환불 중이 아니면 그대로 돌려준다. 없으면 POINT_CHARGE_NOT_FOUND
      */
-    PointChargeResponse resolvePendingRefund(Long chargeId);
+    PointsChargesResponse resolvePendingRefund(Long chargeId);
 
     /** 환불을 시작한 지 1분이 지났는데 아직 환불 중인 충전을 모두 resolvePendingRefund와 같이 정하고, 마무리·되돌린 수를 돌려준다 */
     int resolvePendingRefunds();

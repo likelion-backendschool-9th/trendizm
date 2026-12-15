@@ -1,9 +1,9 @@
 package com.trendizm.backend.notification.adapter.in.event;
 
-import com.trendizm.backend.lookup.application.dto.MemeContentModeratedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeInterpretationAddedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeInterpretationVotedEvent;
-import com.trendizm.backend.notification.application.dto.CreateNotificationCommand;
+import com.trendizm.backend.lookup.application.event.MemeContentModeratedEvent;
+import com.trendizm.backend.lookup.application.event.MemeInterpretationAddedEvent;
+import com.trendizm.backend.lookup.application.event.MemeInterpretationVotedEvent;
+import com.trendizm.backend.notification.application.dto.command.CreateNotificationCommand;
 import com.trendizm.backend.notification.domain.enums.NotificationType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -17,14 +17,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
-import com.trendizm.backend.item.application.dto.ItemCategoryInfo;
-import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
-import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
-import com.trendizm.backend.item.application.dto.ItemQuestionConditions;
-import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
-import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.ItemsResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.ItemCategoryResponse;
+import com.trendizm.backend.item.application.dto.ItemAdjacentResponse;
+import com.trendizm.backend.item.application.dto.command.ItemQuestionQuery;
+import com.trendizm.backend.item.application.dto.ItemQuestionConditionsResponse;
+import com.trendizm.backend.item.application.dto.command.UpdateItemCommentCommand;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
@@ -47,9 +48,9 @@ class ItemControllerTest {
 
     private static final CustomUserDetails LOGIN_USER = new CustomUserDetails(7L, "member@test.com", "encoded", List.of());
 
-    private static final ItemQuestionResponse QUESTION = new ItemQuestionResponse(1L,
-            ItemCategoryInfo.of(ItemCategory.FASHION), ItemCategoryInfo.of(ItemSubcategory.CLOTHING),
-            "양말 추천해주세요", "내용", "질문자", false, false, 0, 0, LocalDateTime.now(), LocalDateTime.now(), 3, ItemQuestionConditions.EMPTY, false, 0, false, false);
+    private static final ItemResponse QUESTION = new ItemResponse(1L,
+            ItemCategoryResponse.of(ItemCategory.FASHION), ItemCategoryResponse.of(ItemSubcategory.CLOTHING),
+            "양말 추천해주세요", "내용", "질문자", false, false, 0, 0, LocalDateTime.now(), LocalDateTime.now(), 3, ItemQuestionConditionsResponse.EMPTY, false, 0, false, false);
 
     @Autowired
     private MockMvc mockMvc;
@@ -84,7 +85,7 @@ class ItemControllerTest {
         given(itemService.getComments(eq(1L), isNull(), eq(ItemCommentSort.LATEST), eq(0), eq(10)))
                 .willReturn(new PageResponse<>(List.of(), 0, 10, 0, 0, false));
         given(itemService.getRecommendations(eq(1L), isNull())).willReturn(List.of());
-        given(itemService.getAdjacentQuestions(1L)).willReturn(new ItemAdjacentQuestions(null, null));
+        given(itemService.getAdjacentQuestions(1L)).willReturn(new ItemAdjacentResponse(null, null));
 
         mockMvc.perform(get("/api/items/1/comments"))
                 .andExpect(status().isOk())
@@ -151,14 +152,14 @@ class ItemControllerTest {
     @Test
     @DisplayName("찾는 조건은 받아서 넘기고, 한 칸이 30자를 넘으면 400")
     void 찾는_조건_검증() throws Exception {
-        given(itemService.createQuestion(any())).willReturn(QUESTION);
+        given(itemService.createQuestion(any())).willReturn(ItemsResponse.Create.of(QUESTION));
 
         mockMvc.perform(post("/api/items").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"subcategory\":\"clothing\",\"title\":\"제목\",\"content\":\"내용\","
                                 + "\"wantedStyle\":\"세련된\",\"wantedColor\":\"화이트\"}"))
                 .andExpect(status().isCreated());
         verify(itemService).createQuestion(new CreateItemQuestionCommand(7L, ItemSubcategory.CLOTHING, "제목", "내용",
-                new ItemQuestionConditions("세련된", "화이트", null, null)));
+                new ItemQuestionConditionsResponse("세련된", "화이트", null, null)));
 
         mockMvc.perform(post("/api/items").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"subcategory\":\"clothing\",\"title\":\"제목\",\"content\":\"내용\","
@@ -196,7 +197,7 @@ class ItemControllerTest {
     @Test
     @DisplayName("질문 글을 작성하면 201과 만든 글을 돌려주고, 앞뒤 공백은 지운다")
     void 질문_작성() throws Exception {
-        given(itemService.createQuestion(any())).willReturn(QUESTION);
+        given(itemService.createQuestion(any())).willReturn(ItemsResponse.Create.of(QUESTION));
 
         mockMvc.perform(post("/api/items").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"subcategory\":\"clothing\",\"title\":\"  양말 추천해주세요 \",\"content\":\"내용\"}"))
@@ -252,7 +253,7 @@ class ItemControllerTest {
     @Test
     @DisplayName("줄바꿈·탭은 제어 문자로 막지 않는다")
     void 줄바꿈_탭_허용() throws Exception {
-        given(itemService.createQuestion(any())).willReturn(QUESTION);
+        given(itemService.createQuestion(any())).willReturn(ItemsResponse.Create.of(QUESTION));
 
         mockMvc.perform(post("/api/items").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"subcategory\":\"clothing\",\"title\":\"양말\",\"content\":\"첫 줄\\n\\t둘째 줄\"}"))

@@ -1,7 +1,7 @@
 package com.trendizm.backend.chat.application.port;
 
-import com.trendizm.backend.chat.application.dto.ChatAnswerResult;
-import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
+import com.trendizm.backend.chat.application.dto.ChatAnswerResponse;
+import com.trendizm.backend.chat.application.dto.ChatAnswerSourceResponse;
 import com.trendizm.backend.global.error.ErrorCode;
 import java.util.List;
 
@@ -13,12 +13,12 @@ import java.util.List;
 public interface ChatAnswerListener {
 
     /** 답변에 실제로 쓴 근거 문서(유사도 높은 순). 검색에 걸렸어도 쓰지 않은 문서는 없다. 근거가 없으면 빈 목록이다 */
-    void onSources(List<ChatAnswerSource> sources);
+    void onSources(List<ChatAnswerSourceResponse> sources);
 
     /** 답변 조각. 받는 쪽이 연결을 끊었으면 false를 돌려주고, 그러면 답변 만들기를 멈춘다 */
     boolean onDelta(String text);
 
-    void onDone(ChatAnswerResult result);
+    void onDone(ChatAnswerResponse result);
 
     void onError(ErrorCode errorCode);
 }

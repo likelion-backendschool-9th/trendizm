@@ -12,13 +12,14 @@ import static org.mockito.Mockito.verify;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.point.application.dto.PointChargeResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesConfirmResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesResponse;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
 import com.trendizm.backend.point.application.port.PointChargeService;
 import com.trendizm.backend.point.application.port.PointHistoryFilter;
 import com.trendizm.backend.point.application.port.PointService;
-import com.trendizm.backend.point.application.port.out.PaymentGateway;
-import com.trendizm.backend.point.application.port.out.PgPayment;
+import com.trendizm.backend.point.application.port.out.external.PaymentGateway;
+import com.trendizm.backend.point.application.port.out.external.PgPayment;
 import com.trendizm.backend.point.application.port.out.PointChargeRepository;
 import com.trendizm.backend.point.domain.enums.ChargeStatus;
 import java.util.ArrayList;
@@ -76,7 +77,7 @@ class PointChargeServiceTest {
     @Test
     @DisplayName("주문을 만들면 READY이고, 주문 번호는 서버가 만든다")
     void 주문_만들기() {
-        PointChargeResponse charge = chargeService.createCharge(USER, 5_000);
+        PointsChargesResponse charge = chargeService.createCharge(USER, 5_000);
 
         assertThat(charge.status()).isEqualTo("READY");
         assertThat(charge.amount()).isEqualTo(5_000);
@@ -120,8 +121,8 @@ class PointChargeServiceTest {
         String orderId = chargeService.createCharge(USER, 5_000).orderId();
         given(paymentGateway.findPayment(orderId)).willReturn(Optional.of(new PgPayment(orderId, "PAID", 5_000, "KRW")));
 
-        PointChargeResponse confirmed = chargeService.confirmCharge(USER, orderId);
-        PointChargeResponse again = chargeService.confirmCharge(USER, orderId);
+        PointsChargesConfirmResponse confirmed = chargeService.confirmCharge(USER, orderId);
+        PointsChargesConfirmResponse again = chargeService.confirmCharge(USER, orderId);
 
         assertThat(confirmed.status()).isEqualTo("PAID");
         assertThat(confirmed.approvedAt()).isNotNull();

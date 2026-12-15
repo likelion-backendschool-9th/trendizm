@@ -9,10 +9,10 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.trendizm.backend.feed.application.dto.FeedAdminStats;
-import com.trendizm.backend.feed.application.dto.FeedCursorPage;
-import com.trendizm.backend.feed.application.dto.FeedPlatformInfo;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatsResponse;
 import com.trendizm.backend.feed.application.dto.FeedResponse;
+import com.trendizm.backend.feed.application.dto.FeedsCategoriesResponse;
+import com.trendizm.backend.feed.application.dto.FeedsResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.ClusterService;
 import com.trendizm.backend.feed.application.port.FeedAdminService;
@@ -126,7 +126,7 @@ class FeedServiceTest {
     @Test
     @DisplayName("플랫폼 목록은 FeedPlatform 상수 순서대로 slug(피드의 platform 값)와 화면 이름을 준다")
     void 플랫폼_목록() {
-        assertThat(feedService.getCategories()).extracting(FeedPlatformInfo::slug, FeedPlatformInfo::label)
+        assertThat(feedService.getCategories()).extracting(FeedsCategoriesResponse::slug, FeedsCategoriesResponse::label)
                 .containsExactly(tuple("youtube", "YouTube"), tuple("instagram", "Instagram"), tuple("x", "X"),
                         tuple("tiktok", "TikTok"));
     }
@@ -134,14 +134,14 @@ class FeedServiceTest {
     @Test
     @DisplayName("숨기면 회원 피드 목록에서 빠지고 풀면 다시 나온다. 현황의 공개·숨김 수가 같이 바뀐다")
     void 숨기면_목록에서_빠지고_풀면_돌아온다() {
-        FeedAdminStats before = feedAdminService.getStats();
+        AdminFeedsStatsResponse before = feedAdminService.getStats();
         assertThat(ids(feedService.getFeeds(null, null, null, 20))).contains(a);
 
         feedAdminService.changeVisibility(a, true);
 
         assertThat(ids(feedService.getFeeds(null, null, null, 20))).doesNotContain(a);
         assertThat(feedAdminService.getStats())
-                .isEqualTo(new FeedAdminStats(before.total(), before.visible() - 1, before.hidden() + 1));
+                .isEqualTo(new AdminFeedsStatsResponse(before.total(), before.visible() - 1, before.hidden() + 1));
 
         feedAdminService.changeVisibility(a, false);
 
@@ -152,7 +152,7 @@ class FeedServiceTest {
     @Test
     @DisplayName("비로그인이면 공개 클러스터의 피드만, 숨긴 피드는 빼고 게시일 최신순(같으면 id 큰 것, 게시일 없으면 뒤)으로 한 번씩 보여 준다. 항목에는 피드 값을 그대로 담는다")
     void 비로그인_목록() {
-        FeedCursorPage result = feedService.getFeeds(null, null, null, 20);
+        FeedsResponse result = feedService.getFeeds(null, null, null, 20);
 
         assertThat(ids(result)).containsExactly(h, c, a, e);
         assertThat(result.nextCursor()).isNull();
@@ -172,14 +172,14 @@ class FeedServiceTest {
     @Test
     @DisplayName("다음 페이지는 nextCursor로 부른다. 커서는 글자 그대로의 정렬 값이고, 게시일이 같은 피드 사이에서 끊겨도 빠지거나 겹치지 않는다")
     void 비로그인_커서() {
-        FeedCursorPage first = feedService.getFeeds(null, null, null, 1);
+        FeedsResponse first = feedService.getFeeds(null, null, null, 1);
         assertThat(ids(first)).containsExactly(h);
         assertThat(first.nextCursor()).isEqualTo("p-.o" + micros(LocalDateTime.of(2026, 12, 3, 9, 0)) + "_" + h);
 
-        FeedCursorPage second = feedService.getFeeds(null, null, first.nextCursor(), 2);
+        FeedsResponse second = feedService.getFeeds(null, null, first.nextCursor(), 2);
         assertThat(ids(second)).containsExactly(c, a);
 
-        FeedCursorPage third = feedService.getFeeds(null, null, second.nextCursor(), 2);
+        FeedsResponse third = feedService.getFeeds(null, null, second.nextCursor(), 2);
         assertThat(ids(third)).containsExactly(e);
         assertThat(third.nextCursor()).isNull();
     }
@@ -201,7 +201,7 @@ class FeedServiceTest {
     void 로그인_목록() {
         given(memberService.findProfileValues(USER, PreferenceQuestions.CODES)).willReturn(List.of("게임"));
 
-        FeedCursorPage result = feedService.getFeeds(USER, null, null, 20);
+        FeedsResponse result = feedService.getFeeds(USER, null, null, 20);
 
         // 공개 목록: 공개(맛집·우주) + 취향(게임) 중 열린 회원 클러스터(우주)에 이어진 A·E는 뺀다 → G, H, C
         // 개인화 목록: E 3000, A 2500. 열린 회원 클러스터 1개면 몫이 0.7 × 1/50이라 20칸 중 0칸이다
@@ -235,9 +235,9 @@ class FeedServiceTest {
         assertThat(ids(feedService.getFeeds(null, FeedType.LONG, null, 20))).containsExactly(a, e);
         assertThat(ids(feedService.getFeeds(null, null, null, 20))).containsExactly(h, c, a, e);
 
-        FeedCursorPage first = feedService.getFeeds(null, FeedType.LONG, null, 1);
+        FeedsResponse first = feedService.getFeeds(null, FeedType.LONG, null, 1);
         assertThat(ids(first)).containsExactly(a);
-        FeedCursorPage second = feedService.getFeeds(null, FeedType.LONG, first.nextCursor(), 1);
+        FeedsResponse second = feedService.getFeeds(null, FeedType.LONG, first.nextCursor(), 1);
         assertThat(ids(second)).containsExactly(e);
         assertThat(second.nextCursor()).isNull();
     }
@@ -258,9 +258,9 @@ class FeedServiceTest {
     @Test
     @DisplayName("클러스터로 거른 목록도 개인화와 섞지 않고 커서로 이어 받는다. 형식과 회원 취향(열린 클러스터)을 따른다")
     void 클러스터_거르기_커서와_취향() {
-        FeedCursorPage first = feedService.getClusterFeeds(USER, null, List.of(food, space), null, 2);
+        FeedsResponse first = feedService.getClusterFeeds(USER, null, List.of(food, space), null, 2);
         assertThat(ids(first)).containsExactly(h, c);
-        FeedCursorPage second = feedService.getClusterFeeds(USER, null, List.of(food, space), first.nextCursor(), 2);
+        FeedsResponse second = feedService.getClusterFeeds(USER, null, List.of(food, space), first.nextCursor(), 2);
         assertThat(ids(second)).containsExactly(a, e);
         assertThat(second.nextCursor()).isNull();
 
@@ -312,16 +312,16 @@ class FeedServiceTest {
         userClusterRepository.save(UserCluster.create(USER, 9_999_999L, 1));
 
         // size 2면 개인화 몫은 round(1.4) = 1칸: 공개, 개인화 순
-        FeedCursorPage first = feedService.getFeeds(USER, null, null, 2);
+        FeedsResponse first = feedService.getFeeds(USER, null, null, 2);
         assertThat(ids(first)).containsExactly(h, b);
         assertThat(first.nextCursor()).isEqualTo("p8000_" + micros(LocalDateTime.of(2026, 12, 2, 9, 0)) + "_" + b
                 + ".o" + micros(LocalDateTime.of(2026, 12, 3, 9, 0)) + "_" + h);
 
-        FeedCursorPage second = feedService.getFeeds(USER, null, first.nextCursor(), 2);
+        FeedsResponse second = feedService.getFeeds(USER, null, first.nextCursor(), 2);
         assertThat(ids(second)).containsExactly(c, a);
 
         // 공개 목록이 끝나서 개인화 목록으로 채운다
-        FeedCursorPage third = feedService.getFeeds(USER, null, second.nextCursor(), 2);
+        FeedsResponse third = feedService.getFeeds(USER, null, second.nextCursor(), 2);
         assertThat(ids(third)).containsExactly(e);
         assertThat(third.nextCursor()).isNull();
     }
@@ -344,7 +344,7 @@ class FeedServiceTest {
         feedClickService.recordClick(CLICKER, a);
         feedClickService.recordClick(CLICKER, b);
 
-        FeedCursorPage first = feedService.getFeeds(CLICKER, null, null, 2);
+        FeedsResponse first = feedService.getFeeds(CLICKER, null, null, 2);
 
         // 클러스터 점수(피드 연관도 × 누른 횟수의 합): 방어 40 + 80 = 120, 맛집 90, 우주 50 → 가장 높은 점수를 100으로
         assertThat(userClusterRepository.findByUserId(CLICKER))
@@ -355,7 +355,7 @@ class FeedServiceTest {
         assertThat(ids(first)).containsExactly(a, c);
 
         feedClickService.recordClick(CLICKER, g);
-        FeedCursorPage second = feedService.getFeeds(CLICKER, null, first.nextCursor(), 10);
+        FeedsResponse second = feedService.getFeeds(CLICKER, null, first.nextCursor(), 10);
 
         assertThat(ids(second)).containsExactly(e, h);
         assertThat(clickCache.peek(CLICKER)).hasSize(1);
@@ -393,7 +393,7 @@ class FeedServiceTest {
         return ChronoUnit.MICROS.between(EPOCH, time);
     }
 
-    private static List<Long> ids(FeedCursorPage page) {
+    private static List<Long> ids(FeedsResponse page) {
         return page.content().stream().map(FeedResponse::id).toList();
     }
 }

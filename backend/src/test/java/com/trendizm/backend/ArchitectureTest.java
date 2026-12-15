@@ -99,7 +99,7 @@ class ArchitectureTest {
     }
 
     @Test
-    @DisplayName("다른 도메인은 ServiceImpl에서 in 포트로만 호출하고, 다른 도메인의 DTO 외에는 참조하지 않는다")
+    @DisplayName("다른 도메인은 ServiceImpl에서 in 포트로만 호출하고, 다른 도메인의 DTO(dto, dto.command)와 이벤트(event) 외에는 참조하지 않는다")
     void 도메인_간_참조_규칙() {
         classes().that().resideInAPackage(ROOT + "..")
                 .should(referenceOtherDomainsOnlyThroughInPort())
@@ -148,6 +148,24 @@ class ArchitectureTest {
     void DTO는_record다() {
         classes().that().resideInAnyPackage(ROOT + "..application.dto..", ROOT + "..adapter.in.web.dto..")
                 .should().beAssignableTo(Record.class)
+                .check(classes);
+    }
+
+    @Test
+    @DisplayName("application/dto 바로 아래 파일은 XxxRequest·XxxResponse만 둔다 (그 안에 넣은 record와 dto.command는 제외)")
+    void dto_이름_규칙() {
+        classes().that().resideInAPackage(ROOT + ".*.application.dto")
+                .and().areTopLevelClasses()
+                .should().haveSimpleNameEndingWith("Response")
+                .orShould().haveSimpleNameEndingWith("Request")
+                .check(classes);
+    }
+
+    @Test
+    @DisplayName("application/dto의 하위 패키지는 command(서비스 입력값) 하나뿐이다")
+    void dto_하위_패키지_규칙() {
+        classes().that().resideInAPackage(ROOT + ".*.application.dto..")
+                .should().resideInAnyPackage(ROOT + ".*.application.dto", ROOT + ".*.application.dto.command")
                 .check(classes);
     }
 
@@ -286,11 +304,11 @@ class ArchitectureTest {
 
     /**
      * 다른 도메인 B를 참조할 때 허용하는 경우:
-     * - B.application.dto (어느 클래스에서든)
+     * - B.application.dto, B.application.dto.command, B.application.event (어느 클래스에서든)
      * - B.application.port의 XxxService 인터페이스 (A.application.port.in의 ServiceImpl에서만)
      */
     private static ArchCondition<JavaClass> referenceOtherDomainsOnlyThroughInPort() {
-        return new ArchCondition<>("다른 도메인은 in 포트와 application.dto로만 참조한다") {
+        return new ArchCondition<>("다른 도메인은 in 포트와 application.dto·dto.command·event로만 참조한다") {
             @Override
             public void check(JavaClass origin, ConditionEvents events) {
                 String originDomain = domainOf(origin);
@@ -313,7 +331,10 @@ class ArchitectureTest {
 
     private static boolean isAllowed(JavaClass origin, String originDomain, JavaClass target, String targetDomain) {
         String targetPackage = target.getPackageName();
-        if (targetPackage.equals(ROOT + "." + targetDomain + ".application.dto")) {
+        String targetApplication = ROOT + "." + targetDomain + ".application";
+        if (targetPackage.equals(targetApplication + ".dto")
+                || targetPackage.equals(targetApplication + ".dto.command")
+                || targetPackage.equals(targetApplication + ".event")) {
             return true;
         }
         boolean targetIsInPort = targetPackage.equals(ROOT + "." + targetDomain + ".application.port");

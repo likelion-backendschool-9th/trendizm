@@ -15,8 +15,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.trendizm.backend.admin.application.dto.AdminAccuseDetail;
-import com.trendizm.backend.admin.application.dto.AdminAccuseSummary;
+import com.trendizm.backend.admin.application.dto.AdminAccuseResponse;
+import com.trendizm.backend.admin.application.dto.AdminAccusesResponse;
 import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminAccuseService;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
@@ -25,7 +25,7 @@ import com.trendizm.backend.global.response.PageResponse;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
+import com.trendizm.backend.accuse.application.dto.AdminAccusesAutoHideResponse;
 import org.springframework.http.MediaType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,7 +51,7 @@ class AdminAccuseControllerTest {
     @Test
     @DisplayName("신고 내역: types는 쉼표로 여러 개를 받고, status·days·page·size 기본값은 open, 90, 0, 20이다")
     void 신고_내역() throws Exception {
-        AdminAccuseSummary card = new AdminAccuseSummary("memes", "밈 문서", 3L, 2, Map.of("hate", 2L), null, null,
+        AdminAccusesResponse card = new AdminAccusesResponse("memes", "밈 문서", 3L, 2, Map.of("hate", 2L), null, null,
                 1L, "작성자", "TMI 뜻", null, "public", 3L, "tmi", "https://youtu.be/tmi01", false, false, null, null);
         when(accuseService.getAccuses(List.of("memes", "item-questions"), "open", 90, 0, 20))
                 .thenReturn(new PageResponse<>(List.of(card), 0, 20, 1, 1, false));
@@ -99,7 +99,7 @@ class AdminAccuseControllerTest {
     @DisplayName("신고 내용: 신고자 닉네임과 함께 준다. status 기본값은 open이다")
     void 신고_내용() throws Exception {
         when(accuseService.getAccuseDetails("meme-comments", 9L, "open"))
-                .thenReturn(List.of(new AdminAccuseDetail(1L, "hate", null, null, 7L, "신고자", null, null, null)));
+                .thenReturn(List.of(new AdminAccuseResponse(1L, "hate", null, null, 7L, "신고자", null, null, null)));
 
         mockMvc.perform(get("/api/admin/accuses/{type}/{id}", "meme-comments", 9L).with(ADMIN))
                 .andExpect(status().isOk())
@@ -140,8 +140,8 @@ class AdminAccuseControllerTest {
     @Test
     @DisplayName("자동 숨김 설정: 조회와 변경. 기준이 3~100 밖이거나 값이 없으면 400이고 서비스를 부르지 않는다")
     void 자동_숨김_설정() throws Exception {
-        when(accuseService.getAutoHideSetting()).thenReturn(new AccuseSettingResponse(false, 10, 3, 100));
-        when(accuseService.changeAutoHideSetting(true, 12)).thenReturn(new AccuseSettingResponse(true, 12, 3, 100));
+        when(accuseService.getAutoHideSetting()).thenReturn(new AdminAccusesAutoHideResponse(false, 10, 3, 100));
+        when(accuseService.changeAutoHideSetting(true, 12)).thenReturn(new AdminAccusesAutoHideResponse(true, 12, 3, 100));
 
         mockMvc.perform(get("/api/admin/accuses/auto-hide").with(ADMIN))
                 .andExpect(status().isOk())

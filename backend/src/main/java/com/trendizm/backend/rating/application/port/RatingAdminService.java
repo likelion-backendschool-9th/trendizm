@@ -1,8 +1,8 @@
 package com.trendizm.backend.rating.application.port;
 
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.rating.application.dto.RatingContentAdminSummary;
-import com.trendizm.backend.rating.application.dto.RatingParticipants;
+import com.trendizm.backend.rating.application.dto.RatingContentAdminSummaryResponse;
+import com.trendizm.backend.rating.application.dto.RatingParticipantsResponse;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -18,11 +18,11 @@ public interface RatingAdminService {
      * category는 대분류 slug(예: media)이고 비우면 전체, 없는 slug면 RATING_INVALID_CATEGORY.
      * keyword는 제목에서 대소문자 없이 찾고, 비우면 거르지 않는다
      */
-    PageResponse<RatingContentAdminSummary> getContents(String visibility, String category, String keyword, int page,
-                                                        int size);
+    PageResponse<RatingContentAdminSummaryResponse> getContents(String visibility, String category, String keyword, int page,
+                                                                int size);
 
     /** 참여자(공개 후기) 많은 공개 콘텐츠 limit개. 같으면 최신 등록순이고, 참여자가 없는 콘텐츠는 넣지 않는다 */
-    List<RatingContentAdminSummary> getTopContents(int limit);
+    List<RatingContentAdminSummaryResponse> getTopContents(int limit);
 
     /**
      * 후기 id → 콘텐츠 id. reviewIds 중 contentIds에 속한 후기만 준다(숨긴 후기 포함). 없는 후기는 빠진다.
@@ -31,5 +31,5 @@ public interface RatingAdminService {
     Map<Long, Long> getReviewContentIds(Collection<Long> reviewIds, Collection<Long> contentIds);
 
     /** 콘텐츠에 공개 후기를 남긴 회원. 숨긴 콘텐츠도 된다. 콘텐츠가 없으면 RATING_CONTENT_NOT_FOUND */
-    RatingParticipants getParticipants(Long contentId);
+    RatingParticipantsResponse getParticipants(Long contentId);
 }

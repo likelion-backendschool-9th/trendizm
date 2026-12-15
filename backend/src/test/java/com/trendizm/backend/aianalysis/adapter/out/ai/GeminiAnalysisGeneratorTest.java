@@ -9,8 +9,8 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import com.trendizm.backend.aianalysis.application.dto.AnalysisVerdict;
 import com.trendizm.backend.aianalysis.application.exception.AiAnalysisErrorCode;
+import com.trendizm.backend.aianalysis.application.port.out.external.AnalysisVerdict;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
 import java.util.List;

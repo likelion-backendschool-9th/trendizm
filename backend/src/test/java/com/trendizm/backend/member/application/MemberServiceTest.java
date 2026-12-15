@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberResponse;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
@@ -44,7 +44,7 @@ class MemberServiceTest {
     @Test
     @DisplayName("id로 회원 정보를 가져온다")
     void 회원_조회() {
-        MemberInfo info = memberService.getMember(idOf("member@test.com"));
+        MemberResponse info = memberService.getMember(idOf("member@test.com"));
 
         assertThat(info.nickname()).isEqualTo("테스트회원");
         assertThat(info.role()).isEqualTo("USER");
@@ -54,7 +54,7 @@ class MemberServiceTest {
     @Test
     @DisplayName("탈퇴 회원도 조회되고 withdrawn이 true다")
     void 탈퇴_회원_조회() {
-        MemberInfo info = memberService.getMember(idOf("withdrawn@test.com"));
+        MemberResponse info = memberService.getMember(idOf("withdrawn@test.com"));
 
         assertThat(info.withdrawn()).isTrue();
     }
@@ -74,7 +74,7 @@ class MemberServiceTest {
         Long memberId = idOf("member@test.com");
         Long withdrawnId = idOf("withdrawn@test.com");
 
-        Map<Long, MemberInfo> infos = memberService.getMembers(List.of(memberId, withdrawnId, -1L));
+        Map<Long, MemberResponse> infos = memberService.getMembers(List.of(memberId, withdrawnId, -1L));
 
         assertThat(infos).hasSize(2).doesNotContainKey(-1L);
         assertThat(infos.get(memberId).nickname()).isEqualTo("테스트회원");

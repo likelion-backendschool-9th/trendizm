@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.point.application.dto.PointHistoryResponse;
-import com.trendizm.backend.point.application.dto.UnlockPaymentCommand;
+import com.trendizm.backend.point.application.dto.PointsResponse;
+import com.trendizm.backend.point.application.dto.command.UnlockPaymentCommand;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
 import com.trendizm.backend.point.application.port.PointHistoryFilter;
 import com.trendizm.backend.point.application.port.PointService;
@@ -39,7 +39,7 @@ class PointServiceTest {
         pointService.rewardForReview(PAYER, 10L, 50);
 
         assertThat(pointService.getBalance(PAYER).balance()).isEqualTo(50);
-        PageResponse<PointHistoryResponse> histories = pointService.getHistories(PAYER, PointHistoryFilter.ALL, 0, 20);
+        PageResponse<PointsResponse> histories = pointService.getHistories(PAYER, PointHistoryFilter.ALL, 0, 20);
         assertThat(histories.content()).singleElement().satisfies(history -> {
             assertThat(history.type()).isEqualTo("REWARD");
             assertThat(history.amount()).isEqualTo(50);
@@ -134,7 +134,7 @@ class PointServiceTest {
         pointService.rewardForReview(PAYER, 11L, 20);
 
         assertThat(pointService.getHistories(PAYER, PointHistoryFilter.ALL, 0, 20).content())
-                .extracting(PointHistoryResponse::type)
+                .extracting(PointsResponse::type)
                 .containsExactly("REWARD", "UNLOCK", "REWARD");
         assertThat(pointService.getHistories(PAYER, PointHistoryFilter.EARN, 0, 20).totalElements()).isEqualTo(2);
         assertThat(pointService.getHistories(PAYER, PointHistoryFilter.USE, 0, 20).totalElements()).isEqualTo(1);

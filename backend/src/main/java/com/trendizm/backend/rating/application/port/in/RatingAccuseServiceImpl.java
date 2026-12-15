@@ -1,10 +1,10 @@
 package com.trendizm.backend.rating.application.port.in;
 
-import com.trendizm.backend.accuse.application.dto.AccuseResponse;
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.RatingsReviewAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.rating.application.dto.CreateRatingAccuseCommand;
+import com.trendizm.backend.rating.application.dto.command.CreateRatingAccuseCommand;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.application.port.RatingAccuseService;
 import com.trendizm.backend.rating.application.port.out.RatingContentRepository;
@@ -32,14 +32,14 @@ public class RatingAccuseServiceImpl implements RatingAccuseService {
      */
     @Override
     @Transactional
-    public AccuseResponse accuseReview(CreateRatingAccuseCommand command) {
+    public RatingsReviewAccusesResponse accuseReview(CreateRatingAccuseCommand command) {
         Rating review = ratingRepository.findById(command.reviewId())
                 .filter(Rating::isPublic)
                 .filter(found -> contentRepository.findById(found.getContentId())
                         .filter(RatingContent::isPublic)
                         .isPresent())
                 .orElseThrow(() -> new BusinessException(RatingErrorCode.RATING_REVIEW_NOT_FOUND));
-        return accuseService.accuse(new CreateAccuseCommand(Rating.TABLE_NAME, review.getId(), review.getUserId(),
-                command.userId(), command.reason(), command.description(), review.getBody()));
+        return accuseService.accuseRatingsReview(new CreateAccuseCommand(Rating.TABLE_NAME, review.getId(),
+                review.getUserId(), command.userId(), command.reason(), command.description(), review.getBody()));
     }
 }

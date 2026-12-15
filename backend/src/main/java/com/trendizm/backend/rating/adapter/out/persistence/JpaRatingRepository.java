@@ -1,9 +1,9 @@
 package com.trendizm.backend.rating.adapter.out.persistence;
 
 import com.trendizm.backend.rating.application.port.out.RatingRepository;
-import com.trendizm.backend.rating.application.port.out.ReviewContentId;
-import com.trendizm.backend.rating.application.port.out.ReviewCount;
-import com.trendizm.backend.rating.application.port.out.SentimentCount;
+import com.trendizm.backend.rating.application.port.out.external.ReviewContentId;
+import com.trendizm.backend.rating.application.port.out.external.ReviewCount;
+import com.trendizm.backend.rating.application.port.out.external.SentimentCount;
 import com.trendizm.backend.rating.domain.entity.Rating;
 import com.trendizm.backend.rating.domain.enums.RatingStatus;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
@@ -45,7 +45,7 @@ public interface JpaRatingRepository extends JpaRepository<Rating, Long>, Rating
 
     @Override
     @Query("""
-            select new com.trendizm.backend.rating.application.port.out.SentimentCount(
+            select new com.trendizm.backend.rating.application.port.out.external.SentimentCount(
                 r.contentId, r.sentiment, count(r), avg(r.score))
             from Rating r
             where r.contentId in :contentIds
@@ -99,7 +99,7 @@ public interface JpaRatingRepository extends JpaRepository<Rating, Long>, Rating
 
     @Override
     @Query("""
-            select new com.trendizm.backend.rating.application.port.out.ReviewCount(r.userId, count(r))
+            select new com.trendizm.backend.rating.application.port.out.external.ReviewCount(r.userId, count(r))
             from Rating r
             where r.userId in :userIds
             group by r.userId
@@ -118,7 +118,7 @@ public interface JpaRatingRepository extends JpaRepository<Rating, Long>, Rating
 
     @Override
     @Query("""
-            select new com.trendizm.backend.rating.application.port.out.ReviewContentId(r.id, r.contentId)
+            select new com.trendizm.backend.rating.application.port.out.external.ReviewContentId(r.id, r.contentId)
             from Rating r
             where r.id in :reviewIds and r.contentId in :contentIds
             """)

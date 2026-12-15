@@ -3,16 +3,16 @@ package com.trendizm.backend.notification.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.notification.adapter.in.event.NotificationDispatcher;
-import com.trendizm.backend.notification.application.dto.NotificationResponse;
+import com.trendizm.backend.notification.application.dto.NotificationsResponse;
 import com.trendizm.backend.notification.application.port.NotificationService;
 import com.trendizm.backend.point.application.port.PointService;
 import java.time.Duration;
@@ -81,7 +81,7 @@ class ItemActivityNotificationFlowTest {
         }
     }
 
-    private List<NotificationResponse> notificationsOf(Long receiverId) {
+    private List<NotificationsResponse> notificationsOf(Long receiverId) {
         return notificationService.getNotifications(receiverId, 0, 20).content();
     }
 
@@ -91,9 +91,9 @@ class ItemActivityNotificationFlowTest {
         recommend(recommender);
         awaitNotifications();
 
-        List<NotificationResponse> notifications = notificationsOf(asker);
+        List<NotificationsResponse> notifications = notificationsOf(asker);
         assertThat(notifications).hasSize(1);
-        NotificationResponse notification = notifications.getFirst();
+        NotificationsResponse notification = notifications.getFirst();
         assertThat(notification.type()).isEqualTo("item-recommendation");
         assertThat(notification.targetId()).isEqualTo(questionId);
         assertThat(notification.subject()).isEqualTo("겨울 양말 추천해주세요");
@@ -119,9 +119,9 @@ class ItemActivityNotificationFlowTest {
         comment(viewer, parent);
         awaitNotifications();
 
-        assertThat(notificationsOf(asker)).extracting(NotificationResponse::type)
+        assertThat(notificationsOf(asker)).extracting(NotificationsResponse::type)
                 .containsExactly("item-comment", "item-comment");
-        List<NotificationResponse> toParent = notificationsOf(recommender);
+        List<NotificationsResponse> toParent = notificationsOf(recommender);
         assertThat(toParent).hasSize(1);
         assertThat(toParent.getFirst().type()).isEqualTo("item-reply");
         assertThat(toParent.getFirst().targetId()).isEqualTo(questionId);
@@ -139,7 +139,7 @@ class ItemActivityNotificationFlowTest {
         recommend(recommender);
         awaitNotifications();
 
-        assertThat(notificationsOf(asker)).extracting(NotificationResponse::type).containsExactly("item-comment");
+        assertThat(notificationsOf(asker)).extracting(NotificationsResponse::type).containsExactly("item-comment");
     }
 
     @Test
@@ -154,7 +154,7 @@ class ItemActivityNotificationFlowTest {
         awaitNotifications();
 
         assertThat(notificationsOf(viewer)).isEmpty();
-        assertThat(notificationsOf(asker)).extracting(NotificationResponse::type)
+        assertThat(notificationsOf(asker)).extracting(NotificationsResponse::type)
                 .containsExactly("item-comment", "item-comment", "item-comment");
     }
 
@@ -165,7 +165,7 @@ class ItemActivityNotificationFlowTest {
         comment(viewer, parent);
         awaitNotifications();
 
-        assertThat(notificationsOf(asker)).extracting(NotificationResponse::type).containsExactly("item-reply");
+        assertThat(notificationsOf(asker)).extracting(NotificationsResponse::type).containsExactly("item-reply");
     }
 
     @Test
@@ -180,9 +180,9 @@ class ItemActivityNotificationFlowTest {
         itemService.unlockRecommendation(itemId, recommender);
         awaitNotifications();
 
-        List<NotificationResponse> notifications = notificationsOf(recommender);
+        List<NotificationsResponse> notifications = notificationsOf(recommender);
         assertThat(notifications).hasSize(1);
-        NotificationResponse notification = notifications.getFirst();
+        NotificationsResponse notification = notifications.getFirst();
         assertThat(notification.type()).isEqualTo("item-unlocked");
         assertThat(notification.targetId()).isEqualTo(questionId);
         assertThat(notification.count()).isEqualTo(100);

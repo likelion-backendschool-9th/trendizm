@@ -1,7 +1,7 @@
 package com.trendizm.backend.lookup.adapter.out.persistence;
 
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationVoteRepository;
-import com.trendizm.backend.lookup.application.port.out.MyVote;
+import com.trendizm.backend.lookup.application.port.out.external.MyVote;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretationVote;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import java.util.Collection;
@@ -50,7 +50,7 @@ public interface JpaMemeInterpretationVoteRepository
 
     @Override
     @Query("""
-            select new com.trendizm.backend.lookup.application.port.out.MyVote(v.interpretationId, v.type)
+            select new com.trendizm.backend.lookup.application.port.out.external.MyVote(v.interpretationId, v.type)
             from MemeInterpretationVote v
             where v.interpretationId = :interpretationId and v.userId = :userId
             """)
@@ -58,7 +58,7 @@ public interface JpaMemeInterpretationVoteRepository
 
     @Override
     @Query("""
-            select new com.trendizm.backend.lookup.application.port.out.MyVote(v.interpretationId, v.type)
+            select new com.trendizm.backend.lookup.application.port.out.external.MyVote(v.interpretationId, v.type)
             from MemeInterpretationVote v
             where v.userId = :userId and v.interpretationId in :interpretationIds
             """)

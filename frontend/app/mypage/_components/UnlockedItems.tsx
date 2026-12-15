@@ -17,7 +17,7 @@ import { ApiError, toApiPage, type PageResponse } from "@/lib/api/types";
 
 const PAGE_SIZE = 10;
 
-/** 백엔드 ItemUnlockedResponse */
+/** 백엔드 ItemsUnlockedMeResponse */
 type UnlockedItem = {
   unlockId: number;
   unlockedAt: string;

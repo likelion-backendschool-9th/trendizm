@@ -2,11 +2,12 @@ package com.trendizm.backend.save.adapter.in.web;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.save.application.dto.SaveStatus;
-import com.trendizm.backend.save.application.dto.SavedCount;
-import com.trendizm.backend.save.application.dto.SaveTarget;
-import com.trendizm.backend.save.application.dto.SavedContentQuery;
-import com.trendizm.backend.save.application.dto.SavedContentResponse;
+import com.trendizm.backend.save.application.dto.ItemSavedResponse;
+import com.trendizm.backend.save.application.dto.LookupMemeSavedResponse;
+import com.trendizm.backend.save.application.dto.RatingSavedResponse;
+import com.trendizm.backend.save.application.dto.SavesMeCountResponse;
+import com.trendizm.backend.save.application.dto.command.SavedContentQuery;
+import com.trendizm.backend.save.application.dto.SavesMeResponse;
 import com.trendizm.backend.save.application.exception.SaveErrorCode;
 import com.trendizm.backend.save.application.port.SaveService;
 import com.trendizm.backend.save.domain.enums.SaveTargetContent;
@@ -46,52 +47,57 @@ public class SaveController {
     private final SaveService saveService;
 
     @GetMapping(ITEM)
-    public SaveStatus getItemStatus(@PathVariable Long targetId,
-                                    @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
-        return saveService.getStatus(new SaveTarget(viewerId, SaveTargetContent.ITEM_QUESTION, targetId));
+    public ItemSavedResponse getItemStatus(@PathVariable Long targetId,
+                                           @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
+        return saveService.getItemStatus(viewerId, targetId);
     }
 
     @PutMapping(ITEM)
-    public SaveStatus saveItem(@PathVariable Long targetId, @AuthenticationPrincipal(expression = "id") Long userId) {
-        return saveService.save(new SaveTarget(userId, SaveTargetContent.ITEM_QUESTION, targetId));
+    public ItemSavedResponse saveItem(@PathVariable Long targetId,
+                                      @AuthenticationPrincipal(expression = "id") Long userId) {
+        return saveService.saveItem(userId, targetId);
     }
 
     @DeleteMapping(ITEM)
-    public SaveStatus unsaveItem(@PathVariable Long targetId, @AuthenticationPrincipal(expression = "id") Long userId) {
-        return saveService.unsave(new SaveTarget(userId, SaveTargetContent.ITEM_QUESTION, targetId));
+    public ItemSavedResponse unsaveItem(@PathVariable Long targetId,
+                                        @AuthenticationPrincipal(expression = "id") Long userId) {
+        return saveService.unsaveItem(userId, targetId);
     }
 
     @GetMapping(RATING)
-    public SaveStatus getRatingStatus(@PathVariable Long targetId,
-                                      @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
-        return saveService.getStatus(new SaveTarget(viewerId, SaveTargetContent.RATING_CONTENT, targetId));
+    public RatingSavedResponse getRatingStatus(@PathVariable Long targetId,
+                                               @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
+        return saveService.getRatingStatus(viewerId, targetId);
     }
 
     @PutMapping(RATING)
-    public SaveStatus saveRating(@PathVariable Long targetId, @AuthenticationPrincipal(expression = "id") Long userId) {
-        return saveService.save(new SaveTarget(userId, SaveTargetContent.RATING_CONTENT, targetId));
+    public RatingSavedResponse saveRating(@PathVariable Long targetId,
+                                          @AuthenticationPrincipal(expression = "id") Long userId) {
+        return saveService.saveRating(userId, targetId);
     }
 
     @DeleteMapping(RATING)
-    public SaveStatus unsaveRating(@PathVariable Long targetId,
-                                   @AuthenticationPrincipal(expression = "id") Long userId) {
-        return saveService.unsave(new SaveTarget(userId, SaveTargetContent.RATING_CONTENT, targetId));
+    public RatingSavedResponse unsaveRating(@PathVariable Long targetId,
+                                            @AuthenticationPrincipal(expression = "id") Long userId) {
+        return saveService.unsaveRating(userId, targetId);
     }
 
     @GetMapping(MEME)
-    public SaveStatus getMemeStatus(@PathVariable Long targetId,
-                                    @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
-        return saveService.getStatus(new SaveTarget(viewerId, SaveTargetContent.MEME, targetId));
+    public LookupMemeSavedResponse getMemeStatus(@PathVariable Long targetId,
+                                                 @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
+        return saveService.getMemeStatus(viewerId, targetId);
     }
 
     @PutMapping(MEME)
-    public SaveStatus saveMeme(@PathVariable Long targetId, @AuthenticationPrincipal(expression = "id") Long userId) {
-        return saveService.save(new SaveTarget(userId, SaveTargetContent.MEME, targetId));
+    public LookupMemeSavedResponse saveMeme(@PathVariable Long targetId,
+                                            @AuthenticationPrincipal(expression = "id") Long userId) {
+        return saveService.saveMeme(userId, targetId);
     }
 
     @DeleteMapping(MEME)
-    public SaveStatus unsaveMeme(@PathVariable Long targetId, @AuthenticationPrincipal(expression = "id") Long userId) {
-        return saveService.unsave(new SaveTarget(userId, SaveTargetContent.MEME, targetId));
+    public LookupMemeSavedResponse unsaveMeme(@PathVariable Long targetId,
+                                              @AuthenticationPrincipal(expression = "id") Long userId) {
+        return saveService.unsaveMeme(userId, targetId);
     }
 
     /**
@@ -100,7 +106,7 @@ public class SaveController {
      * 예: GET /api/saves/me?type=item&page=0&size=10
      */
     @GetMapping("/api/saves/me")
-    public PageResponse<SavedContentResponse> getMySaves(
+    public PageResponse<SavesMeResponse> getMySaves(
             @AuthenticationPrincipal(expression = "id") Long userId,
             @RequestParam(required = false) String type,
             @RequestParam(defaultValue = "0")
@@ -117,7 +123,7 @@ public class SaveController {
 
     /** 내가 저장한 수(숨겨지거나 지워진 대상 포함). 예: GET /api/saves/me/count → { "count": 5 } */
     @GetMapping("/api/saves/me/count")
-    public SavedCount countMySaves(@AuthenticationPrincipal(expression = "id") Long userId) {
+    public SavesMeCountResponse countMySaves(@AuthenticationPrincipal(expression = "id") Long userId) {
         return saveService.countMine(userId);
     }
 }

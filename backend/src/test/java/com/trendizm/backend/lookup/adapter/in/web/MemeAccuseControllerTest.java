@@ -7,12 +7,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.trendizm.backend.accuse.application.dto.AccuseResponse;
+import com.trendizm.backend.accuse.application.dto.LookupCommentAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.LookupInterpretationAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.LookupMemeAccusesResponse;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeAccuseCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import java.time.LocalDateTime;
@@ -33,8 +35,8 @@ class MemeAccuseControllerTest {
 
     private static final CustomUserDetails LOGIN_USER = new CustomUserDetails(7L, "member@test.com", "encoded", List.of());
     private static final String ACCUSE = "/api/lookup/memes/{memeId}/accuses";
-    private static final AccuseResponse ACCUSED =
-            new AccuseResponse(1L, "hate", "비하 표현", LocalDateTime.now());
+    private static final LookupMemeAccusesResponse ACCUSED =
+            new LookupMemeAccusesResponse(1L, "hate", "비하 표현", LocalDateTime.now());
 
     @Autowired
     private MockMvc mockMvc;
@@ -49,8 +51,10 @@ class MemeAccuseControllerTest {
     @Test
     @DisplayName("의견과 댓글도 같은 요청 형식으로 신고한다 (201)")
     void 의견_댓글_신고() throws Exception {
-        given(memeAccuseService.accuseInterpretation(new CreateMemeAccuseCommand(5L, 7L, "ad", null))).willReturn(ACCUSED);
-        given(memeAccuseService.accuseComment(new CreateMemeAccuseCommand(9L, 7L, "etc", "도배"))).willReturn(ACCUSED);
+        given(memeAccuseService.accuseInterpretation(new CreateMemeAccuseCommand(5L, 7L, "ad", null)))
+                .willReturn(new LookupInterpretationAccusesResponse(1L, "hate", "비하 표현", ACCUSED.createdAt()));
+        given(memeAccuseService.accuseComment(new CreateMemeAccuseCommand(9L, 7L, "etc", "도배")))
+                .willReturn(new LookupCommentAccusesResponse(1L, "hate", "비하 표현", ACCUSED.createdAt()));
 
         mockMvc.perform(post("/api/lookup/interpretations/{id}/accuses", 5L).with(user(LOGIN_USER))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"ad\"}"))

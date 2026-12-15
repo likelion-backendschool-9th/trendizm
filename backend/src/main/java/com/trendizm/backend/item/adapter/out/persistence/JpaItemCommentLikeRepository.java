@@ -1,7 +1,7 @@
 package com.trendizm.backend.item.adapter.out.persistence;
 
-import com.trendizm.backend.item.application.port.out.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemCommentLikeRepository;
+import com.trendizm.backend.item.application.port.out.external.CountByKey;
 import com.trendizm.backend.item.domain.entity.ItemCommentLike;
 import java.util.Collection;
 import java.util.List;
@@ -38,7 +38,7 @@ public interface JpaItemCommentLikeRepository extends JpaRepository<ItemCommentL
 
     @Override
     @Query("""
-            select new com.trendizm.backend.item.application.port.out.CountByKey(l.commentId, count(l))
+            select new com.trendizm.backend.item.application.port.out.external.CountByKey(l.commentId, count(l))
             from ItemCommentLike l
             where l.commentId in :commentIds
             group by l.commentId

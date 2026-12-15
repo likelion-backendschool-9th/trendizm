@@ -1,25 +1,11 @@
 package com.trendizm.backend.member.application.dto;
 
-import com.trendizm.backend.member.domain.entity.Member;
-import java.time.LocalDateTime;
-
 /**
- * 마이페이지 내 정보. 본인에게만 내려 준다(이메일 포함).
- *
- * @param joinedAt 가입 시각
- * @param notificationEnabled 서비스 알림(종 아이콘 알림) 받기
- * @param marketingAgreed 마케팅 정보 받기
+ * 다른 도메인에 넘기는 회원의 사용자화 정보 (MemberService.findProfiles, #142).
+ * 값은 화면에 보이는 선택지 이름 그대로다. 예: ageGroup "20대 초반", gender "여성", mbti "INFP".
+ * 답하지 않았거나 "선택 안 함"·"응답하지 않음"·"모름·선택 안 함"을 골랐으면 null이다.
  */
-public record MemberProfileResponse(
-        String email,
-        String nickname,
-        LocalDateTime joinedAt,
-        boolean notificationEnabled,
-        boolean marketingAgreed
-) {
+public record MemberProfileResponse(String ageGroup, String gender, String mbti) {
 
-    public static MemberProfileResponse from(Member member) {
-        return new MemberProfileResponse(member.getEmail(), member.getNickname(), member.getCreatedAt(),
-                member.isNotify(), member.isMarketingAgreed());
-    }
+    public static final MemberProfileResponse EMPTY = new MemberProfileResponse(null, null, null);
 }

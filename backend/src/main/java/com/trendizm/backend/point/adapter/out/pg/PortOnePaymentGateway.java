@@ -2,9 +2,9 @@ package com.trendizm.backend.point.adapter.out.pg;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
-import com.trendizm.backend.point.application.port.out.PaymentGateway;
-import com.trendizm.backend.point.application.port.out.PgPayment;
-import com.trendizm.backend.point.application.port.out.PgWebhook;
+import com.trendizm.backend.point.application.port.out.external.PaymentGateway;
+import com.trendizm.backend.point.application.port.out.external.PgPayment;
+import com.trendizm.backend.point.application.port.out.external.PgWebhook;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;

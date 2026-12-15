@@ -1,7 +1,7 @@
 package com.trendizm.backend.embedding.application.port;
 
-import com.trendizm.backend.embedding.application.dto.EmbeddingMatch;
-import com.trendizm.backend.embedding.application.dto.SaveEmbeddingCommand;
+import com.trendizm.backend.embedding.application.dto.EmbeddingMatchResponse;
+import com.trendizm.backend.embedding.application.dto.command.SaveEmbeddingCommand;
 import java.util.List;
 
 /**
@@ -29,5 +29,5 @@ public interface EmbeddingService {
      * target 중 question과 가까운 대상을 유사도 높은 순으로 최대 limit개(1~50). 질문이 비었으면 빈 목록.
      * AI 기능이 꺼져 있으면 EMBEDDING_DISABLED. 숨김·삭제 여부는 확인하지 않으므로 부른 쪽이 다시 거른다
      */
-    List<EmbeddingMatch> search(String target, String question, int limit);
+    List<EmbeddingMatchResponse> search(String target, String question, int limit);
 }

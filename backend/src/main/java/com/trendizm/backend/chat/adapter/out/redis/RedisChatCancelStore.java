@@ -1,6 +1,6 @@
 package com.trendizm.backend.chat.adapter.out.redis;
 
-import com.trendizm.backend.chat.application.port.out.ChatCancelStore;
+import com.trendizm.backend.chat.application.port.out.external.ChatCancelStore;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;

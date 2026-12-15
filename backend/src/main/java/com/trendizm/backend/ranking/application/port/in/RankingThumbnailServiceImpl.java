@@ -2,9 +2,9 @@ package com.trendizm.backend.ranking.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.web.ImageType;
-import com.trendizm.backend.ranking.application.dto.RankingLinkResponse;
-import com.trendizm.backend.ranking.application.dto.RankingThumbnailStatus;
-import com.trendizm.backend.ranking.application.dto.RankingThumbnailStatus.FailedLink;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsLinkThumbnailResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsSnapshotsRankedResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsSnapshotsRankedResponse.FailedLink;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.RankingThumbnailService;
 import com.trendizm.backend.ranking.application.port.in.lib.RankingThumbnailFilename;
@@ -83,7 +83,7 @@ public class RankingThumbnailServiceImpl implements RankingThumbnailService {
     private final Clock clock;
 
     /** 플랫폼별 지금 상태. 작업 스레드가 바뀔 때마다 새 record로 바꿔 끼우고, 조회는 읽기만 한다. 없으면 IDLE */
-    private final Map<Platform, RankingThumbnailStatus> statuses = new ConcurrentHashMap<>();
+    private final Map<Platform, AdminRankingsSnapshotsRankedResponse> statuses = new ConcurrentHashMap<>();
     /** 플랫폼별 마지막 작업 스레드. 서버를 끌 때 멈추게 한다. 시작·종료(synchronized)에서만 쓴다 */
     private final Map<Platform, Thread> workers = new EnumMap<>(Platform.class);
 
@@ -105,7 +105,7 @@ public class RankingThumbnailServiceImpl implements RankingThumbnailService {
     private record PostKey(Platform platform, String url) {
     }
 
-    /** 작업 스레드만 쓰는 진행 상황. publish로 RankingThumbnailStatus를 만들어 그 플랫폼의 상태(statuses)에 넣는다 */
+    /** 작업 스레드만 쓰는 진행 상황. publish로 AdminRankingsSnapshotsRankedResponse를 만들어 그 플랫폼의 상태(statuses)에 넣는다 */
     private final class Progress {
         private final Platform platform;
         private final Instant startedAt;
@@ -124,14 +124,14 @@ public class RankingThumbnailServiceImpl implements RankingThumbnailService {
 
         private void publish(ThumbnailRefreshState state, String message) {
             Instant finishedAt = state.isActive() ? null : clock.instant();
-            statuses.put(platform, new RankingThumbnailStatus(state, platform.name(), startedAt, finishedAt, targetCount,
+            statuses.put(platform, new AdminRankingsSnapshotsRankedResponse(state, platform.name(), startedAt, finishedAt, targetCount,
                     processedCount, updatedCount, skippedCount, failed.size(), message, List.copyOf(failed)));
         }
     }
 
     /** 같은 플랫폼의 시작이 겹치지 않게 synchronized로 막는다. 다른 플랫폼은 확인만 하고 바로 시작한다 */
     @Override
-    public synchronized RankingThumbnailStatus startRefresh(String platformSlug) {
+    public synchronized AdminRankingsSnapshotsRankedResponse startRefresh(String platformSlug) {
         Platform platform = Platform.fromSlug(platformSlug)
                 .orElseThrow(() -> new BusinessException(RankingErrorCode.RANKING_PLATFORM_NOT_FOUND));
         if (platform.getSnapshotPipeline() == null) {
@@ -142,22 +142,22 @@ public class RankingThumbnailServiceImpl implements RankingThumbnailService {
         }
         Progress progress = new Progress(platform, clock.instant());
         progress.publish(ThumbnailRefreshState.RUNNING, null);
-        RankingThumbnailStatus started = statusOf(platform);
+        AdminRankingsSnapshotsRankedResponse started = statusOf(platform);
         workers.put(platform, Thread.ofPlatform().name("ranking-thumbnail-refresh-" + platform.name()).daemon(true)
                 .start(() -> run(progress)));
         return started;
     }
 
     @Override
-    public List<RankingThumbnailStatus> getRefreshStatuses() {
+    public List<AdminRankingsSnapshotsRankedResponse> getRefreshStatuses() {
         return Arrays.stream(Platform.values())
                 .filter(platform -> platform.getSnapshotPipeline() != null)
                 .map(this::statusOf)
                 .toList();
     }
 
-    private RankingThumbnailStatus statusOf(Platform platform) {
-        return statuses.getOrDefault(platform, RankingThumbnailStatus.idle(platform.name()));
+    private AdminRankingsSnapshotsRankedResponse statusOf(Platform platform) {
+        return statuses.getOrDefault(platform, AdminRankingsSnapshotsRankedResponse.idle(platform.name()));
     }
 
     /**
@@ -166,7 +166,7 @@ public class RankingThumbnailServiceImpl implements RankingThumbnailService {
      */
     @Override
     @Transactional
-    public RankingLinkResponse uploadThumbnail(Long linkId, String contentType, byte[] content) {
+    public AdminRankingsLinkThumbnailResponse uploadThumbnail(Long linkId, String contentType, byte[] content) {
         if (content.length > MAX_UPLOAD_BYTES) {
             throw new BusinessException(RankingErrorCode.RANKING_THUMBNAIL_TOO_LARGE);
         }
@@ -185,7 +185,7 @@ public class RankingThumbnailServiceImpl implements RankingThumbnailService {
                 LocalDateTime.ofInstant(clock.instant(), TrendRanking.COLLECTED_AT_ZONE), type.extension());
         storage.save(filename, content);
         link.changeThumbnail(filename);
-        return RankingLinkResponse.from(link);
+        return AdminRankingsLinkThumbnailResponse.from(link);
     }
 
     /**
@@ -194,7 +194,7 @@ public class RankingThumbnailServiceImpl implements RankingThumbnailService {
      */
     @Override
     @Transactional
-    public RankingLinkResponse deleteThumbnail(Long linkId) {
+    public AdminRankingsLinkThumbnailResponse deleteThumbnail(Long linkId) {
         TrendRankingLink link = linkRepository.findById(linkId)
                 .orElseThrow(() -> new BusinessException(RankingErrorCode.RANKING_LINK_NOT_FOUND));
         String thumbnail = link.getThumbnail();
@@ -202,7 +202,7 @@ public class RankingThumbnailServiceImpl implements RankingThumbnailService {
         if (RankingThumbnailFilename.isStoredFilename(thumbnail)) {
             storage.delete(thumbnail);
         }
-        return RankingLinkResponse.from(link);
+        return AdminRankingsLinkThumbnailResponse.from(link);
     }
 
     /** 서버를 끌 때 돌고 있는 작업을 모두 깨워 멈추게 하고, 다 멈출 때까지 모두 합쳐 SHUTDOWN_WAIT만큼 기다린다 */

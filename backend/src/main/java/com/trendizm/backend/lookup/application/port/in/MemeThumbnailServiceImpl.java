@@ -1,12 +1,12 @@
 package com.trendizm.backend.lookup.application.port.in;
 
-import com.trendizm.backend.lookup.application.dto.MemeCreatedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeDeletedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeThumbnailImage;
+import com.trendizm.backend.lookup.application.dto.LookupMemesThumbnailResponse;
+import com.trendizm.backend.lookup.application.event.MemeCreatedEvent;
+import com.trendizm.backend.lookup.application.event.MemeDeletedEvent;
 import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
-import com.trendizm.backend.lookup.application.port.out.ThumbnailStorage;
-import com.trendizm.backend.lookup.application.port.out.WebImageClient;
+import com.trendizm.backend.lookup.application.port.out.external.ThumbnailStorage;
+import com.trendizm.backend.lookup.application.port.out.external.WebImageClient;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
 import jakarta.annotation.PreDestroy;
@@ -133,9 +133,9 @@ public class MemeThumbnailServiceImpl implements MemeThumbnailService {
     /** 파일만 읽으므로 DB 트랜잭션을 열지 않는다 */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public Optional<MemeThumbnailImage> getThumbnail(String filename) {
+    public Optional<LookupMemesThumbnailResponse> getThumbnail(String filename) {
         return thumbnailStorage.load(filename)
-                .map(image -> new MemeThumbnailImage(image.content(), image.type().contentType()));
+                .map(image -> new LookupMemesThumbnailResponse(image.content(), image.type().contentType()));
     }
 
     @Override

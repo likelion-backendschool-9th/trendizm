@@ -1,5 +1,6 @@
 package com.trendizm.backend.member.application.port.out;
 
+import com.trendizm.backend.member.application.port.out.external.ProfileValueRow;
 import com.trendizm.backend.member.domain.entity.UserProfileValue;
 import java.util.Collection;
 import java.util.List;

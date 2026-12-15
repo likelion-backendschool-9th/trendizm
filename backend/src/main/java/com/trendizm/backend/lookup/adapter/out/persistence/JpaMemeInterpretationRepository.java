@@ -1,8 +1,8 @@
 package com.trendizm.backend.lookup.adapter.out.persistence;
 
-import com.trendizm.backend.lookup.application.port.out.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
-import com.trendizm.backend.lookup.application.port.out.VoteCounts;
+import com.trendizm.backend.lookup.application.port.out.external.CountByKey;
+import com.trendizm.backend.lookup.application.port.out.external.VoteCounts;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus;
 import java.util.Collection;
@@ -68,7 +68,7 @@ public interface JpaMemeInterpretationRepository
 
     @Override
     @Query("""
-            select new com.trendizm.backend.lookup.application.port.out.VoteCounts(i.agreeCount, i.disagreeCount)
+            select new com.trendizm.backend.lookup.application.port.out.external.VoteCounts(i.agreeCount, i.disagreeCount)
             from MemeInterpretation i
             where i.id = :id
             """)
@@ -92,7 +92,7 @@ public interface JpaMemeInterpretationRepository
 
     @Override
     @Query("""
-            select new com.trendizm.backend.lookup.application.port.out.CountByKey(i.memeId, count(i))
+            select new com.trendizm.backend.lookup.application.port.out.external.CountByKey(i.memeId, count(i))
             from MemeInterpretation i
             where i.memeId in :memeIds
               and i.status = com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus.PUBLIC
@@ -102,7 +102,7 @@ public interface JpaMemeInterpretationRepository
 
     @Override
     @Query("""
-            select new com.trendizm.backend.lookup.application.port.out.CountByKey(i.userId, count(i))
+            select new com.trendizm.backend.lookup.application.port.out.external.CountByKey(i.userId, count(i))
             from MemeInterpretation i
             where i.userId in :userIds and i.deletedAt is null
             group by i.userId

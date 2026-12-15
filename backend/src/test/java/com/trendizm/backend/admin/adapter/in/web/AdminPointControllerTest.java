@@ -9,14 +9,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.trendizm.backend.admin.application.dto.AdminPointChargeDetail;
-import com.trendizm.backend.admin.application.dto.AdminPointChargeSummary;
+import com.trendizm.backend.admin.application.dto.AdminPointsChargeRefundResponse;
+import com.trendizm.backend.admin.application.dto.AdminPointsChargeResponse;
+import com.trendizm.backend.admin.application.dto.AdminPointChargeSummaryResponse;
 import com.trendizm.backend.admin.application.port.AdminPointService;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
-import com.trendizm.backend.admin.application.dto.AdminPointChargePage;
+import com.trendizm.backend.admin.application.dto.AdminPointsChargesResponse;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.point.application.dto.PointChargeAdminStats;
+import com.trendizm.backend.point.application.dto.AdminPointsStatsResponse;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -48,10 +49,10 @@ class AdminPointControllerTest {
     @Test
     @DisplayName("충전 목록: filter·page·size 기본값은 all, 0, 20이고 q는 없어도 된다")
     void 목록() throws Exception {
-        AdminPointChargeSummary row = new AdminPointChargeSummary(
+        AdminPointChargeSummaryResponse row = new AdminPointChargeSummaryResponse(
                 3L, "point-3", "김밈", 5_000, APPROVED_AT, "PAID", "GRANTED", false);
         when(pointService.getCharges("all", null, 0, 20))
-                .thenReturn(new AdminPointChargePage(new PageResponse<>(List.of(row), 0, 20, 1, 1, false), true));
+                .thenReturn(new AdminPointsChargesResponse(new PageResponse<>(List.of(row), 0, 20, 1, 1, false), true));
 
         mockMvc.perform(get("/api/admin/points/charges").with(ADMIN))
                 .andExpect(status().isOk())
@@ -78,7 +79,7 @@ class AdminPointControllerTest {
     @Test
     @DisplayName("현황 숫자를 준다")
     void 현황() throws Exception {
-        when(pointService.getStats()).thenReturn(new PointChargeAdminStats(12_000, 3_000, 2, 1));
+        when(pointService.getStats()).thenReturn(new AdminPointsStatsResponse(12_000, 3_000, 2, 1));
 
         mockMvc.perform(get("/api/admin/points/stats").with(ADMIN))
                 .andExpect(status().isOk())
@@ -91,7 +92,7 @@ class AdminPointControllerTest {
     @Test
     @DisplayName("환불은 로그인한 관리자 id와 사유를 넘긴다. 사유가 없거나 201자이거나 제어 문자면 400")
     void 환불() throws Exception {
-        when(pointService.refund(3L, 7L, "중복 결제")).thenReturn(detail());
+        when(pointService.refund(3L, 7L, "중복 결제")).thenReturn(refundDetail());
 
         mockMvc.perform(post("/api/admin/points/charges/3/refund")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -130,8 +131,13 @@ class AdminPointControllerTest {
         verifyNoInteractions(pointService);
     }
 
-    private static AdminPointChargeDetail detail() {
-        return new AdminPointChargeDetail(3L, "point-3", "김밈", "kim@test.com", 1_000, "PAID", "GRANTED", false,
+    private static AdminPointsChargeResponse detail() {
+        return new AdminPointsChargeResponse(3L, "point-3", "김밈", "kim@test.com", 1_000, "PAID", "GRANTED", false,
+                APPROVED_AT, 0, null, null, null, null, 700);
+    }
+
+    private static AdminPointsChargeRefundResponse refundDetail() {
+        return new AdminPointsChargeRefundResponse(3L, "point-3", "김밈", "kim@test.com", 1_000, "PAID", "GRANTED", false,
                 APPROVED_AT, 0, null, null, null, null, 700);
     }
 }

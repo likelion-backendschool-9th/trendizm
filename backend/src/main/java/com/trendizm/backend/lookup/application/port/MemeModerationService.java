@@ -1,6 +1,6 @@
 package com.trendizm.backend.lookup.application.port;
 
-import com.trendizm.backend.lookup.application.dto.MemeAccuseTarget;
+import com.trendizm.backend.lookup.application.dto.MemeAccuseTargetResponse;
 import java.util.Collection;
 import java.util.List;
 
@@ -43,11 +43,11 @@ public interface MemeModerationService {
     boolean changeMemeVisibility(Long memeId, boolean hidden, String reason);
 
     /** 관리자 신고 목록에 붙일 문서 정보. 없는 id는 빠진다. 숨김·경고 문서도 준다 */
-    List<MemeAccuseTarget> getMemeTargets(Collection<Long> memeIds);
+    List<MemeAccuseTargetResponse> getMemeTargets(Collection<Long> memeIds);
 
     /** 관리자 신고 목록에 붙일 의견 정보(속한 문서 포함). 없는 id는 빠진다. 숨긴 의견도 준다 */
-    List<MemeAccuseTarget> getInterpretationTargets(Collection<Long> interpretationIds);
+    List<MemeAccuseTargetResponse> getInterpretationTargets(Collection<Long> interpretationIds);
 
     /** 관리자 신고 목록에 붙일 댓글·대댓글 정보(속한 문서 포함). 없는 id는 빠진다. 삭제된 댓글도 준다 */
-    List<MemeAccuseTarget> getCommentTargets(Collection<Long> commentIds);
+    List<MemeAccuseTargetResponse> getCommentTargets(Collection<Long> commentIds);
 }

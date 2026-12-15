@@ -10,11 +10,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.trendizm.backend.embedding.application.dto.EmbeddingMatch;
-import com.trendizm.backend.embedding.application.dto.SaveEmbeddingCommand;
+import com.trendizm.backend.embedding.application.dto.EmbeddingMatchResponse;
+import com.trendizm.backend.embedding.application.dto.command.SaveEmbeddingCommand;
 import com.trendizm.backend.embedding.application.exception.EmbeddingErrorCode;
 import com.trendizm.backend.embedding.application.port.EmbeddingService;
-import com.trendizm.backend.embedding.application.port.out.EmbeddingGenerator;
+import com.trendizm.backend.embedding.application.port.out.external.EmbeddingGenerator;
 import com.trendizm.backend.embedding.domain.enums.EmbeddingTask;
 import com.trendizm.backend.global.error.BusinessException;
 import java.util.List;
@@ -171,9 +171,9 @@ class EmbeddingServiceTest {
         embeddingService.save(new SaveEmbeddingCommand("items", 1L, "럭키"));
         when(embeddingGenerator.embed(eq("럭키비키 뜻"), eq(EmbeddingTask.QUERY))).thenReturn(new float[] {1, 0.1f, 0});
 
-        List<EmbeddingMatch> matches = embeddingService.search(TARGET, "럭키비키 뜻", 2);
+        List<EmbeddingMatchResponse> matches = embeddingService.search(TARGET, "럭키비키 뜻", 2);
 
-        assertThat(matches).extracting(EmbeddingMatch::targetId).containsExactly(1L, 2L);
+        assertThat(matches).extracting(EmbeddingMatchResponse::targetId).containsExactly(1L, 2L);
         assertThat(matches.get(0).similarity()).isGreaterThan(matches.get(1).similarity());
         assertThat(embeddingService.search(TARGET, " ", 2)).isEmpty();
     }

@@ -1,4 +1,4 @@
-// 순위 API 응답 형식. 백엔드 ranking 도메인의 application/dto(RankingTabsResponse, RankingSnapshotResponse 등)와 같다.
+// 순위 API 응답 형식. 백엔드 ranking 도메인의 application/dto(RankingsTabsResponse, RankingsResponse 등)와 같다.
 // 날짜는 시간대 없는 문자열이다. 예: "2026-11-20T18:00:00"
 
 /**

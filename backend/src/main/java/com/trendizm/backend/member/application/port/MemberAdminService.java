@@ -1,10 +1,10 @@
 package com.trendizm.backend.member.application.port;
 
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.member.application.dto.MemberAdminStats;
-import com.trendizm.backend.member.application.dto.MemberAdminSummary;
-import com.trendizm.backend.member.application.dto.MemberSanctionHistory;
-import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
+import com.trendizm.backend.member.application.dto.AdminMemberSanctionsResponse;
+import com.trendizm.backend.member.application.dto.AdminMembersStatsResponse;
+import com.trendizm.backend.member.application.dto.MemberAdminSummaryResponse;
+import com.trendizm.backend.member.application.dto.command.SanctionMemberCommand;
 
 /** 관리자용 회원 조회와 이용 제한. 관리자 API(admin 패키지)가 부른다. 탈퇴한 회원은 다루지 않는다(MEMBER_NOT_FOUND) */
 public interface MemberAdminService {
@@ -14,12 +14,12 @@ public interface MemberAdminService {
      * 그 밖의 값이면 MEMBER_INVALID_STATUS_FILTER.
      * keyword가 닉네임이나 이메일에 들어간 회원만 준다(대소문자 무시). 비었으면(보이지 않는 문자만 있는 경우 포함) 거르지 않는다
      */
-    PageResponse<MemberAdminSummary> getMembers(String status, String keyword, int page, int size);
+    PageResponse<MemberAdminSummaryResponse> getMembers(String status, String keyword, int page, int size);
 
-    MemberAdminStats getStats();
+    AdminMembersStatsResponse getStats();
 
     /** 회원의 제재 이력과 위반 횟수 */
-    MemberSanctionHistory getSanctions(Long memberId);
+    AdminMemberSanctionsResponse getSanctions(Long memberId);
 
     /**
      * 이용을 제한한다. 제한하면 로그인과 토큰 재발급이 막히고, 기간이 끝나면 저절로 풀린다.

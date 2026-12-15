@@ -1,6 +1,6 @@
 package com.trendizm.backend.aianalysis.adapter.out.redis;
 
-import com.trendizm.backend.aianalysis.application.port.out.AnalysisQuotaStore;
+import com.trendizm.backend.aianalysis.application.port.out.external.AnalysisQuotaStore;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;

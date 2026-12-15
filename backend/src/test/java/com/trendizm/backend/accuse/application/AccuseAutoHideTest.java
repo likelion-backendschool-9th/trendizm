@@ -3,10 +3,10 @@ package com.trendizm.backend.accuse.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.trendizm.backend.accuse.application.dto.AccuseAutoHideReachedEvent;
 import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
-import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.AdminAccusesAutoHideResponse;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.event.AccuseAutoHideReachedEvent;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
@@ -43,12 +43,12 @@ class AccuseAutoHideTest {
     @Test
     @DisplayName("저장된 적이 없으면 꺼짐·기준 10이고, 켜고 기준을 바꾸면 다시 읽어도 남는다")
     void 설정() {
-        assertThat(accuseService.getAutoHideSetting()).isEqualTo(new AccuseSettingResponse(false, 10, 3, 100));
+        assertThat(accuseService.getAutoHideSetting()).isEqualTo(new AdminAccusesAutoHideResponse(false, 10, 3, 100));
 
         accuseService.changeAutoHideSetting(true, 4);
-        assertThat(accuseService.getAutoHideSetting()).isEqualTo(new AccuseSettingResponse(true, 4, 3, 100));
+        assertThat(accuseService.getAutoHideSetting()).isEqualTo(new AdminAccusesAutoHideResponse(true, 4, 3, 100));
         accuseService.changeAutoHideSetting(false, 12);
-        assertThat(accuseService.getAutoHideSetting()).isEqualTo(new AccuseSettingResponse(false, 12, 3, 100));
+        assertThat(accuseService.getAutoHideSetting()).isEqualTo(new AdminAccusesAutoHideResponse(false, 12, 3, 100));
     }
 
     @Test

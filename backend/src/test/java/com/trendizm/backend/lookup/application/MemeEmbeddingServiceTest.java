@@ -9,12 +9,12 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.trendizm.backend.embedding.application.dto.SaveEmbeddingCommand;
+import com.trendizm.backend.embedding.application.dto.command.SaveEmbeddingCommand;
 import com.trendizm.backend.embedding.application.port.EmbeddingService;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.MemeEmbeddingBackfillResult;
-import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeVisibilityChangedEvent;
+import com.trendizm.backend.lookup.application.dto.AdminLookupEmbeddingsBackfillResponse;
+import com.trendizm.backend.lookup.application.event.MemeOpinionsChangedEvent;
+import com.trendizm.backend.lookup.application.event.MemeVisibilityChangedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeEmbeddingService;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
@@ -280,11 +280,11 @@ class MemeEmbeddingServiceTest {
         Meme last = memeRepository.save(Meme.create("킹받네", 1L, "https://youtu.be/kingbad", null));
         Long start = lucky.getId() - 1;
 
-        MemeEmbeddingBackfillResult first = memeEmbeddingService.backfill(start, 2);
-        MemeEmbeddingBackfillResult second = memeEmbeddingService.backfill(first.nextAfterId(), 2);
+        AdminLookupEmbeddingsBackfillResponse first = memeEmbeddingService.backfill(start, 2);
+        AdminLookupEmbeddingsBackfillResponse second = memeEmbeddingService.backfill(first.nextAfterId(), 2);
 
-        assertThat(first).isEqualTo(new MemeEmbeddingBackfillResult(2, warned.getId()));
-        assertThat(second).isEqualTo(new MemeEmbeddingBackfillResult(1, null));
+        assertThat(first).isEqualTo(new AdminLookupEmbeddingsBackfillResponse(2, warned.getId()));
+        assertThat(second).isEqualTo(new AdminLookupEmbeddingsBackfillResponse(1, null));
         ArgumentCaptor<SaveEmbeddingCommand> captor = ArgumentCaptor.forClass(SaveEmbeddingCommand.class);
         verify(embeddingService, org.mockito.Mockito.times(3)).save(captor.capture());
         assertThat(captor.getAllValues()).extracting(SaveEmbeddingCommand::targetId)

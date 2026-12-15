@@ -2,8 +2,8 @@ package com.trendizm.backend.ranking.application.port.in.lib;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorResponse;
-import com.trendizm.backend.ranking.application.dto.RankingImportResult.MergedKeyword;
-import com.trendizm.backend.ranking.application.dto.internal.RankingImportRow;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsResponse.Import.MergedKeyword;
+import com.trendizm.backend.ranking.application.dto.command.RankingImportRow;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.domain.entity.TrendRankingLink;
 import com.trendizm.backend.ranking.domain.enums.Platform;

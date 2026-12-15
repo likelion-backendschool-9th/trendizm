@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 public record RatingReviewResponse(
         Long id,
         Long contentId,
-        SentimentInfo sentiment,
+        SentimentResponse sentiment,
         int score,
         String title,
         String body,
@@ -30,7 +30,7 @@ public record RatingReviewResponse(
 ) {
 
     public static RatingReviewResponse from(Rating rating) {
-        return new RatingReviewResponse(rating.getId(), rating.getContentId(), SentimentInfo.of(rating.getSentiment()),
+        return new RatingReviewResponse(rating.getId(), rating.getContentId(), SentimentResponse.of(rating.getSentiment()),
                 rating.getScore(), rating.getTitle(), rating.getBody(), rating.getProgress(), rating.getWarning(), null,
                 false, 0, false, false, !rating.isPublic(),
                 rating.getCreatedAt(), rating.getUpdatedAt());

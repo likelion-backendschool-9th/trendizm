@@ -1,15 +1,16 @@
 package com.trendizm.backend.admin.application.port.in;
 
 import com.trendizm.backend.accuse.application.port.AccuseService;
-import com.trendizm.backend.admin.application.dto.AdminItemQuestionSummary;
-import com.trendizm.backend.admin.application.dto.AdminItemStats;
+import com.trendizm.backend.admin.application.dto.AdminItemsQuestionsResponse;
+import com.trendizm.backend.admin.application.dto.AdminItemsStatsResponse;
 import com.trendizm.backend.admin.application.port.AdminItemService;
+import com.trendizm.backend.admin.application.port.in.lib.AdminSearchKeyword;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.admin.domain.enums.AccuseTargetType;
-import com.trendizm.backend.item.application.dto.ItemQuestionAdminStats;
-import com.trendizm.backend.item.application.dto.ItemQuestionAdminSummary;
+import com.trendizm.backend.item.application.dto.ItemQuestionAdminStatsResponse;
+import com.trendizm.backend.item.application.dto.ItemQuestionAdminSummaryResponse;
 import com.trendizm.backend.item.application.port.ItemAdminService;
-import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberResponse;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.util.List;
 import java.util.Map;
@@ -40,9 +41,9 @@ public class AdminItemServiceImpl implements AdminItemService {
      * status가 accused면 처리 대기 신고가 걸린 글 id(관리자가 처리하므로 적다)를 먼저 받아 그 글만 가져온다
      */
     @Override
-    public PageResponse<AdminItemQuestionSummary> getQuestions(String status, String category, String keyword,
-                                                               int page, int size) {
-        PageResponse<ItemQuestionAdminSummary> questions;
+    public PageResponse<AdminItemsQuestionsResponse> getQuestions(String status, String category, String keyword,
+                                                                  int page, int size) {
+        PageResponse<ItemQuestionAdminSummaryResponse> questions;
         Map<Long, Long> accuses;
         keyword = AdminSearchKeyword.strip(keyword);
         if (ACCUSED.equalsIgnoreCase(status == null ? null : status.strip())) {
@@ -50,14 +51,14 @@ public class AdminItemServiceImpl implements AdminItemService {
             questions = itemAdminService.getQuestionsIn(accuses.keySet(), category, keyword, page, size);
         } else {
             questions = itemAdminService.getQuestions(status, category, keyword, page, size);
-            List<Long> ids = questions.content().stream().map(ItemQuestionAdminSummary::id).toList();
+            List<Long> ids = questions.content().stream().map(ItemQuestionAdminSummaryResponse::id).toList();
             accuses = accuseService.countOpenAccuses(QUESTION, ids);
         }
-        Set<Long> authorIds = questions.content().stream().map(ItemQuestionAdminSummary::userId)
+        Set<Long> authorIds = questions.content().stream().map(ItemQuestionAdminSummaryResponse::userId)
                 .filter(Objects::nonNull).collect(Collectors.toSet());
-        Map<Long, MemberInfo> members = authorIds.isEmpty() ? Map.of() : memberService.getMembers(authorIds);
-        List<AdminItemQuestionSummary> content = questions.content().stream()
-                .map(question -> AdminItemQuestionSummary.of(question, nickname(members, question.userId()),
+        Map<Long, MemberResponse> members = authorIds.isEmpty() ? Map.of() : memberService.getMembers(authorIds);
+        List<AdminItemsQuestionsResponse> content = questions.content().stream()
+                .map(question -> AdminItemsQuestionsResponse.of(question, nickname(members, question.userId()),
                         accuses.getOrDefault(question.id(), 0L)))
                 .toList();
         return new PageResponse<>(content, questions.page(), questions.size(), questions.totalElements(),
@@ -65,14 +66,14 @@ public class AdminItemServiceImpl implements AdminItemService {
     }
 
     @Override
-    public AdminItemStats getStats() {
-        ItemQuestionAdminStats questions = itemAdminService.getStats();
-        return new AdminItemStats(questions.total(), questions.visible(), questions.hidden(),
+    public AdminItemsStatsResponse getStats() {
+        ItemQuestionAdminStatsResponse questions = itemAdminService.getStats();
+        return new AdminItemsStatsResponse(questions.total(), questions.visible(), questions.hidden(),
                 accuseService.countOpenTargets(QUESTION));
     }
 
-    private static String nickname(Map<Long, MemberInfo> members, Long memberId) {
-        MemberInfo member = memberId == null ? null : members.get(memberId);
+    private static String nickname(Map<Long, MemberResponse> members, Long memberId) {
+        MemberResponse member = memberId == null ? null : members.get(memberId);
         return member == null || member.withdrawn() ? UNKNOWN_MEMBER : member.nickname();
     }
 }

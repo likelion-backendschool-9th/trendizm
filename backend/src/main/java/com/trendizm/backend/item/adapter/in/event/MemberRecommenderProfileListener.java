@@ -1,7 +1,7 @@
 package com.trendizm.backend.item.adapter.in.event;
 
 import com.trendizm.backend.item.application.port.ItemService;
-import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
+import com.trendizm.backend.member.application.event.MemberAnonymizedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;

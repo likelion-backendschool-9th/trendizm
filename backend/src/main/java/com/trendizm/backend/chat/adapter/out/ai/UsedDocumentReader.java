@@ -1,6 +1,6 @@
 package com.trendizm.backend.chat.adapter.out.ai;
 
-import com.trendizm.backend.lookup.application.dto.MemeSource;
+import com.trendizm.backend.lookup.application.dto.MemeSourceResponse;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -26,14 +26,14 @@ class UsedDocumentReader implements Predicate<String> {
     /** 번호 줄이 이보다 길면 번호 줄로 보지 않는다 */
     private static final int MAX_LENGTH = 100;
 
-    private final List<MemeSource> documents;
-    private final Consumer<List<MemeSource>> onUsed;
+    private final List<MemeSourceResponse> documents;
+    private final Consumer<List<MemeSourceResponse>> onUsed;
     private final Predicate<String> onDelta;
     private final StringBuilder head = new StringBuilder();
     private boolean numbersRead;
     private boolean answerStarted;
 
-    UsedDocumentReader(List<MemeSource> documents, Consumer<List<MemeSource>> onUsed, Predicate<String> onDelta) {
+    UsedDocumentReader(List<MemeSourceResponse> documents, Consumer<List<MemeSourceResponse>> onUsed, Predicate<String> onDelta) {
         this.documents = documents;
         this.onUsed = onUsed;
         this.onDelta = onDelta;
@@ -71,7 +71,7 @@ class UsedDocumentReader implements Predicate<String> {
     }
 
     /** 없는 번호는 무시하고, 같은 번호는 한 번만 센다. 순서는 넘겨받은 문서 순서(유사도 높은 순)다 */
-    private List<MemeSource> used(String numbers) {
+    private List<MemeSourceResponse> used(String numbers) {
         Set<String> used = Arrays.stream(numbers.split("[,\\s]+")).collect(Collectors.toSet());
         return IntStream.range(0, documents.size())
                 .filter(i -> used.contains(String.valueOf(i + 1)))

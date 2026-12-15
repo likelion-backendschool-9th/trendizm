@@ -7,8 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
-import com.trendizm.backend.auth.application.port.out.RefreshTokenStore;
-import com.trendizm.backend.auth.application.port.out.TokenProvider;
+import com.trendizm.backend.auth.application.port.out.external.RefreshTokenStore;
+import com.trendizm.backend.auth.application.port.out.external.TokenProvider;
 import com.trendizm.backend.auth.support.MutableClock;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;

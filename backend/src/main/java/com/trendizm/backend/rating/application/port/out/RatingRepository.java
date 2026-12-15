@@ -1,5 +1,8 @@
 package com.trendizm.backend.rating.application.port.out;
 
+import com.trendizm.backend.rating.application.port.out.external.ReviewContentId;
+import com.trendizm.backend.rating.application.port.out.external.ReviewCount;
+import com.trendizm.backend.rating.application.port.out.external.SentimentCount;
 import com.trendizm.backend.rating.domain.entity.Rating;
 import com.trendizm.backend.rating.domain.enums.RatingStatus;
 import com.trendizm.backend.rating.domain.enums.Sentiment;

@@ -11,10 +11,10 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.trendizm.backend.feed.application.dto.FeedCollectProgress;
-import com.trendizm.backend.feed.application.dto.FeedCollectProgress.FailedRow;
-import com.trendizm.backend.feed.application.dto.FeedThumbnailCleanupResult;
-import com.trendizm.backend.feed.application.dto.FeedThumbnailOrphans;
+import com.trendizm.backend.feed.application.dto.AdminFeedsResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse.FailedRow;
+import com.trendizm.backend.feed.application.dto.AdminFeedsThumbnailsCleanupResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.FeedCollectService;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
@@ -157,7 +157,7 @@ class FeedCollectServiceTest {
         given(pipeline.readThumbnail(FOLDER, "instagram_DgglpMLzLCk.jpg"))
                 .willReturn(Optional.of("<html>".getBytes(StandardCharsets.UTF_8)));
 
-        FeedCollectProgress result = runAndWait();
+        AdminFeedsStatusResponse result = runAndWait();
 
         assertThat(sentLinks.get()).extracting(FeedPipelineLink::platform, FeedPipelineLink::externalId,
                         FeedPipelineLink::url, FeedPipelineLink::title)
@@ -234,7 +234,7 @@ class FeedCollectServiceTest {
                 row(9, "youtube", "f1-BaZrAS64", "SHORT", "", "https://youtu.be/f1-BaZrAS64", "59",
                         List.of(cluster("쇼츠", 50)), "", "")), 0));
 
-        FeedCollectProgress result = runAndWait();
+        AdminFeedsStatusResponse result = runAndWait();
 
         assertThat(result.state()).isEqualTo(FeedCollectJobState.COMPLETED);
         assertThat(result.createdCount()).isEqualTo(1);
@@ -263,7 +263,7 @@ class FeedCollectServiceTest {
                 row(2, "youtube", "f1-BaZrAS64", "SHORT", "", "https://youtu.be/f1-BaZrAS64", "", clusters, "", "")),
                 0));
 
-        FeedCollectProgress result = runAndWait();
+        AdminFeedsStatusResponse result = runAndWait();
 
         assertThat(result.createdCount()).isEqualTo(1);
         assertThat(result.clusterCreatedCount()).isEqualTo(10);
@@ -285,7 +285,7 @@ class FeedCollectServiceTest {
                     "https://www.youtube.com/shorts/f1-BaZrAS64", "", List.of(cluster("쇼츠", 50)), "", "")), 0);
         });
 
-        FeedCollectProgress result = runAndWait();
+        AdminFeedsStatusResponse result = runAndWait();
 
         assertThat(result.skippedCount()).isEqualTo(1);
         assertThat(result.createdCount()).isZero();
@@ -301,7 +301,7 @@ class FeedCollectServiceTest {
         link("이미 모은 영상", "https://www.instagram.com/p/OLD1/");
         link("스레드", "https://www.threads.com/@a/post/B1");
 
-        FeedCollectProgress result = runAndWait();
+        AdminFeedsStatusResponse result = runAndWait();
 
         assertThat(result.state()).isEqualTo(FeedCollectJobState.COMPLETED);
         assertThat(result.message()).isEqualTo("새로 수집할 영상이 없습니다.");
@@ -315,7 +315,7 @@ class FeedCollectServiceTest {
         given(pipeline.collect(anyList(), anyList(), any()))
                 .willThrow(new IllegalStateException("피드 수집 파이프라인이 실패했습니다(종료 코드 1)"));
 
-        FeedCollectProgress result = runAndWait();
+        AdminFeedsStatusResponse result = runAndWait();
 
         assertThat(result.state()).isEqualTo(FeedCollectJobState.FAILED);
         assertThat(result.message()).contains("종료 코드 1");
@@ -334,7 +334,7 @@ class FeedCollectServiceTest {
             return new FeedPipelineResult(FOLDER, List.of(), 1);
         });
         try {
-            FeedCollectProgress started = collectService.startCollect();
+            AdminFeedsResponse.Collect started = collectService.startCollect();
             assertThat(started.state()).isEqualTo(FeedCollectJobState.RUNNING);
             assertThat(started.startedAt()).isNotNull();
 
@@ -382,14 +382,14 @@ class FeedCollectServiceTest {
         jdbcTemplate.update("UPDATE feeds SET status = 'HIDDEN' WHERE id = ?", hidden);
         feedWithThumbnail("NONE", null);
 
-        FeedThumbnailOrphans preview = collectService.findOrphanThumbnails();
+        AdminFeedsThumbnailsCleanupResponse preview = collectService.findOrphanThumbnails();
 
         assertThat(preview.fileCount()).isEqualTo(4);
         assertThat(preview.orphanCount()).isEqualTo(2);
         assertThat(preview.files()).containsExactly("orphan-a.jpg", "orphan-b.webp");
         assertThat(feeds.resolve("orphan-a.jpg")).exists();
 
-        FeedThumbnailCleanupResult cleaned = collectService.cleanupThumbnails();
+        AdminFeedsThumbnailsCleanupResponse.Cleanup cleaned = collectService.cleanupThumbnails();
 
         assertThat(cleaned.fileCount()).isEqualTo(4);
         assertThat(cleaned.deletedCount()).isEqualTo(2);
@@ -430,14 +430,14 @@ class FeedCollectServiceTest {
         return new FeedPipelineCluster(name, relevance);
     }
 
-    private FeedCollectProgress runAndWait() {
+    private AdminFeedsStatusResponse runAndWait() {
         collectService.startCollect();
         return awaitFinished();
     }
 
-    private FeedCollectProgress awaitFinished() {
+    private AdminFeedsStatusResponse awaitFinished() {
         long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-        FeedCollectProgress status = collectService.getCollectStatus();
+        AdminFeedsStatusResponse status = collectService.getCollectStatus();
         while (status.state().isActive()) {
             if (System.nanoTime() > deadline) {
                 throw new AssertionError("피드 수집이 10초 안에 끝나지 않았습니다: " + status);

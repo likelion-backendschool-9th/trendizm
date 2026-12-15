@@ -1,7 +1,7 @@
 package com.trendizm.backend.feed.adapter.out.redis;
 
-import com.trendizm.backend.feed.application.port.out.CachedFeedClick;
-import com.trendizm.backend.feed.application.port.out.FeedClickCache;
+import com.trendizm.backend.feed.application.port.out.external.CachedFeedClick;
+import com.trendizm.backend.feed.application.port.out.external.FeedClickCache;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;

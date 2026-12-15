@@ -1,6 +1,6 @@
 package com.trendizm.backend.lookup.application.port;
 
-import com.trendizm.backend.lookup.application.dto.MemeThumbnailImage;
+import com.trendizm.backend.lookup.application.dto.LookupMemesThumbnailResponse;
 import java.util.Optional;
 
 /**
@@ -14,7 +14,7 @@ public interface MemeThumbnailService {
     void fillThumbnail(Long memeId);
 
     /** 저장한 썸네일 이미지. 없거나 잘못된 파일명이면 empty */
-    Optional<MemeThumbnailImage> getThumbnail(String filename);
+    Optional<LookupMemesThumbnailResponse> getThumbnail(String filename);
 
     /**
      * 출처에서 이미지를 받아 새 파일로 저장하고 파일명을 돌려준다. 문서 행은 바꾸지 않는다.

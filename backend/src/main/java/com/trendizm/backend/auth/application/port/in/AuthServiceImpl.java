@@ -1,21 +1,26 @@
 package com.trendizm.backend.auth.application.port.in;
 
-import com.trendizm.backend.auth.application.dto.AvailabilityResponse;
-import com.trendizm.backend.auth.application.dto.LoginMember;
-import com.trendizm.backend.auth.application.dto.LoginResponse;
-import com.trendizm.backend.auth.application.dto.RefreshTokenEntry;
+import com.trendizm.backend.auth.application.dto.AuthCheckEmailResponse;
+import com.trendizm.backend.auth.application.dto.AuthCheckNicknameResponse;
+import com.trendizm.backend.auth.application.dto.AuthLoginResponse;
+import com.trendizm.backend.auth.application.dto.AuthMeResponse;
+import com.trendizm.backend.auth.application.dto.AuthReissueResponse;
+import com.trendizm.backend.auth.application.dto.AuthRestoreResponse;
+import com.trendizm.backend.auth.application.dto.AuthSignupResponse;
+import com.trendizm.backend.auth.application.dto.LoginMemberResponse;
 import com.trendizm.backend.auth.application.exception.AuthErrorCode;
 import com.trendizm.backend.auth.application.port.AuthService;
-import com.trendizm.backend.auth.application.port.out.EmailVerificationStore;
-import com.trendizm.backend.auth.application.port.out.RefreshTokenStore;
-import com.trendizm.backend.auth.application.port.out.TokenProvider;
+import com.trendizm.backend.auth.application.port.out.external.EmailVerificationStore;
+import com.trendizm.backend.auth.application.port.out.external.RefreshTokenEntry;
+import com.trendizm.backend.auth.application.port.out.external.RefreshTokenStore;
+import com.trendizm.backend.auth.application.port.out.external.TokenProvider;
 import com.trendizm.backend.auth.config.JwtProperties;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.CommonErrorCode;
-import com.trendizm.backend.member.application.dto.MemberCredentials;
-import com.trendizm.backend.member.application.dto.MemberInfo;
-import com.trendizm.backend.member.application.dto.MemberSuspension;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.MemberCredentialsResponse;
+import com.trendizm.backend.member.application.dto.MemberResponse;
+import com.trendizm.backend.member.application.dto.MemberSuspensionResponse;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.time.Clock;
 import java.time.Duration;
@@ -60,8 +65,8 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public LoginResponse signup(String email, String password, String nickname, boolean marketingAgreed,
-                                String emailVerificationToken) {
+    public AuthSignupResponse signup(String email, String password, String nickname, boolean marketingAgreed,
+                                     String emailVerificationToken) {
         // 인증 표시는 가입에 성공한 뒤에 지운다. 먼저 지우면 닉네임 중복 같은 오류로 가입이 실패했을 때 인증을 다시 해야 한다
         String normalizedEmail = EmailVerificationServiceImpl.normalize(email);
         if (!EmailVerificationServiceImpl.matchesToken(emailVerificationStore, normalizedEmail, emailVerificationToken)) {
@@ -70,25 +75,25 @@ public class AuthServiceImpl implements AuthService {
         Long memberId = memberService.register(new RegisterMemberCommand(
                 email, passwordEncoder.encode(password), nickname, marketingAgreed));
         emailVerificationStore.clearVerified(normalizedEmail);
-        return issueTokens(memberService.getMember(memberId), false, now());
+        return issueTokens(memberService.getMember(memberId), false, now(), AuthSignupResponse::new);
     }
 
     @Override
-    public AvailabilityResponse checkEmail(String email) {
-        return new AvailabilityResponse(memberService.isEmailAvailable(email));
+    public AuthCheckEmailResponse checkEmail(String email) {
+        return new AuthCheckEmailResponse(memberService.isEmailAvailable(email));
     }
 
     @Override
-    public AvailabilityResponse checkNickname(String nickname) {
-        return new AvailabilityResponse(memberService.isNicknameAvailable(nickname));
+    public AuthCheckNicknameResponse checkNickname(String nickname) {
+        return new AuthCheckNicknameResponse(memberService.isNicknameAvailable(nickname));
     }
 
     @Override
-    public LoginResponse login(String email, String password, boolean rememberMe) {
+    public AuthLoginResponse login(String email, String password, boolean rememberMe) {
         // 로그인 시각은 비밀번호를 확인하기 전에 잡는다. 확인한 뒤에 잡으면, 그 사이 다른 기기에서 비밀번호를 바꿨을 때
         // 옛 비밀번호로 한 로그인이 변경 시각보다 늦은 것으로 기록되어 재발급 검사(loginAt < credentialsChangedAt)를 통과한다
         Instant loginAt = now();
-        MemberCredentials credentials = memberService.findCredentials(email).orElse(null);
+        MemberCredentialsResponse credentials = memberService.findCredentials(email).orElse(null);
         if (credentials == null) {
             passwordEncoder.matches(password, dummyPasswordHash);
             throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
@@ -108,17 +113,17 @@ public class AuthServiceImpl implements AuthService {
         }
         // 비밀번호가 맞을 때만 알려 준다. 틀린 비밀번호로는 이용 제한 여부를 알 수 없다
         requireNotSuspended(credentials.id());
-        return issueTokens(memberService.getMember(credentials.id()), rememberMe, loginAt);
+        return issueTokens(memberService.getMember(credentials.id()), rememberMe, loginAt, AuthLoginResponse::new);
     }
 
     @Override
-    public LoginResponse reissue(String refreshToken) {
+    public AuthReissueResponse reissue(String refreshToken) {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new BusinessException(AuthErrorCode.INVALID_REFRESH_TOKEN);
         }
         RefreshTokenEntry entry = refreshTokenStore.consume(refreshToken)
                 .orElseThrow(() -> new BusinessException(AuthErrorCode.INVALID_REFRESH_TOKEN));
-        MemberInfo member;
+        MemberResponse member;
         try {
             member = memberService.getMember(entry.memberId());
         } catch (BusinessException e) {
@@ -135,7 +140,7 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(AuthErrorCode.INVALID_REFRESH_TOKEN);
         }
         // 로그인 시각은 처음 로그인한 시각을 그대로 이어 간다. 재발급 시각으로 바꾸면 위 확인이 무의미해진다
-        return issueTokens(member, entry.rememberMe(), entry.loginAt());
+        return issueTokens(member, entry.rememberMe(), entry.loginAt(), AuthReissueResponse::new);
     }
 
     @Override
@@ -147,8 +152,8 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public LoginMember me(Long memberId) {
-        MemberInfo member;
+    public AuthMeResponse me(Long memberId) {
+        MemberResponse member;
         try {
             member = memberService.getMember(memberId);
         } catch (BusinessException e) {
@@ -158,7 +163,7 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
         }
         requireNotSuspended(member.id());
-        return new LoginMember(member.id(), member.nickname(), member.role());
+        return new AuthMeResponse(member.id(), member.nickname(), member.role());
     }
 
     /**
@@ -168,7 +173,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void changePassword(Long memberId, String currentPassword, String newPassword) {
-        MemberCredentials credentials = activeCredentials(memberId);
+        MemberCredentialsResponse credentials = activeCredentials(memberId);
         requireNotSuspended(credentials.id());
         if (!passwordEncoder.matches(currentPassword, credentials.encodedPassword())) {
             throw new BusinessException(AuthErrorCode.WRONG_CURRENT_PASSWORD);
@@ -186,7 +191,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void withdraw(Long memberId, String password) {
-        MemberCredentials credentials = activeCredentials(memberId);
+        MemberCredentialsResponse credentials = activeCredentials(memberId);
         requireNotSuspended(credentials.id());
         if ("ADMIN".equals(credentials.role())) {
             throw new BusinessException(AuthErrorCode.ADMIN_CANNOT_WITHDRAW);
@@ -200,8 +205,8 @@ public class AuthServiceImpl implements AuthService {
     }
 
     /** 회원의 로그인 정보. 회원이 없거나 탈퇴했으면 UNAUTHORIZED */
-    private MemberCredentials activeCredentials(Long memberId) {
-        MemberCredentials credentials;
+    private MemberCredentialsResponse activeCredentials(Long memberId) {
+        MemberCredentialsResponse credentials;
         try {
             credentials = memberService.getCredentials(memberId);
         } catch (BusinessException e) {
@@ -224,10 +229,10 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public LoginResponse restore(String email, String password, boolean rememberMe) {
+    public AuthRestoreResponse restore(String email, String password, boolean rememberMe) {
         // 로그인과 같은 이유로 로그인 시각을 비밀번호 확인 전에 잡는다
         Instant loginAt = now();
-        MemberCredentials credentials = memberService.findCredentials(email).orElse(null);
+        MemberCredentialsResponse credentials = memberService.findCredentials(email).orElse(null);
         if (credentials == null) {
             passwordEncoder.matches(password, dummyPasswordHash);
             throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
@@ -243,16 +248,16 @@ public class AuthServiceImpl implements AuthService {
         if (credentials.withdrawn()) {
             memberService.restore(credentials.id());
         }
-        return issueTokens(memberService.getMember(credentials.id()), rememberMe, loginAt);
+        return issueTokens(memberService.getMember(credentials.id()), rememberMe, loginAt, AuthRestoreResponse::new);
     }
 
     /** 탈퇴 후 복구 기간(30일)이 아직 남았는지 */
-    private boolean isRestorable(MemberCredentials credentials) {
+    private boolean isRestorable(MemberCredentialsResponse credentials) {
         return credentials.restoreDeadline() != null && now().isBefore(credentials.restoreDeadline());
     }
 
     /** 복구 기간이 며칠 남았는지. 하루가 안 남았어도 1일로 보여 준다 */
-    private long daysLeft(MemberCredentials credentials) {
+    private long daysLeft(MemberCredentialsResponse credentials) {
         long seconds = Duration.between(now(), credentials.restoreDeadline()).getSeconds();
         return Math.max(1, (seconds + 86_399) / 86_400);
     }
@@ -270,7 +275,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     /** 예: "2026년 12월 10일 18:00까지 이용이 제한되었습니다. 사유: 욕설·비방 (댓글에서 반복해서 욕설을 했습니다.)" */
-    private static String suspendedMessage(MemberSuspension suspension) {
+    private static String suspendedMessage(MemberSuspensionResponse suspension) {
         String period = suspension.endsAt() == null
                 ? "이용이 영구 제한되었습니다."
                 : suspension.endsAt().format(SUSPENDED_UNTIL) + "까지 이용이 제한되었습니다.";
@@ -278,13 +283,22 @@ public class AuthServiceImpl implements AuthService {
         return period + " 사유: " + suspension.reason() + detail;
     }
 
-    private LoginResponse issueTokens(MemberInfo member, boolean rememberMe, Instant loginAt) {
+    /** 토큰을 발급해 URL별 응답(로그인·가입·재발급·복구)의 생성자로 만든다 */
+    private <R> R issueTokens(MemberResponse member, boolean rememberMe, Instant loginAt,
+                              TokenResponseFactory<R> factory) {
         String accessToken = tokenProvider.createAccessToken(member.id(), member.role());
         String refreshToken = refreshTokenStore.issue(member.id(), rememberMe, loginAt);
-        return new LoginResponse(
-                new LoginMember(member.id(), member.nickname(), member.role()),
+        return factory.of(
+                new LoginMemberResponse(member.id(), member.nickname(), member.role()),
                 accessToken, jwtProperties.accessTokenTtl().toSeconds(),
                 refreshToken, jwtProperties.refreshTokenTtl().toSeconds(),
                 rememberMe);
+    }
+
+    /** 토큰 응답 record의 생성자 */
+    private interface TokenResponseFactory<R> {
+
+        R of(LoginMemberResponse member, String accessToken, long accessTokenExpiresIn, String refreshToken,
+             long refreshTokenExpiresIn, boolean rememberMe);
     }
 }

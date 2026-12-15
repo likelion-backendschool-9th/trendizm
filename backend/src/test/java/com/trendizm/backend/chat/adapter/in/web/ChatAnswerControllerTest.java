@@ -19,11 +19,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
-import com.trendizm.backend.chat.application.dto.AskQuestionCommand;
-import com.trendizm.backend.chat.application.dto.ChatAnswerResult;
-import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
-import com.trendizm.backend.chat.application.dto.ChatCancelResult;
-import com.trendizm.backend.chat.application.dto.ChatQuotaResult;
+import com.trendizm.backend.chat.application.dto.ChatAnswerResponse;
+import com.trendizm.backend.chat.application.dto.ChatAnswerSourceResponse;
+import com.trendizm.backend.chat.application.dto.ChatMessageCancelResponse;
+import com.trendizm.backend.chat.application.dto.ChatQuotaResponse;
+import com.trendizm.backend.chat.application.dto.command.AskQuestionCommand;
 import com.trendizm.backend.chat.application.exception.ChatErrorCode;
 import com.trendizm.backend.chat.application.port.ChatAnswerListener;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
@@ -64,9 +64,9 @@ class ChatAnswerControllerTest {
     void 답변() throws Exception {
         willAnswer(invocation -> {
             ChatAnswerListener listener = invocation.getArgument(1);
-            listener.onSources(List.of(new ChatAnswerSource("memes", 10L, 0.8, "럭키비키", null, "https://youtu.be/1", false)));
+            listener.onSources(List.of(new ChatAnswerSourceResponse("memes", 10L, 0.8, "럭키비키", null, "https://youtu.be/1", false)));
             listener.onDelta("첫 줄\n둘째 줄");
-            listener.onDone(new ChatAnswerResult(3L, "제목", 5L, 6L, true));
+            listener.onDone(new ChatAnswerResponse(3L, "제목", 5L, 6L, true));
             return null;
         }).given(chatAnswerService).ask(eq(new AskQuestionCommand(7L, 3L, "그거 뭐야?", REQUEST_ID)), any());
 
@@ -85,7 +85,7 @@ class ChatAnswerControllerTest {
     @Test
     @DisplayName("답변 정지는 취소됐는지 알려 준다. requestId 형식이 틀리면 400, 로그인하지 않으면 401")
     void 정지() throws Exception {
-        given(chatAnswerService.cancel(7L, REQUEST_ID)).willReturn(new ChatCancelResult(true));
+        given(chatAnswerService.cancel(7L, REQUEST_ID)).willReturn(new ChatMessageCancelResponse(true));
 
         mockMvc.perform(post("/api/chat/messages/{requestId}/cancel", REQUEST_ID).with(user(LOGIN_USER)))
                 .andExpect(status().isOk())
@@ -161,7 +161,7 @@ class ChatAnswerControllerTest {
     @Test
     @DisplayName("오늘 남은 질문 수를 받는다")
     void 남은_질문_수() throws Exception {
-        given(chatAnswerService.getQuota(7L)).willReturn(new ChatQuotaResult(true, 30, 17));
+        given(chatAnswerService.getQuota(7L)).willReturn(new ChatQuotaResponse(true, 30, 17));
 
         mockMvc.perform(get("/api/chat/quota").with(user(LOGIN_USER)))
                 .andExpect(status().isOk())

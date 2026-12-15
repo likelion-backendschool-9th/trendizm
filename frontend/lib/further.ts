@@ -3,7 +3,7 @@
 
 export type FurtherOption = { id: number; label: string };
 
-/** 백엔드 FurtherQuestionInfo */
+/** 백엔드 FurtherQuestionResponse */
 export type FurtherQuestion = {
   /** 질문 이름. 예: "ageGroup" */
   code: string;
@@ -17,7 +17,7 @@ export type FurtherQuestion = {
   options: FurtherOption[];
 };
 
-/** 백엔드 MemberFurtherInfo */
+/** 백엔드 MembersMeFurtherResponse */
 export type MemberFurther = { questions: FurtherQuestion[]; selectedOptionIds: number[] };
 
 /** 질문 code → 고른 선택지 id들 */

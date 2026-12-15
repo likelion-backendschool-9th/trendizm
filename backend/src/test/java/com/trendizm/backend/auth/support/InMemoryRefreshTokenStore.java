@@ -1,7 +1,7 @@
 package com.trendizm.backend.auth.support;
 
-import com.trendizm.backend.auth.application.dto.RefreshTokenEntry;
-import com.trendizm.backend.auth.application.port.out.RefreshTokenStore;
+import com.trendizm.backend.auth.application.port.out.external.RefreshTokenEntry;
+import com.trendizm.backend.auth.application.port.out.external.RefreshTokenStore;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;

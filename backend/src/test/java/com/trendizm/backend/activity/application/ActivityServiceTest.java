@@ -6,12 +6,12 @@ import com.trendizm.backend.activity.application.port.ActivityService;
 import com.trendizm.backend.activity.support.InMemoryActivityDedupStore;
 import com.trendizm.backend.activity.support.InMemorySearchCounter;
 import com.trendizm.backend.auth.support.MutableClock;
-import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.MemeCardResponse;
+import com.trendizm.backend.lookup.application.dto.ActivityMeRecentMemesResponse;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
-import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
+import com.trendizm.backend.member.application.event.MemberAnonymizedEvent;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.time.Duration;
 import java.time.Instant;
@@ -108,9 +108,9 @@ class ActivityServiceTest {
         }
         moderationService.changeMemeVisibility(hidden, true, "hate");
 
-        assertThat(activityService.getRecentMemes(viewer, 5)).extracting(MemeCardResponse::id)
+        assertThat(activityService.getRecentMemes(viewer, 5)).extracting(ActivityMeRecentMemesResponse::id)
                 .containsExactly(fourth, first, second);
-        assertThat(activityService.getRecentMemes(viewer, 2)).extracting(MemeCardResponse::word)
+        assertThat(activityService.getRecentMemes(viewer, 2)).extracting(ActivityMeRecentMemesResponse::word)
                 .containsExactly("두쫀쿠", "럭키비키");
         assertThat(activityService.getRecentMemes(writer, 5)).isEmpty();
     }

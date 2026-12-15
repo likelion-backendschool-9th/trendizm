@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.lookup.application.dto.MemeListQuery;
-import com.trendizm.backend.lookup.application.dto.MemeResponse;
-import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemeResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemesResponse;
+import com.trendizm.backend.lookup.application.dto.command.MemeListQuery;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import com.trendizm.backend.lookup.application.port.MemeService;
@@ -77,10 +77,10 @@ class MemeServiceTest {
     @Test
     @DisplayName("단어로 찾으면 출처별 공개 문서 목록을 준다. 의견 수가 같으면 최근 등록순 (대소문자·앞뒤 공백 무시, 숨김 제외)")
     void 단어로_목록() {
-        PageResponse<MemeResponse> page = memeService.getMemesByWord(" Tmi ", null, null, 0, 20);
+        PageResponse<LookupMemesResponse.Search> page = memeService.getMemesByWord(" Tmi ", null, null, 0, 20);
 
-        assertThat(page.content()).extracting(MemeResponse::id).containsExactly(tmiPost.getId(), tmiVideo.getId());
-        assertThat(page.content()).extracting(MemeResponse::sourceUrl)
+        assertThat(page.content()).extracting(LookupMemesResponse.Search::id).containsExactly(tmiPost.getId(), tmiVideo.getId());
+        assertThat(page.content()).extracting(LookupMemesResponse.Search::sourceUrl)
                 .containsExactly("https://x.com/i/status/1", "https://youtube.com/watch?v=tmi01");
     }
 
@@ -94,11 +94,11 @@ class MemeServiceTest {
             interpretationRepository.save(hiddenOpinion);
         }
 
-        assertThat(memeService.getMemesByWord("TMI", null, null, 0, 20).content()).extracting(MemeResponse::id)
+        assertThat(memeService.getMemesByWord("TMI", null, null, 0, 20).content()).extracting(LookupMemesResponse.Search::id)
                 .containsExactly(tmiVideo.getId(), tmiPost.getId());
         // 나눠 받아도 순서와 전체 개수가 같다
-        PageResponse<MemeResponse> second = memeService.getMemesByWord("TMI", null, null, 1, 1);
-        assertThat(second.content()).extracting(MemeResponse::id).containsExactly(tmiPost.getId());
+        PageResponse<LookupMemesResponse.Search> second = memeService.getMemesByWord("TMI", null, null, 1, 1);
+        assertThat(second.content()).extracting(LookupMemesResponse.Search::id).containsExactly(tmiPost.getId());
         assertThat(second.totalElements()).isEqualTo(2);
     }
 
@@ -112,9 +112,9 @@ class MemeServiceTest {
     @Test
     @DisplayName("출처 주소를 함께 주면 그 출처의 문서만 준다 (모바일 링크로 찾아도 같은 문서)")
     void 단어와_출처로_찾기() {
-        PageResponse<MemeResponse> page = memeService.getMemesByWord("TMI", "https://m.youtube.com/watch?v=tmi01&t=3s", null, 0, 20);
+        PageResponse<LookupMemesResponse.Search> page = memeService.getMemesByWord("TMI", "https://m.youtube.com/watch?v=tmi01&t=3s", null, 0, 20);
 
-        assertThat(page.content()).extracting(MemeResponse::id).containsExactly(tmiVideo.getId());
+        assertThat(page.content()).extracting(LookupMemesResponse.Search::id).containsExactly(tmiVideo.getId());
         assertThat(page.totalElements()).isEqualTo(1);
     }
 
@@ -129,7 +129,7 @@ class MemeServiceTest {
     @Test
     @DisplayName("문서 id로 하나를 조회한다")
     void 문서_조회() {
-        MemeResponse meme = memeService.getMeme(tmiVideo.getId(), null);
+        LookupMemeResponse meme = memeService.getMeme(tmiVideo.getId(), null);
 
         assertThat(meme.word()).isEqualTo("tmi");
         assertThat(meme.title()).isEqualTo("영상 제목");
@@ -153,7 +153,7 @@ class MemeServiceTest {
 
     private List<String> sourceUrls(MemeSite site) {
         return memeService.getMemes(list(null, site, MemeSort.LATEST)).content().stream()
-                .map(MemeSummaryResponse::sourceUrl).toList();
+                .map(LookupMemesResponse::sourceUrl).toList();
     }
 
     private MemeInterpretation opinion(Meme meme, Long userId, String meaning, int agree) {
@@ -174,9 +174,9 @@ class MemeServiceTest {
     void 최근_목록() {
         addOpinionToAll();
 
-        PageResponse<MemeSummaryResponse> page = memeService.getMemes(list(null, MemeSite.ALL, MemeSort.LATEST));
+        PageResponse<LookupMemesResponse> page = memeService.getMemes(list(null, MemeSite.ALL, MemeSort.LATEST));
 
-        assertThat(page.content()).extracting(MemeSummaryResponse::word)
+        assertThat(page.content()).extracting(LookupMemesResponse::word)
                 .containsExactly("tmi", "알빠노", "중꺾마", "알잘딱깔센", "tmi");
         assertThat(page.totalElements()).isEqualTo(5);
     }
@@ -187,9 +187,9 @@ class MemeServiceTest {
         opinion(tmiVideo, 1L, "뜻", 0);
         opinion(tmiPost, 1L, "숨긴 뜻", 0).hide();
 
-        PageResponse<MemeSummaryResponse> page = memeService.getMemes(list(null, MemeSite.ALL, MemeSort.LATEST));
+        PageResponse<LookupMemesResponse> page = memeService.getMemes(list(null, MemeSite.ALL, MemeSort.LATEST));
 
-        assertThat(page.content()).extracting(MemeSummaryResponse::id).containsExactly(tmiVideo.getId());
+        assertThat(page.content()).extracting(LookupMemesResponse::id).containsExactly(tmiVideo.getId());
         assertThat(page.totalElements()).isEqualTo(1);
     }
 
@@ -205,10 +205,10 @@ class MemeServiceTest {
         commentRepository.save(MemeComment.create(top.getId(), comment.getId(), writer, "대댓글"));
         commentRepository.save(MemeComment.create(top.getId(), null, writer, "지운 댓글")).markDeleted();
 
-        List<MemeSummaryResponse> memes = memeService.getMemes(list("tmi", MemeSite.ALL, MemeSort.OPINIONS)).content();
+        List<LookupMemesResponse> memes = memeService.getMemes(list("tmi", MemeSite.ALL, MemeSort.OPINIONS)).content();
 
-        assertThat(memes).extracting(MemeSummaryResponse::id).containsExactly(tmiVideo.getId(), tmiPost.getId());
-        assertThat(memes).extracting(MemeSummaryResponse::opinionCount).containsExactly(2L, 1L);
+        assertThat(memes).extracting(LookupMemesResponse::id).containsExactly(tmiVideo.getId(), tmiPost.getId());
+        assertThat(memes).extracting(LookupMemesResponse::opinionCount).containsExactly(2L, 1L);
         assertThat(memes.get(0).topOpinion().id()).isEqualTo(top.getId());
         assertThat(memes.get(0).topOpinion().agreeCount()).isEqualTo(3);
         assertThat(memes.get(0).topOpinion().authorNickname()).isEqualTo("밈장인");
@@ -261,11 +261,11 @@ class MemeServiceTest {
         addOpinionToAll();
 
         assertThat(memeService.getMemes(list(" 알 ", MemeSite.ALL, MemeSort.LATEST)).content())
-                .extracting(MemeSummaryResponse::word).containsExactly("알빠노", "알잘딱깔센");
+                .extracting(LookupMemesResponse::word).containsExactly("알빠노", "알잘딱깔센");
         assertThat(memeService.getMemes(list("TM", MemeSite.ALL, MemeSort.LATEST)).content())
-                .extracting(MemeSummaryResponse::id).containsExactly(tmiPost.getId(), tmiVideo.getId());
+                .extracting(LookupMemesResponse::id).containsExactly(tmiPost.getId(), tmiVideo.getId());
         assertThat(memeService.getMemes(list("%", MemeSite.ALL, MemeSort.LATEST)).content())
-                .extracting(MemeSummaryResponse::word).containsExactly("100%");
+                .extracting(LookupMemesResponse::word).containsExactly("100%");
     }
 
     @Test
@@ -274,10 +274,10 @@ class MemeServiceTest {
         addOpinionToAll();
 
         for (MemeSort sort : MemeSort.values()) {
-            PageResponse<MemeSummaryResponse> page =
+            PageResponse<LookupMemesResponse> page =
                     memeService.getMemes(new MemeListQuery("", MemeSite.ALL, sort, 1, 3));
 
-            assertThat(page.content()).extracting(MemeSummaryResponse::word).containsExactly("알잘딱깔센", "tmi");
+            assertThat(page.content()).extracting(LookupMemesResponse::word).containsExactly("알잘딱깔센", "tmi");
             assertThat(page.page()).isEqualTo(1);
             assertThat(page.hasNext()).isFalse();
         }

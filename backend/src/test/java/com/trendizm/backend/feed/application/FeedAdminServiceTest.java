@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
-import com.trendizm.backend.feed.application.dto.FeedAdminCluster;
-import com.trendizm.backend.feed.application.dto.FeedAdminStats;
-import com.trendizm.backend.feed.application.dto.FeedAdminSummary;
+import com.trendizm.backend.feed.application.dto.AdminFeedsResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatsResponse;
+import com.trendizm.backend.feed.application.dto.FeedAdminClusterResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.FeedAdminService;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
@@ -65,17 +65,17 @@ class FeedAdminServiceTest {
     @Test
     @DisplayName("목록은 최근에 저장한 피드부터 숨긴 피드도 준다. hidden이면 숨긴 피드만, public이면 공개 피드만이다. 다른 도메인이 받도록 enum 대신 글자로 준다")
     void 목록() {
-        PageResponse<FeedAdminSummary> all = feedAdminService.getFeeds("all", null, null, null, null, 0, 2);
+        PageResponse<AdminFeedsResponse> all = feedAdminService.getFeeds("all", null, null, null, null, 0, 2);
 
-        assertThat(all.content()).extracting(FeedAdminSummary::id).containsExactly(c, b);
+        assertThat(all.content()).extracting(AdminFeedsResponse::id).containsExactly(c, b);
         assertThat(all.totalElements()).isEqualTo(3);
         assertThat(all.hasNext()).isTrue();
-        assertThat(feedAdminService.getFeeds("all", null, null, null, null, 1, 2).content()).extracting(FeedAdminSummary::id).containsExactly(a);
-        assertThat(feedAdminService.getFeeds("hidden", null, null, null, null, 0, 20).content()).extracting(FeedAdminSummary::id).containsExactly(b);
-        assertThat(feedAdminService.getFeeds("public", null, null, null, null, 0, 20).content()).extracting(FeedAdminSummary::id)
+        assertThat(feedAdminService.getFeeds("all", null, null, null, null, 1, 2).content()).extracting(AdminFeedsResponse::id).containsExactly(a);
+        assertThat(feedAdminService.getFeeds("hidden", null, null, null, null, 0, 20).content()).extracting(AdminFeedsResponse::id).containsExactly(b);
+        assertThat(feedAdminService.getFeeds("public", null, null, null, null, 0, 20).content()).extracting(AdminFeedsResponse::id)
                 .containsExactly(c, a);
 
-        FeedAdminSummary first = feedAdminService.getFeeds("public", null, null, null, null, 0, 20).content().getLast();
+        AdminFeedsResponse first = feedAdminService.getFeeds("public", null, null, null, null, 0, 20).content().getLast();
         assertThat(first.platform()).isEqualTo("instagram");
         assertThat(first.format()).isEqualTo("long");
         assertThat(first.durationSeconds()).isEqualTo(30);
@@ -145,9 +145,9 @@ class FeedAdminServiceTest {
         assertThat(ids("published")).containsExactly(a, juneHigh, juneLow, january, c, b);
 
         assertThat(feedAdminService.getFeeds("all", null, "youtube", null, "published", 0, 20).content())
-                .extracting(FeedAdminSummary::id).containsExactly(juneHigh, c, b);
+                .extracting(AdminFeedsResponse::id).containsExactly(juneHigh, c, b);
         assertThat(feedAdminService.getFeeds("all", null, "youtube", null, "collected", 0, 20).content())
-                .extracting(FeedAdminSummary::id).containsExactly(juneHigh, c, b);
+                .extracting(AdminFeedsResponse::id).containsExactly(juneHigh, c, b);
 
         assertThat(pageIds("published", 0)).containsExactly(a, juneHigh);
         assertThat(pageIds("published", 1)).containsExactly(juneLow, january);
@@ -161,12 +161,12 @@ class FeedAdminServiceTest {
 
     private List<Long> ids(String sort) {
         return feedAdminService.getFeeds("all", null, null, null, sort, 0, 20).content().stream()
-                .map(FeedAdminSummary::id).toList();
+                .map(AdminFeedsResponse::id).toList();
     }
 
     private List<Long> pageIds(String sort, int page) {
         return feedAdminService.getFeeds("all", null, null, null, sort, page, 2).content().stream()
-                .map(FeedAdminSummary::id).toList();
+                .map(AdminFeedsResponse::id).toList();
     }
 
     @Test
@@ -191,7 +191,7 @@ class FeedAdminServiceTest {
         boolean wasEnabled = statistics.isStatisticsEnabled();
         statistics.setStatisticsEnabled(true);
         statistics.clear();
-        List<FeedAdminSummary> content;
+        List<AdminFeedsResponse> content;
         long statements;
         try {
             content = feedAdminService.getFeeds("all", "short", "tiktok", null, null, 0, 20).content();
@@ -201,17 +201,17 @@ class FeedAdminServiceTest {
             statistics.setStatisticsEnabled(wasEnabled);
         }
 
-        assertThat(content).extracting(FeedAdminSummary::id).containsExactly(third, second, first);
+        assertThat(content).extracting(AdminFeedsResponse::id).containsExactly(third, second, first);
         assertThat(content.get(2).clusters())
-                .extracting(FeedAdminCluster::name, FeedAdminCluster::relevance, FeedAdminCluster::isPublic)
+                .extracting(FeedAdminClusterResponse::name, FeedAdminClusterResponse::relevance, FeedAdminClusterResponse::isPublic)
                 .containsExactly(
                         tuple("하나", 90, true),
                         tuple("둘", 80, false),
                         tuple("셋", 70, true),
                         tuple("넷", 60, false),
                         tuple("다섯", 50, true));
-        assertThat(content.get(1).clusters()).extracting(FeedAdminCluster::name).containsExactly("둘째 피드");
-        assertThat(content.get(0).clusters()).extracting(FeedAdminCluster::name).containsExactly("셋째 피드");
+        assertThat(content.get(1).clusters()).extracting(FeedAdminClusterResponse::name).containsExactly("둘째 피드");
+        assertThat(content.get(0).clusters()).extracting(FeedAdminClusterResponse::name).containsExactly("셋째 피드");
         // 목록 조회·개수·연결·클러스터 이름. 피드 수(3)와 상관없이 이보다 많아지지 않는다
         assertThat(statements).isLessThanOrEqualTo(5);
     }
@@ -224,18 +224,18 @@ class FeedAdminServiceTest {
     @Test
     @DisplayName("현황은 전체·공개·숨김 수다. 숨기고 풀면 공개와 숨김만 바뀌고 전체는 그대로다")
     void 현황() {
-        assertThat(feedAdminService.getStats()).isEqualTo(new FeedAdminStats(3, 2, 1));
+        assertThat(feedAdminService.getStats()).isEqualTo(new AdminFeedsStatsResponse(3, 2, 1));
 
         feedAdminService.changeVisibility(a, true);
-        assertThat(feedAdminService.getStats()).isEqualTo(new FeedAdminStats(3, 1, 2));
+        assertThat(feedAdminService.getStats()).isEqualTo(new AdminFeedsStatsResponse(3, 1, 2));
 
         feedAdminService.changeVisibility(a, false);
-        assertThat(feedAdminService.getStats()).isEqualTo(new FeedAdminStats(3, 2, 1));
+        assertThat(feedAdminService.getStats()).isEqualTo(new AdminFeedsStatsResponse(3, 2, 1));
     }
 
     private List<String> words(String status, String format, String platform, String query) {
         return feedAdminService.getFeeds(status, format, platform, query, null, 0, 20).content().stream()
-                .map(FeedAdminSummary::title).toList();
+                .map(AdminFeedsResponse::title).toList();
     }
 
     private void link(Long feedId, String name, boolean open, int relevance) {

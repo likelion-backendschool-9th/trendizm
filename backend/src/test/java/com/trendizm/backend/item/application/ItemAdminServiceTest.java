@@ -5,17 +5,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
-import com.trendizm.backend.item.application.dto.ItemQuestionAdminStats;
-import com.trendizm.backend.item.application.dto.ItemQuestionAdminSummary;
+import com.trendizm.backend.item.application.dto.ItemQuestionAdminStatsResponse;
+import com.trendizm.backend.item.application.dto.ItemQuestionAdminSummaryResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemAdminService;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,7 +41,7 @@ class ItemAdminServiceTest {
     @Autowired
     private MemberService memberService;
 
-    private ItemQuestionAdminStats before;
+    private ItemQuestionAdminStatsResponse before;
     private Long socks;
     private Long skincare;
     private Long hidden;
@@ -76,7 +76,7 @@ class ItemAdminServiceTest {
 
     private List<Long> ids(String status, String category, String keyword) {
         return adminService.getQuestions(status, category, keyword, 0, 20).content().stream()
-                .map(ItemQuestionAdminSummary::id).toList();
+                .map(ItemQuestionAdminSummaryResponse::id).toList();
     }
 
     private static void assertError(Runnable call, ErrorCode code) {
@@ -99,7 +99,7 @@ class ItemAdminServiceTest {
     @Test
     @DisplayName("추천 수는 공개 추천만, 댓글 수는 지우지 않은 댓글만 센다. 본문은 앞 200자만 주고, 카테고리는 slug와 화면 이름을 준다")
     void 목록_내용() {
-        ItemQuestionAdminSummary summary = adminService.getQuestions("all", "fashion", KEY + " socks", 0, 20)
+        ItemQuestionAdminSummaryResponse summary = adminService.getQuestions("all", "fashion", KEY + " socks", 0, 20)
                 .content().get(0);
 
         assertThat(summary.recommendationCount()).isEqualTo(1);
@@ -119,9 +119,9 @@ class ItemAdminServiceTest {
         List<Long> chosen = List.of(socks, hidden, -1L);
 
         assertThat(adminService.getQuestionsIn(chosen, null, null, 0, 20).content())
-                .extracting(ItemQuestionAdminSummary::id).containsExactly(hidden, socks);
+                .extracting(ItemQuestionAdminSummaryResponse::id).containsExactly(hidden, socks);
         assertThat(adminService.getQuestionsIn(chosen, "fashion", "socks", 0, 20).content())
-                .extracting(ItemQuestionAdminSummary::id).containsExactly(socks);
+                .extracting(ItemQuestionAdminSummaryResponse::id).containsExactly(socks);
         assertThat(adminService.getQuestionsIn(chosen, "beauty", null, 0, 20).content()).isEmpty();
         assertThat(adminService.getQuestionsIn(List.of(), null, null, 0, 20).totalElements()).isZero();
         assertError(() -> adminService.getQuestionsIn(chosen, "food", null, 0, 20), ItemErrorCode.ITEM_INVALID_CATEGORY);
@@ -138,7 +138,7 @@ class ItemAdminServiceTest {
     @Test
     @DisplayName("현황은 전체·게시 중·숨김 질문 글 수다")
     void 현황() {
-        ItemQuestionAdminStats after = adminService.getStats();
+        ItemQuestionAdminStatsResponse after = adminService.getStats();
 
         assertThat(after.total() - before.total()).isEqualTo(3);
         assertThat(after.visible() - before.visible()).isEqualTo(2);

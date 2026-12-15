@@ -1,7 +1,7 @@
 package com.trendizm.backend.lookup.adapter.in.web.dto;
 
 import com.trendizm.backend.global.validation.TextPattern;
-import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeAccuseCommand;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;

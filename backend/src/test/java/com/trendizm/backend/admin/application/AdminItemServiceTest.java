@@ -3,17 +3,17 @@ package com.trendizm.backend.admin.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
-import com.trendizm.backend.admin.application.dto.AdminItemQuestionSummary;
-import com.trendizm.backend.admin.application.dto.AdminItemStats;
+import com.trendizm.backend.admin.application.dto.AdminItemsQuestionsResponse;
+import com.trendizm.backend.admin.application.dto.AdminItemsStatsResponse;
 import com.trendizm.backend.admin.application.port.AdminItemService;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.time.Instant;
 import java.util.List;
@@ -46,7 +46,7 @@ class AdminItemServiceTest {
     @Autowired
     private MemberService memberService;
 
-    private AdminItemStats before;
+    private AdminItemsStatsResponse before;
     private Long accused;
     private Long handled;
     private Long quiet;
@@ -89,9 +89,9 @@ class AdminItemServiceTest {
     @Test
     @DisplayName("목록에 작성자 닉네임(탈퇴하면 '탈퇴한 회원')과 처리 대기 신고 수를 붙인다. 처리된 신고는 세지 않는다")
     void 목록() {
-        List<AdminItemQuestionSummary> questions = adminItemService.getQuestions("all", null, KEY, 0, 20).content();
-        Map<Long, AdminItemQuestionSummary> byId = questions.stream()
-                .collect(Collectors.toMap(AdminItemQuestionSummary::id, question -> question));
+        List<AdminItemsQuestionsResponse> questions = adminItemService.getQuestions("all", null, KEY, 0, 20).content();
+        Map<Long, AdminItemsQuestionsResponse> byId = questions.stream()
+                .collect(Collectors.toMap(AdminItemsQuestionsResponse::id, question -> question));
 
         assertThat(byId).containsOnlyKeys(accused, handled, quiet);
         assertThat(byId.get(accused).openAccuseCount()).isEqualTo(2);
@@ -108,19 +108,19 @@ class AdminItemServiceTest {
         String pasted = "\u00A0\uFEFF" + KEY + " 조용한\u200B\u3000";
 
         assertThat(adminItemService.getQuestions("all", null, pasted, 0, 20).content())
-                .extracting(AdminItemQuestionSummary::id).containsExactly(quiet);
+                .extracting(AdminItemsQuestionsResponse::id).containsExactly(quiet);
         // 한글 채움 문자(ㅤ)·점자 빈칸도 보이지 않는 글자로 보고 지운다
         String filler = "\u3164" + KEY + " 조용한\u2800";
         assertThat(adminItemService.getQuestions("all", null, filler, 0, 20).content())
-                .extracting(AdminItemQuestionSummary::id).containsExactly(quiet);
+                .extracting(AdminItemsQuestionsResponse::id).containsExactly(quiet);
         assertThat(adminItemService.getQuestions("accused", null, "\u00A0" + KEY + "\u00A0", 0, 20).content())
-                .extracting(AdminItemQuestionSummary::id).containsExactly(accused);
+                .extracting(AdminItemsQuestionsResponse::id).containsExactly(accused);
     }
 
     @Test
     @DisplayName("현황의 accused는 처리 대기 신고가 있는 질문 글 수다(신고 수가 아니라 글 수)")
     void 현황() {
-        AdminItemStats after = adminItemService.getStats();
+        AdminItemsStatsResponse after = adminItemService.getStats();
 
         assertThat(after.total() - before.total()).isEqualTo(3);
         assertThat(after.visible() - before.visible()).isEqualTo(2);
@@ -131,9 +131,9 @@ class AdminItemServiceTest {
     @Test
     @DisplayName("accused는 처리 대기 신고가 있는 글만 준다(대소문자 무시). 신고 수와 개수는 현황의 accused와 맞는다")
     void 신고_접수_필터() {
-        List<AdminItemQuestionSummary> questions = adminItemService.getQuestions(" Accused ", null, KEY, 0, 20).content();
+        List<AdminItemsQuestionsResponse> questions = adminItemService.getQuestions(" Accused ", null, KEY, 0, 20).content();
 
-        assertThat(questions).extracting(AdminItemQuestionSummary::id).containsExactly(accused);
+        assertThat(questions).extracting(AdminItemsQuestionsResponse::id).containsExactly(accused);
         assertThat(questions.getFirst().openAccuseCount()).isEqualTo(2);
         assertThat(questions.getFirst().authorNickname()).isEqualTo("탈퇴한 회원");
         assertThat(adminItemService.getQuestions("accused", "beauty", KEY, 0, 20).content()).isEmpty();

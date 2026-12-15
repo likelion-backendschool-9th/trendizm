@@ -6,8 +6,10 @@ import com.trendizm.backend.lookup.adapter.in.web.dto.AddMemeInterpretationReque
 import com.trendizm.backend.lookup.adapter.in.web.dto.CreateMemeInterpretationRequest;
 import com.trendizm.backend.lookup.adapter.in.web.dto.UpdateMemeInterpretationRequest;
 import com.trendizm.backend.lookup.adapter.in.web.dto.VoteMemeInterpretationRequest;
-import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
-import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationResponse;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationVoteResponse;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationsResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemeInterpretationsResponse;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
@@ -50,7 +52,7 @@ public class MemeInterpretationController {
      * 로그인했으면 의견마다 내 투표(myVote)가 들어간다
      */
     @GetMapping("/memes/{memeId}/interpretations")
-    public PageResponse<MemeInterpretationResponse> getInterpretations(
+    public PageResponse<LookupMemeInterpretationsResponse> getInterpretations(
             @PathVariable Long memeId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,
             @RequestParam(defaultValue = "trust") String sort,
@@ -67,7 +69,7 @@ public class MemeInterpretationController {
 
     /** 의견 하나 (의견 상세 화면·알림 이동용). 로그인했으면 내 투표(myVote)가 들어간다 */
     @GetMapping("/interpretations/{interpretationId}")
-    public MemeInterpretationResponse getInterpretation(
+    public LookupInterpretationResponse getInterpretation(
             @PathVariable Long interpretationId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
         return interpretationService.getInterpretation(interpretationId, viewerId);
@@ -76,7 +78,7 @@ public class MemeInterpretationController {
     /** 고른 문서에 의견 작성 */
     @PostMapping("/memes/{memeId}/interpretations")
     @ResponseStatus(HttpStatus.CREATED)
-    public MemeInterpretationResponse addInterpretation(
+    public LookupMemeInterpretationsResponse addInterpretation(
             @PathVariable Long memeId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody AddMemeInterpretationRequest request) {
@@ -86,7 +88,7 @@ public class MemeInterpretationController {
     /** 단어·출처로 의견 작성. 같은 단어·출처의 문서가 없으면 문서도 함께 만든다 */
     @PostMapping("/interpretations")
     @ResponseStatus(HttpStatus.CREATED)
-    public MemeInterpretationResponse createInterpretation(
+    public LookupInterpretationsResponse createInterpretation(
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateMemeInterpretationRequest request) {
         return interpretationService.createInterpretation(request.toCommand(userId));
@@ -94,7 +96,7 @@ public class MemeInterpretationController {
 
     /** 내 의견 수정. 투표와 댓글은 그대로다 */
     @PatchMapping("/interpretations/{interpretationId}")
-    public MemeInterpretationResponse updateInterpretation(
+    public LookupInterpretationResponse updateInterpretation(
             @PathVariable Long interpretationId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody UpdateMemeInterpretationRequest request) {
@@ -118,7 +120,7 @@ public class MemeInterpretationController {
 
     /** 투표. 처음이면 저장, 다른 쪽이면 변경, 같은 쪽이면 그대로. 처리 후의 찬성·반대 수와 myVote를 돌려준다 */
     @PutMapping("/interpretations/{interpretationId}/vote")
-    public MemeVoteResult vote(
+    public LookupInterpretationVoteResponse vote(
             @PathVariable Long interpretationId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody VoteMemeInterpretationRequest request) {
@@ -127,7 +129,7 @@ public class MemeInterpretationController {
 
     /** 투표 취소. 투표하지 않았어도 성공이다 */
     @DeleteMapping("/interpretations/{interpretationId}/vote")
-    public MemeVoteResult cancelVote(
+    public LookupInterpretationVoteResponse cancelVote(
             @PathVariable Long interpretationId,
             @AuthenticationPrincipal(expression = "id") Long userId) {
         return interpretationService.cancelVote(interpretationId, userId);

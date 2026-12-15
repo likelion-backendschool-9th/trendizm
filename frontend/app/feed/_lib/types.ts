@@ -23,21 +23,21 @@ export type Feed = {
 };
 
 /**
- * 피드 목록 한 번 분량(FeedCursorPage). 다음 분량은 nextCursor를 cursor로 넘겨 받고, null이면 더 없다.
+ * 피드 목록 한 번 분량(FeedsResponse). 다음 분량은 nextCursor를 cursor로 넘겨 받고, null이면 더 없다.
  * 커서는 그대로 돌려주기만 한다(형식이 바뀔 수 있어 화면에서 읽거나 만들지 않는다)
  */
 export type FeedCursorPage = { content: Feed[]; nextCursor: string | null };
 
-/** 피드 플랫폼 하나(FeedPlatformInfo). 예: { slug: "youtube", label: "YouTube" } */
+/** 피드 플랫폼 하나(FeedsCategoriesResponse). 예: { slug: "youtube", label: "YouTube" } */
 export type FeedPlatformInfo = { slug: string; label: string };
 
 /** 플랫폼 slug → 화면에 보일 이름 */
 export type PlatformLabels = Record<string, string>;
 
-/** 알고리즘 클러스터 하나(ClusterResponse) */
+/** 알고리즘 클러스터 하나(FeedsClustersResponse) */
 export type Cluster = { id: number; name: string; isPublic: boolean };
 
-/** 내 클러스터 하나(UserClusterSummary). relevance는 연관도(1~100, 클수록 우선) */
+/** 내 클러스터 하나(FeedsClustersMeResponse). relevance는 연관도(1~100, 클수록 우선) */
 export type UserCluster = { id: number; name: string; relevance: number };
 
 /** 화면에 그릴 모양으로 바꾼 피드 한 칸(format.ts의 toFeedVideo) */

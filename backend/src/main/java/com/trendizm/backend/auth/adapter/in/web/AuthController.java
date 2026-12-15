@@ -3,7 +3,6 @@ package com.trendizm.backend.auth.adapter.in.web;
 import com.trendizm.backend.auth.adapter.in.web.dto.ChangePasswordRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.EmailCodeConfirmRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.EmailCodeRequest;
-import com.trendizm.backend.auth.adapter.in.web.dto.EmailVerificationResponse;
 import com.trendizm.backend.auth.adapter.in.web.dto.LoginRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.WithdrawRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.LogoutRequest;
@@ -11,9 +10,14 @@ import com.trendizm.backend.auth.adapter.in.web.dto.PasswordResetConfirmRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.PasswordResetRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.ReissueRequest;
 import com.trendizm.backend.auth.adapter.in.web.dto.SignupRequest;
-import com.trendizm.backend.auth.application.dto.AvailabilityResponse;
-import com.trendizm.backend.auth.application.dto.LoginMember;
-import com.trendizm.backend.auth.application.dto.LoginResponse;
+import com.trendizm.backend.auth.application.dto.AuthCheckEmailResponse;
+import com.trendizm.backend.auth.application.dto.AuthCheckNicknameResponse;
+import com.trendizm.backend.auth.application.dto.AuthEmailVerificationConfirmResponse;
+import com.trendizm.backend.auth.application.dto.AuthMeResponse;
+import com.trendizm.backend.auth.application.dto.AuthLoginResponse;
+import com.trendizm.backend.auth.application.dto.AuthReissueResponse;
+import com.trendizm.backend.auth.application.dto.AuthRestoreResponse;
+import com.trendizm.backend.auth.application.dto.AuthSignupResponse;
 import com.trendizm.backend.auth.application.port.AuthService;
 import com.trendizm.backend.auth.application.port.EmailVerificationService;
 import com.trendizm.backend.auth.application.port.PasswordResetService;
@@ -37,7 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 로그인 없이 모든 요청 허용 (auth/adapter/out/security/SecurityConfig의 /api/auth/**). 비밀번호 찾기(/password-reset)도 여기 포함.
  * 단 GET /api/auth/me, PATCH /api/auth/password, POST /api/auth/withdraw는 로그인 필요.
  * 이 API는 브라우저가 아니라 Next 서버(BFF, frontend/app/api)가 호출한다.
- * 토큰은 응답 본문(LoginResponse)으로 주고, 쿠키 저장은 Next 서버가 한다.
+ * 토큰은 응답 본문(AuthLoginResponse)으로 주고, 쿠키 저장은 Next 서버가 한다.
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -64,40 +68,39 @@ public class AuthController {
 
     /** 가입 전 이메일 인증 2단계: 번호를 확인하고 가입 토큰을 준다. 이 토큰과 함께 30분 안에 이 이메일로 가입할 수 있다 */
     @PostMapping("/email-verification/confirm")
-    public EmailVerificationResponse confirmEmailCode(@Valid @RequestBody EmailCodeConfirmRequest request) {
-        return new EmailVerificationResponse(
-                emailVerificationService.confirmSignupCode(request.email(), request.code()));
+    public AuthEmailVerificationConfirmResponse confirmEmailCode(@Valid @RequestBody EmailCodeConfirmRequest request) {
+        return emailVerificationService.confirmSignupCode(request.email(), request.code());
     }
 
     /** 이메일 인증을 마친 이메일만 가입할 수 있다. 가입 후 바로 로그인 상태가 된다 */
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
-    public LoginResponse signup(@Valid @RequestBody SignupRequest request) {
+    public AuthSignupResponse signup(@Valid @RequestBody SignupRequest request) {
         return authService.signup(request.email(), request.password(), request.nickname(),
                 request.marketingAgreed(), request.emailVerificationToken());
     }
 
     @GetMapping("/check-email")
-    public AvailabilityResponse checkEmail(
+    public AuthCheckEmailResponse checkEmail(
             @RequestParam @NotBlank(message = "이메일을 입력해 주세요.") @Email(message = "이메일 형식이 아닙니다.")
             String email) {
         return authService.checkEmail(email);
     }
 
     @GetMapping("/check-nickname")
-    public AvailabilityResponse checkNickname(
+    public AuthCheckNicknameResponse checkNickname(
             @RequestParam @NotBlank(message = "닉네임을 입력해 주세요.") String nickname) {
         return authService.checkNickname(nickname);
     }
 
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
+    public AuthLoginResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request.email(), request.password(), request.rememberMe());
     }
 
     /** 액세스 토큰이 만료되면 Next 서버가 refresh 토큰을 본문에 담아 호출한다. 본문이 없거나 비어 있으면 401 */
     @PostMapping("/reissue")
-    public LoginResponse reissue(@RequestBody(required = false) ReissueRequest request) {
+    public AuthReissueResponse reissue(@RequestBody(required = false) ReissueRequest request) {
         return authService.reissue(request == null ? null : request.refreshToken());
     }
 
@@ -110,7 +113,7 @@ public class AuthController {
 
     /** 헤더에 보일 로그인 회원 정보 */
     @GetMapping("/me")
-    public LoginMember me(@AuthenticationPrincipal(expression = "id") Long userId) {
+    public AuthMeResponse me(@AuthenticationPrincipal(expression = "id") Long userId) {
         return authService.me(userId);
     }
 
@@ -156,7 +159,7 @@ public class AuthController {
 
     /** 탈퇴 취소 후 로그인. 요청·응답 형식은 로그인과 같다 */
     @PostMapping("/restore")
-    public LoginResponse restore(@Valid @RequestBody LoginRequest request) {
+    public AuthRestoreResponse restore(@Valid @RequestBody LoginRequest request) {
         return authService.restore(request.email(), request.password(), request.rememberMe());
     }
 }

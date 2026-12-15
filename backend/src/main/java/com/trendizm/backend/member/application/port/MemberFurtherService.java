@@ -1,6 +1,6 @@
 package com.trendizm.backend.member.application.port;
 
-import com.trendizm.backend.member.application.dto.MemberFurtherInfo;
+import com.trendizm.backend.member.application.dto.MembersMeFurtherResponse;
 import java.util.Collection;
 
 /**
@@ -17,7 +17,7 @@ public interface MemberFurtherService {
      * "응답하지 않음"류는 저장하지 않으므로 고른 것으로 돌아오지 않는다.
      * 회원이 없거나 탈퇴했으면 UNAUTHORIZED
      */
-    MemberFurtherInfo getFurther(Long memberId);
+    MembersMeFurtherResponse getFurther(Long memberId);
 
     /**
      * 내 답을 optionIds로 바꾼다. 화면에 보이는 선택지와 이름이 같은 값 중 빠진 것만 지우고 새로 고른 것만 넣는다.
@@ -25,6 +25,6 @@ public interface MemberFurtherService {
      * 없는 선택지가 있거나, 하나만 고르는 질문에 둘 이상 고르면 MEMBER_INVALID_FURTHER_ANSWER(400).
      * 최소 개수는 검사하지 않는다(화면에서 질문마다 건너뛸 수 있다). 회원이 없거나 탈퇴했으면 UNAUTHORIZED
      */
-    MemberFurtherInfo saveFurther(Long memberId, Collection<Long> optionIds);
+    MembersMeFurtherResponse saveFurther(Long memberId, Collection<Long> optionIds);
 
 }

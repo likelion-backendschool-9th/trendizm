@@ -1,6 +1,6 @@
 package com.trendizm.backend.auth.adapter.out.redis;
 
-import com.trendizm.backend.auth.application.port.out.EmailVerificationStore;
+import com.trendizm.backend.auth.application.port.out.external.EmailVerificationStore;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

@@ -2,8 +2,9 @@ package com.trendizm.backend.admin.adapter.in.web;
 
 import com.trendizm.backend.admin.adapter.in.web.dto.ChangeFeedVisibilityRequest;
 import com.trendizm.backend.admin.application.port.AdminFeedService;
-import com.trendizm.backend.feed.application.dto.FeedAdminStats;
-import com.trendizm.backend.feed.application.dto.FeedAdminSummary;
+import com.trendizm.backend.feed.application.dto.AdminFeedVisibilityResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatsResponse;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
 import jakarta.validation.Valid;
@@ -39,7 +40,7 @@ public class AdminFeedController {
      * q는 제목·게시자 이름 일부. 예: GET /api/admin/feeds?status=hidden&format=short&platform=youtube&sort=published&q=밈
      */
     @GetMapping
-    public PageResponse<FeedAdminSummary> getFeeds(
+    public PageResponse<AdminFeedsResponse> getFeeds(
             @RequestParam(defaultValue = "all") String status,
             @RequestParam(required = false) String format,
             @RequestParam(required = false) String platform,
@@ -59,7 +60,7 @@ public class AdminFeedController {
 
     /** 전체·공개·숨김 피드 수 */
     @GetMapping("/stats")
-    public FeedAdminStats getStats() {
+    public AdminFeedsStatsResponse getStats() {
         return feedService.getStats();
     }
 
@@ -68,8 +69,8 @@ public class AdminFeedController {
      * 없는 피드면 404
      */
     @PutMapping("/{feedId}/visibility")
-    public FeedAdminSummary changeVisibility(@PathVariable Long feedId,
-                                             @Valid @RequestBody ChangeFeedVisibilityRequest request) {
+    public AdminFeedVisibilityResponse changeVisibility(@PathVariable Long feedId,
+                                                        @Valid @RequestBody ChangeFeedVisibilityRequest request) {
         return feedService.changeVisibility(feedId, request.hidden());
     }
 }

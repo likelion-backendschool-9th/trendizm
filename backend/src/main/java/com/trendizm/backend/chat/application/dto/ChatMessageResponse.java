@@ -17,7 +17,7 @@ public record ChatMessageResponse(
         String content,
         boolean grounded,
         LocalDateTime createdAt,
-        List<ChatAnswerSource> sources
+        List<ChatAnswerSourceResponse> sources
 ) {
 
     /** 근거는 다른 테이블이라 빈 목록으로 만들고, 서비스가 withSources로 채운다 */
@@ -31,7 +31,7 @@ public record ChatMessageResponse(
                 List.of());
     }
 
-    public ChatMessageResponse withSources(List<ChatAnswerSource> sources) {
+    public ChatMessageResponse withSources(List<ChatAnswerSourceResponse> sources) {
         return new ChatMessageResponse(id, role, content, grounded, createdAt, List.copyOf(sources));
     }
 }

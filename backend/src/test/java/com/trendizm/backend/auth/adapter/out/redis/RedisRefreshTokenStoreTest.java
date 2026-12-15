@@ -9,7 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.trendizm.backend.auth.application.dto.RefreshTokenEntry;
+import com.trendizm.backend.auth.application.port.out.external.RefreshTokenEntry;
 import com.trendizm.backend.auth.config.JwtProperties;
 import java.time.Duration;
 import java.time.Instant;

@@ -1,14 +1,15 @@
 package com.trendizm.backend.feed.application.port.in;
 
-import com.trendizm.backend.feed.application.dto.FeedAdminCluster;
-import com.trendizm.backend.feed.application.dto.FeedAdminStats;
-import com.trendizm.backend.feed.application.dto.FeedAdminSummary;
+import com.trendizm.backend.feed.application.dto.AdminFeedVisibilityResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatsResponse;
+import com.trendizm.backend.feed.application.dto.FeedAdminClusterResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.FeedAdminService;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
 import com.trendizm.backend.feed.application.port.out.FeedClusterRepository;
 import com.trendizm.backend.feed.application.port.out.FeedRepository;
-import com.trendizm.backend.feed.application.port.out.FeedStatusCount;
+import com.trendizm.backend.feed.application.port.out.external.FeedStatusCount;
 import com.trendizm.backend.feed.domain.entity.Cluster;
 import com.trendizm.backend.feed.domain.entity.Feed;
 import com.trendizm.backend.feed.domain.entity.FeedCluster;
@@ -52,8 +53,8 @@ public class FeedAdminServiceImpl implements FeedAdminService {
     private final ClusterRepository clusterRepository;
 
     @Override
-    public PageResponse<FeedAdminSummary> getFeeds(String status, String format, String platform, String query,
-                                                   String sort, int page, int size) {
+    public PageResponse<AdminFeedsResponse> getFeeds(String status, String format, String platform, String query,
+                                                     String sort, int page, int size) {
         List<FeedStatus> statuses = statuses(status);
         List<FeedFormat> formats = formats(format);
         List<FeedPlatform> platforms = platforms(platform);
@@ -69,18 +70,18 @@ public class FeedAdminServiceImpl implements FeedAdminService {
     }
 
     @Override
-    public FeedAdminStats getStats() {
+    public AdminFeedsStatsResponse getStats() {
         Map<FeedStatus, Long> counts = feedRepository.countGroupByStatus().stream()
                 .collect(Collectors.toMap(FeedStatusCount::status, FeedStatusCount::count));
         long total = counts.values().stream().mapToLong(Long::longValue).sum();
-        return new FeedAdminStats(total, counts.getOrDefault(FeedStatus.PUBLIC, 0L),
+        return new AdminFeedsStatsResponse(total, counts.getOrDefault(FeedStatus.PUBLIC, 0L),
                 counts.getOrDefault(FeedStatus.HIDDEN, 0L));
     }
 
     /** 변경 감지로 저장한다 */
     @Override
     @Transactional
-    public FeedAdminSummary changeVisibility(Long feedId, boolean hidden) {
+    public AdminFeedVisibilityResponse changeVisibility(Long feedId, boolean hidden) {
         Feed feed = feedRepository.findById(feedId)
                 .orElseThrow(() -> new BusinessException(FeedErrorCode.FEED_NOT_FOUND));
         if (hidden) {
@@ -88,17 +89,18 @@ public class FeedAdminServiceImpl implements FeedAdminService {
         } else {
             feed.show();
         }
-        return FeedAdminSummary.from(feed).withClusters(clustersOf(List.of(feed)).getOrDefault(feed.getId(), List.of()));
+        return AdminFeedVisibilityResponse.from(feed)
+                .withClusters(clustersOf(List.of(feed)).getOrDefault(feed.getId(), List.of()));
     }
 
-    private PageResponse<FeedAdminSummary> toResponse(Page<Feed> feeds) {
-        Map<Long, List<FeedAdminCluster>> clusters = clustersOf(feeds.getContent());
+    private PageResponse<AdminFeedsResponse> toResponse(Page<Feed> feeds) {
+        Map<Long, List<FeedAdminClusterResponse>> clusters = clustersOf(feeds.getContent());
         return PageResponse.from(feeds,
-                feed -> FeedAdminSummary.from(feed).withClusters(clusters.getOrDefault(feed.getId(), List.of())));
+                feed -> AdminFeedsResponse.from(feed).withClusters(clusters.getOrDefault(feed.getId(), List.of())));
     }
 
     /** 이 페이지의 클러스터를 피드마다 따로 읽지 않고 한 번에 읽는다. 피드가 없으면 조회하지 않는다 */
-    private Map<Long, List<FeedAdminCluster>> clustersOf(List<Feed> feeds) {
+    private Map<Long, List<FeedAdminClusterResponse>> clustersOf(List<Feed> feeds) {
         if (feeds.isEmpty()) {
             return Map.of();
         }
@@ -121,8 +123,8 @@ public class FeedAdminServiceImpl implements FeedAdminService {
                         .toList()));
     }
 
-    private static FeedAdminCluster toCluster(Cluster cluster, int relevance) {
-        return cluster == null ? null : new FeedAdminCluster(cluster.getName(), relevance, cluster.isPublic());
+    private static FeedAdminClusterResponse toCluster(Cluster cluster, int relevance) {
+        return cluster == null ? null : new FeedAdminClusterResponse(cluster.getName(), relevance, cluster.isPublic());
     }
 
     /** 비우면 collected. 허용 값(collected·published) 검사는 getFeeds의 switch 한 곳에서 한다(statuses()와 같은 방식) */

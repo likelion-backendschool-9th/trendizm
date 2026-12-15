@@ -2,7 +2,7 @@ package com.trendizm.backend.member.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
+import com.trendizm.backend.member.application.dto.command.SanctionMemberCommand;
 import com.trendizm.backend.member.application.port.MemberAdminService;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;

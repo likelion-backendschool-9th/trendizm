@@ -1,15 +1,15 @@
 package com.trendizm.backend.notification.application.port;
 
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.notification.application.dto.CreateNotificationCommand;
-import com.trendizm.backend.notification.application.dto.NotificationResponse;
+import com.trendizm.backend.notification.application.dto.NotificationsResponse;
+import com.trendizm.backend.notification.application.dto.command.CreateNotificationCommand;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /** 알림 유스케이스 (in 포트). 조회·읽음 처리는 로그인한 회원 본인의 알림만 다룬다 */
 public interface NotificationService {
 
     /** 내 알림 목록. 마지막으로 생기거나 묶인 시각의 최신순 */
-    PageResponse<NotificationResponse> getNotifications(Long receiverId, int page, int size);
+    PageResponse<NotificationsResponse> getNotifications(Long receiverId, int page, int size);
 
     /** 안 읽은 알림 수. 묶인 알림도 1개로 센다 */
     long getUnreadCount(Long receiverId);

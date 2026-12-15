@@ -1,6 +1,6 @@
 package com.trendizm.backend.mypage.application.port;
 
-import com.trendizm.backend.mypage.application.dto.MypageSummary;
+import com.trendizm.backend.mypage.application.dto.MypageResponse;
 
 /**
  * 마이페이지. 여러 도메인(포인트, 밈, 아이템)의 내 데이터를 모아 보여 주는 엔티티 없는 패키지다(admin과 같은 방식).
@@ -9,5 +9,5 @@ import com.trendizm.backend.mypage.application.dto.MypageSummary;
 public interface MypageService {
 
     /** 로그인한 회원의 활동 요약 */
-    MypageSummary getSummary(Long userId);
+    MypageResponse getSummary(Long userId);
 }

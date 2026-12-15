@@ -1,8 +1,8 @@
 package com.trendizm.backend.point.adapter.in.web;
 
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.point.application.dto.PointBalanceResponse;
-import com.trendizm.backend.point.application.dto.PointHistoryResponse;
+import com.trendizm.backend.point.application.dto.PointsMeResponse;
+import com.trendizm.backend.point.application.dto.PointsResponse;
 import com.trendizm.backend.point.application.port.PointHistoryFilter;
 import com.trendizm.backend.point.application.port.PointService;
 import jakarta.validation.constraints.Max;
@@ -24,13 +24,13 @@ public class PointController {
 
     /** 보유 포인트. 예: { "balance": 1200 } */
     @GetMapping("/me")
-    public PointBalanceResponse getMyBalance(@AuthenticationPrincipal(expression = "id") Long userId) {
+    public PointsMeResponse getMyBalance(@AuthenticationPrincipal(expression = "id") Long userId) {
         return pointService.getBalance(userId);
     }
 
     /** 포인트 내역 (최신순). type: ALL 전체 / EARN 적립 / USE 사용 / CHARGE 충전 */
     @GetMapping
-    public PageResponse<PointHistoryResponse> getMyHistories(
+    public PageResponse<PointsResponse> getMyHistories(
             @AuthenticationPrincipal(expression = "id") Long userId,
             @RequestParam(defaultValue = "ALL") PointHistoryFilter type,
             @RequestParam(defaultValue = "0")

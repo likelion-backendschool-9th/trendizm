@@ -2,16 +2,16 @@ package com.trendizm.backend.admin.adapter.in.web;
 
 import com.trendizm.backend.admin.adapter.in.web.dto.ReleaseSanctionRequest;
 import com.trendizm.backend.admin.adapter.in.web.dto.SanctionMemberRequest;
-import com.trendizm.backend.admin.application.dto.AdminMemberActivity;
-import com.trendizm.backend.admin.application.dto.AdminMemberActivityCounts;
-import com.trendizm.backend.admin.application.dto.AdminMemberSummary;
-import com.trendizm.backend.admin.application.dto.AdminReceivedAccuses;
+import com.trendizm.backend.admin.application.dto.AdminMemberAccusesResponse;
+import com.trendizm.backend.admin.application.dto.AdminMemberActivitiesCountsResponse;
+import com.trendizm.backend.admin.application.dto.AdminMemberActivitiesResponse;
+import com.trendizm.backend.admin.application.dto.AdminMembersResponse;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
-import com.trendizm.backend.member.application.dto.MemberAdminStats;
-import com.trendizm.backend.member.application.dto.MemberSanctionHistory;
-import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
+import com.trendizm.backend.member.application.dto.AdminMemberSanctionsResponse;
+import com.trendizm.backend.member.application.dto.AdminMembersStatsResponse;
+import com.trendizm.backend.member.application.dto.command.SanctionMemberCommand;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -42,7 +42,7 @@ public class AdminMemberController {
      * q는 닉네임이나 이메일에서 찾을 글자. 예: GET /api/admin/members?status=suspended&amp;q=kim&amp;page=0&amp;size=20
      */
     @GetMapping
-    public PageResponse<AdminMemberSummary> getMembers(
+    public PageResponse<AdminMembersResponse> getMembers(
             @RequestParam(defaultValue = "all") String status,
             @RequestParam(required = false)
             @Size(max = 100, message = "검색어는 100자 이하여야 합니다.")
@@ -59,7 +59,7 @@ public class AdminMemberController {
 
     /** 회원 수: 전체, 활성, 이용 제한 */
     @GetMapping("/stats")
-    public MemberAdminStats getStats() {
+    public AdminMembersStatsResponse getStats() {
         return memberService.getStats();
     }
 
@@ -68,7 +68,7 @@ public class AdminMemberController {
      * 예: GET /api/admin/members/3/accuses?page=0&amp;size=10
      */
     @GetMapping("/{memberId}/accuses")
-    public AdminReceivedAccuses getReceivedAccuses(
+    public AdminMemberAccusesResponse getReceivedAccuses(
             @PathVariable Long memberId,
             // page * size가 int 범위를 넘으면 Spring Data가 예외를 던져 500이 된다
             @RequestParam(defaultValue = "0")
@@ -85,7 +85,7 @@ public class AdminMemberController {
      * 예: GET /api/admin/members/3/activities/counts
      */
     @GetMapping("/{memberId}/activities/counts")
-    public AdminMemberActivityCounts getActivityCounts(@PathVariable Long memberId) {
+    public AdminMemberActivitiesCountsResponse getActivityCounts(@PathVariable Long memberId) {
         return memberService.getActivityCounts(memberId);
     }
 
@@ -94,7 +94,7 @@ public class AdminMemberController {
      * item-comment, rating-review. 예: GET /api/admin/members/3/activities?kind=meme-opinion&page=0&size=10
      */
     @GetMapping("/{memberId}/activities")
-    public PageResponse<AdminMemberActivity> getActivities(
+    public PageResponse<AdminMemberActivitiesResponse> getActivities(
             @PathVariable Long memberId,
             @RequestParam String kind,
             // page * size가 int 범위를 넘으면 Spring Data가 예외를 던져 500이 된다
@@ -109,7 +109,7 @@ public class AdminMemberController {
 
     /** 회원의 제재 이력(최근 것부터)과 위반 횟수 */
     @GetMapping("/{memberId}/sanctions")
-    public MemberSanctionHistory getSanctions(@PathVariable Long memberId) {
+    public AdminMemberSanctionsResponse getSanctions(@PathVariable Long memberId) {
         return memberService.getSanctions(memberId);
     }
 

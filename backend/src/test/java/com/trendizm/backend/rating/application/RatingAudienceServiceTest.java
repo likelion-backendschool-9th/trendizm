@@ -4,14 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.member.application.dto.FurtherQuestionInfo;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.FurtherQuestionResponse;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberFurtherService;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.rating.application.dto.RatingAudience;
-import com.trendizm.backend.rating.application.dto.RatingAudienceQuery;
-import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.RatingAudienceResponse;
+import com.trendizm.backend.rating.application.dto.command.RatingAudienceQuery;
+import com.trendizm.backend.rating.application.dto.command.RegisterRatingContentCommand;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.application.port.RatingService;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
@@ -47,7 +47,7 @@ class RatingAudienceServiceTest {
     @BeforeEach
     void setUp() {
         Long reader = member();
-        for (FurtherQuestionInfo question : furtherService.getFurther(reader).questions()) {
+        for (FurtherQuestionResponse question : furtherService.getFurther(reader).questions()) {
             question.options().forEach(option -> options.put(List.of(question.code(), option.label()), option.id()));
         }
         contentId = ratingService.registerContent(new RegisterRatingContentCommand("movie", "ongoing",
@@ -74,7 +74,7 @@ class RatingAudienceServiceTest {
                 null, null)).review().id();
     }
 
-    private static Map<String, String> values(RatingAudience audience) {
+    private static Map<String, String> values(RatingAudienceResponse audience) {
         Map<String, String> result = new LinkedHashMap<>();
         audience.traits().forEach(trait -> result.put(trait.code(), trait.value()));
         return result;
@@ -92,14 +92,14 @@ class RatingAudienceServiceTest {
             review(memberWith("ageGroup:50대 이상"), Sentiment.DISLIKE);
         }
 
-        RatingAudience audience = ratingService.getAudience(new RatingAudienceQuery(contentId, Sentiment.LIKE));
+        RatingAudienceResponse audience = ratingService.getAudience(new RatingAudienceQuery(contentId, Sentiment.LIKE));
 
         assertThat(audience.participants()).isEqualTo(5);
         assertThat(audience.enough()).isTrue();
-        assertThat(audience.traits()).extracting(RatingAudience.Trait::code)
+        assertThat(audience.traits()).extracting(RatingAudienceResponse.Trait::code)
                 .containsExactly("ageGroup", "gender", "mbti", "occupation", "hobbies");
         // 취미는 여행 3명·독서 2명이라 여행. MBTI는 한 명만 골라서, 직업은 아무도 안 골라서 null
-        assertThat(audience.traits()).extracting(RatingAudience.Trait::value)
+        assertThat(audience.traits()).extracting(RatingAudienceResponse.Trait::value)
                 .containsExactly("20대 초반", "여성", null, null, "여행");
     }
 
@@ -112,7 +112,7 @@ class RatingAudienceServiceTest {
         review(memberWith("ageGroup:20대 초반"), Sentiment.LIKE);
         review(member(), Sentiment.LIKE);
 
-        RatingAudience audience = ratingService.getAudience(new RatingAudienceQuery(contentId, Sentiment.LIKE));
+        RatingAudienceResponse audience = ratingService.getAudience(new RatingAudienceQuery(contentId, Sentiment.LIKE));
 
         assertThat(values(audience).get("ageGroup")).isEqualTo("20대 초반");
     }
@@ -130,7 +130,7 @@ class RatingAudienceServiceTest {
         Long hiddenReview = review(memberWith("ageGroup:20대 초반"), Sentiment.LIKE);
         ratingService.changeReviewVisibility(hiddenReview, false);
 
-        RatingAudience audience = ratingService.getAudience(new RatingAudienceQuery(contentId, Sentiment.LIKE));
+        RatingAudienceResponse audience = ratingService.getAudience(new RatingAudienceQuery(contentId, Sentiment.LIKE));
 
         assertThat(audience.participants()).isEqualTo(4);
         assertThat(audience.minParticipants()).isEqualTo(5);

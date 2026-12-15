@@ -2,17 +2,17 @@ package com.trendizm.backend.item.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemPreviewResponse;
-import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
-import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.ItemRecommendationsResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.ItemQuestionQuery;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.member.application.dto.FurtherQuestionInfo;
-import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.FurtherQuestionResponse;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
+import com.trendizm.backend.member.application.event.MemberAnonymizedEvent;
 import com.trendizm.backend.member.application.port.MemberFurtherService;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.util.Arrays;
@@ -49,7 +49,7 @@ class ItemTargetProfileTest {
     @BeforeEach
     void setUp() {
         asker = member();
-        for (FurtherQuestionInfo question : furtherService.getFurther(asker).questions()) {
+        for (FurtherQuestionResponse question : furtherService.getFurther(asker).questions()) {
             question.options().forEach(option -> options.put(List.of(question.code(), option.label()), option.id()));
         }
         questionId = itemService.createQuestion(
@@ -69,7 +69,7 @@ class ItemTargetProfileTest {
                 .toList());
     }
 
-    private ItemResponse recommend(Long userId) {
+    private ItemRecommendationsResponse recommend(Long userId) {
         return itemService.createRecommendation(new CreateItemCommand(questionId, userId, "포근 양말", null, null,
                 null, "정말 따뜻해요", null, null, List.of(ItemAdDisclosure.NONE)));
     }
@@ -80,7 +80,7 @@ class ItemTargetProfileTest {
         Long recommender = member();
         answer(recommender, "ageGroup:20대 초반", "gender:여성", "mbti:ENFP");
 
-        ItemResponse item = recommend(recommender);
+        ItemRecommendationsResponse item = recommend(recommender);
 
         assertThat(item.targetAgeGroup()).isEqualTo("20대 초반");
         assertThat(item.targetGender()).isEqualTo("여성");
@@ -100,7 +100,7 @@ class ItemTargetProfileTest {
         answer(declined, "ageGroup:선택 안 함", "gender:응답하지 않음");
 
         assertThat(recommend(silent).targetAgeGroup()).isNull();
-        ItemResponse item = recommend(declined);
+        ItemRecommendationsResponse item = recommend(declined);
         assertThat(item.targetAgeGroup()).isNull();
         assertThat(item.targetGender()).isNull();
     }
@@ -134,11 +134,11 @@ class ItemTargetProfileTest {
 
         eventPublisher.publishEvent(new MemberAnonymizedEvent(leaver));
 
-        List<ItemResponse> items = itemService.getRecommendations(questionId, asker);
-        ItemResponse leaverItem = items.stream().filter(item -> item.id().equals(shown)).findFirst().orElseThrow();
+        List<ItemRecommendationsResponse> items = itemService.getRecommendations(questionId, asker);
+        ItemRecommendationsResponse leaverItem = items.stream().filter(item -> item.id().equals(shown)).findFirst().orElseThrow();
         assertThat(leaverItem.targetAgeGroup()).isNull();
         assertThat(leaverItem.targetGender()).isNull();
-        ItemResponse otherItem = items.stream().filter(item -> item.id().equals(kept)).findFirst().orElseThrow();
+        ItemRecommendationsResponse otherItem = items.stream().filter(item -> item.id().equals(kept)).findFirst().orElseThrow();
         assertThat(otherItem.targetAgeGroup()).isEqualTo("30대");
         assertThat(otherItem.targetGender()).isEqualTo("남성");
         assertThat(hiddenTarget(hidden)).isNull();

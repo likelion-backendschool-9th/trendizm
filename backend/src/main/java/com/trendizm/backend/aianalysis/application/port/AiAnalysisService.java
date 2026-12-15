@@ -1,6 +1,6 @@
 package com.trendizm.backend.aianalysis.application.port;
 
-import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
+import com.trendizm.backend.aianalysis.application.dto.AdminMemesAiBackfillResponse;
 import com.trendizm.backend.aianalysis.application.dto.AiAnalysisResponse;
 import java.util.Collection;
 import java.util.List;
@@ -29,7 +29,7 @@ public interface AiAnalysisService {
      * 이미 검토한 문서는 넣지 않는다. 실제 검토는 하루 몫 안에서 하고 남으면 새벽에 이어서 한다.
      * AI 기능이 꺼져 있으면 AI_ANALYSIS_DISABLED
      */
-    AiAnalysisBackfillResult backfillMemes(Long afterId, int limit);
+    AdminMemesAiBackfillResponse backfillMemes(Long afterId, int limit);
 
     /** 대기·실패로 남은 검토를 하루 몫만큼 다시 대기열에 넣고 넣은 수를 준다(새벽 스케줄러) */
     int retryPending();

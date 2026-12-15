@@ -1,9 +1,10 @@
 package com.trendizm.backend.lookup.application.port;
 
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.lookup.application.dto.CreateMemeCommentCommand;
-import com.trendizm.backend.lookup.application.dto.MemeCommentResponse;
-import com.trendizm.backend.lookup.application.dto.UpdateMemeCommentCommand;
+import com.trendizm.backend.lookup.application.dto.LookupCommentResponse;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationCommentsResponse;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeCommentCommand;
+import com.trendizm.backend.lookup.application.dto.command.UpdateMemeCommentCommand;
 
 /** 밈 의견의 댓글·대댓글과 댓글 좋아요 */
 public interface MemeCommentService {
@@ -14,23 +15,23 @@ public interface MemeCommentService {
      * viewerId는 로그인한 사용자 id(likedByMe 표시용)이고 비로그인이면 null.
      * 의견이 없거나 문서가 숨김이면 MEME_INTERPRETATION_NOT_FOUND
      */
-    PageResponse<MemeCommentResponse> getComments(Long interpretationId, Long viewerId, int page, int size);
+    PageResponse<LookupInterpretationCommentsResponse> getComments(Long interpretationId, Long viewerId, int page, int size);
 
     /**
      * getComments를 이어서 받는다("더 보기"). beforeId보다 오래된 댓글을 최신순으로 size개 준다.
      * 페이지 번호로 이어 받으면 그사이 앞쪽 댓글이 지워졌을 때 댓글 하나를 건너뛴다.
      * page는 0이고, totalElements·totalPages는 남은 댓글이 아니라 전체 댓글 기준이다
      */
-    PageResponse<MemeCommentResponse> getCommentsBefore(Long interpretationId, Long viewerId, Long beforeId, int size);
+    PageResponse<LookupInterpretationCommentsResponse> getCommentsBefore(Long interpretationId, Long viewerId, Long beforeId, int size);
 
     /**
      * 댓글을 쓴다. 대댓글은 같은 의견의 삭제되지 않은 댓글에만 달 수 있다(대댓글에 답글 불가). 아니면 MEME_INVALID_PARENT_COMMENT.
      * 의견이 없거나 문서가 숨김이면 MEME_INTERPRETATION_NOT_FOUND
      */
-    MemeCommentResponse createComment(CreateMemeCommentCommand command);
+    LookupInterpretationCommentsResponse createComment(CreateMemeCommentCommand command);
 
     /** 내 댓글을 고친다. 없거나 삭제된 댓글이면 MEME_COMMENT_NOT_FOUND, 남의 댓글이면 MEME_COMMENT_FORBIDDEN */
-    MemeCommentResponse updateComment(UpdateMemeCommentCommand command);
+    LookupCommentResponse updateComment(UpdateMemeCommentCommand command);
 
     /**
      * 내 댓글을 지운다. 댓글·대댓글 모두 행은 남기고 삭제 표시만 한다(논리 삭제). 그 댓글의 좋아요는 지운다.

@@ -1,6 +1,6 @@
 package com.trendizm.backend.notification.adapter.in.event;
 
-import com.trendizm.backend.notification.application.dto.CreateNotificationCommand;
+import com.trendizm.backend.notification.application.dto.command.CreateNotificationCommand;
 import com.trendizm.backend.notification.application.port.NotificationService;
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.atomic.AtomicInteger;

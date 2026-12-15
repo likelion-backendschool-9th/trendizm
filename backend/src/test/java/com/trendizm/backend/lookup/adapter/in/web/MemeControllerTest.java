@@ -16,9 +16,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.lookup.application.dto.MemeListQuery;
-import com.trendizm.backend.lookup.application.dto.MemeResponse;
-import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemeResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemesResponse;
+import com.trendizm.backend.lookup.application.dto.command.MemeListQuery;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.lookup.application.port.MemeSite;
@@ -40,7 +40,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import(SecurityConfig.class)
 class MemeControllerTest {
 
-    private static final MemeResponse MEME = new MemeResponse(
+    private static final LookupMemeResponse MEME = new LookupMemeResponse(
             1L, "알잘딱깔센", "https://video.example.com/watch/01", "영상 제목", null, false, false, false, LocalDateTime.now());
 
     @Autowired
@@ -53,7 +53,7 @@ class MemeControllerTest {
     @DisplayName("로그인 없이 q로 단어가 같은 문서 목록(출처별)을 조회한다")
     void 단어로_목록() throws Exception {
         given(memeService.getMemesByWord("알잘딱깔센", null, null, 0, 20))
-                .willReturn(new PageResponse<>(List.of(MEME), 0, 20, 1, 1, false));
+                .willReturn(new PageResponse<>(List.of(LookupMemesResponse.Search.of(MEME)), 0, 20, 1, 1, false));
 
         mockMvc.perform(get("/api/lookup/memes").param("q", "알잘딱깔센"))
                 .andExpect(status().isOk())
@@ -65,7 +65,7 @@ class MemeControllerTest {
     @DisplayName("sourceUrl을 함께 주면 서비스에 넘긴다 (인코딩된 ?·&도 주소 안의 값으로 받는다)")
     void 단어와_출처로_목록() throws Exception {
         given(memeService.getMemesByWord("알잘딱깔센", "https://youtube.com/watch?v=abc&t=30s", null, 0, 20))
-                .willReturn(new PageResponse<>(List.of(MEME), 0, 20, 1, 1, false));
+                .willReturn(new PageResponse<>(List.of(LookupMemesResponse.Search.of(MEME)), 0, 20, 1, 1, false));
 
         // 브라우저처럼 값을 인코딩해서 보낸다. MockMvc의 문자열 주소는 %를 한 번 더 인코딩하므로 URI로 넘긴다
         String query = "q=" + URLEncoder.encode("알잘딱깔센", StandardCharsets.UTF_8)
@@ -108,7 +108,7 @@ class MemeControllerTest {
     @DisplayName("'/'나 '%'가 들어간 단어도 q로 조회할 수 있다")
     void 특수문자_단어() throws Exception {
         given(memeService.getMemesByWord("50%/할인", null, null, 0, 20))
-                .willReturn(new PageResponse<>(List.of(MEME), 0, 20, 1, 1, false));
+                .willReturn(new PageResponse<>(List.of(LookupMemesResponse.Search.of(MEME)), 0, 20, 1, 1, false));
 
         mockMvc.perform(get("/api/lookup/memes").param("q", "50%/할인"))
                 .andExpect(status().isOk());
@@ -138,9 +138,9 @@ class MemeControllerTest {
     @Test
     @DisplayName("목록은 keyword와 페이지 값을 서비스에 넘긴다")
     void 목록() throws Exception {
-        MemeSummaryResponse summary = new MemeSummaryResponse(1L, "알잘딱깔센", "https://youtube.com/watch?v=al01", null,
+        LookupMemesResponse summary = new LookupMemesResponse(1L, "알잘딱깔센", "https://youtube.com/watch?v=al01", null,
                 null, false, LocalDateTime.now(), 3,
-                new MemeSummaryResponse.TopOpinion(9L, "알아서 잘 딱", "밈장인", 5, 2, LocalDateTime.now()));
+                new LookupMemesResponse.TopOpinion(9L, "알아서 잘 딱", "밈장인", 5, 2, LocalDateTime.now()));
         given(memeService.getMemes(new MemeListQuery("알", MemeSite.ALL, MemeSort.LATEST, 1, 10)))
                 .willReturn(new PageResponse<>(List.of(summary), 1, 10, 11, 2, false));
 
@@ -201,7 +201,7 @@ class MemeControllerTest {
     @DisplayName("검색창 검색(from=search)이고 출처 주소 없이 첫 페이지를 찾았고 결과가 있을 때만 인기 검색어에 넘긴다(사용자 IP 포함)")
     void 검색창_검색만_집계() throws Exception {
         given(memeService.getMemesByWord(anyString(), any(), any(), anyInt(), anyInt()))
-                .willReturn(new PageResponse<>(List.of(MEME), 0, 20, 1, 1, false));
+                .willReturn(new PageResponse<>(List.of(LookupMemesResponse.Search.of(MEME)), 0, 20, 1, 1, false));
         given(memeService.getMemesByWord(eq("없는말"), any(), any(), anyInt(), anyInt()))
                 .willReturn(new PageResponse<>(List.of(), 0, 20, 0, 0, false));
 

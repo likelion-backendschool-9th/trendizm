@@ -3,10 +3,10 @@ package com.trendizm.backend.rating.application;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.trendizm.backend.point.application.port.PointService;
-import com.trendizm.backend.rating.application.dto.RatingReviewQuery;
-import com.trendizm.backend.rating.application.dto.RatingReviewSaveResult;
-import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.RatingReviewsResponse;
+import com.trendizm.backend.rating.application.dto.command.RatingReviewQuery;
+import com.trendizm.backend.rating.application.dto.command.RegisterRatingContentCommand;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.port.RatingService;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
 import java.util.ArrayList;
@@ -45,15 +45,15 @@ class RatingReviewConcurrencyTest {
                 "drama", "ongoing", "드라마", null, null, null, null, null)).id();
         Long userId = 7L;
 
-        List<Callable<RatingReviewSaveResult>> requests = new ArrayList<>();
+        List<Callable<RatingReviewsResponse.Save>> requests = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             requests.add(() -> ratingService.saveReview(new SaveRatingReviewCommand(contentId, userId,
                     Sentiment.LIKE, 5, "제목", "본문", null, null)));
         }
-        List<RatingReviewSaveResult> results = runConcurrently(requests);
+        List<RatingReviewsResponse.Save> results = runConcurrently(requests);
 
         assertThat(results).hasSize(4);
-        assertThat(results).filteredOn(RatingReviewSaveResult::created).hasSize(1);
+        assertThat(results).filteredOn(RatingReviewsResponse.Save::created).hasSize(1);
         assertThat(ratingService.getReviews(new RatingReviewQuery(contentId, null, null, null, 0, 20))
                 .totalElements()).isEqualTo(1);
         assertThat(pointService.getBalance(userId).balance()).isEqualTo(10);

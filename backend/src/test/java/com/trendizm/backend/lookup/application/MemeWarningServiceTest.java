@@ -5,11 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
-import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.MemeListQuery;
-import com.trendizm.backend.lookup.application.dto.MemeResponse;
-import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemesResponse;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeAccuseCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.command.MemeListQuery;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
@@ -118,18 +117,18 @@ class MemeWarningServiceTest {
         entityManager.clear();
 
         assertThat(memeService.getMemes(new MemeListQuery(null, MemeSite.ALL, MemeSort.LATEST, 0, 10)).content())
-                .extracting(MemeSummaryResponse::id, MemeSummaryResponse::warned)
+                .extracting(LookupMemesResponse::id, LookupMemesResponse::warned)
                 .contains(org.assertj.core.groups.Tuple.tuple(youtube.getId(), true),
                         org.assertj.core.groups.Tuple.tuple(otherWord.getId(), false))
                 .extracting(tuple -> tuple.toList().get(0))
                 .doesNotContain(hiddenSource.getId());
         assertThat(memeService.getMemes(new MemeListQuery("tm", MemeSite.ALL, MemeSort.LATEST, 0, 10)).content())
-                .extracting(MemeSummaryResponse::id)
+                .extracting(LookupMemesResponse::id)
                 .containsExactlyInAnyOrder(youtube.getId(), instagram.getId());
-        assertThat(memeService.getMemesByWord("TMI", null, null, 0, 10).content()).extracting(MemeResponse::warned)
+        assertThat(memeService.getMemesByWord("TMI", null, null, 0, 10).content()).extracting(LookupMemesResponse.Search::warned)
                 .containsExactly(true, true);
         assertThat(memeService.getMemesByWord("TMI", "https://youtu.be/tmi01", null, 0, 10).content())
-                .extracting(MemeResponse::id).containsExactly(youtube.getId());
+                .extracting(LookupMemesResponse.Search::id).containsExactly(youtube.getId());
         assertThat(memeService.getMeme(youtube.getId(), null).warned()).isTrue();
     }
 

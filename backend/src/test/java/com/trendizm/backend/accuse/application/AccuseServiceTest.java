@@ -4,8 +4,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.trendizm.backend.accuse.application.dto.AccuseResponse;
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.LookupMemeAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
@@ -47,7 +47,7 @@ class AccuseServiceTest {
     @Test
     @DisplayName("신고를 저장하고 사유는 slug로 돌려준다. 대상 테이블·대상 id·신고받은 회원은 저장만 하고 응답에는 넣지 않는다. 처리 대기 중으로 시작한다")
     void 신고_저장() {
-        AccuseResponse saved = accuseService.accuse(command(USER, "hate", "특정 지역을 비하하는 단어입니다."));
+        LookupMemeAccusesResponse saved = accuseService.accuse(command(USER, "hate", "특정 지역을 비하하는 단어입니다."));
 
         assertThat(saved.id()).isNotNull();
         assertThat(saved.reason()).isEqualTo("hate");

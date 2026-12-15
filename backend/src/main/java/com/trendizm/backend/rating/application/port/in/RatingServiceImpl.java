@@ -3,20 +3,22 @@ package com.trendizm.backend.rating.application.port.in;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.rating.application.dto.RatingAudience;
-import com.trendizm.backend.rating.application.dto.RatingAudienceQuery;
-import com.trendizm.backend.rating.application.dto.RatingContentQuery;
-import com.trendizm.backend.rating.application.dto.RatingContentResponse;
+import com.trendizm.backend.rating.application.dto.RatingAudienceResponse;
+import com.trendizm.backend.rating.application.dto.RatingReviewsMeResponse;
+import com.trendizm.backend.rating.application.dto.RatingReviewsResponse;
+import com.trendizm.backend.rating.application.dto.RatingsResponse;
+import com.trendizm.backend.rating.application.dto.command.RatingAudienceQuery;
+import com.trendizm.backend.rating.application.dto.command.RatingContentQuery;
+import com.trendizm.backend.rating.application.dto.RatingResponse;
 import com.trendizm.backend.rating.application.dto.RatingContentSummaryResponse;
-import com.trendizm.backend.rating.application.dto.RatingReviewQuery;
+import com.trendizm.backend.rating.application.dto.command.RatingReviewQuery;
 import com.trendizm.backend.rating.application.dto.RatingReviewResponse;
-import com.trendizm.backend.rating.application.dto.RatingReviewSaveResult;
-import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
-import com.trendizm.backend.rating.application.dto.SentimentStats;
+import com.trendizm.backend.rating.application.dto.command.RegisterRatingContentCommand;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.SentimentStatsResponse;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
-import com.trendizm.backend.member.application.dto.MemberInfo;
-import com.trendizm.backend.member.application.dto.MemberProfileValueCount;
+import com.trendizm.backend.member.application.dto.MemberResponse;
+import com.trendizm.backend.member.application.dto.MemberProfileValueCountResponse;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.point.application.port.PointService;
 import com.trendizm.backend.rating.application.port.RatingContentSort;
@@ -24,9 +26,9 @@ import com.trendizm.backend.rating.application.port.RatingService;
 import com.trendizm.backend.rating.application.port.ReviewSort;
 import com.trendizm.backend.rating.application.port.out.RatingContentRepository;
 import com.trendizm.backend.rating.application.port.out.RatingLikeRepository;
-import com.trendizm.backend.rating.application.port.out.ReviewLikeCount;
+import com.trendizm.backend.rating.application.port.out.external.ReviewLikeCount;
 import com.trendizm.backend.rating.application.port.out.RatingRepository;
-import com.trendizm.backend.rating.application.port.out.SentimentCount;
+import com.trendizm.backend.rating.application.port.out.external.SentimentCount;
 import com.trendizm.backend.rating.domain.entity.Rating;
 import com.trendizm.backend.rating.domain.entity.RatingContent;
 import com.trendizm.backend.rating.domain.enums.AudienceTrait;
@@ -84,9 +86,9 @@ public class RatingServiceImpl implements RatingService {
             Arrays.stream(AudienceTrait.values()).map(AudienceTrait::code).toList();
 
     /** 회원 수가 많은 값부터, 같으면 값 이름순(결과가 매번 같도록). 관리자 평점 관리의 특성과 같은 기준 */
-    private static final Comparator<MemberProfileValueCount> MOST_CHOSEN =
-            Comparator.comparingLong(MemberProfileValueCount::count).reversed()
-                    .thenComparing(MemberProfileValueCount::value);
+    private static final Comparator<MemberProfileValueCountResponse> MOST_CHOSEN =
+            Comparator.comparingLong(MemberProfileValueCountResponse::count).reversed()
+                    .thenComparing(MemberProfileValueCountResponse::value);
 
     private final RatingContentRepository contentRepository;
     private final RatingRepository ratingRepository;
@@ -97,17 +99,17 @@ public class RatingServiceImpl implements RatingService {
     private final AccuseService accuseService;
 
     @Override
-    public PageResponse<RatingContentSummaryResponse> getContents(RatingContentQuery query) {
+    public PageResponse<RatingsResponse> getContents(RatingContentQuery query) {
         Page<RatingContent> contents = query.sort() == RatingContentSort.LATEST
                 ? findPublicContents(query, PageRequest.of(query.page(), query.size(), Sort.by(Sort.Direction.DESC, "id")))
                 : findPublicContentsByAggregate(query, PageRequest.of(query.page(), query.size()));
         List<Long> contentIds = contents.map(RatingContent::getId).getContent();
-        Map<Long, SentimentStats> stats = statsByContentId(contentIds);
+        Map<Long, SentimentStatsResponse> stats = statsByContentId(contentIds);
         Map<Long, Map<Sentiment, List<RatingReviewResponse>>> previews = previewsByContentId(contentIds);
         return PageResponse.from(contents, content -> {
             Map<Sentiment, List<RatingReviewResponse>> byContent = previews.getOrDefault(content.getId(), Map.of());
-            return RatingContentSummaryResponse.from(content)
-                    .withStats(stats.getOrDefault(content.getId(), SentimentStats.EMPTY))
+            return RatingsResponse.from(content)
+                    .withStats(stats.getOrDefault(content.getId(), SentimentStatsResponse.EMPTY))
                     .withPreviews(byContent.getOrDefault(Sentiment.LIKE, List.of()),
                             byContent.getOrDefault(Sentiment.DISLIKE, List.of()));
         });
@@ -122,21 +124,21 @@ public class RatingServiceImpl implements RatingService {
                 .findByIdInAndVisibility(contentIds, RatingContentVisibility.PUBLIC).stream()
                 .collect(Collectors.toMap(RatingContent::getId, Function.identity()));
         List<RatingContent> contents = contentIds.stream().distinct().map(found::get).filter(Objects::nonNull).toList();
-        Map<Long, SentimentStats> stats = statsByContentId(contents.stream().map(RatingContent::getId).toList());
+        Map<Long, SentimentStatsResponse> stats = statsByContentId(contents.stream().map(RatingContent::getId).toList());
         return contents.stream()
                 .map(content -> RatingContentSummaryResponse.from(content)
-                        .withStats(stats.getOrDefault(content.getId(), SentimentStats.EMPTY)))
+                        .withStats(stats.getOrDefault(content.getId(), SentimentStatsResponse.EMPTY)))
                 .toList();
     }
 
     @Override
-    public RatingContentResponse getContent(Long contentId) {
+    public RatingResponse getContent(Long contentId) {
         return toResponse(getPublicContent(contentId));
     }
 
     @Override
     @Transactional
-    public RatingContentResponse registerContent(RegisterRatingContentCommand command) {
+    public RatingResponse registerContent(RegisterRatingContentCommand command) {
         RatingContentSubcategory subcategory = RatingContentSubcategory.fromSlug(command.subcategory())
                 .orElseThrow(() -> new BusinessException(RatingErrorCode.RATING_INVALID_CATEGORY));
         RatingContentStatus status = RatingContentStatus.fromSlug(command.status())
@@ -179,44 +181,44 @@ public class RatingServiceImpl implements RatingService {
      * 사용자화 정보는 후기를 쓸 때가 아니라 지금 값으로 센다(회원이 마이페이지에서 바꾸면 바로 반영)
      */
     @Override
-    public RatingAudience getAudience(RatingAudienceQuery query) {
+    public RatingAudienceResponse getAudience(RatingAudienceQuery query) {
         getPublicContent(query.contentId());
         List<Long> userIds =
                 ratingRepository.findPublicUserIdsByContentIdAndSentiment(query.contentId(), query.sentiment());
         List<Long> reviewers = memberService.findNotWithdrawnMemberIds(userIds);
         boolean enough = reviewers.size() >= AUDIENCE_MIN_PARTICIPANTS;
-        Map<String, MemberProfileValueCount> top = !enough ? Map.of()
+        Map<String, MemberProfileValueCountResponse> top = !enough ? Map.of()
                 : memberService.countProfileValues(reviewers, AUDIENCE_CODES).stream()
                         .filter(count -> count.count() >= AUDIENCE_MIN_SHARED)
-                        .collect(Collectors.toMap(MemberProfileValueCount::attribute, count -> count,
+                        .collect(Collectors.toMap(MemberProfileValueCountResponse::attribute, count -> count,
                                 (a, b) -> MOST_CHOSEN.compare(a, b) <= 0 ? a : b));
-        List<RatingAudience.Trait> traits = Arrays.stream(AudienceTrait.values())
+        List<RatingAudienceResponse.Trait> traits = Arrays.stream(AudienceTrait.values())
                 .map(trait -> {
-                    MemberProfileValueCount count = top.get(trait.code());
-                    return new RatingAudience.Trait(trait.code(), trait.label(), count == null ? null : count.value());
+                    MemberProfileValueCountResponse count = top.get(trait.code());
+                    return new RatingAudienceResponse.Trait(trait.code(), trait.label(), count == null ? null : count.value());
                 })
                 .toList();
-        return new RatingAudience(reviewers.size(), AUDIENCE_MIN_PARTICIPANTS, enough, traits);
+        return new RatingAudienceResponse(reviewers.size(), AUDIENCE_MIN_PARTICIPANTS, enough, traits);
     }
 
     @Override
-    public PageResponse<RatingReviewResponse> getReviews(RatingReviewQuery query) {
+    public PageResponse<RatingReviewsResponse> getReviews(RatingReviewQuery query) {
         getPublicContent(query.contentId());
         Page<Rating> reviews = findReviews(query);
-        Function<Rating, RatingReviewResponse> toResponse = reviewResponses(reviews.getContent(), query.viewerId());
-        return PageResponse.from(reviews, toResponse);
+        return PageResponse.from(reviews,
+                reviewResponses(reviews.getContent(), query.viewerId()).andThen(RatingReviewsResponse::of));
     }
 
     @Override
-    public Optional<RatingReviewResponse> getMyReview(Long contentId, Long userId) {
+    public Optional<RatingReviewsMeResponse> getMyReview(Long contentId, Long userId) {
         getPublicContent(contentId);
         return ratingRepository.findByContentIdAndUserId(contentId, userId)
-                .map(review -> reviewResponses(List.of(review), userId).apply(review));
+                .map(review -> RatingReviewsMeResponse.of(reviewResponses(List.of(review), userId).apply(review)));
     }
 
     @Override
     @Transactional
-    public RatingReviewSaveResult saveReview(SaveRatingReviewCommand command) {
+    public RatingReviewsResponse.Save saveReview(SaveRatingReviewCommand command) {
         RatingContent content = getPublicContent(command.contentId());
         // 출시 예정 콘텐츠는 아직 보지 않은 것이라 후기를 받지 않는다(#272). 새로 쓰기와 수정 모두 막는다
         if (content.getStatus() == RatingContentStatus.UPCOMING) {
@@ -249,7 +251,7 @@ public class RatingServiceImpl implements RatingService {
             reward = REVIEW_REWARD_POINT;
         }
         RatingReviewResponse response = reviewResponses(List.of(review), command.userId()).apply(review);
-        return new RatingReviewSaveResult(response, created, reward);
+        return new RatingReviewsResponse.Save(response, created, reward);
     }
 
     @Override
@@ -337,11 +339,11 @@ public class RatingServiceImpl implements RatingService {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        Map<Long, MemberInfo> members = memberService.getMembers(ids);
+        Map<Long, MemberResponse> members = memberService.getMembers(ids);
         return ids.stream().collect(Collectors.toMap(Function.identity(), id -> displayName(members.get(id))));
     }
 
-    private static String displayName(MemberInfo member) {
+    private static String displayName(MemberResponse member) {
         return member == null || member.withdrawn() ? UNKNOWN_AUTHOR : member.nickname();
     }
 
@@ -405,13 +407,13 @@ public class RatingServiceImpl implements RatingService {
                 : contentRepository.findByVisibilityAndStatus(PUBLIC, query.status(), pageable);
     }
 
-    private RatingContentResponse toResponse(RatingContent content) {
-        return RatingContentResponse.from(content)
-                .withStats(statsByContentId(List.of(content.getId())).getOrDefault(content.getId(), SentimentStats.EMPTY));
+    private RatingResponse toResponse(RatingContent content) {
+        return RatingResponse.from(content)
+                .withStats(statsByContentId(List.of(content.getId())).getOrDefault(content.getId(), SentimentStatsResponse.EMPTY));
     }
 
     /** 콘텐츠 id → 호/불호 집계. 후기가 없는 콘텐츠는 결과에 없다 */
-    private Map<Long, SentimentStats> statsByContentId(Collection<Long> contentIds) {
+    private Map<Long, SentimentStatsResponse> statsByContentId(Collection<Long> contentIds) {
         if (contentIds.isEmpty()) {
             return Map.of();
         }
@@ -420,14 +422,14 @@ public class RatingServiceImpl implements RatingService {
         for (SentimentCount count : ratingRepository.countGroupByContentIdAndSentiment(contentIds)) {
             (count.sentiment() == Sentiment.LIKE ? likes : dislikes).put(count.contentId(), count);
         }
-        Map<Long, SentimentStats> stats = new HashMap<>();
+        Map<Long, SentimentStatsResponse> stats = new HashMap<>();
         for (Long contentId : contentIds) {
             SentimentCount like = likes.get(contentId);
             SentimentCount dislike = dislikes.get(contentId);
             if (like == null && dislike == null) {
                 continue;
             }
-            stats.put(contentId, SentimentStats.of(
+            stats.put(contentId, SentimentStatsResponse.of(
                     like == null ? 0 : like.count(),
                     dislike == null ? 0 : dislike.count(),
                     like == null ? null : like.averageScore(),

@@ -11,7 +11,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import com.trendizm.backend.feed.application.port.out.CachedFeedClick;
+import com.trendizm.backend.feed.application.port.out.external.CachedFeedClick;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashSet;

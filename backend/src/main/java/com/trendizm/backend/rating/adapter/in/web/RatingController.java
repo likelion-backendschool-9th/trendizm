@@ -4,14 +4,14 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.CommonErrorCode;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.rating.adapter.in.web.dto.SaveRatingReviewRequest;
-import com.trendizm.backend.rating.application.dto.RatingAudience;
-import com.trendizm.backend.rating.application.dto.RatingAudienceQuery;
-import com.trendizm.backend.rating.application.dto.RatingContentQuery;
-import com.trendizm.backend.rating.application.dto.RatingContentResponse;
-import com.trendizm.backend.rating.application.dto.RatingContentSummaryResponse;
-import com.trendizm.backend.rating.application.dto.RatingReviewQuery;
-import com.trendizm.backend.rating.application.dto.RatingReviewResponse;
-import com.trendizm.backend.rating.application.dto.RatingReviewSaveResult;
+import com.trendizm.backend.rating.application.dto.RatingAudienceResponse;
+import com.trendizm.backend.rating.application.dto.RatingResponse;
+import com.trendizm.backend.rating.application.dto.RatingReviewsMeResponse;
+import com.trendizm.backend.rating.application.dto.RatingReviewsResponse;
+import com.trendizm.backend.rating.application.dto.RatingsResponse;
+import com.trendizm.backend.rating.application.dto.command.RatingAudienceQuery;
+import com.trendizm.backend.rating.application.dto.command.RatingContentQuery;
+import com.trendizm.backend.rating.application.dto.command.RatingReviewQuery;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.application.port.RatingContentSort;
 import com.trendizm.backend.rating.application.port.RatingService;
@@ -63,7 +63,7 @@ public class RatingController {
      * 없는 값이면 RATING_INVALID_SORT. 콘텐츠마다 좋아요·싫어요 후기를 공감 많은 순 2개씩 미리보기로 담는다
      */
     @GetMapping
-    public PageResponse<RatingContentSummaryResponse> getContents(
+    public PageResponse<RatingsResponse> getContents(
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String subcategory,
             @RequestParam(required = false) String status,
@@ -90,7 +90,7 @@ public class RatingController {
     }
 
     @GetMapping("/{ratingId}")
-    public RatingContentResponse getContent(@PathVariable Long ratingId) {
+    public RatingResponse getContent(@PathVariable Long ratingId) {
         return ratingService.getContent(ratingId);
     }
 
@@ -98,7 +98,7 @@ public class RatingController {
      * 좋아한(싫어한) 사람들의 공통 특성 TOP5. sentiment(like·dislike)는 꼭 보낸다. 없거나 틀린 값이면 RATING_INVALID_SENTIMENT
      */
     @GetMapping("/{ratingId}/audience")
-    public RatingAudience getAudience(@PathVariable Long ratingId, @RequestParam(required = false) String sentiment) {
+    public RatingAudienceResponse getAudience(@PathVariable Long ratingId, @RequestParam(required = false) String sentiment) {
         Sentiment parsed = isBlank(sentiment) ? null : Sentiment.fromSlug(sentiment.strip()).orElse(null);
         if (parsed == null) {
             throw new BusinessException(RatingErrorCode.RATING_INVALID_SENTIMENT);
@@ -112,7 +112,7 @@ public class RatingController {
      * 없는 값이면 RATING_INVALID_SENTIMENT·RATING_INVALID_SORT
      */
     @GetMapping("/{ratingId}/reviews")
-    public PageResponse<RatingReviewResponse> getReviews(
+    public PageResponse<RatingReviewsResponse> getReviews(
             @PathVariable Long ratingId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,
             @RequestParam(required = false) String sentiment,
@@ -136,7 +136,7 @@ public class RatingController {
      * 조회(GET)라 로그인 없이도 여기까지 오지만, 보는 사람을 알 수 없으면 401로 응답한다
      */
     @GetMapping("/{ratingId}/reviews/me")
-    public ResponseEntity<RatingReviewResponse> getMyReview(
+    public ResponseEntity<RatingReviewsMeResponse> getMyReview(
             @PathVariable Long ratingId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
         if (viewerId == null) {
@@ -152,11 +152,11 @@ public class RatingController {
      * 처음 작성하면 rewardPoint에 적립한 포인트(10P)가 들어 있다.
      */
     @PostMapping("/{ratingId}/reviews")
-    public ResponseEntity<RatingReviewSaveResult> saveReview(
+    public ResponseEntity<RatingReviewsResponse.Save> saveReview(
             @PathVariable Long ratingId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody SaveRatingReviewRequest request) {
-        RatingReviewSaveResult result = ratingService.saveReview(request.toCommand(ratingId, userId));
+        RatingReviewsResponse.Save result = ratingService.saveReview(request.toCommand(ratingId, userId));
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result);
     }
 

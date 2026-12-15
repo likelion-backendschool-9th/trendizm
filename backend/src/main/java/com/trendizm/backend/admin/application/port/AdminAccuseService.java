@@ -1,8 +1,8 @@
 package com.trendizm.backend.admin.application.port;
 
-import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
-import com.trendizm.backend.admin.application.dto.AdminAccuseDetail;
-import com.trendizm.backend.admin.application.dto.AdminAccuseSummary;
+import com.trendizm.backend.accuse.application.dto.AdminAccusesAutoHideResponse;
+import com.trendizm.backend.admin.application.dto.AdminAccuseResponse;
+import com.trendizm.backend.admin.application.dto.AdminAccusesResponse;
 import com.trendizm.backend.global.response.PageResponse;
 import java.util.Collection;
 import java.util.List;
@@ -19,10 +19,10 @@ public interface AdminAccuseService {
      * closed는 최근 days일 안에 처리된 대상만 준다(신고 이력 전체를 매번 집계하지 않으려고). open은 days를 쓰지 않는다.
      * types가 비었거나 잘못된 값이 있으면 ADMIN_INVALID_ACCUSE_TYPE, status가 잘못되면 ADMIN_INVALID_ACCUSE_STATUS
      */
-    PageResponse<AdminAccuseSummary> getAccuses(Collection<String> types, String status, int days, int page, int size);
+    PageResponse<AdminAccusesResponse> getAccuses(Collection<String> types, String status, int days, int page, int size);
 
     /** 대상 하나의 신고(open이면 대기 신고, closed면 처리된 신고)를 오래된 순으로. 없으면 빈 목록 */
-    List<AdminAccuseDetail> getAccuseDetails(String type, Long targetId, String status);
+    List<AdminAccuseResponse> getAccuseDetails(String type, Long targetId, String status);
 
     /**
      * 신고 기각. 대상의 상태는 그대로 두고 처리 대기 신고만 닫는다. 그 뒤 들어오는 신고는 다시 0부터 센다.
@@ -31,10 +31,10 @@ public interface AdminAccuseService {
     void dismiss(String type, Long targetId);
 
     /** 신고 누적 자동 숨김 설정(#210). AccuseService.getAutoHideSetting과 같다 */
-    AccuseSettingResponse getAutoHideSetting();
+    AdminAccusesAutoHideResponse getAutoHideSetting();
 
     /** 자동 숨김을 켜고 끄고 기준 수(3~100)를 바꾼다. AccuseService.changeAutoHideSetting과 같다 */
-    AccuseSettingResponse changeAutoHideSetting(boolean enabled, int threshold);
+    AdminAccusesAutoHideResponse changeAutoHideSetting(boolean enabled, int threshold);
 
     /**
      * 자동 숨김을 위반으로 확정한다. 그 대상의 AUTO_HIDDEN 신고를 HIDDEN으로 바꿔 조치 수에 넣는다.

@@ -2,8 +2,8 @@ package com.trendizm.backend.accuse.application;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.trendizm.backend.accuse.application.dto.AccuseThresholdReachedEvent;
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.event.AccuseThresholdReachedEvent;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import org.junit.jupiter.api.DisplayName;

@@ -1,6 +1,6 @@
 package com.trendizm.backend.rating.adapter.in.web;
 
-import com.trendizm.backend.accuse.application.dto.AccuseResponse;
+import com.trendizm.backend.accuse.application.dto.RatingsReviewAccusesResponse;
 import com.trendizm.backend.rating.adapter.in.web.dto.CreateRatingAccuseRequest;
 import com.trendizm.backend.rating.application.port.RatingAccuseService;
 import jakarta.validation.Valid;
@@ -27,7 +27,7 @@ public class RatingAccuseController {
 
     @PostMapping("/reviews/{reviewId}/accuses")
     @ResponseStatus(HttpStatus.CREATED)
-    public AccuseResponse accuseReview(
+    public RatingsReviewAccusesResponse accuseReview(
             @PathVariable Long reviewId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateRatingAccuseRequest request) {

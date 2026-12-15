@@ -1,6 +1,6 @@
 package com.trendizm.backend.ranking.adapter.out.persistence;
 
-import com.trendizm.backend.ranking.application.dto.RankingLinkSource;
+import com.trendizm.backend.ranking.application.dto.RankingLinkSourceResponse;
 import com.trendizm.backend.ranking.application.port.out.external.RankedLink;
 import com.trendizm.backend.ranking.application.port.out.RankingLinkRepository;
 import com.trendizm.backend.ranking.domain.entity.TrendRanking;
@@ -16,12 +16,12 @@ public interface JpaRankingLinkRepository extends JpaRepository<TrendRankingLink
 
     @Override
     @Query("""
-            select new com.trendizm.backend.ranking.application.dto.RankingLinkSource(
+            select new com.trendizm.backend.ranking.application.dto.RankingLinkSourceResponse(
                 l.title, l.url, l.description, l.publishedAt)
             from TrendRankingLink l
             order by l.id desc
             """)
-    List<RankingLinkSource> findAllSources();
+    List<RankingLinkSourceResponse> findAllSources();
 
     @Override
     default List<RankedLink> findRankedLinks() {

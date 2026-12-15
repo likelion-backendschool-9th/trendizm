@@ -1,7 +1,7 @@
 package com.trendizm.backend.chat.adapter.in.web;
 
-import com.trendizm.backend.chat.application.dto.ChatConversationResponse;
-import com.trendizm.backend.chat.application.dto.ChatMessagesResult;
+import com.trendizm.backend.chat.application.dto.ChatConversationMessagesResponse;
+import com.trendizm.backend.chat.application.dto.ChatConversationsResponse;
 import com.trendizm.backend.chat.application.port.ChatService;
 import com.trendizm.backend.global.response.PageResponse;
 import jakarta.validation.constraints.Max;
@@ -30,7 +30,7 @@ public class ChatController {
 
     /** 내 대화 목록 (마지막 메시지 최신순) */
     @GetMapping
-    public PageResponse<ChatConversationResponse> getConversations(
+    public PageResponse<ChatConversationsResponse> getConversations(
             @AuthenticationPrincipal(expression = "id") Long userId,
             @RequestParam(defaultValue = "0")
             @Min(value = 0, message = "page는 0 이상이어야 합니다.")
@@ -47,7 +47,7 @@ public class ChatController {
      * 예: GET /api/chat/conversations/3/messages → GET /api/chat/conversations/3/messages?before=120
      */
     @GetMapping("/{conversationId}/messages")
-    public ChatMessagesResult getMessages(
+    public ChatConversationMessagesResponse getMessages(
             @AuthenticationPrincipal(expression = "id") Long userId,
             @PathVariable Long conversationId,
             @RequestParam(required = false) @Min(value = 1, message = "before는 1 이상이어야 합니다.") Long before,

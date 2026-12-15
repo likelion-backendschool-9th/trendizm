@@ -1,7 +1,7 @@
 package com.trendizm.backend.lookup.adapter.in.web.dto;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.command.VoteMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import jakarta.validation.constraints.NotBlank;

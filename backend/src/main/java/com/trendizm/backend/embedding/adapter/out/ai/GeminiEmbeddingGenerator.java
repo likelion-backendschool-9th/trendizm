@@ -1,7 +1,7 @@
 package com.trendizm.backend.embedding.adapter.out.ai;
 
 import com.trendizm.backend.embedding.application.exception.EmbeddingErrorCode;
-import com.trendizm.backend.embedding.application.port.out.EmbeddingGenerator;
+import com.trendizm.backend.embedding.application.port.out.external.EmbeddingGenerator;
 import com.trendizm.backend.embedding.domain.enums.EmbeddingTask;
 import com.trendizm.backend.global.error.BusinessException;
 import java.net.http.HttpClient;

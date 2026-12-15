@@ -3,7 +3,7 @@ package com.trendizm.backend.item.adapter.out.persistence;
 import org.springframework.data.jpa.repository.Lock;
 import java.util.Optional;
 import jakarta.persistence.LockModeType;
-import com.trendizm.backend.item.application.port.out.CountByKey;
+import com.trendizm.backend.item.application.port.out.external.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemCommentRepository;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import java.util.Collection;
@@ -31,7 +31,7 @@ public interface JpaItemCommentRepository extends JpaRepository<ItemComment, Lon
 
     @Override
     @Query("""
-            select new com.trendizm.backend.item.application.port.out.CountByKey(c.questionId, count(c))
+            select new com.trendizm.backend.item.application.port.out.external.CountByKey(c.questionId, count(c))
             from ItemComment c
             where c.questionId in :questionIds and c.deletedAt is null
             group by c.questionId
@@ -52,7 +52,7 @@ public interface JpaItemCommentRepository extends JpaRepository<ItemComment, Lon
 
     @Override
     @Query("""
-            select new com.trendizm.backend.item.application.port.out.CountByKey(c.userId, count(c))
+            select new com.trendizm.backend.item.application.port.out.external.CountByKey(c.userId, count(c))
             from ItemComment c
             where c.userId in :userIds and c.deletedAt is null
             group by c.userId

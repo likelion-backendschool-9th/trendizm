@@ -2,9 +2,9 @@ package com.trendizm.backend.member.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.CommonErrorCode;
-import com.trendizm.backend.member.application.dto.FurtherOptionInfo;
-import com.trendizm.backend.member.application.dto.FurtherQuestionInfo;
-import com.trendizm.backend.member.application.dto.MemberFurtherInfo;
+import com.trendizm.backend.member.application.dto.FurtherOptionResponse;
+import com.trendizm.backend.member.application.dto.FurtherQuestionResponse;
+import com.trendizm.backend.member.application.dto.MembersMeFurtherResponse;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberFurtherService;
 import com.trendizm.backend.member.application.port.out.FurtherQuestionOptionRepository;
@@ -52,14 +52,14 @@ public class MemberFurtherServiceImpl implements MemberFurtherService {
     private final UserProfileValueRepository valueRepository;
 
     @Override
-    public MemberFurtherInfo getFurther(Long memberId) {
+    public MembersMeFurtherResponse getFurther(Long memberId) {
         requireActive(memberRepository.findById(memberId).orElse(null));
         return toInfo(memberId);
     }
 
     @Override
     @Transactional
-    public MemberFurtherInfo saveFurther(Long memberId, Collection<Long> optionIds) {
+    public MembersMeFurtherResponse saveFurther(Long memberId, Collection<Long> optionIds) {
         // 회원을 잠가서, 같은 회원의 저장이 겹쳐도(완료를 두 번 누름) 지우기·넣기가 차례로 일어나게 한다
         requireActive(memberRepository.findByIdForUpdate(memberId).orElse(null));
         Set<Long> ids = new LinkedHashSet<>(optionIds);
@@ -117,16 +117,16 @@ public class MemberFurtherServiceImpl implements MemberFurtherService {
         return toInfo(memberId);
     }
 
-    private MemberFurtherInfo toInfo(Long memberId) {
+    private MembersMeFurtherResponse toInfo(Long memberId) {
         List<FurtherQuestionOption> allOptions = optionRepository.findAllByOrderByQuestionIdAscSortOrderAsc();
         Map<Long, List<FurtherQuestionOption>> optionsByQuestion = allOptions.stream()
                 .collect(Collectors.groupingBy(FurtherQuestionOption::getQuestionId));
         List<FurtherQuestion> allQuestions = questionRepository.findAllByOrderBySortOrderAsc();
-        List<FurtherQuestionInfo> questions = allQuestions.stream()
-                .map(question -> new FurtherQuestionInfo(question.getCode(), question.getTitle(), question.getHint(),
+        List<FurtherQuestionResponse> questions = allQuestions.stream()
+                .map(question -> new FurtherQuestionResponse(question.getCode(), question.getTitle(), question.getHint(),
                         question.isMultiple(), question.getMinSelect(),
                         optionsByQuestion.getOrDefault(question.getId(), List.of()).stream()
-                                .map(option -> new FurtherOptionInfo(option.getId(), option.getLabel()))
+                                .map(option -> new FurtherOptionResponse(option.getId(), option.getLabel()))
                                 .toList()))
                 .toList();
 
@@ -142,7 +142,7 @@ public class MemberFurtherServiceImpl implements MemberFurtherService {
                 .map(FurtherQuestionOption::getId)
                 .sorted()
                 .toList();
-        return new MemberFurtherInfo(questions, selected);
+        return new MembersMeFurtherResponse(questions, selected);
     }
 
     private static void requireActive(Member member) {

@@ -1,8 +1,8 @@
 package com.trendizm.backend.feed.adapter.out.persistence;
 
 import com.trendizm.backend.feed.application.port.out.FeedRepository;
-import com.trendizm.backend.feed.application.port.out.FeedScore;
-import com.trendizm.backend.feed.application.port.out.FeedStatusCount;
+import com.trendizm.backend.feed.application.port.out.external.FeedScore;
+import com.trendizm.backend.feed.application.port.out.external.FeedStatusCount;
 import com.trendizm.backend.feed.domain.entity.Feed;
 import com.trendizm.backend.feed.domain.enums.FeedFormat;
 import com.trendizm.backend.feed.domain.enums.FeedPlatform;
@@ -44,7 +44,7 @@ public interface JpaFeedRepository extends JpaRepository<Feed, Long>, FeedReposi
             + "      or (f.profileName is not null and locate(lower(:keyword), lower(f.profileName)) > 0))";
 
     @Override
-    @Query("select new com.trendizm.backend.feed.application.port.out.FeedScore(f.id, " + SCORE
+    @Query("select new com.trendizm.backend.feed.application.port.out.external.FeedScore(f.id, " + SCORE
             + ", " + SORT_PUBLISHED_AT + ")"
             + " from Feed f"
             + " join FeedCluster fc on fc.feedId = f.id"
@@ -100,7 +100,7 @@ public interface JpaFeedRepository extends JpaRepository<Feed, Long>, FeedReposi
     List<String> findAllThumbnails();
 
     @Override
-    @Query("select new com.trendizm.backend.feed.application.port.out.FeedStatusCount(f.status, count(f))"
+    @Query("select new com.trendizm.backend.feed.application.port.out.external.FeedStatusCount(f.status, count(f))"
             + " from Feed f group by f.status")
     List<FeedStatusCount> countGroupByStatus();
 

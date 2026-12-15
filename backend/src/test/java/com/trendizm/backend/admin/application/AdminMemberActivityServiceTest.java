@@ -3,15 +3,15 @@ package com.trendizm.backend.admin.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.trendizm.backend.admin.application.dto.AdminMemberActivity;
-import com.trendizm.backend.admin.application.dto.AdminMemberActivityCounts;
+import com.trendizm.backend.admin.application.dto.AdminMemberActivitiesCountsResponse;
+import com.trendizm.backend.admin.application.dto.AdminMemberActivitiesResponse;
 import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
 import com.trendizm.backend.item.application.port.out.ItemRepository;
@@ -26,11 +26,11 @@ import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.command.RegisterRatingContentCommand;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.port.RatingService;
 import com.trendizm.backend.rating.application.port.out.RatingContentRepository;
 import com.trendizm.backend.rating.application.port.out.RatingRepository;
@@ -135,8 +135,8 @@ class AdminMemberActivityServiceTest {
         contentRepository.findById(hiddenContent).orElseThrow().changeVisibility(RatingContentVisibility.HIDDEN);
         ratingRepository.updateStatus(writerHiddenReview, RatingStatus.HIDDEN);
 
-        AdminMemberActivityCounts counts = adminMemberService.getActivityCounts(writer);
-        assertThat(counts).isEqualTo(new AdminMemberActivityCounts(4, 4, 2, 3, 4, 3));
+        AdminMemberActivitiesCountsResponse counts = adminMemberService.getActivityCounts(writer);
+        assertThat(counts).isEqualTo(new AdminMemberActivitiesCountsResponse(4, 4, 2, 3, 4, 3));
         assertThat(adminMemberService.getActivities(writer, "meme-opinion", 0, 10).totalElements()).isEqualTo(4);
         assertThat(adminMemberService.getActivities(writer, "meme-comment", 0, 10).totalElements()).isEqualTo(4);
         assertThat(adminMemberService.getActivities(writer, "item-question", 0, 10).totalElements()).isEqualTo(2);
@@ -144,23 +144,23 @@ class AdminMemberActivityServiceTest {
         assertThat(adminMemberService.getActivities(writer, "item-comment", 0, 10).totalElements()).isEqualTo(4);
         assertThat(adminMemberService.getActivities(writer, "rating-review", 0, 10).totalElements()).isEqualTo(3);
 
-        PageResponse<AdminMemberActivity> opinions = adminMemberService.getActivities(writer, "meme-opinion", 0, 10);
-        assertThat(opinions.content()).extracting(AdminMemberActivity::title, AdminMemberActivity::hidden,
-                        AdminMemberActivity::openable, AdminMemberActivity::targetName)
+        PageResponse<AdminMemberActivitiesResponse> opinions = adminMemberService.getActivities(writer, "meme-opinion", 0, 10);
+        assertThat(opinions.content()).extracting(AdminMemberActivitiesResponse::title, AdminMemberActivitiesResponse::hidden,
+                        AdminMemberActivitiesResponse::openable, AdminMemberActivitiesResponse::targetName)
                 .contains(
                         org.assertj.core.groups.Tuple.tuple("공개 뜻", false, true, "공개밈"),
                         org.assertj.core.groups.Tuple.tuple("숨긴 뜻", true, false, "공개밈"),
                         org.assertj.core.groups.Tuple.tuple("대상숨김 뜻", false, false, "숨김밈"),
                         org.assertj.core.groups.Tuple.tuple("경고 뜻", false, true, "경고밈"));
-        assertThat(opinions.content()).extracting(AdminMemberActivity::title).doesNotContain("지운 뜻");
+        assertThat(opinions.content()).extracting(AdminMemberActivitiesResponse::title).doesNotContain("지운 뜻");
         assertThat(opinions.content()).allSatisfy(row -> {
             assertThat(row.kind()).isEqualTo("meme-opinion");
             assertThat(row.content()).isNotBlank();
         });
 
-        PageResponse<AdminMemberActivity> comments = adminMemberService.getActivities(writer, "meme-comment", 0, 10);
-        assertThat(comments.content()).extracting(AdminMemberActivity::content, AdminMemberActivity::title,
-                        AdminMemberActivity::hidden, AdminMemberActivity::openable, AdminMemberActivity::targetName)
+        PageResponse<AdminMemberActivitiesResponse> comments = adminMemberService.getActivities(writer, "meme-comment", 0, 10);
+        assertThat(comments.content()).extracting(AdminMemberActivitiesResponse::content, AdminMemberActivitiesResponse::title,
+                        AdminMemberActivitiesResponse::hidden, AdminMemberActivitiesResponse::openable, AdminMemberActivitiesResponse::targetName)
                 .contains(
                         org.assertj.core.groups.Tuple.tuple("댓글", null, false, true, "공개밈"),
                         org.assertj.core.groups.Tuple.tuple("대댓글", null, false, true, "공개밈"),
@@ -168,22 +168,22 @@ class AdminMemberActivityServiceTest {
                         org.assertj.core.groups.Tuple.tuple("숨김문서 댓글", null, false, false, "숨김밈"));
 
         assertThat(adminMemberService.getActivities(writer, "item-question", 0, 10).content())
-                .extracting(AdminMemberActivity::title, AdminMemberActivity::hidden, AdminMemberActivity::openable,
-                        AdminMemberActivity::targetId)
+                .extracting(AdminMemberActivitiesResponse::title, AdminMemberActivitiesResponse::hidden, AdminMemberActivitiesResponse::openable,
+                        AdminMemberActivitiesResponse::targetId)
                 .contains(
                         org.assertj.core.groups.Tuple.tuple("공개 질문", false, true, openQuestion),
                         org.assertj.core.groups.Tuple.tuple("숨긴 질문", true, false, hiddenQuestion));
 
         assertThat(adminMemberService.getActivities(writer, "item-recommendation", 0, 10).content())
-                .extracting(AdminMemberActivity::title, AdminMemberActivity::content, AdminMemberActivity::hidden,
-                        AdminMemberActivity::openable, AdminMemberActivity::targetName)
+                .extracting(AdminMemberActivitiesResponse::title, AdminMemberActivitiesResponse::content, AdminMemberActivitiesResponse::hidden,
+                        AdminMemberActivitiesResponse::openable, AdminMemberActivitiesResponse::targetName)
                 .contains(
                         org.assertj.core.groups.Tuple.tuple("공개 양말", "공개 설명", false, true, "공개 질문"),
                         org.assertj.core.groups.Tuple.tuple("숨긴 양말", "숨긴 설명", true, false, "공개 질문"),
                         org.assertj.core.groups.Tuple.tuple("숨긴질문의 양말", "질문숨김 설명", false, false, "숨긴 질문"));
 
         assertThat(adminMemberService.getActivities(writer, "item-comment", 0, 10).content())
-                .extracting(AdminMemberActivity::content, AdminMemberActivity::openable, AdminMemberActivity::targetName)
+                .extracting(AdminMemberActivitiesResponse::content, AdminMemberActivitiesResponse::openable, AdminMemberActivitiesResponse::targetName)
                 .contains(
                         org.assertj.core.groups.Tuple.tuple("아이템 댓글", true, "공개 질문"),
                         org.assertj.core.groups.Tuple.tuple("아이템 대댓글", true, "공개 질문"),
@@ -191,8 +191,8 @@ class AdminMemberActivityServiceTest {
                         org.assertj.core.groups.Tuple.tuple("숨긴질문 댓글", false, "숨긴 질문"));
 
         assertThat(adminMemberService.getActivities(writer, "rating-review", 0, 10).content())
-                .extracting(AdminMemberActivity::id, AdminMemberActivity::title, AdminMemberActivity::hidden,
-                        AdminMemberActivity::openable, AdminMemberActivity::targetName, AdminMemberActivity::sentiment)
+                .extracting(AdminMemberActivitiesResponse::id, AdminMemberActivitiesResponse::title, AdminMemberActivitiesResponse::hidden,
+                        AdminMemberActivitiesResponse::openable, AdminMemberActivitiesResponse::targetName, AdminMemberActivitiesResponse::sentiment)
                 .contains(
                         org.assertj.core.groups.Tuple.tuple(openReview, "공개 후기", false, true, "공개 콘텐츠", "like"),
                         org.assertj.core.groups.Tuple.tuple(hiddenContentReview, "콘텐츠숨김 후기", false, false, "숨긴 콘텐츠",
@@ -200,7 +200,7 @@ class AdminMemberActivityServiceTest {
                         org.assertj.core.groups.Tuple.tuple(writerHiddenReview, "숨긴 후기", true, false, "후기숨김 콘텐츠", "like"));
         // 평점 후기가 아닌 종류는 sentiment가 없다
         assertThat(adminMemberService.getActivities(writer, "item-comment", 0, 10).content())
-                .extracting(AdminMemberActivity::sentiment).containsOnlyNulls();
+                .extracting(AdminMemberActivitiesResponse::sentiment).containsOnlyNulls();
     }
 
     @Test
@@ -221,11 +221,11 @@ class AdminMemberActivityServiceTest {
 
         List<Long> ids = new ArrayList<>();
         int page = 0;
-        PageResponse<AdminMemberActivity> current;
+        PageResponse<AdminMemberActivitiesResponse> current;
         do {
             current = adminMemberService.getActivities(writer, "meme-opinion", page, 5);
             assertThat(current.totalElements()).isEqualTo(12);
-            ids.addAll(current.content().stream().map(AdminMemberActivity::id).toList());
+            ids.addAll(current.content().stream().map(AdminMemberActivitiesResponse::id).toList());
             page++;
         } while (current.hasNext());
 

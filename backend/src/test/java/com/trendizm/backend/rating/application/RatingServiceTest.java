@@ -5,12 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.rating.application.dto.RatingContentQuery;
-import com.trendizm.backend.rating.application.dto.RatingContentResponse;
-import com.trendizm.backend.rating.application.dto.RatingContentSummaryResponse;
+import com.trendizm.backend.rating.application.dto.RatingResponse;
 import com.trendizm.backend.rating.application.dto.RatingReviewResponse;
-import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
-import com.trendizm.backend.rating.application.dto.SentimentStats;
+import com.trendizm.backend.rating.application.dto.RatingsResponse;
+import com.trendizm.backend.rating.application.dto.SentimentStatsResponse;
+import com.trendizm.backend.rating.application.dto.command.RatingContentQuery;
+import com.trendizm.backend.rating.application.dto.command.RegisterRatingContentCommand;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.application.port.RatingContentSort;
 import com.trendizm.backend.rating.application.port.RatingService;
@@ -54,7 +54,7 @@ class RatingServiceTest {
 
     private List<Long> sortedIds(RatingContentCategory category, RatingContentSort sort) {
         return ratingService.getContents(new RatingContentQuery(category, null, null, sort, 0, 20)).content().stream()
-                .map(RatingContentSummaryResponse::id).toList();
+                .map(RatingsResponse::id).toList();
     }
 
     private static void assertError(ThrowingCallable call, ErrorCode expected) {
@@ -67,7 +67,7 @@ class RatingServiceTest {
     @Test
     @DisplayName("콘텐츠를 slug로 등록하면 소분류로 대분류가 정해지고, 진행 상태 이름은 대분류에 맞게 나온다")
     void 콘텐츠_등록() {
-        RatingContentResponse created = ratingService.registerContent(new RegisterRatingContentCommand(
+        RatingResponse created = ratingService.registerContent(new RegisterRatingContentCommand(
                 "drama", "ongoing", "드라마", null, null, null, null, null));
 
         assertThat(created.category().slug()).isEqualTo("media");
@@ -75,7 +75,7 @@ class RatingServiceTest {
         assertThat(created.status().slug()).isEqualTo("ongoing");
         assertThat(created.status().label()).isEqualTo("방영중");
         assertThat(created.extra()).isEmpty();
-        assertThat(created.stats()).isEqualTo(SentimentStats.EMPTY);
+        assertThat(created.stats()).isEqualTo(SentimentStatsResponse.EMPTY);
     }
 
     @Test
@@ -91,7 +91,7 @@ class RatingServiceTest {
     @Test
     @DisplayName("추가 정보는 소분류에 맞는 키만 받고, 아니면 RATING_INVALID_EXTRA_KEY")
     void 추가_정보_등록() {
-        RatingContentResponse drama = ratingService.registerContent(new RegisterRatingContentCommand("drama",
+        RatingResponse drama = ratingService.registerContent(new RegisterRatingContentCommand("drama",
                 "ongoing", "드라마", null, null, null, null, Map.of("season", 2, "episodeLength", "60분")));
         assertThat(drama.extra()).containsEntry("season", 2).containsEntry("episodeLength", "60분");
 
@@ -124,7 +124,7 @@ class RatingServiceTest {
     }
 
     private java.util.List<Long> ids(RatingContentQuery query) {
-        return ratingService.getContents(query).content().stream().map(RatingContentSummaryResponse::id).toList();
+        return ratingService.getContents(query).content().stream().map(RatingsResponse::id).toList();
     }
 
     @Test
@@ -164,7 +164,7 @@ class RatingServiceTest {
         review(contentId, 2L, Sentiment.LIKE, 4);
         review(contentId, 3L, Sentiment.DISLIKE, 1);
 
-        SentimentStats stats = ratingService.getContent(contentId).stats();
+        SentimentStatsResponse stats = ratingService.getContent(contentId).stats();
         assertThat(stats.likeCount()).isEqualTo(2);
         assertThat(stats.dislikeCount()).isEqualTo(1);
         assertThat(stats.likeRatio()).as("2/3 = 66.7% → 67").isEqualTo(67);
@@ -187,7 +187,7 @@ class RatingServiceTest {
         Long contentId = register(RatingContentSubcategory.DRAMA, RatingContentStatus.ONGOING);
         review(contentId, 1L, Sentiment.LIKE, 3);
 
-        SentimentStats stats = ratingService.getContent(contentId).stats();
+        SentimentStatsResponse stats = ratingService.getContent(contentId).stats();
         assertThat(stats.likeRatio()).isEqualTo(100);
         assertThat(stats.dislikeAverageScore()).isNull();
     }
@@ -236,16 +236,16 @@ class RatingServiceTest {
         ratingService.likeReview(popular, 11L);
         ratingService.likeReview(first, 10L);
 
-        List<RatingContentSummaryResponse> contents =
+        List<RatingsResponse> contents =
                 ratingService.getContents(new RatingContentQuery(null, null, null, 0, 20)).content();
-        RatingContentSummaryResponse withReviews = contents.stream().filter(row -> row.id().equals(content)).findFirst()
+        RatingsResponse withReviews = contents.stream().filter(row -> row.id().equals(content)).findFirst()
                 .orElseThrow();
         assertThat(withReviews.likePreviews()).extracting(RatingReviewResponse::id).containsExactly(popular, first);
         assertThat(withReviews.likePreviews().get(0).likeCount()).isEqualTo(2);
         assertThat(withReviews.dislikePreviews()).extracting(RatingReviewResponse::id).containsExactly(dislike);
         assertThat(withReviews.likePreviews()).extracting(RatingReviewResponse::id).doesNotContain(newest);
 
-        RatingContentSummaryResponse noReviews = contents.stream().filter(row -> row.id().equals(empty)).findFirst()
+        RatingsResponse noReviews = contents.stream().filter(row -> row.id().equals(empty)).findFirst()
                 .orElseThrow();
         assertThat(noReviews.likePreviews()).isEmpty();
         assertThat(noReviews.dislikePreviews()).isEmpty();

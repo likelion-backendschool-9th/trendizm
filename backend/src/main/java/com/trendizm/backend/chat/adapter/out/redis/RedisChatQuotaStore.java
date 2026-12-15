@@ -1,6 +1,6 @@
 package com.trendizm.backend.chat.adapter.out.redis;
 
-import com.trendizm.backend.chat.application.port.out.ChatQuotaStore;
+import com.trendizm.backend.chat.application.port.out.external.ChatQuotaStore;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;

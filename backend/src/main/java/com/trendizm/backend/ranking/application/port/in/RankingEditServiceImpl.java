@@ -1,10 +1,11 @@
 package com.trendizm.backend.ranking.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.ranking.application.dto.RankingDraft;
-import com.trendizm.backend.ranking.application.dto.RankingLinkDraft;
-import com.trendizm.backend.ranking.application.dto.RankingLinkResponse;
-import com.trendizm.backend.ranking.application.dto.RankingSnapshot;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsLinkResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsNewResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsResponse;
+import com.trendizm.backend.ranking.application.dto.command.RankingDraft;
+import com.trendizm.backend.ranking.application.dto.command.RankingLinkDraft;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.RankingEditService;
 import com.trendizm.backend.ranking.application.port.RankingService;
@@ -72,8 +73,8 @@ public class RankingEditServiceImpl implements RankingEditService {
      */
     @Override
     @Transactional
-    public RankingSnapshot saveBoard(String platformSlug, String categorySlug, LocalDateTime collectedAt,
-                                     List<RankingDraft> drafts) {
+    public AdminRankingsResponse saveBoard(String platformSlug, String categorySlug, LocalDateTime collectedAt,
+                                           List<RankingDraft> drafts) {
         TrendRankingCategory category = editableCategory(platformSlug, categorySlug);
         Platform platform = category.getPlatform();
         TrendRanking latest = rankingRepository
@@ -225,7 +226,7 @@ public class RankingEditServiceImpl implements RankingEditService {
 
     @Override
     @Transactional
-    public RankingSnapshot createSnapshot(String platformSlug, String categorySlug, List<RankingDraft> drafts) {
+    public AdminRankingsNewResponse createSnapshot(String platformSlug, String categorySlug, List<RankingDraft> drafts) {
         TrendRankingCategory category = editableCategory(platformSlug, categorySlug);
         Platform platform = category.getPlatform();
         List<RankingDraft> rankings = clean(drafts);
@@ -258,12 +259,12 @@ public class RankingEditServiceImpl implements RankingEditService {
             }
             throw e;
         }
-        return rankingService.getAdminSnapshot(platform.name(), category.getSlug());
+        return AdminRankingsNewResponse.of(rankingService.getAdminSnapshot(platform.name(), category.getSlug()));
     }
 
     @Override
     @Transactional
-    public RankingLinkResponse updateLink(Long linkId, String title, String url) {
+    public AdminRankingsLinkResponse updateLink(Long linkId, String title, String url) {
         TrendRankingLink link = linkRepository.findById(linkId)
                 .orElseThrow(() -> new BusinessException(RankingErrorCode.RANKING_LINK_NOT_FOUND));
         String stripped = url.strip();
@@ -271,7 +272,7 @@ public class RankingEditServiceImpl implements RankingEditService {
             throw new BusinessException(RankingErrorCode.RANKING_LINK_DUPLICATE);
         }
         link.edit(title, stripped);
-        return RankingLinkResponse.from(link);
+        return AdminRankingsLinkResponse.from(link);
     }
 
     /**

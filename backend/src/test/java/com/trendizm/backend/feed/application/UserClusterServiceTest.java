@@ -5,8 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.BDDMockito.given;
 
-import com.trendizm.backend.feed.application.dto.ClusterResponse;
-import com.trendizm.backend.feed.application.dto.UserClusterSummary;
+import com.trendizm.backend.feed.application.dto.FeedsClustersPreviewResponse;
+import com.trendizm.backend.feed.application.dto.FeedsClustersResponse;
+import com.trendizm.backend.feed.application.dto.FeedsClustersMeResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.UserClusterService;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
@@ -79,13 +80,13 @@ class UserClusterServiceTest {
     void 검색() {
         Long nba = cluster("NBA 하이라이트", true);
 
-        PageResponse<ClusterResponse> result = userClusterService.searchClusters(" 캠핑 ", 0);
-        assertThat(result.content()).extracting(ClusterResponse::id, ClusterResponse::name)
+        PageResponse<FeedsClustersResponse> result = userClusterService.searchClusters(" 캠핑 ", 0);
+        assertThat(result.content()).extracting(FeedsClustersResponse::id, FeedsClustersResponse::name)
                 .containsExactly(tuple(camper, "캠핑카"), tuple(camping, "캠핑"));
         assertThat(result.totalElements()).isEqualTo(2);
         assertThat(result.size()).isEqualTo(UserClusterService.PAGE_SIZE);
 
-        assertThat(userClusterService.searchClusters("nba", 0).content()).extracting(ClusterResponse::id)
+        assertThat(userClusterService.searchClusters("nba", 0).content()).extracting(FeedsClustersResponse::id)
                 .containsExactly(nba);
         // 비공개 클러스터는 이름이 맞아도 나오지 않는다
         assertThat(userClusterService.searchClusters("방어", 0).content()).isEmpty();
@@ -100,7 +101,7 @@ class UserClusterServiceTest {
 
         // 캠핑카와 방어는 연관도가 같아서 클러스터 id 순(먼저 만든 캠핑카가 앞)이다
         assertThat(userClusterService.getMyClusters(USER))
-                .extracting(UserClusterSummary::id, UserClusterSummary::name, UserClusterSummary::relevance)
+                .extracting(FeedsClustersMeResponse::id, FeedsClustersMeResponse::name, FeedsClustersMeResponse::relevance)
                 .containsExactly(tuple(soccer, "축구", 80), tuple(camper, "캠핑카", 60), tuple(yellowtail, "방어", 60));
         assertThat(userClusterService.getMyClusters(3L)).isEmpty();
     }
@@ -108,14 +109,14 @@ class UserClusterServiceTest {
     @Test
     @DisplayName("설정은 보낸 목록으로 바꾼다. 있던 클러스터는 연관도를 그대로 두고(비공개여도 남는다), 새 클러스터는 100으로 넣고, 빠진 클러스터는 지운다")
     void 설정() {
-        List<UserClusterSummary> result = userClusterService.replaceMyClusters(USER,
+        List<FeedsClustersMeResponse> result = userClusterService.replaceMyClusters(USER,
                 List.of(camping, yellowtail, camping));
 
-        assertThat(result).extracting(UserClusterSummary::id, UserClusterSummary::relevance)
+        assertThat(result).extracting(FeedsClustersMeResponse::id, FeedsClustersMeResponse::relevance)
                 .containsExactly(tuple(camping, 100), tuple(yellowtail, 60));
         assertThat(userClusterService.getMyClusters(USER)).isEqualTo(result);
         // 다른 회원의 클러스터는 그대로다
-        assertThat(userClusterService.getMyClusters(OTHER)).extracting(UserClusterSummary::id, UserClusterSummary::relevance)
+        assertThat(userClusterService.getMyClusters(OTHER)).extracting(FeedsClustersMeResponse::id, FeedsClustersMeResponse::relevance)
                 .containsExactly(tuple(soccer, 50));
     }
 
@@ -123,7 +124,7 @@ class UserClusterServiceTest {
     @DisplayName("같은 목록을 다시 보내면 아무것도 바뀌지 않고, 빈 목록을 보내면 모두 지운다")
     void 같은_목록과_빈_목록() {
         assertThat(userClusterService.replaceMyClusters(USER, List.of(yellowtail, soccer)))
-                .extracting(UserClusterSummary::id, UserClusterSummary::relevance)
+                .extracting(FeedsClustersMeResponse::id, FeedsClustersMeResponse::relevance)
                 .containsExactly(tuple(soccer, 80), tuple(yellowtail, 60));
 
         assertThat(userClusterService.replaceMyClusters(USER, List.of())).isEmpty();
@@ -138,7 +139,7 @@ class UserClusterServiceTest {
         assertNotFound(List.of(camping, 9_999_999L));
 
         assertThat(userClusterService.getMyClusters(USER))
-                .extracting(UserClusterSummary::id, UserClusterSummary::relevance)
+                .extracting(FeedsClustersMeResponse::id, FeedsClustersMeResponse::relevance)
                 .containsExactly(tuple(soccer, 80), tuple(yellowtail, 60));
     }
 
@@ -153,7 +154,7 @@ class UserClusterServiceTest {
         feed("d", false, nba, yellowtail);
 
         assertThat(userClusterService.getPreviewClusters(null))
-                .extracting(ClusterResponse::id, ClusterResponse::name, ClusterResponse::isPublic)
+                .extracting(FeedsClustersPreviewResponse::id, FeedsClustersPreviewResponse::name, FeedsClustersPreviewResponse::isPublic)
                 .containsExactly(tuple(camping, "캠핑", true), tuple(nba, "NBA 하이라이트", true),
                         tuple(soccer, "축구", true));
     }
@@ -166,22 +167,22 @@ class UserClusterServiceTest {
 
         // 방어는 비공개라 빠진다(눌러도 영상이 없다)
         assertThat(userClusterService.getPreviewClusters(USER))
-                .extracting(ClusterResponse::id, ClusterResponse::isPublic)
+                .extracting(FeedsClustersPreviewResponse::id, FeedsClustersPreviewResponse::isPublic)
                 .containsExactly(tuple(soccer, true));
         // 취향에 방어가 있으면 열린 클러스터라 나온다
         given(memberService.findProfileValues(USER, PreferenceQuestions.CODES)).willReturn(List.of("방어"));
         assertThat(userClusterService.getPreviewClusters(USER))
-                .extracting(ClusterResponse::id, ClusterResponse::isPublic)
+                .extracting(FeedsClustersPreviewResponse::id, FeedsClustersPreviewResponse::isPublic)
                 .containsExactly(tuple(soccer, true), tuple(yellowtail, false));
-        assertThat(userClusterService.getPreviewClusters(3L)).extracting(ClusterResponse::id).containsExactly(camping);
+        assertThat(userClusterService.getPreviewClusters(3L)).extracting(FeedsClustersPreviewResponse::id).containsExactly(camping);
         // 열린 클러스터가 없는 회원(비공개 클러스터만 있음)도 비로그인과 같다
         userClusterRepository.save(UserCluster.create(5L, game, 90));
-        assertThat(userClusterService.getPreviewClusters(5L)).extracting(ClusterResponse::id).containsExactly(camping);
+        assertThat(userClusterService.getPreviewClusters(5L)).extracting(FeedsClustersPreviewResponse::id).containsExactly(camping);
 
         for (int i = 0; i < UserClusterService.PREVIEW_SIZE + 5; i++) {
             userClusterRepository.save(UserCluster.create(4L, cluster("키워드 " + i, true), 100 - i));
         }
-        List<ClusterResponse> many = userClusterService.getPreviewClusters(4L);
+        List<FeedsClustersPreviewResponse> many = userClusterService.getPreviewClusters(4L);
         assertThat(many).hasSize(UserClusterService.PREVIEW_SIZE);
         assertThat(many.getFirst().name()).isEqualTo("키워드 0");
         assertThat(many.getLast().name()).isEqualTo("키워드 " + (UserClusterService.PREVIEW_SIZE - 1));

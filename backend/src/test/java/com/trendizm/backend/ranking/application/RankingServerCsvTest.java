@@ -6,7 +6,7 @@ import static org.mockito.Mockito.mock;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.ranking.adapter.out.storage.LocalRankingSnapshotFiles;
-import com.trendizm.backend.ranking.application.dto.RankingServerCsv;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsServerResponse;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.in.RankingServiceImpl;
 import com.trendizm.backend.ranking.application.port.out.RankingLinkRepository;
@@ -39,7 +39,7 @@ class RankingServerCsvTest {
         csv("ranking_youtube_20261130_132608", "ranking_youtube.csv", "old".getBytes(StandardCharsets.UTF_8));
         csv("ranking_youtube_20261201_110933", "ranking_youtube.csv", latest.getBytes(StandardCharsets.UTF_8));
 
-        RankingServerCsv result = service().getServerCsv("youtube");
+        AdminRankingsServerResponse result = service().getServerCsv("youtube");
 
         assertThat(result.folder()).isEqualTo("ranking_youtube_20261201_110933");
         assertThat(result.filename()).isEqualTo("ranking_youtube.csv");

@@ -18,9 +18,10 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.web.SafeHttpClient;
 import com.trendizm.backend.global.web.SafeHttpClient.Fetched;
 import com.trendizm.backend.global.web.SafeHttpClient.Response;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsLinkThumbnailResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsSnapshotsRankedResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsSnapshotsRankedResponse.FailedLink;
 import com.trendizm.backend.ranking.application.dto.RankingLinkResponse;
-import com.trendizm.backend.ranking.application.dto.RankingThumbnailStatus;
-import com.trendizm.backend.ranking.application.dto.RankingThumbnailStatus.FailedLink;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.RankingThumbnailService;
 import com.trendizm.backend.ranking.application.port.out.RankingLinkRepository;
@@ -211,7 +212,7 @@ class RankingThumbnailServiceTest {
     @Test
     @DisplayName("최신 스냅샷 1~10위 Instagram 링크의 이미지를 받아 thumbs에 저장하고 파일명을 thumbnail에 넣는다")
     void 화면에_나오는_링크만_저장() throws IOException {
-        RankingThumbnailStatus result = runAndWait();
+        AdminRankingsSnapshotsRankedResponse result = runAndWait();
 
         assertThat(result.state()).isEqualTo(ThumbnailRefreshState.COMPLETED);
         assertThat(result.platform()).isEqualTo("instagram");
@@ -238,7 +239,7 @@ class RankingThumbnailServiceTest {
     void 빈_10위() {
         rankingRepository.delete(rankingRepository.findById(rank10Id).orElseThrow());
 
-        RankingThumbnailStatus result = runAndWait();
+        AdminRankingsSnapshotsRankedResponse result = runAndWait();
 
         assertThat(result.targetCount()).isEqualTo(6);
         assertThat(thumbnailOf(rank11)).isNull();
@@ -276,7 +277,7 @@ class RankingThumbnailServiceTest {
     @DisplayName("상태는 썸네일 파이프라인이 있는 플랫폼마다 하나씩 준다(지금은 youtube·instagram·tiktok, 탭 순서). 작업 결과는 그 플랫폼의 상태에 남는다")
     void 플랫폼별_상태() {
         assertThat(thumbnailService.getRefreshStatuses())
-                .extracting(RankingThumbnailStatus::platform)
+                .extracting(AdminRankingsSnapshotsRankedResponse::platform)
                 .containsExactly("youtube", "instagram", "tiktok");
 
         runAndWait();
@@ -292,7 +293,7 @@ class RankingThumbnailServiceTest {
         given(pipeline.findImageUrls(eq(Platform.youtube), anyList())).willReturn(Map.of(VIDEO, videoImage));
 
         thumbnailService.startRefresh("youtube");
-        RankingThumbnailStatus result = awaitFinished("youtube");
+        AdminRankingsSnapshotsRankedResponse result = awaitFinished("youtube");
 
         assertThat(result.state()).isEqualTo(ThumbnailRefreshState.COMPLETED);
         assertThat(result.targetCount()).isEqualTo(1);
@@ -320,7 +321,7 @@ class RankingThumbnailServiceTest {
     @Test
     @DisplayName("파이프라인 결과에 없거나 받은 것이 이미지가 아니면 thumbnail을 그대로 두고 failed로 알린다")
     void 실패한_링크는_그대로() {
-        RankingThumbnailStatus result = runAndWait();
+        AdminRankingsSnapshotsRankedResponse result = runAndWait();
 
         assertThat(result.failedCount()).isEqualTo(2);
         assertThat(result.failed()).containsExactlyInAnyOrder(
@@ -335,7 +336,7 @@ class RankingThumbnailServiceTest {
     void 이미지를_받지_못하면_실패() throws IOException {
         given(httpClient.fetch(eq(IMAGE_RANK_2), anyString(), anyInt())).willReturn(new Response(429, null));
 
-        RankingThumbnailStatus result = runAndWait();
+        AdminRankingsSnapshotsRankedResponse result = runAndWait();
 
         assertThat(result.state()).isEqualTo(ThumbnailRefreshState.COMPLETED);
         assertThat(result.failed()).extracting(FailedLink::linkId).contains(rank2Post.getId());
@@ -350,7 +351,7 @@ class RankingThumbnailServiceTest {
         given(pipeline.findImageUrls(eq(Platform.instagram), anyList()))
                 .willThrow(new IllegalStateException("썸네일 파이프라인이 실패했습니다(종료 코드 1)"));
 
-        RankingThumbnailStatus result = runAndWait();
+        AdminRankingsSnapshotsRankedResponse result = runAndWait();
 
         assertThat(result.state()).isEqualTo(ThumbnailRefreshState.COMPLETED);
         assertThat(result.message()).contains(INSTAGRAM_PIPELINE, "종료 코드 1");
@@ -370,7 +371,7 @@ class RankingThumbnailServiceTest {
         changeThumbnail(memePost, "20261201-110000-instagram-meme-밈_키워드-01.jpg");
         changeThumbnail(rank2Post, "20261201-110000-instagram-challenge-지워진_파일-02.jpg");
 
-        RankingThumbnailStatus result = runAndWait();
+        AdminRankingsSnapshotsRankedResponse result = runAndWait();
 
         assertThat(result.skippedCount()).isEqualTo(1);
         assertThat(result.updatedCount()).isEqualTo(3);
@@ -404,7 +405,7 @@ class RankingThumbnailServiceTest {
             return Map.of(POST_A, IMAGE_A);
         });
         try {
-            RankingThumbnailStatus started = thumbnailService.startRefresh("instagram");
+            AdminRankingsSnapshotsRankedResponse started = thumbnailService.startRefresh("instagram");
             assertThat(started.state()).isEqualTo(ThumbnailRefreshState.RUNNING);
             assertThat(started.startedAt()).isNotNull();
 
@@ -425,7 +426,7 @@ class RankingThumbnailServiceTest {
     void 직접_올리기() throws IOException {
         byte[] png = png();
 
-        RankingLinkResponse uploaded = thumbnailService.uploadThumbnail(memePost.getId(), "image/png", png);
+        AdminRankingsLinkThumbnailResponse uploaded = thumbnailService.uploadThumbnail(memePost.getId(), "image/png", png);
 
         String filename = thumbnailOf(memePost);
         assertThat(filename).matches("20261201-110000-instagram-meme-밈_키워드-01-L" + memePost.getId() + "-\\d{14}\\.png");
@@ -433,7 +434,7 @@ class RankingThumbnailServiceTest {
                 .orElseThrow()).thumbnailUrl());
         assertThat(Files.readAllBytes(uploadRoot.resolve("images/thumbs").resolve(filename))).isEqualTo(png);
 
-        RankingThumbnailStatus result = runAndWait();
+        AdminRankingsSnapshotsRankedResponse result = runAndWait();
 
         assertThat(result.skippedCount()).isEqualTo(1);
         verify(pipeline).findImageUrls(Platform.instagram, List.of(POST_A, POST_NO_IMAGE, POST_NOT_IMAGE, POST_RANK_2));
@@ -466,7 +467,7 @@ class RankingThumbnailServiceTest {
         Files.write(thumbs.resolve("20261201-110000-instagram-challenge-키워드_1-01.jpg"), new byte[] {1});
         changeThumbnail(postA, "20261201-110000-instagram-challenge-키워드_1-01.jpg");
 
-        RankingLinkResponse deleted = thumbnailService.deleteThumbnail(memePost.getId());
+        AdminRankingsLinkThumbnailResponse deleted = thumbnailService.deleteThumbnail(memePost.getId());
 
         assertThat(deleted.thumbnailUrl()).isNull();
         assertThat(thumbnailOf(memePost)).isNull();
@@ -529,7 +530,7 @@ class RankingThumbnailServiceTest {
             release.countDown();
         }
 
-        RankingThumbnailStatus result = awaitFinished();
+        AdminRankingsSnapshotsRankedResponse result = awaitFinished();
 
         assertThat(result.skippedCount()).isEqualTo(1);
         assertThat(result.updatedCount()).isEqualTo(3);
@@ -537,18 +538,18 @@ class RankingThumbnailServiceTest {
     }
 
     /** 갱신을 시작하고 끝날 때까지 기다린 뒤 마지막 상태를 준다 */
-    private RankingThumbnailStatus runAndWait() {
+    private AdminRankingsSnapshotsRankedResponse runAndWait() {
         thumbnailService.startRefresh("instagram");
         return awaitFinished();
     }
 
-    private RankingThumbnailStatus awaitFinished() {
+    private AdminRankingsSnapshotsRankedResponse awaitFinished() {
         return awaitFinished("instagram");
     }
 
-    private RankingThumbnailStatus awaitFinished(String platform) {
+    private AdminRankingsSnapshotsRankedResponse awaitFinished(String platform) {
         long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-        RankingThumbnailStatus status = status(platform);
+        AdminRankingsSnapshotsRankedResponse status = status(platform);
         while (status.state().isActive()) {
             if (System.nanoTime() > deadline) {
                 throw new AssertionError("썸네일 갱신이 10초 안에 끝나지 않았습니다: " + status);
@@ -565,11 +566,11 @@ class RankingThumbnailServiceTest {
     }
 
     /** 플랫폼별 상태 중 instagram의 것 */
-    private RankingThumbnailStatus instagramStatus() {
+    private AdminRankingsSnapshotsRankedResponse instagramStatus() {
         return status("instagram");
     }
 
-    private RankingThumbnailStatus status(String platform) {
+    private AdminRankingsSnapshotsRankedResponse status(String platform) {
         return thumbnailService.getRefreshStatuses().stream()
                 .filter(status -> platform.equals(status.platform()))
                 .findFirst()

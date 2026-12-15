@@ -8,11 +8,12 @@ import com.trendizm.backend.lookup.application.dto.MemeCardResponse;
 import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.rating.application.dto.RatingContentSummaryResponse;
 import com.trendizm.backend.rating.application.port.RatingService;
-import com.trendizm.backend.save.application.dto.SaveStatus;
-import com.trendizm.backend.save.application.dto.SavedCount;
-import com.trendizm.backend.save.application.dto.SaveTarget;
-import com.trendizm.backend.save.application.dto.SavedContentQuery;
-import com.trendizm.backend.save.application.dto.SavedContentResponse;
+import com.trendizm.backend.save.application.dto.ItemSavedResponse;
+import com.trendizm.backend.save.application.dto.LookupMemeSavedResponse;
+import com.trendizm.backend.save.application.dto.RatingSavedResponse;
+import com.trendizm.backend.save.application.dto.SavesMeCountResponse;
+import com.trendizm.backend.save.application.dto.command.SavedContentQuery;
+import com.trendizm.backend.save.application.dto.SavesMeResponse;
 import com.trendizm.backend.save.application.exception.SaveErrorCode;
 import com.trendizm.backend.save.application.port.SaveService;
 import com.trendizm.backend.save.application.port.out.SaveRepository;
@@ -42,35 +43,81 @@ public class SaveServiceImpl implements SaveService {
     private final MemeService memeService;
 
     @Override
-    public SaveStatus getStatus(SaveTarget target) {
-        if (target.userId() == null) {
-            return new SaveStatus(false);
-        }
-        return new SaveStatus(saveRepository.existsByUserIdAndTargetContentAndTargetId(
-                target.userId(), target.targetContent(), target.targetId()));
+    public ItemSavedResponse getItemStatus(Long userId, Long targetId) {
+        return new ItemSavedResponse(isSaved(userId, SaveTargetContent.ITEM_QUESTION, targetId));
     }
 
     @Override
     @Transactional
-    public SaveStatus save(SaveTarget target) {
-        Long userId = Objects.requireNonNull(target.userId(), "userId");
-        if (!isVisible(target.targetContent(), target.targetId())) {
+    public ItemSavedResponse saveItem(Long userId, Long targetId) {
+        save(userId, SaveTargetContent.ITEM_QUESTION, targetId);
+        return new ItemSavedResponse(true);
+    }
+
+    @Override
+    @Transactional
+    public ItemSavedResponse unsaveItem(Long userId, Long targetId) {
+        unsave(userId, SaveTargetContent.ITEM_QUESTION, targetId);
+        return new ItemSavedResponse(false);
+    }
+
+    @Override
+    public RatingSavedResponse getRatingStatus(Long userId, Long targetId) {
+        return new RatingSavedResponse(isSaved(userId, SaveTargetContent.RATING_CONTENT, targetId));
+    }
+
+    @Override
+    @Transactional
+    public RatingSavedResponse saveRating(Long userId, Long targetId) {
+        save(userId, SaveTargetContent.RATING_CONTENT, targetId);
+        return new RatingSavedResponse(true);
+    }
+
+    @Override
+    @Transactional
+    public RatingSavedResponse unsaveRating(Long userId, Long targetId) {
+        unsave(userId, SaveTargetContent.RATING_CONTENT, targetId);
+        return new RatingSavedResponse(false);
+    }
+
+    @Override
+    public LookupMemeSavedResponse getMemeStatus(Long userId, Long targetId) {
+        return new LookupMemeSavedResponse(isSaved(userId, SaveTargetContent.MEME, targetId));
+    }
+
+    @Override
+    @Transactional
+    public LookupMemeSavedResponse saveMeme(Long userId, Long targetId) {
+        save(userId, SaveTargetContent.MEME, targetId);
+        return new LookupMemeSavedResponse(true);
+    }
+
+    @Override
+    @Transactional
+    public LookupMemeSavedResponse unsaveMeme(Long userId, Long targetId) {
+        unsave(userId, SaveTargetContent.MEME, targetId);
+        return new LookupMemeSavedResponse(false);
+    }
+
+    private boolean isSaved(Long userId, SaveTargetContent content, Long targetId) {
+        return userId != null && saveRepository.existsByUserIdAndTargetContentAndTargetId(userId, content, targetId);
+    }
+
+    private void save(Long userId, SaveTargetContent content, Long targetId) {
+        Objects.requireNonNull(userId, "userId");
+        if (!isVisible(content, targetId)) {
             throw new BusinessException(SaveErrorCode.SAVE_TARGET_NOT_FOUND);
         }
-        saveRepository.insertIfAbsent(userId, target.targetContent().name(), target.targetId());
-        return new SaveStatus(true);
+        saveRepository.insertIfAbsent(userId, content.name(), targetId);
+    }
+
+    private void unsave(Long userId, SaveTargetContent content, Long targetId) {
+        Objects.requireNonNull(userId, "userId");
+        saveRepository.deleteByUserIdAndTargetContentAndTargetId(userId, content, targetId);
     }
 
     @Override
-    @Transactional
-    public SaveStatus unsave(SaveTarget target) {
-        Long userId = Objects.requireNonNull(target.userId(), "userId");
-        saveRepository.deleteByUserIdAndTargetContentAndTargetId(userId, target.targetContent(), target.targetId());
-        return new SaveStatus(false);
-    }
-
-    @Override
-    public PageResponse<SavedContentResponse> getMySaves(SavedContentQuery query) {
+    public PageResponse<SavesMeResponse> getMySaves(SavedContentQuery query) {
         // 같은 시각에 저장한 줄도 순서가 매번 같도록 id로 한 번 더 정렬한다
         Pageable pageable = PageRequest.of(query.page(), query.size(),
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
@@ -90,7 +137,7 @@ public class SaveServiceImpl implements SaveService {
                 : byId(memeService.getVisibleMemes(memeIds), MemeCardResponse::id);
 
         return PageResponse.from(saves, save -> {
-            SavedContentResponse response = SavedContentResponse.from(save);
+            SavesMeResponse response = SavesMeResponse.from(save);
             return switch (save.getTargetContent()) {
                 case ITEM_QUESTION -> response.withItem(items.get(save.getTargetId()));
                 case RATING_CONTENT -> response.withRating(ratings.get(save.getTargetId()));
@@ -100,8 +147,8 @@ public class SaveServiceImpl implements SaveService {
     }
 
     @Override
-    public SavedCount countMine(Long userId) {
-        return new SavedCount(saveRepository.countByUserId(userId));
+    public SavesMeCountResponse countMine(Long userId) {
+        return new SavesMeCountResponse(saveRepository.countByUserId(userId));
     }
 
     @Override

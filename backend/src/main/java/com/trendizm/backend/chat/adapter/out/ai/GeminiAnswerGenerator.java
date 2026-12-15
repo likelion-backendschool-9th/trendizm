@@ -1,10 +1,10 @@
 package com.trendizm.backend.chat.adapter.out.ai;
 
-import com.trendizm.backend.chat.application.dto.ChatTurn;
 import com.trendizm.backend.chat.application.exception.ChatErrorCode;
-import com.trendizm.backend.chat.application.port.out.AnswerGenerator;
+import com.trendizm.backend.chat.application.port.out.external.AnswerGenerator;
+import com.trendizm.backend.chat.application.port.out.external.ChatTurn;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.MemeSource;
+import com.trendizm.backend.lookup.application.dto.MemeSourceResponse;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -91,8 +91,8 @@ public class GeminiAnswerGenerator implements AnswerGenerator {
     }
 
     @Override
-    public boolean streamAnswer(List<ChatTurn> history, String question, List<MemeSource> sources,
-                                Consumer<List<MemeSource>> onUsed, Predicate<String> onDelta) {
+    public boolean streamAnswer(List<ChatTurn> history, String question, List<MemeSourceResponse> sources,
+                                Consumer<List<MemeSourceResponse>> onUsed, Predicate<String> onDelta) {
         return generate(ChatPrompt.ANSWER_INSTRUCTION, ChatPrompt.answerInput(history, question, sources),
                 maxOutputTokens, answerTimeout, new UsedDocumentReader(sources, onUsed, onDelta));
     }

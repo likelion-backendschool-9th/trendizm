@@ -1,8 +1,8 @@
 package com.trendizm.backend.member.application;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
-import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.SanctionMemberCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

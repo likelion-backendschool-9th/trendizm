@@ -1,7 +1,7 @@
 package com.trendizm.backend.feed.application.port;
 
-import com.trendizm.backend.feed.application.dto.FeedCursorPage;
-import com.trendizm.backend.feed.application.dto.FeedPlatformInfo;
+import com.trendizm.backend.feed.application.dto.FeedsCategoriesResponse;
+import com.trendizm.backend.feed.application.dto.FeedsResponse;
 import java.util.Collection;
 import java.util.List;
 
@@ -26,7 +26,7 @@ public interface FeedService {
      * - 공개 클러스터가 하나도 없으면 FEED_NOT_OPEN(503). 관리자가 아직 피드를 열지 않은 상태다
      * - 커서 형식이 틀리면 FEED_INVALID_CURSOR(400)
      */
-    FeedCursorPage getFeeds(Long viewerId, FeedType type, String cursor, int size);
+    FeedsResponse getFeeds(Long viewerId, FeedType type, String cursor, int size);
 
     /**
      * 클러스터로 거른 피드 목록(커서 방식). 피드 화면에서 클러스터 칩을 골랐을 때 쓴다.
@@ -36,8 +36,8 @@ public interface FeedService {
      * clusterIds는 비어 있으면 안 된다(비어 있으면 getFeeds를 부른다).
      * getFeeds와 달리 처음부터 불러도 모아 둔 클릭을 반영하지 않는다(거르는 도중에 칩 목록이 바뀌지 않게)
      */
-    FeedCursorPage getClusterFeeds(Long viewerId, FeedType type, Collection<Long> clusterIds, String cursor, int size);
+    FeedsResponse getClusterFeeds(Long viewerId, FeedType type, Collection<Long> clusterIds, String cursor, int size);
 
     /** 피드 플랫폼 목록. 화면이 피드의 platform 값을 이름(label)으로 바꿀 때 쓴다. 순서는 FeedPlatform 상수 순서다 */
-    List<FeedPlatformInfo> getCategories();
+    List<FeedsCategoriesResponse> getCategories();
 }

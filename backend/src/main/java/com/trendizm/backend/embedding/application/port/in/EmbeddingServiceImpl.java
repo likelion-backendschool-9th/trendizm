@@ -1,12 +1,12 @@
 package com.trendizm.backend.embedding.application.port.in;
 
-import com.trendizm.backend.embedding.application.dto.EmbeddingMatch;
-import com.trendizm.backend.embedding.application.dto.SaveEmbeddingCommand;
+import com.trendizm.backend.embedding.application.dto.EmbeddingMatchResponse;
+import com.trendizm.backend.embedding.application.dto.command.SaveEmbeddingCommand;
 import com.trendizm.backend.embedding.application.exception.EmbeddingErrorCode;
 import com.trendizm.backend.embedding.application.port.EmbeddingService;
-import com.trendizm.backend.embedding.application.port.out.EmbeddingGenerator;
 import com.trendizm.backend.embedding.application.port.out.EmbeddingRepository;
-import com.trendizm.backend.embedding.application.port.out.VectorStore;
+import com.trendizm.backend.embedding.application.port.out.external.EmbeddingGenerator;
+import com.trendizm.backend.embedding.application.port.out.external.VectorStore;
 import com.trendizm.backend.embedding.domain.entity.Embedding;
 import com.trendizm.backend.embedding.domain.enums.EmbeddingTask;
 import com.trendizm.backend.global.error.BusinessException;
@@ -105,7 +105,7 @@ public class EmbeddingServiceImpl implements EmbeddingService {
 
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public List<EmbeddingMatch> search(String target, String question, int limit) {
+    public List<EmbeddingMatchResponse> search(String target, String question, int limit) {
         if (!isEnabled()) {
             throw new BusinessException(EmbeddingErrorCode.EMBEDDING_DISABLED);
         }

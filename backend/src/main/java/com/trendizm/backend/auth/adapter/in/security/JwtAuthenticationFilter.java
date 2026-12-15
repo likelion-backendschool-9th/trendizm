@@ -1,8 +1,8 @@
 package com.trendizm.backend.auth.adapter.in.security;
 
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
-import com.trendizm.backend.auth.application.dto.AccessTokenClaims;
-import com.trendizm.backend.auth.application.port.out.TokenProvider;
+import com.trendizm.backend.auth.application.port.out.external.AccessTokenClaims;
+import com.trendizm.backend.auth.application.port.out.external.TokenProvider;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

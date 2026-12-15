@@ -2,9 +2,9 @@ package com.trendizm.backend.member.adapter.in.web;
 
 import com.trendizm.backend.member.adapter.in.web.dto.UpdateFurtherRequest;
 import com.trendizm.backend.member.adapter.in.web.dto.UpdateProfileRequest;
-import com.trendizm.backend.member.application.dto.MemberFurtherInfo;
-import com.trendizm.backend.member.application.dto.MemberProfileResponse;
-import com.trendizm.backend.member.application.dto.UpdateProfileCommand;
+import com.trendizm.backend.member.application.dto.MembersMeFurtherResponse;
+import com.trendizm.backend.member.application.dto.MembersMeResponse;
+import com.trendizm.backend.member.application.dto.command.UpdateProfileCommand;
 import com.trendizm.backend.member.application.port.MemberFurtherService;
 import com.trendizm.backend.member.application.port.MemberService;
 import jakarta.validation.Valid;
@@ -30,13 +30,13 @@ public class MemberController {
     private final MemberFurtherService furtherService;
 
     @GetMapping
-    public MemberProfileResponse getProfile(@AuthenticationPrincipal(expression = "id") Long userId) {
+    public MembersMeResponse getProfile(@AuthenticationPrincipal(expression = "id") Long userId) {
         return memberService.getProfile(userId);
     }
 
     /** 닉네임·수신 설정 수정. 보낸 항목만 바꾸고 바뀐 내 정보를 돌려준다 */
     @PatchMapping
-    public MemberProfileResponse updateProfile(@AuthenticationPrincipal(expression = "id") Long userId,
+    public MembersMeResponse updateProfile(@AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody UpdateProfileRequest request) {
         return memberService.updateProfile(userId,
                 new UpdateProfileCommand(request.nickname(), request.notificationEnabled(), request.marketingAgreed()));
@@ -44,13 +44,13 @@ public class MemberController {
 
     /** 사용자화 정보 질문 전체와 내가 고른 선택지 */
     @GetMapping("/further")
-    public MemberFurtherInfo getFurther(@AuthenticationPrincipal(expression = "id") Long userId) {
+    public MembersMeFurtherResponse getFurther(@AuthenticationPrincipal(expression = "id") Long userId) {
         return furtherService.getFurther(userId);
     }
 
     /** 내 사용자화 정보를 보낸 선택지로 바꾼다. 바뀐 결과를 돌려준다 */
     @PutMapping("/further")
-    public MemberFurtherInfo updateFurther(@AuthenticationPrincipal(expression = "id") Long userId,
+    public MembersMeFurtherResponse updateFurther(@AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody UpdateFurtherRequest request) {
         return furtherService.saveFurther(userId, request.optionIds());
     }

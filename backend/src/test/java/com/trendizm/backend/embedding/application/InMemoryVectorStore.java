@@ -1,7 +1,7 @@
 package com.trendizm.backend.embedding.application;
 
-import com.trendizm.backend.embedding.application.dto.EmbeddingMatch;
-import com.trendizm.backend.embedding.application.port.out.VectorStore;
+import com.trendizm.backend.embedding.application.dto.EmbeddingMatchResponse;
+import com.trendizm.backend.embedding.application.port.out.external.VectorStore;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -25,12 +25,12 @@ public class InMemoryVectorStore implements VectorStore {
     }
 
     @Override
-    public List<EmbeddingMatch> search(String target, String model, float[] query, int limit) {
+    public List<EmbeddingMatchResponse> search(String target, String model, float[] query, int limit) {
         return vectors.entrySet().stream()
                 .filter(entry -> entry.getKey().startsWith(target + ":"))
-                .map(entry -> new EmbeddingMatch(
+                .map(entry -> new EmbeddingMatchResponse(
                         Long.parseLong(entry.getKey().substring(target.length() + 1)), cosine(entry.getValue(), query)))
-                .sorted(Comparator.comparingDouble(EmbeddingMatch::similarity).reversed())
+                .sorted(Comparator.comparingDouble(EmbeddingMatchResponse::similarity).reversed())
                 .limit(limit)
                 .toList();
     }

@@ -5,12 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.member.application.dto.MemberAdminStats;
-import com.trendizm.backend.member.application.dto.MemberAdminSummary;
-import com.trendizm.backend.member.application.dto.MemberSanctionHistory;
-import com.trendizm.backend.member.application.dto.MemberSuspension;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
-import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
+import com.trendizm.backend.member.application.dto.AdminMemberSanctionsResponse;
+import com.trendizm.backend.member.application.dto.AdminMembersStatsResponse;
+import com.trendizm.backend.member.application.dto.MemberAdminSummaryResponse;
+import com.trendizm.backend.member.application.dto.MemberSuspensionResponse;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.SanctionMemberCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberAdminService;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -41,7 +41,7 @@ class MemberAdminServiceTest {
     private Long lee;
     private Long admin;
     private Long withdrawn;
-    private MemberAdminStats before;
+    private AdminMembersStatsResponse before;
 
     /** 활성(김밈), 이용 제한(Lee_100%), 관리자, 탈퇴 회원을 이 순서로 만든다 */
     @BeforeEach
@@ -62,7 +62,7 @@ class MemberAdminServiceTest {
         memberAdminService.sanction(new SanctionMemberCommand(memberId, admin, period, reason, detail));
     }
 
-    private MemberSanctionHistory.Entry latest(Long memberId) {
+    private AdminMemberSanctionsResponse.Entry latest(Long memberId) {
         return memberAdminService.getSanctions(memberId).sanctions().getFirst();
     }
 
@@ -75,11 +75,11 @@ class MemberAdminServiceTest {
     }
 
     private List<Long> ids(String status, String keyword) {
-        return members(status, keyword).stream().map(MemberAdminSummary::id).toList();
+        return members(status, keyword).stream().map(MemberAdminSummaryResponse::id).toList();
     }
 
     /** 커밋하는 다른 테스트가 남긴 회원이 있어도 되도록, 여기서 만든 회원만 본다 */
-    private List<MemberAdminSummary> members(String status, String keyword) {
+    private List<MemberAdminSummaryResponse> members(String status, String keyword) {
         return memberAdminService.getMembers(status, keyword, 0, 100).content().stream()
                 .filter(member -> List.of(kim, lee, admin, withdrawn).contains(member.id()))
                 .toList();
@@ -93,10 +93,10 @@ class MemberAdminServiceTest {
     @Test
     @DisplayName("전체는 최근 가입 순이고 탈퇴한 회원은 나오지 않는다")
     void 전체_목록() {
-        List<MemberAdminSummary> members = members("all", null);
+        List<MemberAdminSummaryResponse> members = members("all", null);
 
-        assertThat(members).extracting(MemberAdminSummary::id).containsExactly(admin, lee, kim);
-        assertThat(members).extracting(MemberAdminSummary::admin).containsExactly(true, false, false);
+        assertThat(members).extracting(MemberAdminSummaryResponse::id).containsExactly(admin, lee, kim);
+        assertThat(members).extracting(MemberAdminSummaryResponse::admin).containsExactly(true, false, false);
         assertThat(members).extracting(member -> member.sanctionId() != null).containsExactly(false, true, false);
         assertThat(members.get(2).email()).isEqualTo("kim.meme@test.com");
         assertThat(members.get(2).createdAt()).isNotNull();
@@ -139,14 +139,14 @@ class MemberAdminServiceTest {
         Long istanbul = register("ist@test.com", "İstanbul");
 
         assertThat(memberAdminService.getMembers("all", "İstan", 0, 20).content())
-                .extracting(MemberAdminSummary::id).containsExactly(istanbul);
+                .extracting(MemberAdminSummaryResponse::id).containsExactly(istanbul);
     }
 
     @Test
     @DisplayName("회원 수: 탈퇴한 회원은 세지 않는다")
     void 회원_수() {
         assertThat(memberAdminService.getStats()).isEqualTo(
-                new MemberAdminStats(before.total() + 3, before.active() + 2, before.suspended() + 1));
+                new AdminMembersStatsResponse(before.total() + 3, before.active() + 2, before.suspended() + 1));
     }
 
     @Test
@@ -154,14 +154,14 @@ class MemberAdminServiceTest {
     void 이용_제한() {
         sanction(kim, " 3D ", "False_Info", " 틀린 출처를 반복해서 올렸습니다. ");
 
-        MemberSanctionHistory.Entry entry = latest(kim);
+        AdminMemberSanctionsResponse.Entry entry = latest(kim);
         assertThat(entry.reason()).isEqualTo("false_info");
         assertThat(entry.reasonLabel()).isEqualTo("허위 정보 유포");
         assertThat(entry.detail()).isEqualTo("틀린 출처를 반복해서 올렸습니다.");
         assertThat(entry.active()).isTrue();
         assertThat(entry.endsAt()).isEqualTo(entry.startedAt().plusDays(3).truncatedTo(ChronoUnit.MINUTES));
         assertThat(memberService.findSuspension(kim)).contains(
-                new MemberSuspension(entry.endsAt(), "허위 정보 유포", "틀린 출처를 반복해서 올렸습니다."));
+                new MemberSuspensionResponse(entry.endsAt(), "허위 정보 유포", "틀린 출처를 반복해서 올렸습니다."));
         assertThat(memberService.isNotificationEnabled(kim)).isFalse();
         assertThat(jdbcTemplate.queryForObject("SELECT admin_id FROM member_sanctions WHERE id = ?", Long.class, entry.id()))
                 .isEqualTo(admin);
@@ -172,7 +172,7 @@ class MemberAdminServiceTest {
     void 영구_제한() {
         sanction(kim, "permanent", "spam", " \u200B ");
 
-        assertThat(memberService.findSuspension(kim)).contains(new MemberSuspension(null, "광고·도배", null));
+        assertThat(memberService.findSuspension(kim)).contains(new MemberSuspensionResponse(null, "광고·도배", null));
     }
 
     @Test
@@ -190,13 +190,13 @@ class MemberAdminServiceTest {
         assertError(() -> release(lee, "early"), MemberErrorCode.MEMBER_SANCTION_ENDED);
 
         sanction(lee, "1d", "hate", null);
-        MemberSanctionHistory history = memberAdminService.getSanctions(lee);
+        AdminMemberSanctionsResponse history = memberAdminService.getSanctions(lee);
         assertThat(history.violationCount()).isEqualTo(2);
-        assertThat(history.sanctions()).extracting(MemberSanctionHistory.Entry::reason).containsExactly("hate", "abuse");
+        assertThat(history.sanctions()).extracting(AdminMemberSanctionsResponse.Entry::reason).containsExactly("hate", "abuse");
     }
 
     /** 사유 slug의 최근 1년 횟수와 권장 기간 */
-    private MemberSanctionHistory.ReasonCount reason(Long memberId, String slug) {
+    private AdminMemberSanctionsResponse.ReasonCount reason(Long memberId, String slug) {
         return memberAdminService.getSanctions(memberId).reasons().stream()
                 .filter(reason -> reason.reason().equals(slug)).findFirst().orElseThrow();
     }
@@ -204,12 +204,12 @@ class MemberAdminServiceTest {
     @Test
     @DisplayName("사유별 최근 1년 횟수와 권장 기간: 모든 사유가 오고, 같은 사유가 쌓이면 다음 단계를 권장한다. 중대 사유는 7일부터")
     void 사유별_횟수와_권장_기간() {
-        List<MemberSanctionHistory.ReasonCount> reasons = memberAdminService.getSanctions(lee).reasons();
+        List<AdminMemberSanctionsResponse.ReasonCount> reasons = memberAdminService.getSanctions(lee).reasons();
 
         assertThat(reasons).hasSize(10);
-        assertThat(reason(lee, "abuse")).isEqualTo(new MemberSanctionHistory.ReasonCount("abuse", "욕설·비방", false, 1, "3d"));
+        assertThat(reason(lee, "abuse")).isEqualTo(new AdminMemberSanctionsResponse.ReasonCount("abuse", "욕설·비방", false, 1, "3d"));
         assertThat(reason(lee, "spam").recommendedPeriod()).isEqualTo("1d");
-        assertThat(reason(lee, "sexual")).isEqualTo(new MemberSanctionHistory.ReasonCount("sexual", "선정적 게시물", true, 0, "7d"));
+        assertThat(reason(lee, "sexual")).isEqualTo(new AdminMemberSanctionsResponse.ReasonCount("sexual", "선정적 게시물", true, 0, "7d"));
         assertThat(reason(kim, "abuse").recentCount()).isZero();
     }
 
@@ -251,8 +251,8 @@ class MemberAdminServiceTest {
 
         sanction(lee, "30d", "spam", null);
         release(lee, " Canceled ");
-        MemberSanctionHistory history = memberAdminService.getSanctions(lee);
-        assertThat(history.sanctions()).extracting(MemberSanctionHistory.Entry::releaseType).containsExactly("canceled", "early");
+        AdminMemberSanctionsResponse history = memberAdminService.getSanctions(lee);
+        assertThat(history.sanctions()).extracting(AdminMemberSanctionsResponse.Entry::releaseType).containsExactly("canceled", "early");
         assertThat(history.violationCount()).isEqualTo(1);
         assertThat(ids("suspended", null)).isEmpty();
     }

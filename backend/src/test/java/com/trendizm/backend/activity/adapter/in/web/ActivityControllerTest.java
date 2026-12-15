@@ -6,11 +6,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.trendizm.backend.activity.application.dto.PopularSearch;
+import com.trendizm.backend.activity.application.dto.ActivityPopularSearchesResponse;
 import com.trendizm.backend.activity.application.port.ActivityService;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
-import com.trendizm.backend.lookup.application.dto.MemeCardResponse;
+import com.trendizm.backend.lookup.application.dto.ActivityMeRecentMemesResponse;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,7 +39,7 @@ class ActivityControllerTest {
     @Test
     @DisplayName("인기 검색어는 로그인 없이 볼 수 있다")
     void 인기_검색어() throws Exception {
-        when(activityService.getPopularSearches()).thenReturn(List.of(new PopularSearch(1, "럭키비키", 2, false)));
+        when(activityService.getPopularSearches()).thenReturn(List.of(new ActivityPopularSearchesResponse(1, "럭키비키", 2, false)));
 
         mockMvc.perform(get("/api/activity/popular-searches"))
                 .andExpect(status().isOk())
@@ -51,7 +51,7 @@ class ActivityControllerTest {
     @Test
     @DisplayName("최근 본 밈: 로그인 회원의 목록(기본 5개). 로그인하지 않으면 401, size가 1~20을 벗어나면 400")
     void 최근_본_밈() throws Exception {
-        when(activityService.getRecentMemes(3L, 5)).thenReturn(List.of(new MemeCardResponse(7L, "럭키비키", "제목", null, false)));
+        when(activityService.getRecentMemes(3L, 5)).thenReturn(List.of(new ActivityMeRecentMemesResponse(7L, "럭키비키", "제목", null, false)));
 
         mockMvc.perform(get("/api/activity/me/recent-memes").with(MEMBER))
                 .andExpect(status().isOk())

@@ -1,7 +1,8 @@
 package com.trendizm.backend.feed.application.port;
 
-import com.trendizm.backend.feed.application.dto.ClusterResponse;
-import com.trendizm.backend.feed.application.dto.UserClusterSummary;
+import com.trendizm.backend.feed.application.dto.FeedsClustersMeResponse;
+import com.trendizm.backend.feed.application.dto.FeedsClustersPreviewResponse;
+import com.trendizm.backend.feed.application.dto.FeedsClustersResponse;
 import com.trendizm.backend.global.response.PageResponse;
 import java.util.Collection;
 import java.util.List;
@@ -27,13 +28,13 @@ public interface UserClusterService {
      * - 비로그인이거나 열린 클러스터가 하나도 없는 회원: 공개 클러스터 중 이은 공개 피드가 많은 것부터(같으면 최근에 만든 것부터).
      *   이은 공개 피드가 없는 클러스터는 빠진다
      */
-    List<ClusterResponse> getPreviewClusters(Long viewerId);
+    List<FeedsClustersPreviewResponse> getPreviewClusters(Long viewerId);
 
     /** 공개 클러스터 중 이름에 query가 들어간 것(대소문자 무시). 최근에 만든 것부터 PAGE_SIZE개씩, page는 0부터 */
-    PageResponse<ClusterResponse> searchClusters(String query, int page);
+    PageResponse<FeedsClustersResponse> searchClusters(String query, int page);
 
     /** 그 회원의 클러스터. 연관도 높은 순, 같으면 클러스터 id 순 */
-    List<UserClusterSummary> getMyClusters(Long userId);
+    List<FeedsClustersMeResponse> getMyClusters(Long userId);
 
     /**
      * 그 회원의 클러스터를 clusterIds로 바꾸고, 바꾼 뒤의 목록을 getMyClusters와 같은 순서로 돌려준다.
@@ -43,5 +44,5 @@ public interface UserClusterService {
      *   없거나 공개 클러스터가 아니면 FEED_CLUSTER_NOT_FOUND(400)를 던지고 아무것도 바꾸지 않는다
      * - 목록에 없는 클러스터는 지운다
      */
-    List<UserClusterSummary> replaceMyClusters(Long userId, Collection<Long> clusterIds);
+    List<FeedsClustersMeResponse> replaceMyClusters(Long userId, Collection<Long> clusterIds);
 }

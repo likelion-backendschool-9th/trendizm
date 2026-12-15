@@ -1,6 +1,6 @@
 package com.trendizm.backend.chat.support;
 
-import com.trendizm.backend.chat.application.port.out.ChatCancelStore;
+import com.trendizm.backend.chat.application.port.out.external.ChatCancelStore;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

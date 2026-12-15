@@ -2,7 +2,7 @@ package com.trendizm.backend.rating.adapter.in.web.dto;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.validation.TextPattern;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
 import jakarta.validation.constraints.Max;

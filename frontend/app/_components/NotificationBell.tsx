@@ -16,7 +16,7 @@ import { ApiError } from "@/lib/api/types";
 // - 탭이 많아 서버가 이 연결을 밀어내면("evicted") 다시 연결하지 않는다. 다시 연결하면 다른 탭을 밀어내고,
 //   그 탭이 또 다시 연결하는 일이 반복된다. 이 탭을 다시 보면(visibilitychange) 그때 연결한다.
 
-/** GET /api/notifications의 한 줄 (backend NotificationResponse) */
+/** GET /api/notifications의 한 줄 (backend NotificationsResponse) */
 type NotificationItem = {
   id: number;
   /**
