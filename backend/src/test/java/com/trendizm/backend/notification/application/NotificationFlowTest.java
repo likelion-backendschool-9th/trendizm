@@ -10,19 +10,20 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.AddMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
-import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
-import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationVoteResponse;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationsResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemeInterpretationsResponse;
+import com.trendizm.backend.lookup.application.dto.command.AddMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.command.VoteMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.notification.adapter.in.event.NotificationDispatcher;
 import com.trendizm.backend.notification.adapter.out.sse.SseNotificationPusher;
-import com.trendizm.backend.notification.application.dto.CreateNotificationCommand;
-import com.trendizm.backend.notification.application.dto.NotificationResponse;
+import com.trendizm.backend.notification.application.dto.NotificationsResponse;
+import com.trendizm.backend.notification.application.dto.command.CreateNotificationCommand;
 import com.trendizm.backend.notification.application.exception.NotificationErrorCode;
 import com.trendizm.backend.notification.application.port.NotificationService;
 import java.time.Duration;
@@ -83,7 +84,7 @@ class NotificationFlowTest {
         writer = register("writer");
         voter = register("voter");
         otherVoter = register("other");
-        MemeInterpretationResponse first = interpretationService.createInterpretation(new CreateMemeInterpretationCommand(
+        LookupInterpretationsResponse first = interpretationService.createInterpretation(new CreateMemeInterpretationCommand(
                 "TMI", writer, "Too Much Information", "내용", "https://youtu.be/tmi01", null));
         memeId = first.memeId();
         interpretationId = first.id();
@@ -94,14 +95,14 @@ class NotificationFlowTest {
         return memberService.register(new RegisterMemberCommand(name + "@test.com", "encoded", name, false));
     }
 
-    private MemeVoteResult vote(Long userId, MemeVoteType type) {
-        MemeVoteResult result = interpretationService.vote(new VoteMemeInterpretationCommand(interpretationId, userId, type));
+    private LookupInterpretationVoteResponse vote(Long userId, MemeVoteType type) {
+        LookupInterpretationVoteResponse result = interpretationService.vote(new VoteMemeInterpretationCommand(interpretationId, userId, type));
         awaitNotifications();
         return result;
     }
 
-    private MemeInterpretationResponse addInterpretation(Long userId, String meaning) {
-        MemeInterpretationResponse added = interpretationService.addInterpretation(
+    private LookupMemeInterpretationsResponse addInterpretation(Long userId, String meaning) {
+        LookupMemeInterpretationsResponse added = interpretationService.addInterpretation(
                 new AddMemeInterpretationCommand(memeId, userId, meaning, "내용"));
         awaitNotifications();
         return added;
@@ -118,7 +119,7 @@ class NotificationFlowTest {
         }
     }
 
-    private List<NotificationResponse> notificationsOf(Long receiverId) {
+    private List<NotificationsResponse> notificationsOf(Long receiverId) {
         return notificationService.getNotifications(receiverId, 0, 20).content();
     }
 
@@ -133,9 +134,9 @@ class NotificationFlowTest {
     void 동의_알림() {
         vote(voter, MemeVoteType.AGREE);
 
-        List<NotificationResponse> notifications = notificationsOf(writer);
+        List<NotificationsResponse> notifications = notificationsOf(writer);
         assertThat(notifications).hasSize(1);
-        NotificationResponse notification = notifications.getFirst();
+        NotificationsResponse notification = notifications.getFirst();
         assertThat(notification.type()).isEqualTo("meme-vote");
         assertThat(notification.memeId()).isEqualTo(memeId);
         assertThat(notification.interpretationId()).isEqualTo(interpretationId);
@@ -152,7 +153,7 @@ class NotificationFlowTest {
         vote(voter, MemeVoteType.AGREE);
         vote(otherVoter, MemeVoteType.AGREE);
 
-        List<NotificationResponse> notifications = notificationsOf(writer);
+        List<NotificationsResponse> notifications = notificationsOf(writer);
         assertThat(notifications).hasSize(1);
         assertThat(notifications.getFirst().count()).isEqualTo(2);
         assertThat(notificationService.getUnreadCount(writer)).isEqualTo(1);
@@ -166,7 +167,7 @@ class NotificationFlowTest {
 
         vote(otherVoter, MemeVoteType.AGREE);
 
-        List<NotificationResponse> notifications = notificationsOf(writer);
+        List<NotificationsResponse> notifications = notificationsOf(writer);
         assertThat(notifications).hasSize(2);
         assertThat(notifications.getFirst().read()).isFalse();
         assertThat(notifications.getFirst().count()).isEqualTo(2);
@@ -181,7 +182,7 @@ class NotificationFlowTest {
         vote(otherVoter, MemeVoteType.AGREE);
         vote(otherVoter, MemeVoteType.AGREE);
 
-        List<NotificationResponse> notifications = notificationsOf(writer);
+        List<NotificationsResponse> notifications = notificationsOf(writer);
         assertThat(notifications).hasSize(1);
         // writer 본인의 동의도 동의 수에는 들어간다(알림만 안 만든다)
         assertThat(notifications.getFirst().count()).isEqualTo(2);
@@ -213,9 +214,9 @@ class NotificationFlowTest {
     @Test
     @DisplayName("다른 사람이 내 문서에 해석을 쓰면 문서 주인에게 알림이 생긴다")
     void 새_해석_알림() {
-        MemeInterpretationResponse added = addInterpretation(voter, "다른 뜻");
+        LookupMemeInterpretationsResponse added = addInterpretation(voter, "다른 뜻");
 
-        List<NotificationResponse> notifications = notificationsOf(writer);
+        List<NotificationsResponse> notifications = notificationsOf(writer);
         assertThat(notifications).hasSize(1);
         assertThat(notifications.getFirst().type()).isEqualTo("meme-interpretation");
         assertThat(notifications.getFirst().interpretationId()).isEqualTo(added.id());
@@ -232,7 +233,7 @@ class NotificationFlowTest {
         }
         ExecutorService pool = Executors.newFixedThreadPool(voters);
         CountDownLatch start = new CountDownLatch(1);
-        List<Future<MemeVoteResult>> results = new ArrayList<>();
+        List<Future<LookupInterpretationVoteResponse>> results = new ArrayList<>();
         for (Long memberId : memberIds) {
             results.add(pool.submit(() -> {
                 start.await();
@@ -242,7 +243,7 @@ class NotificationFlowTest {
         }
         long startedAt = System.nanoTime();
         start.countDown();
-        for (Future<MemeVoteResult> result : results) {
+        for (Future<LookupInterpretationVoteResponse> result : results) {
             // 요청 스레드에서 알림을 저장하던 때는 연결 풀이 바닥나 30초 타임아웃까지 멈췄다
             result.get(10, TimeUnit.SECONDS);
         }
@@ -250,7 +251,7 @@ class NotificationFlowTest {
         awaitNotifications();
 
         assertThat(Duration.ofNanos(System.nanoTime() - startedAt)).isLessThan(Duration.ofSeconds(10));
-        List<NotificationResponse> notifications = notificationsOf(writer);
+        List<NotificationsResponse> notifications = notificationsOf(writer);
         assertThat(notifications).hasSize(1);
         assertThat(notifications.getFirst().count()).isEqualTo(voters);
     }
@@ -260,7 +261,7 @@ class NotificationFlowTest {
     void 알림_실패해도_투표_성공() {
         doThrow(new IllegalStateException("알림 저장 실패")).when(notificationService).notify(any());
 
-        MemeVoteResult result = vote(voter, MemeVoteType.AGREE);
+        LookupInterpretationVoteResponse result = vote(voter, MemeVoteType.AGREE);
 
         assertThat(result.agreeCount()).isEqualTo(1);
         assertThat(notificationsOf(writer)).isEmpty();
@@ -271,12 +272,12 @@ class NotificationFlowTest {
     void 읽음_처리_순서() {
         addInterpretation(voter, "뜻1");
         addInterpretation(otherVoter, "뜻2");
-        List<Long> before = notificationsOf(writer).stream().map(NotificationResponse::id).toList();
+        List<Long> before = notificationsOf(writer).stream().map(NotificationsResponse::id).toList();
 
         notificationService.markAsRead(writer, before.getLast());
 
-        List<NotificationResponse> after = notificationsOf(writer);
-        assertThat(after).extracting(NotificationResponse::id).containsExactlyElementsOf(before);
+        List<NotificationsResponse> after = notificationsOf(writer);
+        assertThat(after).extracting(NotificationsResponse::id).containsExactlyElementsOf(before);
         assertThat(after.getLast().read()).isTrue();
         assertThat(notificationService.getUnreadCount(writer)).isEqualTo(1);
     }

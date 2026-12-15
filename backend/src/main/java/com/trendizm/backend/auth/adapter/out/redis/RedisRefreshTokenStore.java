@@ -1,7 +1,7 @@
 package com.trendizm.backend.auth.adapter.out.redis;
 
-import com.trendizm.backend.auth.application.dto.RefreshTokenEntry;
-import com.trendizm.backend.auth.application.port.out.RefreshTokenStore;
+import com.trendizm.backend.auth.application.port.out.external.RefreshTokenEntry;
+import com.trendizm.backend.auth.application.port.out.external.RefreshTokenStore;
 import com.trendizm.backend.auth.config.JwtProperties;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

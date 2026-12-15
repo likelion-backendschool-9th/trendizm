@@ -4,12 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsResponse;
 import com.trendizm.backend.ranking.application.dto.RankingCategoryResponse;
 import com.trendizm.backend.ranking.application.dto.RankingLinkResponse;
 import com.trendizm.backend.ranking.application.dto.RankingResponse;
-import com.trendizm.backend.ranking.application.dto.RankingSnapshot;
-import com.trendizm.backend.ranking.application.dto.RankingTabs;
-import com.trendizm.backend.ranking.application.dto.RankingTabs.PlatformTab;
+import com.trendizm.backend.ranking.application.dto.RankingsResponse;
+import com.trendizm.backend.ranking.application.dto.RankingsTabsResponse;
+import com.trendizm.backend.ranking.application.dto.RankingsTabsResponse.PlatformTab;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.RankingService;
 import com.trendizm.backend.ranking.application.port.out.RankingTabRepository;
@@ -91,7 +92,7 @@ class RankingServiceTest {
     @Test
     @DisplayName("가장 최근 스냅샷의 순위를 순위 순으로 주고, 집계 기간과 수집 시각을 함께 준다")
     void 최근_스냅샷() {
-        RankingSnapshot snapshot = rankingService.getLatestSnapshot("youtube", "food");
+        RankingsResponse snapshot = rankingService.getLatestSnapshot("youtube", "food");
 
         assertThat(snapshot.platform()).isEqualTo("youtube");
         assertThat(snapshot.categoryId()).isEqualTo(foodId);
@@ -104,7 +105,7 @@ class RankingServiceTest {
     @Test
     @DisplayName("관련 링크는 순위마다 전부 sortOrder 순으로 주고, 링크가 없는 순위는 빈 목록이다")
     void 관련_링크() {
-        RankingSnapshot snapshot = rankingService.getLatestSnapshot("youtube", "food");
+        RankingsResponse snapshot = rankingService.getLatestSnapshot("youtube", "food");
 
         assertThat(snapshot.rankings().get(0).links()).extracting(RankingLinkResponse::title)
                 .containsExactly("링크 0", "링크 1", "링크 2", "링크 3");
@@ -114,7 +115,7 @@ class RankingServiceTest {
     @Test
     @DisplayName("집계 시작 시각이 없는 스냅샷이면 startedAt은 null이다")
     void 집계_시작_없음() {
-        RankingSnapshot snapshot = rankingService.getLatestSnapshot("x", "food");
+        RankingsResponse snapshot = rankingService.getLatestSnapshot("x", "food");
 
         assertThat(snapshot.startedAt()).isNull();
         assertThat(snapshot.rankings()).extracting(RankingResponse::keyword).containsExactly("다른 플랫폼");
@@ -123,7 +124,7 @@ class RankingServiceTest {
     @Test
     @DisplayName("아직 수집한 스냅샷이 없으면 시각은 null이고 순위는 빈 목록이다")
     void 스냅샷_없음() {
-        RankingSnapshot snapshot = rankingService.getLatestSnapshot("tiktok", "food");
+        RankingsResponse snapshot = rankingService.getLatestSnapshot("tiktok", "food");
 
         assertThat(snapshot.platform()).isEqualTo("tiktok");
         assertThat(snapshot.categoryId()).isEqualTo(tiktokFoodId);
@@ -181,7 +182,7 @@ class RankingServiceTest {
             rankingRepository.save(TrendRanking.create(tiktokSportsId, Platform.tiktok, rank, "키워드 " + rank, null, collectedAt));
         }
 
-        RankingSnapshot snapshot = rankingService.getLatestSnapshot("tiktok", "sports");
+        RankingsResponse snapshot = rankingService.getLatestSnapshot("tiktok", "sports");
 
         assertThat(snapshot.rankings()).extracting(RankingResponse::rank)
                 .containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
@@ -190,7 +191,7 @@ class RankingServiceTest {
     @Test
     @DisplayName("탭 목록: 플랫폼은 enum 선언 순서로 화면 이름(label)과 함께, 카테고리는 그 플랫폼의 것만 미분류를 빼고 id 순이다")
     void 탭_목록() {
-        RankingTabs tabs = rankingService.getTabs("youtube");
+        RankingsTabsResponse tabs = rankingService.getTabs("youtube");
 
         assertThat(tabs.platforms())
                 .extracting(PlatformTab::slug, PlatformTab::label)
@@ -212,8 +213,8 @@ class RankingServiceTest {
     @Test
     @DisplayName("탭 목록: 플랫폼을 주지 않았거나 그 플랫폼에 카테고리가 없으면 카테고리는 빈 목록이고, 플랫폼은 늘 전체다")
     void 카테고리가_없는_탭() {
-        RankingTabs withoutPlatform = rankingService.getTabs(null);
-        RankingTabs instagram = rankingService.getTabs("instagram");
+        RankingsTabsResponse withoutPlatform = rankingService.getTabs(null);
+        RankingsTabsResponse instagram = rankingService.getTabs("instagram");
 
         assertThat(withoutPlatform.categories()).isEmpty();
         assertThat(withoutPlatform.platforms()).hasSize(5);
@@ -253,7 +254,7 @@ class RankingServiceTest {
     @Test
     @DisplayName("관리자 스냅샷: 공개 조회와 같지만 미분류 카테고리도 준다")
     void 관리자_스냅샷() {
-        RankingSnapshot uncategorized = rankingService.getAdminSnapshot("youtube", "uncategorized");
+        AdminRankingsResponse uncategorized = rankingService.getAdminSnapshot("youtube", "uncategorized");
 
         assertThat(uncategorized.categoryId()).isEqualTo(uncategorizedId);
         assertThat(uncategorized.rankings()).extracting(RankingResponse::keyword).containsExactly("미분류 키워드");
@@ -278,7 +279,7 @@ class RankingServiceTest {
         }
         linkRepository.save(TrendRankingLink.create(twelfth.getId(), "12위 링크", "https://youtu.be/12", null, null, null, 0));
 
-        RankingSnapshot snapshot = rankingService.getAdminSnapshot("tiktok", "sports");
+        AdminRankingsResponse snapshot = rankingService.getAdminSnapshot("tiktok", "sports");
 
         assertThat(snapshot.rankings()).extracting(RankingResponse::rank)
                 .containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12);

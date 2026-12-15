@@ -5,11 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
-import com.trendizm.backend.lookup.application.dto.CreateMemeCommentCommand;
-import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
-import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
-import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.LookupMemeInterpretationsResponse;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeAccuseCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeCommentCommand;
+import com.trendizm.backend.lookup.application.dto.command.VoteMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.event.MemeOpinionsChangedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
@@ -148,7 +148,7 @@ class MemeModerationServiceTest {
         assertThat(openAccuses(MemeInterpretation.TABLE_NAME, opinion.getId())).isZero();
         assertThat(openAccuses(MemeInterpretation.TABLE_NAME, other.getId())).isEqualTo(1);
         assertThat(interpretationService.getInterpretations(tmi.getId(), null, MemeInterpretationSort.TRUST, 0, 10).content())
-                .extracting(MemeInterpretationResponse::id).containsExactly(other.getId());
+                .extracting(LookupMemeInterpretationsResponse::id).containsExactly(other.getId());
         assertError(() -> interpretationService.getInterpretation(opinion.getId(), null),
                 MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND);
         assertError(() -> interpretationService.vote(

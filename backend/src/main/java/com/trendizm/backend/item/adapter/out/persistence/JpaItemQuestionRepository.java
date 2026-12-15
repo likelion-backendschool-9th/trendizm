@@ -1,8 +1,8 @@
 package com.trendizm.backend.item.adapter.out.persistence;
 
-import com.trendizm.backend.item.application.port.out.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
-import com.trendizm.backend.item.application.port.out.ItemQuestionStatusCount;
+import com.trendizm.backend.item.application.port.out.external.CountByKey;
+import com.trendizm.backend.item.application.port.out.external.ItemQuestionStatusCount;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
@@ -19,7 +19,7 @@ public interface JpaItemQuestionRepository extends JpaRepository<ItemQuestion, L
 
     @Override
     @Query("""
-            select new com.trendizm.backend.item.application.port.out.CountByKey(q.userId, count(q))
+            select new com.trendizm.backend.item.application.port.out.external.CountByKey(q.userId, count(q))
             from ItemQuestion q
             where q.userId in :userIds
             group by q.userId
@@ -39,7 +39,7 @@ public interface JpaItemQuestionRepository extends JpaRepository<ItemQuestion, L
 
     @Override
     @Query("""
-            select new com.trendizm.backend.item.application.port.out.ItemQuestionStatusCount(q.status, count(q))
+            select new com.trendizm.backend.item.application.port.out.external.ItemQuestionStatusCount(q.status, count(q))
             from ItemQuestion q
             group by q.status
             """)

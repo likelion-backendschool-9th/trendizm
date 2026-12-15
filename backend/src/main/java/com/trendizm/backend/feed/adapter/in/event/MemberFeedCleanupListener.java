@@ -1,7 +1,7 @@
 package com.trendizm.backend.feed.adapter.in.event;
 
 import com.trendizm.backend.feed.application.port.FeedClickService;
-import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
+import com.trendizm.backend.member.application.event.MemberAnonymizedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;

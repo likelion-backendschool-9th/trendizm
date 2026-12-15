@@ -1,7 +1,7 @@
 package com.trendizm.backend.embedding.adapter.out.vector;
 
-import com.trendizm.backend.embedding.application.dto.EmbeddingMatch;
-import com.trendizm.backend.embedding.application.port.out.VectorStore;
+import com.trendizm.backend.embedding.application.dto.EmbeddingMatchResponse;
+import com.trendizm.backend.embedding.application.port.out.external.VectorStore;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,7 +26,7 @@ public class PgVectorStore implements VectorStore {
     }
 
     @Override
-    public List<EmbeddingMatch> search(String target, String model, float[] query, int limit) {
+    public List<EmbeddingMatchResponse> search(String target, String model, float[] query, int limit) {
         String literal = toLiteral(query);
         return jdbcTemplate.query("""
                         SELECT target_id, 1 - (embedding <=> ?::vector) AS similarity
@@ -35,7 +35,7 @@ public class PgVectorStore implements VectorStore {
                         ORDER BY embedding <=> ?::vector
                         LIMIT ?
                         """,
-                (rs, rowNum) -> new EmbeddingMatch(rs.getLong("target_id"), rs.getDouble("similarity")),
+                (rs, rowNum) -> new EmbeddingMatchResponse(rs.getLong("target_id"), rs.getDouble("similarity")),
                 literal, target, model, literal, limit);
     }
 

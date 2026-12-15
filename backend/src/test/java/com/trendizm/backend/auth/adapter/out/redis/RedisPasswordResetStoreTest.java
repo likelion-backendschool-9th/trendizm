@@ -10,7 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.trendizm.backend.auth.application.dto.PasswordResetEntry;
+import com.trendizm.backend.auth.application.port.out.external.PasswordResetEntry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;

@@ -1,6 +1,6 @@
 package com.trendizm.backend.ranking.adapter.in.web.dto;
 
-import com.trendizm.backend.ranking.application.dto.RankingDraft;
+import com.trendizm.backend.ranking.application.dto.command.RankingDraft;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;

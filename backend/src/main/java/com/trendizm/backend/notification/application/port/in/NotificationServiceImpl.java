@@ -3,12 +3,12 @@ package com.trendizm.backend.notification.application.port.in;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.notification.application.dto.CreateNotificationCommand;
-import com.trendizm.backend.notification.application.dto.NotificationResponse;
+import com.trendizm.backend.notification.application.dto.NotificationsResponse;
+import com.trendizm.backend.notification.application.dto.command.CreateNotificationCommand;
 import com.trendizm.backend.notification.application.exception.NotificationErrorCode;
 import com.trendizm.backend.notification.application.port.NotificationService;
-import com.trendizm.backend.notification.application.port.out.NotificationPusher;
 import com.trendizm.backend.notification.application.port.out.NotificationRepository;
+import com.trendizm.backend.notification.application.port.out.external.NotificationPusher;
 import com.trendizm.backend.notification.domain.entity.Notification;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -32,10 +32,10 @@ public class NotificationServiceImpl implements NotificationService {
     private final MemberService memberService;
 
     @Override
-    public PageResponse<NotificationResponse> getNotifications(Long receiverId, int page, int size) {
+    public PageResponse<NotificationsResponse> getNotifications(Long receiverId, int page, int size) {
         return PageResponse.from(
                 notificationRepository.findByReceiverIdOrderByLastEventAtDescIdDesc(receiverId, PageRequest.of(page, size)),
-                NotificationResponse::from);
+                NotificationsResponse::from);
     }
 
     @Override

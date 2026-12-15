@@ -6,13 +6,13 @@ import static org.assertj.core.groups.Tuple.tuple;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorResponse;
-import com.trendizm.backend.ranking.application.dto.RankingImportResult;
-import com.trendizm.backend.ranking.application.dto.RankingImportResult.MergedKeyword;
-import com.trendizm.backend.ranking.application.dto.RankingImportResult.SkippedRow;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsResponse.Import.MergedKeyword;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsResponse.Import.SkippedRow;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsResponse;
 import com.trendizm.backend.ranking.application.dto.RankingLinkResponse;
 import com.trendizm.backend.ranking.application.dto.RankingResponse;
-import com.trendizm.backend.ranking.application.dto.RankingSnapshot;
-import com.trendizm.backend.ranking.application.dto.internal.RankingImportRow;
+import com.trendizm.backend.ranking.application.dto.RankingsResponse;
+import com.trendizm.backend.ranking.application.dto.command.RankingImportRow;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.RankingService;
 import com.trendizm.backend.ranking.application.port.out.RankingTabRepository;
@@ -53,7 +53,7 @@ class RankingImportServiceTest {
     @Test
     @DisplayName("카테고리마다 스냅샷으로 저장하고, 관련 게시물 ID로 주소를 만들어 제목과 함께 순서대로 저장한다")
     void 저장() {
-        RankingImportResult result = rankingService.importRankings(List.of(
+        AdminRankingsResponse.Import result = rankingService.importRankings(List.of(
                 row(2, "챌린지", "1", "copypaste", List.of("Da0E9_oBZM-", "DZrXQRiSv6q"),
                         List.of("user_a", "user.b"), Arrays.asList("첫 게시물", null)),
                 row(3, "챌린지", "2", "이두근하트", List.of(), List.of(), List.of()),
@@ -65,7 +65,7 @@ class RankingImportServiceTest {
         assertThat(result.skipped()).isEmpty();
         assertThat(result.merged()).isEmpty();
 
-        RankingSnapshot challenge = rankingService.getLatestSnapshot("instagram", "challenge");
+        RankingsResponse challenge = rankingService.getLatestSnapshot("instagram", "challenge");
         assertThat(challenge.collectedAt()).isEqualTo(LocalDateTime.of(2026, 11, 23, 12, 16));
         assertThat(challenge.startedAt()).isEqualTo(LocalDateTime.of(2026, 11, 16, 12, 4, 14));
         assertThat(challenge.rankings()).extracting(RankingResponse::rank, RankingResponse::keyword)
@@ -82,7 +82,7 @@ class RankingImportServiceTest {
     @Test
     @DisplayName("DB에 없는 카테고리와 순위가 빈 줄은 건너뛰고 이유를 알린다. 미분류는 저장한다")
     void 건너뛴_줄() {
-        RankingImportResult result = rankingService.importRankings(List.of(
+        AdminRankingsResponse.Import result = rankingService.importRankings(List.of(
                 row(2, "챌린지", "1", "곶감", List.of(), List.of(), List.of()),
                 row(3, "새카테고리", "1", "키워드", List.of(), List.of(), List.of()),
                 row(4, "챌린지", "", "순위없음", List.of(), List.of(), List.of()),
@@ -96,14 +96,14 @@ class RankingImportServiceTest {
     @Test
     @DisplayName("대소문자만 다른 키워드는 하나로 합친다. 영문자가 4개 이하면 대문자, 5개 이상이면 소문자로 저장한다")
     void 대소문자_중복() {
-        RankingImportResult result = rankingService.importRankings(List.of(
+        AdminRankingsResponse.Import result = rankingService.importRankings(List.of(
                 row(2, "챌린지", "1", "CopyPaste", List.of(), List.of(), List.of()),
                 row(3, "챌린지", "1", "copypaste", List.of(), List.of(), List.of()),
                 row(4, "챌린지", "2", "l을가져가", List.of("Dd9DDsuiq7u"), List.of(), List.of()),
                 row(5, "챌린지", "2", "L을가져가", List.of("DeeYEKmTu20"), List.of(), List.of()),
                 row(6, "밈", "1", "L을가져가", List.of(), List.of(), List.of())));
 
-        RankingSnapshot challenge = rankingService.getLatestSnapshot("instagram", "challenge");
+        RankingsResponse challenge = rankingService.getLatestSnapshot("instagram", "challenge");
         assertThat(challenge.rankings()).extracting(RankingResponse::rank, RankingResponse::keyword)
                 .containsExactly(tuple(1, "copypaste"), tuple(2, "L을가져가"));
         // 남긴 줄(위쪽 줄)의 관련 게시물을 쓴다
@@ -134,13 +134,13 @@ class RankingImportServiceTest {
     @Test
     @DisplayName("완전히 같은 키워드는 위쪽 줄만 남기고, 같은 순위의 서로 다른 키워드는 위쪽 줄을 앞 순위로 매긴다")
     void 같은_순위() {
-        RankingImportResult result = rankingService.importRankings(List.of(
+        AdminRankingsResponse.Import result = rankingService.importRankings(List.of(
                 row(2, "챌린지", "1", "곶감", List.of("DfZfEqSzZKJ"), List.of(), List.of()),
                 row(3, "챌린지", "1", "곶감", List.of("DgCvSsmHzai"), List.of(), List.of()),
                 row(4, "챌린지", "1", "박스먹방", List.of(), List.of(), List.of()),
                 row(5, "챌린지", "2", "바보털", List.of(), List.of(), List.of())));
 
-        RankingSnapshot snapshot = rankingService.getLatestSnapshot("instagram", "challenge");
+        RankingsResponse snapshot = rankingService.getLatestSnapshot("instagram", "challenge");
         assertThat(snapshot.rankings()).extracting(RankingResponse::rank, RankingResponse::keyword)
                 .containsExactly(tuple(1, "곶감"), tuple(2, "박스먹방"), tuple(3, "바보털"));
         assertThat(snapshot.rankings().getFirst().links()).extracting(RankingLinkResponse::url)
@@ -191,7 +191,7 @@ class RankingImportServiceTest {
     @Test
     @DisplayName("category·keyword의 제어 문자는 지우고 저장한다. 줄바꿈·탭은 공백 하나로 바꾸고, 앞뒤 공백은 지운다")
     void 제어_문자가_있는_키워드() {
-        RankingImportResult result = rankingService.importRankings(List.of(
+        AdminRankingsResponse.Import result = rankingService.importRankings(List.of(
                 row(2, "챌린지", "1", "곶감\u0000", List.of(), List.of(), List.of()),
                 row(3, "챌린지\u0000", "2", "\u0000 박스\u0085먹방 \u0007", List.of(), List.of(), List.of()),
                 row(4, "\n챌린지", "3", "copy\r\n\u0000\tpaste\n", List.of(), List.of(), List.of())));
@@ -206,7 +206,7 @@ class RankingImportServiceTest {
     @DisplayName("제어 문자를 지운 뒤에 같은 키워드면 합치고, 길이도 지운 뒤에 센다")
     void 제어_문자를_지운_뒤_비교() {
         String longest = "가".repeat(255);
-        RankingImportResult result = rankingService.importRankings(List.of(
+        AdminRankingsResponse.Import result = rankingService.importRankings(List.of(
                 row(2, "챌린지", "1", "곶감\u0000", List.of(), List.of(), List.of()),
                 row(3, "챌린지", "2", "곶감", List.of(), List.of(), List.of()),
                 row(4, "챌린지", "3", longest + "\u0000", List.of(), List.of(), List.of())));
@@ -316,7 +316,7 @@ class RankingImportServiceTest {
     @DisplayName("카테고리는 CSV 줄의 플랫폼으로 찾는다. 다른 플랫폼에만 있는 같은 이름의 카테고리는 쓰지 않고 그 줄을 건너뛴다")
     void 플랫폼별_카테고리() {
         // 챌린지는 setUp에서 instagram에만 만들었다
-        RankingImportResult result = rankingService.importRankings(List.of(
+        AdminRankingsResponse.Import result = rankingService.importRankings(List.of(
                 new RankingImportRow(2, "x", "챌린지", "1", "엑스 키워드", List.of(), List.of(), List.of(),
                         List.of(), List.of(), COLLECTED_AT, STARTED_AT),
                 row(3, "챌린지", "1", "인스타 키워드", List.of(), List.of(), List.of())));

@@ -3,12 +3,12 @@ package com.trendizm.backend.item.application.port.in;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.item.application.dto.ItemAccuseTarget;
-import com.trendizm.backend.item.application.dto.ItemActivityCounts;
-import com.trendizm.backend.item.application.dto.ItemMemberActivity;
+import com.trendizm.backend.item.application.dto.ItemAccuseTargetResponse;
+import com.trendizm.backend.item.application.dto.ItemActivityCountsResponse;
+import com.trendizm.backend.item.application.dto.ItemMemberActivityResponse;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemModerationService;
-import com.trendizm.backend.item.application.port.out.CountByKey;
+import com.trendizm.backend.item.application.port.out.external.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemCommentLikeRepository;
 import com.trendizm.backend.item.application.port.out.ItemCommentRepository;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
@@ -48,26 +48,26 @@ public class ItemModerationServiceImpl implements ItemModerationService {
     private final AccuseService accuseService;
 
     @Override
-    public List<ItemAccuseTarget> getQuestionTargets(Collection<Long> questionIds) {
+    public List<ItemAccuseTargetResponse> getQuestionTargets(Collection<Long> questionIds) {
         if (questionIds.isEmpty()) {
             return List.of();
         }
         return questionRepository.findByIdIn(questionIds).stream()
-                .map(question -> new ItemAccuseTarget(question.getId(), question.getUserId(), question.getTitle(),
+                .map(question -> new ItemAccuseTargetResponse(question.getId(), question.getUserId(), question.getTitle(),
                         question.getContent(), question.getStatus().name().toLowerCase(Locale.ROOT),
                         question.getId(), question.getTitle(), isHidden(question), null, null))
                 .toList();
     }
 
     @Override
-    public List<ItemAccuseTarget> getRecommendationTargets(Collection<Long> itemIds) {
+    public List<ItemAccuseTargetResponse> getRecommendationTargets(Collection<Long> itemIds) {
         if (itemIds.isEmpty()) {
             return List.of();
         }
         List<Item> items = itemRepository.findByIdIn(itemIds);
         Map<Long, ItemQuestion> questions = questionsById(items.stream().map(Item::getQuestionId).toList());
         return items.stream()
-                .map(item -> new ItemAccuseTarget(item.getId(), item.getUserId(), item.getTitle(),
+                .map(item -> new ItemAccuseTargetResponse(item.getId(), item.getUserId(), item.getTitle(),
                         item.getDescription(), status(item), item.getQuestionId(),
                         titleOf(questions.get(item.getQuestionId())), isHidden(questions.get(item.getQuestionId())),
                         null, recommendation(item)))
@@ -75,14 +75,14 @@ public class ItemModerationServiceImpl implements ItemModerationService {
     }
 
     @Override
-    public List<ItemAccuseTarget> getCommentTargets(Collection<Long> commentIds) {
+    public List<ItemAccuseTargetResponse> getCommentTargets(Collection<Long> commentIds) {
         if (commentIds.isEmpty()) {
             return List.of();
         }
         List<ItemComment> comments = commentRepository.findByIdIn(commentIds);
         Map<Long, ItemQuestion> questions = questionsById(comments.stream().map(ItemComment::getQuestionId).toList());
         return comments.stream()
-                .map(comment -> new ItemAccuseTarget(comment.getId(), comment.getUserId(), null, comment.getContent(),
+                .map(comment -> new ItemAccuseTargetResponse(comment.getId(), comment.getUserId(), null, comment.getContent(),
                         comment.isDeleted() ? "deleted" : "public", comment.getQuestionId(),
                         titleOf(questions.get(comment.getQuestionId())),
                         isHidden(questions.get(comment.getQuestionId())),
@@ -123,7 +123,7 @@ public class ItemModerationServiceImpl implements ItemModerationService {
     }
 
     @Override
-    public Map<Long, ItemActivityCounts> getActivityCounts(Collection<Long> memberIds) {
+    public Map<Long, ItemActivityCountsResponse> getActivityCounts(Collection<Long> memberIds) {
         if (memberIds.isEmpty()) {
             return Map.of();
         }
@@ -131,27 +131,27 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         Map<Long, Long> recommendations = toMap(itemRepository.countGroupByUserId(memberIds));
         Map<Long, Long> comments = toMap(commentRepository.countGroupByUserId(memberIds));
         return memberIds.stream().distinct().collect(Collectors.toMap(Function.identity(), id ->
-                new ItemActivityCounts(questions.getOrDefault(id, 0L), recommendations.getOrDefault(id, 0L),
+                new ItemActivityCountsResponse(questions.getOrDefault(id, 0L), recommendations.getOrDefault(id, 0L),
                         comments.getOrDefault(id, 0L))));
     }
 
     @Override
-    public PageResponse<ItemMemberActivity> getMemberQuestions(Long memberId, int page, int size) {
+    public PageResponse<ItemMemberActivityResponse> getMemberQuestions(Long memberId, int page, int size) {
         Page<ItemQuestion> questions = questionRepository.findByUserId(memberId, latest(page, size));
-        return PageResponse.from(questions, question -> new ItemMemberActivity(question.getId(), question.getCreatedAt(),
+        return PageResponse.from(questions, question -> new ItemMemberActivityResponse(question.getId(), question.getCreatedAt(),
                 question.getTitle(), question.getContent(), !question.isPublic(), question.getId(), question.getTitle(),
                 question.isPublic()));
     }
 
     /** 추천 목록과 그 페이지의 질문 글을 한 번에 읽는다 */
     @Override
-    public PageResponse<ItemMemberActivity> getMemberRecommendations(Long memberId, int page, int size) {
+    public PageResponse<ItemMemberActivityResponse> getMemberRecommendations(Long memberId, int page, int size) {
         Page<Item> items = itemRepository.findByUserId(memberId, latest(page, size));
         Map<Long, ItemQuestion> questions = questionsById(items.getContent().stream().map(Item::getQuestionId).distinct().toList());
         return PageResponse.from(items, item -> {
             ItemQuestion question = questions.get(item.getQuestionId());
             boolean hidden = !item.isPublic();
-            return new ItemMemberActivity(item.getId(), item.getCreatedAt(), item.getTitle(), item.getDescription(),
+            return new ItemMemberActivityResponse(item.getId(), item.getCreatedAt(), item.getTitle(), item.getDescription(),
                     hidden, item.getQuestionId(), question == null ? "" : question.getTitle(),
                     !hidden && question != null && question.isPublic());
         });
@@ -159,13 +159,13 @@ public class ItemModerationServiceImpl implements ItemModerationService {
 
     /** 댓글 목록과 그 페이지의 질문 글을 한 번에 읽는다 */
     @Override
-    public PageResponse<ItemMemberActivity> getMemberComments(Long memberId, int page, int size) {
+    public PageResponse<ItemMemberActivityResponse> getMemberComments(Long memberId, int page, int size) {
         Page<ItemComment> comments = commentRepository.findByUserIdAndDeletedAtIsNull(memberId, latest(page, size));
         Map<Long, ItemQuestion> questions = questionsById(
                 comments.getContent().stream().map(ItemComment::getQuestionId).distinct().toList());
         return PageResponse.from(comments, comment -> {
             ItemQuestion question = questions.get(comment.getQuestionId());
-            return new ItemMemberActivity(comment.getId(), comment.getCreatedAt(), null, comment.getContent(),
+            return new ItemMemberActivityResponse(comment.getId(), comment.getCreatedAt(), null, comment.getContent(),
                     false, comment.getQuestionId(), question == null ? "" : question.getTitle(),
                     question != null && question.isPublic());
         });
@@ -179,8 +179,8 @@ public class ItemModerationServiceImpl implements ItemModerationService {
         return counts.stream().collect(Collectors.toMap(CountByKey::key, CountByKey::count));
     }
 
-    private static ItemAccuseTarget.Recommendation recommendation(Item item) {
-        return new ItemAccuseTarget.Recommendation(item.getSeller(), item.getLinkUrl(), item.getImageUrl(),
+    private static ItemAccuseTargetResponse.Recommendation recommendation(Item item) {
+        return new ItemAccuseTargetResponse.Recommendation(item.getSeller(), item.getLinkUrl(), item.getImageUrl(),
                 item.getAdDisclosures().stream().map(ItemAdDisclosure::getSlug).toList());
     }
 

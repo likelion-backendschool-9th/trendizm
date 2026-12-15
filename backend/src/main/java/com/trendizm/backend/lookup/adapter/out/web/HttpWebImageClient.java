@@ -2,8 +2,8 @@ package com.trendizm.backend.lookup.adapter.out.web;
 
 import com.trendizm.backend.global.web.MetaImageParser;
 import com.trendizm.backend.global.web.SafeHttpClient;
-import com.trendizm.backend.lookup.application.port.out.DownloadedImage;
-import com.trendizm.backend.lookup.application.port.out.WebImageClient;
+import com.trendizm.backend.lookup.application.port.out.external.DownloadedImage;
+import com.trendizm.backend.lookup.application.port.out.external.WebImageClient;
 import com.trendizm.backend.lookup.domain.enums.ThumbnailImageType;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;

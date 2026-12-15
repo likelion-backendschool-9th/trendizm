@@ -1,4 +1,4 @@
-// 관리자 회원 관리 API 응답. 백엔드 AdminMemberSummary, MemberAdminStats, MemberSanctionHistory, AdminReceivedAccuses와 같은 모양이다.
+// 관리자 회원 관리 API 응답. 백엔드 AdminMembersResponse, AdminMembersStatsResponse, AdminMemberSanctionsResponse, AdminMemberAccusesResponse와 같은 모양이다.
 
 import type { AccuseType, ClosedAction } from "@/app/admin/accuses/_lib/types";
 import type { PageResponse } from "@/lib/api/types";

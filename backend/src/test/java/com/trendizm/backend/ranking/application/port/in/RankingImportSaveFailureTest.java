@@ -8,7 +8,7 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.ranking.application.dto.internal.RankingImportRow;
+import com.trendizm.backend.ranking.application.dto.command.RankingImportRow;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.out.RankingTabRepository;
 import com.trendizm.backend.ranking.application.port.out.RankingLinkRepository;

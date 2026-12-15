@@ -1,12 +1,12 @@
 package com.trendizm.backend.feed.application.port.in;
 
 import com.trendizm.backend.feed.application.port.FeedClickService;
-import com.trendizm.backend.feed.application.port.out.CachedFeedClick;
-import com.trendizm.backend.feed.application.port.out.FeedClickCache;
 import com.trendizm.backend.feed.application.port.out.FeedClickRepository;
 import com.trendizm.backend.feed.application.port.out.FeedClusterRepository;
 import com.trendizm.backend.feed.application.port.out.FeedRepository;
 import com.trendizm.backend.feed.application.port.out.UserClusterRepository;
+import com.trendizm.backend.feed.application.port.out.external.CachedFeedClick;
+import com.trendizm.backend.feed.application.port.out.external.FeedClickCache;
 import com.trendizm.backend.feed.domain.entity.Feed;
 import com.trendizm.backend.feed.domain.entity.FeedClick;
 import com.trendizm.backend.feed.domain.entity.FeedCluster;

@@ -1,6 +1,6 @@
 package com.trendizm.backend.auth.adapter.out.mail;
 
-import com.trendizm.backend.auth.application.port.out.VerificationMailSender;
+import com.trendizm.backend.auth.application.port.out.external.VerificationMailSender;
 import com.trendizm.backend.auth.config.MailProperties;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;

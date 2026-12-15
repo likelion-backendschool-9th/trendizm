@@ -1,12 +1,12 @@
 package com.trendizm.backend.lookup.application.port.in;
 
-import com.trendizm.backend.embedding.application.dto.SaveEmbeddingCommand;
+import com.trendizm.backend.embedding.application.dto.command.SaveEmbeddingCommand;
 import com.trendizm.backend.embedding.application.port.EmbeddingService;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.MemeEmbeddingBackfillResult;
-import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeTitleChangedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeVisibilityChangedEvent;
+import com.trendizm.backend.lookup.application.dto.AdminLookupEmbeddingsBackfillResponse;
+import com.trendizm.backend.lookup.application.event.MemeOpinionsChangedEvent;
+import com.trendizm.backend.lookup.application.event.MemeTitleChangedEvent;
+import com.trendizm.backend.lookup.application.event.MemeVisibilityChangedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeEmbeddingService;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
@@ -214,7 +214,7 @@ public class MemeEmbeddingServiceImpl implements MemeEmbeddingService {
      */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public MemeEmbeddingBackfillResult backfill(Long afterId, int limit) {
+    public AdminLookupEmbeddingsBackfillResponse backfill(Long afterId, int limit) {
         if (!embeddingService.isEnabled()) {
             throw new BusinessException(MemeErrorCode.MEME_EMBEDDING_DISABLED);
         }
@@ -225,7 +225,7 @@ public class MemeEmbeddingServiceImpl implements MemeEmbeddingService {
             refreshAndWait(meme.getId());
         }
         Long next = memes.size() < size ? null : memes.getLast().getId();
-        return new MemeEmbeddingBackfillResult(memes.size(), next);
+        return new AdminLookupEmbeddingsBackfillResponse(memes.size(), next);
     }
 
     /**

@@ -7,12 +7,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.trendizm.backend.accuse.application.dto.AccuseResponse;
+import com.trendizm.backend.accuse.application.dto.RatingsReviewAccusesResponse;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.rating.application.dto.CreateRatingAccuseCommand;
+import com.trendizm.backend.rating.application.dto.command.CreateRatingAccuseCommand;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.application.port.RatingAccuseService;
 import java.time.LocalDateTime;
@@ -33,7 +33,8 @@ class RatingAccuseControllerTest {
 
     private static final CustomUserDetails LOGIN_USER = new CustomUserDetails(7L, "member@test.com", "encoded", List.of());
     private static final String ACCUSE = "/api/ratings/reviews/{reviewId}/accuses";
-    private static final AccuseResponse ACCUSED = new AccuseResponse(1L, "hate", "비하 표현", LocalDateTime.now());
+    private static final RatingsReviewAccusesResponse ACCUSED =
+            new RatingsReviewAccusesResponse(1L, "hate", "비하 표현", LocalDateTime.now());
 
     @Autowired
     private MockMvc mockMvc;

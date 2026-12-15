@@ -4,15 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.point.application.port.PointHistoryFilter;
 import com.trendizm.backend.point.application.port.PointService;
-import com.trendizm.backend.rating.application.dto.RatingReviewQuery;
-import com.trendizm.backend.rating.application.dto.RatingReviewResponse;
-import com.trendizm.backend.rating.application.dto.RatingReviewSaveResult;
-import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.RatingReviewsResponse;
+import com.trendizm.backend.rating.application.dto.command.RatingReviewQuery;
+import com.trendizm.backend.rating.application.dto.command.RegisterRatingContentCommand;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.application.port.RatingService;
 import com.trendizm.backend.rating.application.port.out.RatingRepository;
@@ -61,20 +60,20 @@ class RatingReviewServiceTest {
         carol = memberService.register(new RegisterMemberCommand("carol@test.com", "encoded", "캐롤", false));
     }
 
-    private RatingReviewSaveResult save(Long userId, Sentiment sentiment, int score) {
+    private RatingReviewsResponse.Save save(Long userId, Sentiment sentiment, int score) {
         return ratingService.saveReview(new SaveRatingReviewCommand(contentId, userId, sentiment, score,
                 "제목", "본문", null, null));
     }
 
     private List<Long> reviewIds(Sentiment sentiment, ReviewSort sort) {
         return ratingService.getReviews(new RatingReviewQuery(contentId, sentiment, sort, null, 0, 20))
-                .content().stream().map(RatingReviewResponse::id).toList();
+                .content().stream().map(RatingReviewsResponse::id).toList();
     }
 
     @Test
     @DisplayName("처음 후기를 쓰면 새로 만들고 10P를 적립한다")
     void 첫_후기() {
-        RatingReviewSaveResult result = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
+        RatingReviewsResponse.Save result = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
                 Sentiment.LIKE, 5, "최고", "재밌어요", 8, null));
 
         assertThat(result.created()).isTrue();
@@ -112,7 +111,7 @@ class RatingReviewServiceTest {
     void 후기_수정() {
         Long reviewId = save(alice, Sentiment.LIKE, 5).review().id();
 
-        RatingReviewSaveResult updated = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
+        RatingReviewsResponse.Save updated = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
                 Sentiment.DISLIKE, 2, "다시 보니 별로", "뒤로 갈수록 아쉬워요", null, null));
 
         assertThat(updated.created()).isFalse();
@@ -160,7 +159,7 @@ class RatingReviewServiceTest {
     @Test
     @DisplayName("경고문을 넣으면 가린 후기로 저장되고, 수정할 때 경고문을 빼면 가리기가 풀린다")
     void 후기_가리기() {
-        RatingReviewSaveResult hidden = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
+        RatingReviewsResponse.Save hidden = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
                 Sentiment.LIKE, 5, "최고", "마지막에 주인공이...", null, "12화 결말 포함"));
         assertThat(hidden.created()).isTrue();
         assertThat(hidden.review().warning()).isEqualTo("12화 결말 포함");
@@ -168,7 +167,7 @@ class RatingReviewServiceTest {
                 .content()).singleElement()
                 .satisfies(review -> assertThat(review.warning()).isEqualTo("12화 결말 포함"));
 
-        RatingReviewSaveResult opened = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
+        RatingReviewsResponse.Save opened = ratingService.saveReview(new SaveRatingReviewCommand(contentId, alice,
                 Sentiment.LIKE, 5, "최고", "재밌어요", null, null));
         assertThat(opened.created()).isFalse();
         assertThat(opened.review().warning()).isNull();
@@ -201,9 +200,9 @@ class RatingReviewServiceTest {
     void 후기_작성자() {
         save(alice, Sentiment.LIKE, 5);
 
-        RatingReviewResponse seenByAlice = ratingService.getReviews(
+        RatingReviewsResponse seenByAlice = ratingService.getReviews(
                 new RatingReviewQuery(contentId, null, null, alice, 0, 20)).content().get(0);
-        RatingReviewResponse seenByGuest = ratingService.getReviews(
+        RatingReviewsResponse seenByGuest = ratingService.getReviews(
                 new RatingReviewQuery(contentId, null, null, null, 0, 20)).content().get(0);
 
         assertThat(seenByAlice.authorNickname()).isEqualTo("앨리스");
@@ -244,12 +243,12 @@ class RatingReviewServiceTest {
         ratingService.likeReview(reviewId, bob);
         ratingService.likeReview(reviewId, carol);
 
-        RatingReviewResponse seenByBob = ratingService.getReviews(
+        RatingReviewsResponse seenByBob = ratingService.getReviews(
                 new RatingReviewQuery(contentId, null, null, bob, 0, 20)).content().get(0);
         assertThat(seenByBob.likeCount()).isEqualTo(2);
         assertThat(seenByBob.likedByMe()).isTrue();
 
-        RatingReviewResponse seenByGuest = ratingService.getReviews(
+        RatingReviewsResponse seenByGuest = ratingService.getReviews(
                 new RatingReviewQuery(contentId, null, null, null, 0, 20)).content().get(0);
         assertThat(seenByGuest.likeCount()).isEqualTo(2);
         assertThat(seenByGuest.likedByMe()).isFalse();
@@ -264,7 +263,7 @@ class RatingReviewServiceTest {
         ratingService.unlikeReview(reviewId, bob);
         ratingService.unlikeReview(reviewId, bob);
 
-        RatingReviewResponse review = ratingService.getReviews(
+        RatingReviewsResponse review = ratingService.getReviews(
                 new RatingReviewQuery(contentId, null, null, bob, 0, 20)).content().get(0);
         assertThat(review.likeCount()).isZero();
         assertThat(review.likedByMe()).isFalse();
@@ -306,7 +305,7 @@ class RatingReviewServiceTest {
         Long reviewId = save(alice, Sentiment.LIKE, 5).review().id();
         ratingService.likeReview(reviewId, bob);
 
-        RatingReviewSaveResult updated = save(alice, Sentiment.DISLIKE, 1);
+        RatingReviewsResponse.Save updated = save(alice, Sentiment.DISLIKE, 1);
 
         assertThat(updated.review().likeCount()).isEqualTo(1);
     }
@@ -314,11 +313,11 @@ class RatingReviewServiceTest {
     @Test
     @DisplayName("후기를 수정하면 응답의 수정 시각이 DB에 저장된 새 수정 시각과 같다")
     void 수정_시각() throws InterruptedException {
-        RatingReviewSaveResult created = save(alice, Sentiment.LIKE, 5);
+        RatingReviewsResponse.Save created = save(alice, Sentiment.LIKE, 5);
         entityManager.flush();
         Thread.sleep(10); // 수정 시각이 처음 값과 달라지도록 잠깐 기다린다
 
-        RatingReviewSaveResult updated = save(alice, Sentiment.DISLIKE, 1);
+        RatingReviewsResponse.Save updated = save(alice, Sentiment.DISLIKE, 1);
         entityManager.clear();
 
         LocalDateTime saved = ratingRepository.findById(updated.review().id()).orElseThrow().getUpdatedAt();

@@ -5,20 +5,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.admin.application.port.AdminModerationService;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.notification.adapter.in.event.NotificationDispatcher;
-import com.trendizm.backend.notification.application.dto.NotificationResponse;
+import com.trendizm.backend.notification.application.dto.NotificationsResponse;
 import com.trendizm.backend.notification.application.port.NotificationService;
-import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.command.RegisterRatingContentCommand;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.port.RatingService;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
 import java.time.Duration;
@@ -102,12 +102,12 @@ class ItemRatingModerationNotificationFlowTest {
         }
     }
 
-    private List<NotificationResponse> notificationsOf(Long receiverId) {
+    private List<NotificationsResponse> notificationsOf(Long receiverId) {
         return notificationService.getNotifications(receiverId, 0, 20).content();
     }
 
-    private NotificationResponse onlyNotificationOf(Long receiverId) {
-        List<NotificationResponse> notifications = notificationsOf(receiverId);
+    private NotificationsResponse onlyNotificationOf(Long receiverId) {
+        List<NotificationsResponse> notifications = notificationsOf(receiverId);
         assertThat(notifications).hasSize(1);
         return notifications.getFirst();
     }
@@ -120,7 +120,7 @@ class ItemRatingModerationNotificationFlowTest {
         moderationService.changeVisibility("item-questions", questionId, true, "hate");
         awaitNotifications();
 
-        NotificationResponse notification = onlyNotificationOf(writer);
+        NotificationsResponse notification = onlyNotificationOf(writer);
         assertThat(notification.type()).isEqualTo("item-question-hidden");
         assertThat(notification.memeId()).isNull();
         assertThat(notification.targetId()).isEqualTo(questionId);
@@ -133,7 +133,7 @@ class ItemRatingModerationNotificationFlowTest {
         moderationService.changeVisibility("item-recommendations", itemId, true, "ad");
         awaitNotifications();
 
-        NotificationResponse notification = onlyNotificationOf(recommender);
+        NotificationsResponse notification = onlyNotificationOf(recommender);
         assertThat(notification.type()).isEqualTo("item-recommendation-hidden");
         assertThat(notification.targetId()).isEqualTo(itemId);
         assertThat(notification.message()).isEqualTo("추천한 아이템이 ‘광고’ 사유로 숨김 처리됐어요.");
@@ -146,7 +146,7 @@ class ItemRatingModerationNotificationFlowTest {
         moderationService.deleteComment("item-comments", commentId, "etc");
         awaitNotifications();
 
-        NotificationResponse notification = onlyNotificationOf(commenter);
+        NotificationsResponse notification = onlyNotificationOf(commenter);
         assertThat(notification.type()).isEqualTo("comment-deleted");
         assertThat(notification.memeId()).isNull();
         assertThat(notification.targetId()).isEqualTo(commentId);
@@ -213,7 +213,7 @@ class ItemRatingModerationNotificationFlowTest {
         moderationService.changeVisibility("rating-reviews", reviewId, false, null);
         awaitNotifications();
 
-        NotificationResponse notification = onlyNotificationOf(reviewer);
+        NotificationsResponse notification = onlyNotificationOf(reviewer);
         assertThat(notification.type()).isEqualTo("rating-review-hidden");
         assertThat(notification.targetId()).isEqualTo(reviewId);
         assertThat(notification.message()).isEqualTo("작성한 평점 후기가 ‘허위 정보’ 사유로 숨김 처리됐어요.");

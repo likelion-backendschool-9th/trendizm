@@ -1,11 +1,11 @@
 package com.trendizm.backend.accuse.adapter.out.persistence;
 
-import com.trendizm.backend.accuse.application.port.out.AccuseReasonCount;
 import com.trendizm.backend.accuse.application.port.out.AccuseRepository;
-import com.trendizm.backend.accuse.application.port.out.ClosedAccuseAction;
-import com.trendizm.backend.accuse.application.port.out.ClosedAccuseTarget;
-import com.trendizm.backend.accuse.application.port.out.OpenAccuseCount;
-import com.trendizm.backend.accuse.application.port.out.TargetAccuseCount;
+import com.trendizm.backend.accuse.application.port.out.external.AccuseReasonCount;
+import com.trendizm.backend.accuse.application.port.out.external.ClosedAccuseAction;
+import com.trendizm.backend.accuse.application.port.out.external.ClosedAccuseTarget;
+import com.trendizm.backend.accuse.application.port.out.external.OpenAccuseCount;
+import com.trendizm.backend.accuse.application.port.out.external.TargetAccuseCount;
 import com.trendizm.backend.accuse.domain.entity.Accuse;
 import com.trendizm.backend.accuse.domain.enums.AccuseCloseAction;
 import jakarta.persistence.LockModeType;
@@ -33,7 +33,7 @@ public interface JpaAccuseRepository extends JpaRepository<Accuse, Long>, Accuse
     /** INDEX(target, closed_at, target_id)를 탄다 */
     @Override
     @Query("""
-            select new com.trendizm.backend.accuse.application.port.out.TargetAccuseCount(a.targetId, count(a))
+            select new com.trendizm.backend.accuse.application.port.out.external.TargetAccuseCount(a.targetId, count(a))
             from Accuse a
             where a.target = :target and a.closedAt is null and a.targetId in :targetIds
             group by a.targetId
@@ -44,7 +44,7 @@ public interface JpaAccuseRepository extends JpaRepository<Accuse, Long>, Accuse
     /** INDEX(target, closed_at, target_id)를 탄다 */
     @Override
     @Query("""
-            select new com.trendizm.backend.accuse.application.port.out.TargetAccuseCount(a.targetId, count(a))
+            select new com.trendizm.backend.accuse.application.port.out.external.TargetAccuseCount(a.targetId, count(a))
             from Accuse a
             where a.target = :target and a.closedAt is null
             group by a.targetId
@@ -54,7 +54,7 @@ public interface JpaAccuseRepository extends JpaRepository<Accuse, Long>, Accuse
     /** INDEX(target, closed_at, target_id)를 탄다 */
     @Override
     @Query("""
-            select new com.trendizm.backend.accuse.application.port.out.OpenAccuseCount(
+            select new com.trendizm.backend.accuse.application.port.out.external.OpenAccuseCount(
                 a.target, a.targetId, count(a), min(a.createdAt), max(a.createdAt))
             from Accuse a
             where a.target in :targets and a.closedAt is null
@@ -73,19 +73,19 @@ public interface JpaAccuseRepository extends JpaRepository<Accuse, Long>, Accuse
 
     @Override
     @Query("""
-            select new com.trendizm.backend.accuse.application.port.out.AccuseReasonCount(
+            select new com.trendizm.backend.accuse.application.port.out.external.AccuseReasonCount(
                 a.target, a.targetId, a.reason, count(a))
             from Accuse a
             where a.target in :targets and a.closedAt is null and a.targetId in :targetIds
             group by a.target, a.targetId, a.reason
             """)
     List<AccuseReasonCount> findOpenReasonCounts(@Param("targets") Collection<String> targets,
-                                               @Param("targetIds") Collection<Long> targetIds);
+                                                 @Param("targetIds") Collection<Long> targetIds);
 
     /** INDEX(target, closed_at, target_id)에서 기간에 드는 신고만 읽는다 */
     @Override
     @Query("""
-            select new com.trendizm.backend.accuse.application.port.out.ClosedAccuseTarget(
+            select new com.trendizm.backend.accuse.application.port.out.external.ClosedAccuseTarget(
                 a.target, a.targetId, max(a.closedAt))
             from Accuse a
             where a.target in :targets and a.closedAt >= :since
@@ -106,7 +106,7 @@ public interface JpaAccuseRepository extends JpaRepository<Accuse, Long>, Accuse
 
     @Override
     @Query("""
-            select new com.trendizm.backend.accuse.application.port.out.AccuseReasonCount(
+            select new com.trendizm.backend.accuse.application.port.out.external.AccuseReasonCount(
                 a.target, a.targetId, a.reason, count(a))
             from Accuse a
             where a.target in :targets and a.closedAt is not null and a.targetId in :targetIds
@@ -117,7 +117,7 @@ public interface JpaAccuseRepository extends JpaRepository<Accuse, Long>, Accuse
 
     @Override
     @Query("""
-            select new com.trendizm.backend.accuse.application.port.out.ClosedAccuseAction(
+            select new com.trendizm.backend.accuse.application.port.out.external.ClosedAccuseAction(
                 a.target, a.targetId, a.closedAt, a.closeAction)
             from Accuse a
             where a.target in :targets and a.closedAt is not null and a.targetId in :targetIds

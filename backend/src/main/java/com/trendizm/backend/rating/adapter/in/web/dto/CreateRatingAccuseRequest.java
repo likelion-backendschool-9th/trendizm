@@ -1,7 +1,7 @@
 package com.trendizm.backend.rating.adapter.in.web.dto;
 
 import com.trendizm.backend.global.validation.TextPattern;
-import com.trendizm.backend.rating.application.dto.CreateRatingAccuseCommand;
+import com.trendizm.backend.rating.application.dto.command.CreateRatingAccuseCommand;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;

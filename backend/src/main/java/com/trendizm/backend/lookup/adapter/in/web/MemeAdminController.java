@@ -1,6 +1,6 @@
 package com.trendizm.backend.lookup.adapter.in.web;
 
-import com.trendizm.backend.lookup.application.dto.MemeEmbeddingBackfillResult;
+import com.trendizm.backend.lookup.application.dto.AdminLookupEmbeddingsBackfillResponse;
 import com.trendizm.backend.lookup.application.port.MemeEmbeddingService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -27,7 +27,7 @@ public class MemeAdminController {
      * AI 기능이 꺼져 있으면 503 MEME_EMBEDDING_DISABLED. 부하 테스트 데이터처럼 문서가 많을 때는 Gemini 호출 수(비용)에 주의한다
      */
     @PostMapping("/embeddings/backfill")
-    public MemeEmbeddingBackfillResult backfillEmbeddings(
+    public AdminLookupEmbeddingsBackfillResponse backfillEmbeddings(
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "afterId는 0 이상이어야 합니다.") Long afterId,
             @RequestParam(defaultValue = "50")
             @Min(value = 1, message = "limit는 1 이상이어야 합니다.")

@@ -2,7 +2,7 @@ package com.trendizm.backend.point.domain.enums;
 
 /**
  * 옛 충전 주문 상태(point_charges.status). 결제 상태(PaymentStatus)와 지급 상태(GrantStatus)로 나눈 뒤에도
- * 칼럼이 NOT NULL이고 화면(PointChargeResponse.status)이 이 값을 써서, PointCharge가 두 상태로부터 계산해 계속 채운다.
+ * 칼럼이 NOT NULL이고 화면(PointsChargesResponse.status)이 이 값을 써서, PointCharge가 두 상태로부터 계산해 계속 채운다.
  * 상태를 판단할 때는 이 값 대신 두 상태를 쓴다. 값을 늘리지 않는다(운영 DB CHECK 제약).
  * 대응: PENDING → READY, GRANTED → PAID, NOT_GRANTED → FAILED(취소·금액 불일치), REFUNDED → REFUNDED
  */

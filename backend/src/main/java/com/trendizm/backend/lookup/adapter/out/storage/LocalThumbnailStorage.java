@@ -1,7 +1,7 @@
 package com.trendizm.backend.lookup.adapter.out.storage;
 
-import com.trendizm.backend.lookup.application.port.out.DownloadedImage;
-import com.trendizm.backend.lookup.application.port.out.ThumbnailStorage;
+import com.trendizm.backend.lookup.application.port.out.external.DownloadedImage;
+import com.trendizm.backend.lookup.application.port.out.external.ThumbnailStorage;
 import com.trendizm.backend.lookup.domain.enums.ThumbnailImageType;
 import java.io.IOException;
 import java.io.UncheckedIOException;

@@ -1,7 +1,7 @@
 package com.trendizm.backend.notification.adapter.out.sse;
 
-import com.trendizm.backend.notification.application.dto.UnreadCountResult;
-import com.trendizm.backend.notification.application.port.out.NotificationPusher;
+import com.trendizm.backend.notification.application.dto.NotificationsUnreadCountResponse;
+import com.trendizm.backend.notification.application.port.out.external.NotificationPusher;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -112,7 +112,7 @@ public class SseNotificationPusher implements NotificationPusher {
 
     private void send(Long memberId, SseEmitter emitter, long unreadCount) {
         try {
-            emitter.send(SseEmitter.event().name(UNREAD_COUNT_EVENT).data(new UnreadCountResult(unreadCount)));
+            emitter.send(SseEmitter.event().name(UNREAD_COUNT_EVENT).data(new NotificationsUnreadCountResponse(unreadCount)));
         } catch (IOException | IllegalStateException e) {
             // 브라우저가 이미 닫았거나 끝난 연결. 정리만 하고 넘어간다
             log.debug("SSE 전송 실패, 연결 정리 memberId={}", memberId);

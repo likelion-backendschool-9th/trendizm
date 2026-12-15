@@ -1,5 +1,6 @@
 package com.trendizm.backend.lookup.application.port.out;
 
+import com.trendizm.backend.lookup.application.port.out.external.MyVote;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretationVote;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import java.util.Collection;

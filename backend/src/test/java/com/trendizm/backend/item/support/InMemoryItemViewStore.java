@@ -1,6 +1,6 @@
 package com.trendizm.backend.item.support;
 
-import com.trendizm.backend.item.application.port.out.ItemViewStore;
+import com.trendizm.backend.item.application.port.out.external.ItemViewStore;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.context.annotation.Primary;

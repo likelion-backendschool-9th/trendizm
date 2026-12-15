@@ -2,17 +2,17 @@ package com.trendizm.backend.mypage.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.lookup.application.dto.CreateMemeCommentCommand;
-import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeCommentCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.mypage.application.dto.MypageSummary;
+import com.trendizm.backend.mypage.application.dto.MypageResponse;
 import com.trendizm.backend.mypage.application.port.MypageService;
 import com.trendizm.backend.point.application.port.PointService;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,7 +48,7 @@ class MypageServiceTest {
     @Test
     @DisplayName("포인트를 받은 적 없고 댓글도 없으면 0, 0")
     void 처음() {
-        assertThat(mypageService.getSummary(me)).isEqualTo(new MypageSummary(0, 0));
+        assertThat(mypageService.getSummary(me)).isEqualTo(new MypageResponse(0, 0));
     }
 
     @Test
@@ -68,7 +68,7 @@ class MypageServiceTest {
                 new CreateMemeInterpretationCommand("마이페이지밈", other, "뜻", "내용", SOURCE, "제목")).id();
         memeCommentService.createComment(new CreateMemeCommentCommand(opinion, null, me, "밈 댓글"));
 
-        assertThat(mypageService.getSummary(me)).isEqualTo(new MypageSummary(300, 3));
+        assertThat(mypageService.getSummary(me)).isEqualTo(new MypageResponse(300, 3));
         assertThat(mypageService.getSummary(other).commentCount()).isEqualTo(1);
     }
 }

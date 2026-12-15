@@ -1,7 +1,7 @@
 package com.trendizm.backend.chat.adapter.out.ai;
 
-import com.trendizm.backend.chat.application.dto.ChatTurn;
-import com.trendizm.backend.lookup.application.dto.MemeSource;
+import com.trendizm.backend.chat.application.port.out.external.ChatTurn;
+import com.trendizm.backend.lookup.application.dto.MemeSourceResponse;
 import java.util.List;
 import java.util.stream.IntStream;
 import tools.jackson.databind.json.JsonMapper;
@@ -63,7 +63,7 @@ final class ChatPrompt {
         return JSON.writeValueAsString(new RewriteInput(shorten(history), question));
     }
 
-    static String answerInput(List<ChatTurn> history, String question, List<MemeSource> sources) {
+    static String answerInput(List<ChatTurn> history, String question, List<MemeSourceResponse> sources) {
         List<Document> documents = IntStream.range(0, sources.size())
                 .mapToObj(i -> document(i + 1, sources.get(i)))
                 .toList();
@@ -71,7 +71,7 @@ final class ChatPrompt {
     }
 
     /** number는 1부터다. AI가 답변에 쓴 문서를 이 번호로 알려 준다(UsedDocumentReader) */
-    private static Document document(int number, MemeSource source) {
+    private static Document document(int number, MemeSourceResponse source) {
         return new Document(number, source.word(), source.title(), source.sourceUrl(), source.warned(),
                 source.opinions().stream()
                         .map(opinion -> new Opinion(opinion.meaning(), cut(opinion.content(), MAX_OPINION_LENGTH),

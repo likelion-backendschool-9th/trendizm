@@ -13,15 +13,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.trendizm.backend.admin.application.dto.AdminMemeResponse;
+import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailResponse;
+import com.trendizm.backend.admin.application.dto.AdminMemesResponse;
 import com.trendizm.backend.admin.application.port.AdminMemeService;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.admin.application.dto.AdminMemeStats;
-import com.trendizm.backend.admin.application.dto.AdminMemeSummary;
-import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
+import com.trendizm.backend.admin.application.dto.AdminMemesStatsResponse;
+import com.trendizm.backend.admin.application.dto.AdminMemeSummaryResponse;
+import com.trendizm.backend.aianalysis.application.dto.AdminMemesAiBackfillResponse;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
-import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailRefreshResult;
-import com.trendizm.backend.lookup.application.dto.MemeAdminInterpretationResponse;
+import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailRefreshResponse;
+import com.trendizm.backend.lookup.application.dto.AdminMemeInterpretationsResponse;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -54,9 +57,9 @@ class AdminMemeControllerTest {
     @Test
     @DisplayName("문서 목록: status·page·size 기본값은 all, 0, 20이고 q는 없어도 된다. AI 표시가 있으면 ai로 준다")
     void 목록() throws Exception {
-        AdminMemeSummary meme = new AdminMemeSummary(3L, "억까", null, "https://example.com/post/001", null, "hidden", 2, null,
-                new AdminMemeSummary.AiFlag("hate", "혐오·비하", "특정 집단을 비하하는 설명"));
-        AdminMemeSummary plain = new AdminMemeSummary(4L, "럭키비키", null, "https://example.com/post/002", null, "public", 1,
+        AdminMemesResponse meme = new AdminMemesResponse(3L, "억까", null, "https://example.com/post/001", null, "hidden", 2, null,
+                new AdminMemesResponse.AiFlag("hate", "혐오·비하", "특정 집단을 비하하는 설명"));
+        AdminMemesResponse plain = new AdminMemesResponse(4L, "럭키비키", null, "https://example.com/post/002", null, "public", 1,
                 null, null);
         when(memeService.getMemes("all", null, 0, 20))
                 .thenReturn(new PageResponse<>(List.of(meme, plain), 0, 20, 2, 1, false));
@@ -87,7 +90,7 @@ class AdminMemeControllerTest {
     @Test
     @DisplayName("문서 수를 준다")
     void 문서_수() throws Exception {
-        when(memeService.getStats()).thenReturn(new AdminMemeStats(412, 405, 7, 3));
+        when(memeService.getStats()).thenReturn(new AdminMemesStatsResponse(412, 405, 7, 3));
 
         mockMvc.perform(get("/api/admin/memes/stats").with(ADMIN))
                 .andExpect(status().isOk())
@@ -109,7 +112,7 @@ class AdminMemeControllerTest {
     @Test
     @DisplayName("AI 검토 채우기: limit 기본 100, 1~100 밖이면 400")
     void AI_채우기() throws Exception {
-        when(memeService.backfillAi(10L, 100)).thenReturn(new AiAnalysisBackfillResult(42, 152L));
+        when(memeService.backfillAi(10L, 100)).thenReturn(new AdminMemesAiBackfillResponse(42, 152L));
 
         mockMvc.perform(post("/api/admin/memes/ai-backfill").param("afterId", "10").with(ADMIN))
                 .andExpect(status().isOk())
@@ -152,9 +155,9 @@ class AdminMemeControllerTest {
     @DisplayName("문서 의견은 숨긴 의견과 aiReviewed를 그대로 준다")
     void 문서_의견() throws Exception {
         when(memeService.getInterpretations(3L)).thenReturn(List.of(
-                new MemeAdminInterpretationResponse(9L, "높은 뜻", "높은 내용", "다른작성", 5, 0, "public",
+                new AdminMemeInterpretationsResponse(9L, "높은 뜻", "높은 내용", "다른작성", 5, 0, "public",
                         LocalDateTime.of(2026, 1, 2, 3, 4), true),
-                new MemeAdminInterpretationResponse(8L, "숨긴 뜻", "숨긴 내용", "의견작성", 9, 0, "hidden",
+                new AdminMemeInterpretationsResponse(8L, "숨긴 뜻", "숨긴 내용", "의견작성", 9, 0, "hidden",
                         LocalDateTime.of(2026, 1, 1, 0, 0), false)));
 
         mockMvc.perform(get("/api/admin/memes/3/interpretations").with(ADMIN))
@@ -172,9 +175,9 @@ class AdminMemeControllerTest {
     @DisplayName("출처 제목은 받은 글 그대로 서비스에 넘기고 바뀐 줄을 준다. 비우면 제목 없음")
     void 제목_변경() throws Exception {
         when(memeService.changeTitle(3L, "  새 제목  ")).thenReturn(
-                new AdminMemeSummary(3L, "억까", "새 제목", "https://example.com/post/001", null, "hidden", 2, null, null));
+                new AdminMemeResponse(3L, "억까", "새 제목", "https://example.com/post/001", null, "hidden", 2, null, null));
         when(memeService.changeTitle(3L, "   ")).thenReturn(
-                new AdminMemeSummary(3L, "억까", null, "https://example.com/post/001", null, "hidden", 2, null, null));
+                new AdminMemeResponse(3L, "억까", null, "https://example.com/post/001", null, "hidden", 2, null, null));
 
         mockMvc.perform(patch("/api/admin/memes/3")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -218,9 +221,10 @@ class AdminMemeControllerTest {
     @Test
     @DisplayName("썸네일 지우기와 다시 받기 결과를 준다. 못 받으면 found는 false")
     void 썸네일() throws Exception {
-        AdminMemeSummary row = new AdminMemeSummary(3L, "억까", null, "https://example.com/post/001", "t.jpg", "public", 0, null, null);
-        when(memeService.removeThumbnail(3L)).thenReturn(row);
-        when(memeService.refreshThumbnail(3L)).thenReturn(new AdminMemeThumbnailRefreshResult(false, row));
+        AdminMemeSummaryResponse row = new AdminMemeSummaryResponse(3L, "억까", null, "https://example.com/post/001", "t.jpg", "public", 0, null, null);
+        when(memeService.removeThumbnail(3L)).thenReturn(
+                new AdminMemeThumbnailResponse(3L, "억까", null, "https://example.com/post/001", "t.jpg", "public", 0, null, null));
+        when(memeService.refreshThumbnail(3L)).thenReturn(new AdminMemeThumbnailRefreshResponse(false, row));
 
         mockMvc.perform(delete("/api/admin/memes/3/thumbnail").with(ADMIN))
                 .andExpect(status().isOk())

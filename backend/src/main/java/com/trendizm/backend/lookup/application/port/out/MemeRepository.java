@@ -1,5 +1,6 @@
 package com.trendizm.backend.lookup.application.port.out;
 
+import com.trendizm.backend.lookup.application.port.out.external.MemeStatusCount;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import java.time.LocalDateTime;

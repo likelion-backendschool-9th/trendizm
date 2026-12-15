@@ -19,7 +19,7 @@ import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.notification.adapter.out.sse.SseNotificationPusher;
-import com.trendizm.backend.notification.application.dto.NotificationResponse;
+import com.trendizm.backend.notification.application.dto.NotificationsResponse;
 import com.trendizm.backend.notification.application.exception.NotificationErrorCode;
 import com.trendizm.backend.notification.application.port.NotificationService;
 import java.time.LocalDateTime;
@@ -60,7 +60,7 @@ class NotificationControllerTest {
     @Test
     @DisplayName("내 알림 목록을 로그인한 회원 id로 조회한다")
     void 목록() throws Exception {
-        NotificationResponse notification = new NotificationResponse(3L, "meme-vote", 1L, 2L, null, "tmi", 4,
+        NotificationsResponse notification = new NotificationsResponse(3L, "meme-vote", 1L, 2L, null, "tmi", 4,
                 "‘tmi’에 쓴 의견에 동의 4개가 달렸어요.", false, LocalDateTime.of(2026, 11, 24, 12, 0));
         given(notificationService.getNotifications(7L, 0, 10))
                 .willReturn(new PageResponse<>(List.of(notification), 0, 10, 1, 1, false));

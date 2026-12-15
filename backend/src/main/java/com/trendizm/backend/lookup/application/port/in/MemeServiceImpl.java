@@ -3,24 +3,24 @@ package com.trendizm.backend.lookup.application.port.in;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemeResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemesResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemesResponse.TopOpinion;
 import com.trendizm.backend.lookup.application.dto.MemeCardResponse;
-import com.trendizm.backend.lookup.application.dto.MemeListQuery;
-import com.trendizm.backend.lookup.application.dto.MemeResponse;
-import com.trendizm.backend.lookup.application.dto.MemeSearchedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse;
-import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse.TopOpinion;
+import com.trendizm.backend.lookup.application.dto.command.MemeListQuery;
+import com.trendizm.backend.lookup.application.event.MemeSearchedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.lookup.application.port.MemeSite;
-import com.trendizm.backend.lookup.application.port.out.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
+import com.trendizm.backend.lookup.application.port.out.external.CountByKey;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
-import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberResponse;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.util.Collection;
 import java.util.HashSet;
@@ -54,15 +54,15 @@ public class MemeServiceImpl implements MemeService {
 
     /** 문서를 한 페이지 가져온 뒤, 그 문서들의 의견 수·대표 의견·댓글 수·닉네임을 문서마다 묻지 않고 한 번씩만 묻는다 */
     @Override
-    public PageResponse<MemeSummaryResponse> getMemes(MemeListQuery query) {
+    public PageResponse<LookupMemesResponse> getMemes(MemeListQuery query) {
         Page<Meme> memes = findMemes(query);
         if (memes.isEmpty()) {
-            return PageResponse.from(memes, MemeSummaryResponse::from);
+            return PageResponse.from(memes, LookupMemesResponse::from);
         }
         List<Long> memeIds = memes.map(Meme::getId).getContent();
         Map<Long, Long> opinionCounts = toMap(interpretationRepository.countPublicGroupByMemeId(memeIds));
         Map<Long, TopOpinion> topOpinions = topOpinions(memeIds);
-        return PageResponse.from(memes, meme -> MemeSummaryResponse.from(meme)
+        return PageResponse.from(memes, meme -> LookupMemesResponse.from(meme)
                 .withOpinions(opinionCounts.getOrDefault(meme.getId(), 0L), topOpinions.get(meme.getId())));
     }
 
@@ -98,12 +98,15 @@ public class MemeServiceImpl implements MemeService {
         }
         Map<Long, Long> commentCounts = toMap(commentRepository.countVisibleGroupByInterpretationId(
                 opinions.stream().map(MemeInterpretation::getId).toList()));
-        Map<Long, MemberInfo> authors = memberService.getMembers(
+        Map<Long, MemberResponse> authors = memberService.getMembers(
                 opinions.stream().map(MemeInterpretation::getUserId).collect(Collectors.toSet()));
-        return opinions.stream().collect(Collectors.toMap(MemeInterpretation::getMemeId, opinion -> TopOpinion.from(
-                opinion,
+        return opinions.stream().collect(Collectors.toMap(MemeInterpretation::getMemeId, opinion -> new TopOpinion(
+                opinion.getId(),
+                opinion.getMeaning(),
                 MemeInterpretationServiceImpl.displayName(authors.get(opinion.getUserId())),
-                commentCounts.getOrDefault(opinion.getId(), 0L))));
+                opinion.getAgreeCount(),
+                commentCounts.getOrDefault(opinion.getId(), 0L),
+                opinion.getCreatedAt())));
     }
 
     private static Map<Long, Long> toMap(List<CountByKey> counts) {
@@ -111,12 +114,13 @@ public class MemeServiceImpl implements MemeService {
     }
 
     @Override
-    public PageResponse<MemeResponse> getMemesByWord(String word, String sourceUrl, Long viewerId, int page, int size) {
+    public PageResponse<LookupMemesResponse.Search> getMemesByWord(String word, String sourceUrl, Long viewerId, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
         if (sourceUrl == null || sourceUrl.isBlank()) {
             Page<Meme> memes = memeRepository.findByWordOrderByOpinionCount(
                     Meme.normalizeWord(word), Meme.VISIBLE_STATUSES, pageable);
-            return PageResponse.from(memes, responses(memes.getContent(), viewerId));
+            return PageResponse.from(memes,
+                    responses(memes.getContent(), viewerId).andThen(LookupMemesResponse.Search::of));
         }
         // 의견 작성 때와 같은 정규화를 거쳐서, 모바일·웹 링크 어느 쪽으로 찾아도 같은 문서가 나온다
         List<Meme> found = memeRepository.findByWordAndSourceUrl(Meme.normalizeWord(word), SourceUrl.normalize(sourceUrl))
@@ -124,11 +128,12 @@ public class MemeServiceImpl implements MemeService {
                 .stream().toList();
         // 결과는 0개 또는 1개라서 첫 페이지에만 담고, 목록(?q=만 보낼 때)과 같은 PageResponse 모양으로 준다
         Page<Meme> memes = new PageImpl<>(page == 0 ? found : List.of(), pageable, found.size());
-        return PageResponse.from(memes, responses(memes.getContent(), viewerId));
+        return PageResponse.from(memes,
+                responses(memes.getContent(), viewerId).andThen(LookupMemesResponse.Search::of));
     }
 
     @Override
-    public MemeResponse getMeme(Long memeId, Long viewerId) {
+    public LookupMemeResponse getMeme(Long memeId, Long viewerId) {
         Meme meme = memeRepository.findById(memeId)
                 .filter(found -> !found.isHidden())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
@@ -136,12 +141,12 @@ public class MemeServiceImpl implements MemeService {
     }
 
     /** 문서들을 응답으로 바꾸는 함수. 내가 신고했는지를 한 번에 조회해 둔다. 내가 만든 문서는 신고할 수 없으므로 조회하지 않는다 */
-    private Function<Meme, MemeResponse> responses(List<Meme> memes, Long viewerId) {
+    private Function<Meme, LookupMemeResponse> responses(List<Meme> memes, Long viewerId) {
         Set<Long> accused = accuseService.getAccusedTargetIds(Meme.TABLE_NAME, memes.stream()
                 .filter(meme -> !meme.getUserId().equals(viewerId))
                 .map(Meme::getId)
                 .toList(), viewerId);
-        return meme -> MemeResponse.from(meme)
+        return meme -> LookupMemeResponse.from(meme)
                 .withViewer(meme.getUserId().equals(viewerId), accused.contains(meme.getId()));
     }
 

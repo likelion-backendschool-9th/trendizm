@@ -1,7 +1,7 @@
 package com.trendizm.backend.lookup.adapter.out.persistence;
 
-import com.trendizm.backend.lookup.application.port.out.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentLikeRepository;
+import com.trendizm.backend.lookup.application.port.out.external.CountByKey;
 import com.trendizm.backend.lookup.domain.entity.MemeCommentLike;
 import java.util.Collection;
 import java.util.List;
@@ -38,7 +38,7 @@ public interface JpaMemeCommentLikeRepository extends JpaRepository<MemeCommentL
 
     @Override
     @Query("""
-            select new com.trendizm.backend.lookup.application.port.out.CountByKey(l.commentId, count(l))
+            select new com.trendizm.backend.lookup.application.port.out.external.CountByKey(l.commentId, count(l))
             from MemeCommentLike l
             where l.commentId in :commentIds
             group by l.commentId

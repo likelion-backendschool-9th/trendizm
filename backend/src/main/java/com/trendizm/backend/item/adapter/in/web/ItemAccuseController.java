@@ -1,6 +1,8 @@
 package com.trendizm.backend.item.adapter.in.web;
 
-import com.trendizm.backend.accuse.application.dto.AccuseResponse;
+import com.trendizm.backend.accuse.application.dto.ItemAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.ItemsCommentAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.ItemsRecommendationAccusesResponse;
 import com.trendizm.backend.item.adapter.in.web.dto.CreateItemAccuseRequest;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
 import jakarta.validation.Valid;
@@ -28,7 +30,7 @@ public class ItemAccuseController {
 
     @PostMapping("/{itemId}/accuses")
     @ResponseStatus(HttpStatus.CREATED)
-    public AccuseResponse accuseQuestion(
+    public ItemAccusesResponse accuseQuestion(
             @PathVariable Long itemId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateItemAccuseRequest request) {
@@ -37,7 +39,7 @@ public class ItemAccuseController {
 
     @PostMapping("/recommendations/{recommendationId}/accuses")
     @ResponseStatus(HttpStatus.CREATED)
-    public AccuseResponse accuseRecommendation(
+    public ItemsRecommendationAccusesResponse accuseRecommendation(
             @PathVariable Long recommendationId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateItemAccuseRequest request) {
@@ -47,7 +49,7 @@ public class ItemAccuseController {
     /** 댓글과 대댓글 모두 이 경로로 신고한다 */
     @PostMapping("/comments/{commentId}/accuses")
     @ResponseStatus(HttpStatus.CREATED)
-    public AccuseResponse accuseComment(
+    public ItemsCommentAccusesResponse accuseComment(
             @PathVariable Long commentId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateItemAccuseRequest request) {

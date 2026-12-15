@@ -2,22 +2,22 @@ package com.trendizm.backend.member.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.CommonErrorCode;
-import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
-import com.trendizm.backend.member.application.dto.MemberContact;
-import com.trendizm.backend.member.application.dto.MemberCredentials;
-import com.trendizm.backend.member.application.dto.MemberInfo;
-import com.trendizm.backend.member.application.dto.MemberProfile;
 import com.trendizm.backend.member.application.dto.MemberProfileResponse;
-import com.trendizm.backend.member.application.dto.MemberProfileValueCount;
-import com.trendizm.backend.member.application.dto.MemberSuspension;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
-import com.trendizm.backend.member.application.dto.UpdateProfileCommand;
+import com.trendizm.backend.member.application.event.MemberAnonymizedEvent;
+import com.trendizm.backend.member.application.dto.MemberContactResponse;
+import com.trendizm.backend.member.application.dto.MemberCredentialsResponse;
+import com.trendizm.backend.member.application.dto.MemberResponse;
+import com.trendizm.backend.member.application.dto.MembersMeResponse;
+import com.trendizm.backend.member.application.dto.MemberProfileValueCountResponse;
+import com.trendizm.backend.member.application.dto.MemberSuspensionResponse;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.UpdateProfileCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.FurtherQuestionRepository;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
-import com.trendizm.backend.member.application.port.out.ProfileValueRow;
+import com.trendizm.backend.member.application.port.out.external.ProfileValueRow;
 import com.trendizm.backend.member.application.port.out.UserProfileValueRepository;
 import com.trendizm.backend.member.domain.FurtherQuestionCatalog;
 import com.trendizm.backend.member.domain.entity.FurtherQuestion;
@@ -73,9 +73,9 @@ public class MemberServiceImpl implements MemberService {
     private final TransactionTemplate transactionTemplate;
 
     @Override
-    public MemberInfo getMember(Long memberId) {
+    public MemberResponse getMember(Long memberId) {
         return memberRepository.findById(memberId)
-                .map(MemberInfo::from)
+                .map(MemberResponse::from)
                 .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
     }
 
@@ -87,11 +87,11 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
-    public Optional<MemberSuspension> findSuspension(Long memberId) {
+    public Optional<MemberSuspensionResponse> findSuspension(Long memberId) {
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault());
         return sanctionRepository.findActive(List.of(memberId), now).stream()
                 .findFirst()
-                .map(MemberSuspension::from);
+                .map(MemberSuspensionResponse::from);
     }
 
     /**
@@ -140,23 +140,23 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
-    public Map<Long, MemberInfo> getMembers(Collection<Long> memberIds) {
+    public Map<Long, MemberResponse> getMembers(Collection<Long> memberIds) {
         if (memberIds.isEmpty()) {
             return Map.of();
         }
         return memberRepository.findAllById(memberIds).stream()
-                .map(MemberInfo::from)
-                .collect(Collectors.toMap(MemberInfo::id, Function.identity()));
+                .map(MemberResponse::from)
+                .collect(Collectors.toMap(MemberResponse::id, Function.identity()));
     }
 
     @Override
-    public Map<Long, MemberContact> getMemberContacts(Collection<Long> memberIds) {
+    public Map<Long, MemberContactResponse> getMemberContacts(Collection<Long> memberIds) {
         if (memberIds.isEmpty()) {
             return Map.of();
         }
         return memberRepository.findAllById(memberIds).stream()
-                .map(MemberContact::from)
-                .collect(Collectors.toMap(MemberContact::id, Function.identity()));
+                .map(MemberContactResponse::from)
+                .collect(Collectors.toMap(MemberContactResponse::id, Function.identity()));
     }
 
     @Override
@@ -185,7 +185,7 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
-    public Map<Long, MemberProfile> findProfiles(Collection<Long> memberIds) {
+    public Map<Long, MemberProfileResponse> findProfiles(Collection<Long> memberIds) {
         if (memberIds.isEmpty()) {
             return Map.of();
         }
@@ -194,10 +194,10 @@ public class MemberServiceImpl implements MemberService {
             // 하나만 고르는 항목에 값이 여럿이면(질문을 여러 개 고르기에서 바꾼 경우 등) 먼저 저장한 값을 쓴다
             labels.computeIfAbsent(row.userId(), id -> new HashMap<>()).putIfAbsent(row.attribute(), row.value());
         }
-        Map<Long, MemberProfile> profiles = new HashMap<>();
+        Map<Long, MemberProfileResponse> profiles = new HashMap<>();
         for (Long memberId : memberIds) {
             Map<String, String> answers = labels.getOrDefault(memberId, Map.of());
-            profiles.put(memberId, new MemberProfile(answers.get(FurtherQuestionCatalog.AGE_GROUP),
+            profiles.put(memberId, new MemberProfileResponse(answers.get(FurtherQuestionCatalog.AGE_GROUP),
                     answers.get(FurtherQuestionCatalog.GENDER), answers.get(FurtherQuestionCatalog.MBTI)));
         }
         return profiles;
@@ -211,7 +211,7 @@ public class MemberServiceImpl implements MemberService {
      * 여러 개 고르는 항목은 회원·항목·값이 unique라 값마다 한 번씩 센다. 탈퇴한 회원은 세지 않는다(사용자 화면 TOP5와 같은 기준, #11)
      */
     @Override
-    public List<MemberProfileValueCount> countProfileValues(Collection<Long> memberIds, Collection<String> attributes) {
+    public List<MemberProfileValueCountResponse> countProfileValues(Collection<Long> memberIds, Collection<String> attributes) {
         if (memberIds.isEmpty() || attributes.isEmpty()) {
             return List.of();
         }
@@ -232,8 +232,8 @@ public class MemberServiceImpl implements MemberService {
                 counts.merge(List.of(row.attribute(), row.value()), 1L, Long::sum);
             }
         }
-        List<MemberProfileValueCount> result = new ArrayList<>();
-        counts.forEach((key, count) -> result.add(new MemberProfileValueCount(key.get(0), key.get(1), count)));
+        List<MemberProfileValueCountResponse> result = new ArrayList<>();
+        counts.forEach((key, count) -> result.add(new MemberProfileValueCountResponse(key.get(0), key.get(1), count)));
         return result;
     }
 
@@ -279,14 +279,14 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
-    public Optional<MemberCredentials> findCredentials(String email) {
-        return memberRepository.findByEmail(Member.normalizeEmail(email)).map(MemberCredentials::from);
+    public Optional<MemberCredentialsResponse> findCredentials(String email) {
+        return memberRepository.findByEmail(Member.normalizeEmail(email)).map(MemberCredentialsResponse::from);
     }
 
     @Override
-    public MemberCredentials getCredentials(Long memberId) {
+    public MemberCredentialsResponse getCredentials(Long memberId) {
         return memberRepository.findById(memberId)
-                .map(MemberCredentials::from)
+                .map(MemberCredentialsResponse::from)
                 .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
     }
 
@@ -344,13 +344,13 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
-    public MemberProfileResponse getProfile(Long memberId) {
-        return MemberProfileResponse.from(findActiveMember(memberId));
+    public MembersMeResponse getProfile(Long memberId) {
+        return MembersMeResponse.from(findActiveMember(memberId));
     }
 
     @Override
     @Transactional
-    public MemberProfileResponse updateProfile(Long memberId, UpdateProfileCommand command) {
+    public MembersMeResponse updateProfile(Long memberId, UpdateProfileCommand command) {
         Member member = findActiveMember(memberId);
         if (command.nickname() != null) {
             String nickname = command.nickname().strip();
@@ -368,7 +368,7 @@ public class MemberServiceImpl implements MemberService {
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(MemberErrorCode.DUPLICATE_NICKNAME);
         }
-        return MemberProfileResponse.from(member);
+        return MembersMeResponse.from(member);
     }
 
     /** 로그인한 회원 본인. 없거나 탈퇴했으면 남은 액세스 토큰으로 부른 것이라 401로 응답한다 */

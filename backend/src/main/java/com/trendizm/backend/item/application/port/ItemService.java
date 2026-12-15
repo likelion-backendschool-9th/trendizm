@@ -1,18 +1,21 @@
 package com.trendizm.backend.item.application.port;
 
-import com.trendizm.backend.item.application.dto.ItemBlockResponse;
-import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
-import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
-import com.trendizm.backend.item.application.dto.ItemCommentResponse;
-import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
-import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
-import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
 import com.trendizm.backend.item.application.dto.ItemResponse;
-import com.trendizm.backend.item.application.dto.ItemUnlockedResponse;
-import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.ItemsBlocksResponse;
+import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.item.application.dto.ItemsCommentResponse;
+import com.trendizm.backend.item.application.dto.ItemsRecommendationUnlockResponse;
+import com.trendizm.backend.item.application.dto.ItemsResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.ItemAdjacentResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.ItemCommentsResponse;
+import com.trendizm.backend.item.application.dto.command.ItemQuestionQuery;
+import com.trendizm.backend.item.application.dto.ItemRecommendationsResponse;
+import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
+import com.trendizm.backend.item.application.dto.ItemsUnlockedMeResponse;
+import com.trendizm.backend.item.application.dto.command.UpdateItemCommentCommand;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,13 +27,13 @@ import java.util.Optional;
 public interface ItemService {
 
     /** 공개 질문 글 목록 (최신순). 질문마다 "추천해요" 많은 추천 아이템 최대 5개를 잠긴 미리보기로 함께 담는다 */
-    PageResponse<ItemQuestionSummaryResponse> getQuestions(ItemQuestionQuery query);
+    PageResponse<ItemsResponse> getQuestions(ItemQuestionQuery query);
 
     /**
      * 질문 글 상세. 조회수를 1 올린다. 로그인한 회원은 글마다 24시간에 한 번만 센다(ItemViewStore).
      * 로그인하지 않았으면 볼 때마다 센다
      */
-    ItemQuestionResponse getQuestion(Long questionId, Long viewerId);
+    ItemResponse getQuestion(Long questionId, Long viewerId);
 
     /**
      * ids 중 공개 질문 글만 목록 한 줄과 같은 모양으로, ids 순서대로 준다. 없거나 숨긴 글은 빠진다.
@@ -39,9 +42,9 @@ public interface ItemService {
     List<ItemQuestionSummaryResponse> getPublicQuestions(List<Long> questionIds);
 
     /** 이전/다음 글 (공개 글 기준). 글이 없거나 숨겨졌으면 ITEM_QUESTION_NOT_FOUND */
-    ItemAdjacentQuestions getAdjacentQuestions(Long questionId);
+    ItemAdjacentResponse getAdjacentQuestions(Long questionId);
 
-    ItemQuestionResponse createQuestion(CreateItemQuestionCommand command);
+    ItemsResponse.Create createQuestion(CreateItemQuestionCommand command);
 
     /**
      * 관리자 숨김·숨김 해제. 관리자 API(admin 패키지)에서 호출한다. 숨기면 그 글의 처리 대기 신고를 닫는다.
@@ -65,22 +68,22 @@ public interface ItemService {
     void clearRecommenderProfile(Long userId);
 
     /** 댓글 목록 (최신순). 댓글마다 대댓글을 오래된 순으로 함께 담는다. page·size는 댓글(대댓글 제외) 기준 */
-    default PageResponse<ItemCommentResponse> getComments(Long questionId, Long viewerId, int page, int size) {
+    default PageResponse<ItemCommentsResponse> getComments(Long questionId, Long viewerId, int page, int size) {
         return getComments(questionId, viewerId, ItemCommentSort.LATEST, page, size);
     }
 
     /** 댓글 목록. sort는 최신순 또는 공감 많은 순이고, 대댓글은 정렬과 상관없이 오래된 순이다 */
-    PageResponse<ItemCommentResponse> getComments(Long questionId, Long viewerId, ItemCommentSort sort,
-                                                  int page, int size);
+    PageResponse<ItemCommentsResponse> getComments(Long questionId, Long viewerId, ItemCommentSort sort,
+                                                   int page, int size);
 
     /** 대댓글은 같은 글의 댓글에만 달 수 있다(대댓글에 답글 불가). 아니면 ITEM_INVALID_PARENT_COMMENT */
-    ItemCommentResponse createComment(CreateItemCommentCommand command);
+    ItemCommentsResponse createComment(CreateItemCommentCommand command);
 
     /**
      * 내 댓글 수정(내용만). 없거나 삭제됐거나 숨긴 질문 글의 댓글이면 ITEM_COMMENT_NOT_FOUND,
      * 다른 사람의 댓글이면 ITEM_COMMENT_FORBIDDEN
      */
-    ItemCommentResponse updateComment(UpdateItemCommentCommand command);
+    ItemsCommentResponse updateComment(UpdateItemCommentCommand command);
 
     /**
      * 내 댓글 삭제(논리 삭제). 공감도 함께 지운다. 대댓글이 남아 있으면 목록에 "삭제된 댓글"로 흔적만 남는다.
@@ -114,7 +117,7 @@ public interface ItemService {
     void blockRecommendationAuthor(Long recommendationId, Long userId);
 
     /** 내 차단 목록(최근 것부터) */
-    List<ItemBlockResponse> getBlocks(Long userId);
+    List<ItemsBlocksResponse> getBlocks(Long userId);
 
     /** 내 차단 하나를 푼다. 없거나 남의 차단이면 ITEM_BLOCK_NOT_FOUND */
     void unblock(Long blockId, Long userId);
@@ -132,23 +135,23 @@ public interface ItemService {
      * 추천 아이템 목록 ("추천해요" 많은 순, 같으면 먼저 등록한 순).
      * 보는 사람이 등록했거나 열람한 아이템은 열린 상태, 나머지는 잠긴 상태다
      */
-    List<ItemResponse> getRecommendations(Long questionId, Long viewerId);
+    List<ItemRecommendationsResponse> getRecommendations(Long questionId, Long viewerId);
 
     /**
      * 내가 연 추천 아이템(마이페이지 열어본 아이템). 최근에 연 것부터.
      * 아이템이나 질문 글이 숨겨졌으면 available = false로 남기고 내용은 주지 않는다
      */
-    PageResponse<ItemUnlockedResponse> getMyUnlocks(Long userId, int page, int size);
+    PageResponse<ItemsUnlockedMeResponse> getMyUnlocks(Long userId, int page, int size);
 
     /** 추천 아이템 등록. 해당 없음을 다른 광고 표시와 함께 고르면 ITEM_AD_DISCLOSURE_CONFLICT */
-    ItemResponse createRecommendation(CreateItemCommand command);
+    ItemRecommendationsResponse createRecommendation(CreateItemCommand command);
 
     /**
      * 추천 아이템 잠금 해제. 열람자에게서 열람 가격(100P)을 차감하고 등록자에게 같은 금액을 적립한 뒤, 열린 아이템을 돌려준다.
      * 이미 열람했거나 내가 등록한 아이템이면 포인트를 쓰지 않고 열린 아이템을 돌려준다.
      * 없거나 숨긴 질문 글의 아이템이면 ITEM_RECOMMENDATION_NOT_FOUND, 포인트가 부족하면 포인트 도메인의 INSUFFICIENT_POINT_BALANCE
      */
-    ItemResponse unlockRecommendation(Long recommendationId, Long userId);
+    ItemsRecommendationUnlockResponse unlockRecommendation(Long recommendationId, Long userId);
 
     /**
      * 추천 아이템에 "추천해요"를 누른다. 이미 눌렀으면 아무것도 하지 않는다.

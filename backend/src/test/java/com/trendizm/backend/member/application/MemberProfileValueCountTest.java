@@ -2,8 +2,8 @@ package com.trendizm.backend.member.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.trendizm.backend.member.application.dto.FurtherQuestionInfo;
-import com.trendizm.backend.member.application.dto.MemberProfileValueCount;
+import com.trendizm.backend.member.application.dto.FurtherQuestionResponse;
+import com.trendizm.backend.member.application.dto.MemberProfileValueCountResponse;
 import com.trendizm.backend.member.application.port.MemberFurtherService;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
@@ -43,7 +43,7 @@ class MemberProfileValueCountTest {
 
     @BeforeEach
     void setUp() {
-        for (FurtherQuestionInfo question : furtherService.getFurther(member()).questions()) {
+        for (FurtherQuestionResponse question : furtherService.getFurther(member()).questions()) {
             question.options().forEach(option -> options.put(List.of(question.code(), option.label()), option.id()));
         }
     }
@@ -63,9 +63,9 @@ class MemberProfileValueCountTest {
         return id;
     }
 
-    private static Map<String, Long> byKey(List<MemberProfileValueCount> counts) {
+    private static Map<String, Long> byKey(List<MemberProfileValueCountResponse> counts) {
         return counts.stream().collect(Collectors.toMap(c -> c.attribute() + ":" + c.value(),
-                MemberProfileValueCount::count));
+                MemberProfileValueCountResponse::count));
     }
 
     @Test

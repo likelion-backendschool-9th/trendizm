@@ -1,5 +1,7 @@
 package com.trendizm.backend.feed.application.port.out;
 
+import com.trendizm.backend.feed.application.port.out.external.FeedScore;
+import com.trendizm.backend.feed.application.port.out.external.FeedStatusCount;
 import com.trendizm.backend.feed.domain.entity.Feed;
 import com.trendizm.backend.feed.domain.enums.FeedFormat;
 import com.trendizm.backend.feed.domain.enums.FeedPlatform;

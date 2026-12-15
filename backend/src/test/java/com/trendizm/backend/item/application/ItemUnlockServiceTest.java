@@ -4,17 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
-import com.trendizm.backend.item.application.dto.ItemResponse;
-import com.trendizm.backend.item.application.dto.ItemUnlockedResponse;
+import com.trendizm.backend.item.application.dto.ItemRecommendationsResponse;
+import com.trendizm.backend.item.application.dto.ItemsRecommendationUnlockResponse;
+import com.trendizm.backend.item.application.dto.ItemsUnlockedMeResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.point.application.dto.PointHistoryResponse;
+import com.trendizm.backend.point.application.dto.PointsResponse;
 import com.trendizm.backend.point.application.port.PointHistoryFilter;
 import com.trendizm.backend.point.application.port.PointService;
 import java.util.List;
@@ -61,14 +62,14 @@ class ItemUnlockServiceTest {
         pointService.rewardForReview(viewer, 1L, 300);
     }
 
-    private ItemResponse recommendationSeenBy(Long viewerId) {
+    private ItemRecommendationsResponse recommendationSeenBy(Long viewerId) {
         return itemService.getRecommendations(questionId, viewerId).get(0);
     }
 
     @Test
     @DisplayName("잠금 해제하면 열람자에게서 100P를 빼고 등록자에게 100P를 넣고, 열린 아이템을 돌려준다")
     void 잠금_해제() {
-        ItemResponse opened = itemService.unlockRecommendation(itemId, viewer);
+        ItemsRecommendationUnlockResponse opened = itemService.unlockRecommendation(itemId, viewer);
 
         assertThat(opened.locked()).isFalse();
         assertThat(opened.title()).isEqualTo("포근 양말");
@@ -77,9 +78,9 @@ class ItemUnlockServiceTest {
         assertThat(pointService.getBalance(viewer).balance()).isEqualTo(200);
         assertThat(pointService.getBalance(recommender).balance()).isEqualTo(100);
         assertThat(pointService.getHistories(viewer, PointHistoryFilter.USE, 0, 20).content())
-                .singleElement().extracting(PointHistoryResponse::type).isEqualTo("UNLOCK");
+                .singleElement().extracting(PointsResponse::type).isEqualTo("UNLOCK");
         assertThat(pointService.getHistories(recommender, PointHistoryFilter.EARN, 0, 20).content())
-                .singleElement().extracting(PointHistoryResponse::type).isEqualTo("EARN");
+                .singleElement().extracting(PointsResponse::type).isEqualTo("EARN");
     }
 
     @Test
@@ -90,9 +91,9 @@ class ItemUnlockServiceTest {
         itemService.unlockRecommendation(itemId, viewer);
         itemService.unlockRecommendation(second, viewer);
 
-        List<ItemUnlockedResponse> mine = itemService.getMyUnlocks(viewer, 0, 10).content();
-        assertThat(mine).extracting(ItemUnlockedResponse::itemId).containsExactly(second, itemId);
-        ItemUnlockedResponse first = mine.get(1);
+        List<ItemsUnlockedMeResponse> mine = itemService.getMyUnlocks(viewer, 0, 10).content();
+        assertThat(mine).extracting(ItemsUnlockedMeResponse::itemId).containsExactly(second, itemId);
+        ItemsUnlockedMeResponse first = mine.get(1);
         assertThat(first.available()).isTrue();
         assertThat(first.title()).isEqualTo("포근 양말");
         assertThat(first.linkUrl()).isEqualTo("https://shop.test/a");
@@ -102,7 +103,7 @@ class ItemUnlockServiceTest {
         assertThat(itemService.getMyUnlocks(asker, 0, 10).content()).isEmpty();
 
         itemService.changeRecommendationVisibility(itemId, false);
-        ItemUnlockedResponse hidden = itemService.getMyUnlocks(viewer, 0, 10).content().get(1);
+        ItemsUnlockedMeResponse hidden = itemService.getMyUnlocks(viewer, 0, 10).content().get(1);
         assertThat(hidden.available()).isFalse();
         assertThat(hidden.title()).isNull();
         assertThat(hidden.linkUrl()).isNull();
@@ -125,7 +126,7 @@ class ItemUnlockServiceTest {
     void 다시_열람() {
         itemService.unlockRecommendation(itemId, viewer);
 
-        ItemResponse again = itemService.unlockRecommendation(itemId, viewer);
+        ItemsRecommendationUnlockResponse again = itemService.unlockRecommendation(itemId, viewer);
 
         assertThat(again.locked()).isFalse();
         assertThat(pointService.getBalance(viewer).balance()).isEqualTo(200);
@@ -135,7 +136,7 @@ class ItemUnlockServiceTest {
     @Test
     @DisplayName("내가 등록한 아이템은 포인트 없이 열린 상태로 돌려준다")
     void 내_아이템() {
-        ItemResponse own = itemService.unlockRecommendation(itemId, recommender);
+        ItemsRecommendationUnlockResponse own = itemService.unlockRecommendation(itemId, recommender);
 
         assertThat(own.locked()).isFalse();
         assertThat(own.mine()).isTrue();

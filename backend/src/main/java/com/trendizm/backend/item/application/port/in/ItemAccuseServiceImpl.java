@@ -1,10 +1,12 @@
 package com.trendizm.backend.item.application.port.in;
 
-import com.trendizm.backend.accuse.application.dto.AccuseResponse;
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.ItemAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.ItemsCommentAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.ItemsRecommendationAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.item.application.dto.CreateItemAccuseCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemAccuseCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.out.ItemCommentRepository;
@@ -32,11 +34,12 @@ public class ItemAccuseServiceImpl implements ItemAccuseService {
 
     @Override
     @Transactional
-    public AccuseResponse accuseQuestion(CreateItemAccuseCommand command) {
+    public ItemAccusesResponse accuseQuestion(CreateItemAccuseCommand command) {
         ItemQuestion question = questionRepository.findById(command.targetId())
                 .filter(ItemQuestion::isPublic)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_QUESTION_NOT_FOUND));
-        return accuse(ItemQuestion.TABLE_NAME, question.getId(), question.getUserId(), null, command);
+        return accuseService.accuseItem(toAccuseCommand(ItemQuestion.TABLE_NAME, question.getId(), question.getUserId(),
+                null, command));
     }
 
     /**
@@ -44,7 +47,7 @@ public class ItemAccuseServiceImpl implements ItemAccuseService {
      */
     @Override
     @Transactional
-    public AccuseResponse accuseRecommendation(CreateItemAccuseCommand command) {
+    public ItemsRecommendationAccusesResponse accuseRecommendation(CreateItemAccuseCommand command) {
         Item item = itemRepository.findById(command.targetId())
                 .filter(Item::isPublic)
                 .filter(found -> isPublicQuestion(found.getQuestionId()))
@@ -53,17 +56,19 @@ public class ItemAccuseServiceImpl implements ItemAccuseService {
                 && !unlockRepository.existsByItemIdAndUserId(item.getId(), command.userId())) {
             throw new BusinessException(ItemErrorCode.ITEM_ACCUSE_NOT_UNLOCKED);
         }
-        return accuse(Item.TABLE_NAME, item.getId(), item.getUserId(), null, command);
+        return accuseService.accuseItemsRecommendation(toAccuseCommand(Item.TABLE_NAME, item.getId(), item.getUserId(),
+                null, command));
     }
 
     @Override
     @Transactional
-    public AccuseResponse accuseComment(CreateItemAccuseCommand command) {
+    public ItemsCommentAccusesResponse accuseComment(CreateItemAccuseCommand command) {
         ItemComment comment = commentRepository.findById(command.targetId())
                 .filter(found -> !found.isDeleted())
                 .filter(found -> isPublicQuestion(found.getQuestionId()))
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
-        return accuse(ItemComment.TABLE_NAME, comment.getId(), comment.getUserId(), comment.getContent(), command);
+        return accuseService.accuseItemsComment(toAccuseCommand(ItemComment.TABLE_NAME, comment.getId(),
+                comment.getUserId(), comment.getContent(), command));
     }
 
     private boolean isPublicQuestion(Long questionId) {
@@ -74,9 +79,9 @@ public class ItemAccuseServiceImpl implements ItemAccuseService {
      * 대상의 작성자를 신고받은 회원(targetUserId)으로 함께 넘긴다. 자기 글 신고 검사도 accuse가 이 값으로 한다.
      * content는 신고 당시의 글이다. 작성자가 고칠 수 있는 댓글만 넘기고, 질문 글·추천 아이템은 수정 기능이 없어 null로 넘긴다
      */
-    private AccuseResponse accuse(String target, Long targetId, Long targetUserId, String content,
-                                  CreateItemAccuseCommand command) {
-        return accuseService.accuse(new CreateAccuseCommand(target, targetId, targetUserId,
-                command.userId(), command.reason(), command.description(), content));
+    private CreateAccuseCommand toAccuseCommand(String target, Long targetId, Long targetUserId, String content,
+                                                CreateItemAccuseCommand command) {
+        return new CreateAccuseCommand(target, targetId, targetUserId,
+                command.userId(), command.reason(), command.description(), content);
     }
 }

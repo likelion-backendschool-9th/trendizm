@@ -1,7 +1,8 @@
 package com.trendizm.backend.feed.application.port;
 
-import com.trendizm.backend.feed.application.dto.FeedAdminStats;
-import com.trendizm.backend.feed.application.dto.FeedAdminSummary;
+import com.trendizm.backend.feed.application.dto.AdminFeedVisibilityResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatsResponse;
 import com.trendizm.backend.global.response.PageResponse;
 
 /**
@@ -19,15 +20,15 @@ public interface FeedAdminService {
      * query는 제목·게시자 이름 일부(대소문자 무시, %·_는 글자 그대로). 앞뒤의 보이지 않는 글자는 부르는 쪽(admin)이 지워서 넘긴다. null·빈 문자열이면 모두.
      * page는 0부터, size는 1 이상
      */
-    PageResponse<FeedAdminSummary> getFeeds(String status, String format, String platform, String query, String sort,
-                                            int page, int size);
+    PageResponse<AdminFeedsResponse> getFeeds(String status, String format, String platform, String query, String sort,
+                                              int page, int size);
 
     /** 전체·공개·숨김 피드 수 */
-    FeedAdminStats getStats();
+    AdminFeedsStatsResponse getStats();
 
     /**
      * 피드를 숨기거나(hidden = true) 숨김을 푼다(false). 이미 그 상태면 그대로 두고 오류 없이 준다. 바꾼 피드를 돌려준다.
      * 없는 피드면 FEED_NOT_FOUND
      */
-    FeedAdminSummary changeVisibility(Long feedId, boolean hidden);
+    AdminFeedVisibilityResponse changeVisibility(Long feedId, boolean hidden);
 }

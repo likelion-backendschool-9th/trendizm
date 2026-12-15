@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
-import com.trendizm.backend.auth.application.port.out.TokenProvider;
+import com.trendizm.backend.auth.application.port.out.external.TokenProvider;
 import com.trendizm.backend.auth.support.InMemoryEmailVerificationStore;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;

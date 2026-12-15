@@ -5,20 +5,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.item.application.dto.CreateItemAccuseCommand;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemPreviewResponse;
-import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
-import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
-import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.ItemRecommendationsResponse;
+import com.trendizm.backend.item.application.dto.ItemsResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemAccuseCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.ItemQuestionQuery;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.point.application.port.PointService;
 import java.util.List;
@@ -75,10 +75,10 @@ class ItemVisibilityServiceTest {
     }
 
     private List<Long> seenBy(Long viewerId) {
-        return itemService.getRecommendations(questionId, viewerId).stream().map(ItemResponse::id).toList();
+        return itemService.getRecommendations(questionId, viewerId).stream().map(ItemRecommendationsResponse::id).toList();
     }
 
-    private ItemQuestionSummaryResponse summary() {
+    private ItemsResponse summary() {
         return itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content().stream()
                 .filter(question -> question.id().equals(questionId)).findFirst().orElseThrow();
     }

@@ -6,10 +6,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemService;
-import com.trendizm.backend.item.application.port.out.ItemViewStore;
+import com.trendizm.backend.item.application.port.out.external.ItemViewStore;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import java.util.ArrayList;
 import java.util.List;

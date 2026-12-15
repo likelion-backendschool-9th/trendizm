@@ -1,8 +1,8 @@
 package com.trendizm.backend.notification.adapter.in.web;
 
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.notification.application.dto.NotificationResponse;
-import com.trendizm.backend.notification.application.dto.UnreadCountResult;
+import com.trendizm.backend.notification.application.dto.NotificationsResponse;
+import com.trendizm.backend.notification.application.dto.NotificationsUnreadCountResponse;
 import com.trendizm.backend.notification.application.port.NotificationService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -31,7 +31,7 @@ public class NotificationController {
 
     /** 내 알림 목록 (최신순) */
     @GetMapping
-    public PageResponse<NotificationResponse> getNotifications(
+    public PageResponse<NotificationsResponse> getNotifications(
             @AuthenticationPrincipal(expression = "id") Long userId,
             @RequestParam(defaultValue = "0")
             @Min(value = 0, message = "page는 0 이상이어야 합니다.")
@@ -44,8 +44,8 @@ public class NotificationController {
 
     /** 안 읽은 알림 수. 헤더 종 아이콘의 숫자 */
     @GetMapping("/unread-count")
-    public UnreadCountResult getUnreadCount(@AuthenticationPrincipal(expression = "id") Long userId) {
-        return new UnreadCountResult(notificationService.getUnreadCount(userId));
+    public NotificationsUnreadCountResponse getUnreadCount(@AuthenticationPrincipal(expression = "id") Long userId) {
+        return new NotificationsUnreadCountResponse(notificationService.getUnreadCount(userId));
     }
 
     /** 읽음 처리. 이미 읽은 알림이어도 성공이다 */

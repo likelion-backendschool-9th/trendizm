@@ -3,9 +3,9 @@ package com.trendizm.backend.item.application;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
-import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.ItemsRecommendationUnlockResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.application.port.out.ItemUnlockRepository;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
@@ -71,13 +71,13 @@ class ItemUnlockConcurrencyTest {
     void 동시_잠금_해제() throws Exception {
         pointService.rewardForReview(VIEWER, 1L, 300);
 
-        List<Callable<ItemResponse>> requests = new ArrayList<>();
+        List<Callable<ItemsRecommendationUnlockResponse>> requests = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             requests.add(() -> itemService.unlockRecommendation(itemId, VIEWER));
         }
         List<Object> results = runConcurrently(requests);
 
-        assertThat(results).allSatisfy(result -> assertThat(result).isInstanceOfSatisfying(ItemResponse.class,
+        assertThat(results).allSatisfy(result -> assertThat(result).isInstanceOfSatisfying(ItemsRecommendationUnlockResponse.class,
                 response -> assertThat(response.locked()).isFalse()));
         assertThat(pointService.getBalance(VIEWER).balance()).isEqualTo(200);
         assertThat(pointService.getBalance(RECOMMENDER).balance()).isEqualTo(100);
@@ -120,7 +120,7 @@ class ItemUnlockConcurrencyTest {
             assertThat(inserted.await(10, TimeUnit.SECONDS)).isTrue();
 
             // 뒤 요청: 같은 (item_id, user_id)라서 앞 요청이 끝날 때까지 열람 기록 추가에서 기다린다
-            Future<ItemResponse> second = executor.submit(() -> itemService.unlockRecommendation(itemId, VIEWER));
+            Future<ItemsRecommendationUnlockResponse> second = executor.submit(() -> itemService.unlockRecommendation(itemId, VIEWER));
             Thread.sleep(500);
             assertThat(second).isNotDone();
 

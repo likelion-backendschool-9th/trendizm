@@ -1,8 +1,8 @@
 package com.trendizm.backend.admin.application.port.in;
 
 import com.trendizm.backend.accuse.application.port.AccuseService;
-import com.trendizm.backend.admin.application.dto.AdminAutoHiddenEvent;
-import com.trendizm.backend.admin.application.dto.AdminContentModeratedEvent;
+import com.trendizm.backend.admin.application.event.AdminAutoHiddenEvent;
+import com.trendizm.backend.admin.application.event.AdminContentModeratedEvent;
 import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
 import com.trendizm.backend.admin.domain.enums.AccuseTargetType;
@@ -11,7 +11,7 @@ import com.trendizm.backend.aianalysis.application.port.AiAnalysisService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.item.application.port.ItemModerationService;
 import com.trendizm.backend.item.application.port.ItemService;
-import com.trendizm.backend.lookup.application.dto.MemeAccuseTarget;
+import com.trendizm.backend.lookup.application.dto.MemeAccuseTargetResponse;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.rating.application.port.RatingService;
 import java.util.EnumSet;
@@ -122,7 +122,7 @@ public class AdminModerationServiceImpl implements AdminModerationService {
     @Override
     @Transactional
     public void changeWarning(Long memeId, boolean warned) {
-        List<MemeAccuseTarget> memes = memeModerationService.getMemeTargets(List.of(memeId));
+        List<MemeAccuseTargetResponse> memes = memeModerationService.getMemeTargets(List.of(memeId));
         if (memes.isEmpty()) {
             throw new BusinessException(AdminErrorCode.ADMIN_TARGET_NOT_FOUND);
         }

@@ -1,8 +1,9 @@
 package com.trendizm.backend.feed.adapter.in.web;
 
 import com.trendizm.backend.feed.adapter.in.web.dto.UserClustersRequest;
-import com.trendizm.backend.feed.application.dto.ClusterResponse;
-import com.trendizm.backend.feed.application.dto.UserClusterSummary;
+import com.trendizm.backend.feed.application.dto.FeedsClustersMeResponse;
+import com.trendizm.backend.feed.application.dto.FeedsClustersPreviewResponse;
+import com.trendizm.backend.feed.application.dto.FeedsClustersResponse;
 import com.trendizm.backend.feed.application.port.UserClusterService;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
@@ -39,7 +40,7 @@ public class UserClusterController {
 
     /** 공개 클러스터 검색. 이름에 q가 들어간 것(대소문자 무시), 최근에 만든 것부터 50개씩 */
     @GetMapping
-    public PageResponse<ClusterResponse> searchClusters(
+    public PageResponse<FeedsClustersResponse> searchClusters(
             @RequestParam
             @NotBlank(message = "검색어를 입력해 주세요.")
             @Size(max = 50, message = "검색어는 50자 이하여야 합니다.")
@@ -55,14 +56,14 @@ public class UserClusterController {
      * 로그인 회원은 내 클러스터(연관도 순), 비로그인이거나 클러스터가 없는 회원은 공개 피드가 많이 이어진 공개 클러스터다
      */
     @GetMapping("/preview")
-    public List<ClusterResponse> getPreviewClusters(
+    public List<FeedsClustersPreviewResponse> getPreviewClusters(
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
         return userClusterService.getPreviewClusters(viewerId);
     }
 
     /** 내 클러스터. 연관도 높은 순 */
     @GetMapping("/me")
-    public List<UserClusterSummary> getMyClusters(@AuthenticationPrincipal(expression = "id") Long userId) {
+    public List<FeedsClustersMeResponse> getMyClusters(@AuthenticationPrincipal(expression = "id") Long userId) {
         return userClusterService.getMyClusters(userId);
     }
 
@@ -71,7 +72,7 @@ public class UserClusterController {
      * 새로 넣는 클러스터가 없거나 공개 클러스터가 아니면 400 FEED_CLUSTER_NOT_FOUND이고 아무것도 바꾸지 않는다
      */
     @PutMapping("/me")
-    public List<UserClusterSummary> replaceMyClusters(@AuthenticationPrincipal(expression = "id") Long userId,
+    public List<FeedsClustersMeResponse> replaceMyClusters(@AuthenticationPrincipal(expression = "id") Long userId,
                                                        @Valid @RequestBody UserClustersRequest request) {
         return userClusterService.replaceMyClusters(userId, request.clusterIds());
     }

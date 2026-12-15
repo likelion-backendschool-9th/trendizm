@@ -14,9 +14,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.lookup.application.dto.CreateMemeCommentCommand;
-import com.trendizm.backend.lookup.application.dto.MemeCommentResponse;
-import com.trendizm.backend.lookup.application.dto.UpdateMemeCommentCommand;
+import com.trendizm.backend.lookup.application.dto.LookupCommentResponse;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationCommentsResponse;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeCommentCommand;
+import com.trendizm.backend.lookup.application.dto.command.UpdateMemeCommentCommand;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -37,7 +38,7 @@ class MemeCommentControllerTest {
     private static final String COMMENTS = "/api/lookup/interpretations/{interpretationId}/comments";
     private static final String COMMENT = "/api/lookup/comments/{commentId}";
     private static final String LIKES = "/api/lookup/comments/{commentId}/likes";
-    private static final MemeCommentResponse COMMENT_RESPONSE = new MemeCommentResponse(
+    private static final LookupInterpretationCommentsResponse COMMENT_RESPONSE = new LookupInterpretationCommentsResponse(
             5L, null, 7L, "밈장인", "댓글", 0, false, false, false, false, LocalDateTime.now(), LocalDateTime.now(), List.of());
 
     @Autowired
@@ -49,7 +50,7 @@ class MemeCommentControllerTest {
     @Test
     @DisplayName("댓글 목록은 로그인 없이 볼 수 있고(viewerId null), 로그인하면 viewerId를 넘긴다")
     void 댓글_목록() throws Exception {
-        PageResponse<MemeCommentResponse> page = new PageResponse<>(List.of(COMMENT_RESPONSE), 0, 20, 1, 1, false);
+        PageResponse<LookupInterpretationCommentsResponse> page = new PageResponse<>(List.of(COMMENT_RESPONSE), 0, 20, 1, 1, false);
         given(commentService.getComments(1L, null, 0, 20)).willReturn(page);
         given(commentService.getComments(1L, 7L, 0, 20)).willReturn(page);
 
@@ -134,7 +135,8 @@ class MemeCommentControllerTest {
     @Test
     @DisplayName("로그인하면 댓글을 고치고(200) 지우고(204) 좋아요·취소(204)할 수 있다")
     void 수정_삭제_좋아요() throws Exception {
-        given(commentService.updateComment(new UpdateMemeCommentCommand(5L, 7L, "고친 내용"))).willReturn(COMMENT_RESPONSE);
+        given(commentService.updateComment(new UpdateMemeCommentCommand(5L, 7L, "고친 내용")))
+                .willReturn(LookupCommentResponse.of(COMMENT_RESPONSE));
 
         mockMvc.perform(patch(COMMENT, 5L).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"고친 내용\"}"))

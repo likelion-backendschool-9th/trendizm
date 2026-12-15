@@ -12,8 +12,8 @@ import java.util.List;
  */
 public record ItemQuestionSummaryResponse(
         Long id,
-        ItemCategoryInfo category,
-        ItemCategoryInfo subcategory,
+        ItemCategoryResponse category,
+        ItemCategoryResponse subcategory,
         String title,
         String contentPreview,
         String authorNickname,
@@ -30,8 +30,8 @@ public record ItemQuestionSummaryResponse(
     public static ItemQuestionSummaryResponse from(ItemQuestion question) {
         return new ItemQuestionSummaryResponse(
                 question.getId(),
-                ItemCategoryInfo.of(question.getCategory()),
-                ItemCategoryInfo.of(question.getSubcategory()),
+                ItemCategoryResponse.of(question.getCategory()),
+                ItemCategoryResponse.of(question.getSubcategory()),
                 question.getTitle(),
                 preview(question.getContent()),
                 null,

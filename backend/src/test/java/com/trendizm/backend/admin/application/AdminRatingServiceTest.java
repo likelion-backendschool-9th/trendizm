@@ -3,18 +3,19 @@ package com.trendizm.backend.admin.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.trendizm.backend.admin.application.dto.AdminRatingContentSummary;
-import com.trendizm.backend.admin.application.dto.AdminRatingTrait;
-import com.trendizm.backend.admin.application.dto.AdminRatingTraits;
+import com.trendizm.backend.admin.application.dto.AdminRatingTraitResponse;
+import com.trendizm.backend.admin.application.dto.AdminRatingsContentTraitsResponse;
+import com.trendizm.backend.admin.application.dto.AdminRatingsContentsResponse;
+import com.trendizm.backend.admin.application.dto.AdminRatingsRankingResponse;
 import com.trendizm.backend.admin.application.port.AdminRatingService;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.member.application.dto.FurtherQuestionInfo;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.FurtherQuestionResponse;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberFurtherService;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.rating.application.dto.CreateRatingAccuseCommand;
-import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.command.CreateRatingAccuseCommand;
+import com.trendizm.backend.rating.application.dto.command.RegisterRatingContentCommand;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.application.port.RatingAccuseService;
 import com.trendizm.backend.rating.application.port.RatingService;
@@ -59,7 +60,7 @@ class AdminRatingServiceTest {
     @BeforeEach
     void setUp() {
         Long reader = member();
-        for (FurtherQuestionInfo question : furtherService.getFurther(reader).questions()) {
+        for (FurtherQuestionResponse question : furtherService.getFurther(reader).questions()) {
             question.options().forEach(option -> options.put(List.of(question.code(), option.label()), option.id()));
         }
         contentId = content("인기 영화");
@@ -116,11 +117,11 @@ class AdminRatingServiceTest {
     @Test
     @DisplayName("목록의 신고 수는 그 콘텐츠 후기에 걸린 처리 대기 신고 수다. 처리된 신고는 세지 않는다")
     void 목록_신고_수() {
-        List<AdminRatingContentSummary> contents =
+        List<AdminRatingsContentsResponse> contents =
                 adminRatingService.getContents("all", null, KEY, 0, 20).content();
 
-        assertThat(contents).extracting(AdminRatingContentSummary::id).containsExactly(quietId, contentId);
-        AdminRatingContentSummary popular = contents.get(1);
+        assertThat(contents).extracting(AdminRatingsContentsResponse::id).containsExactly(quietId, contentId);
+        AdminRatingsContentsResponse popular = contents.get(1);
         assertThat(popular.openAccuseCount()).isEqualTo(2);
         assertThat(popular.likeCount()).isEqualTo(3);
         assertThat(popular.dislikeCount()).isEqualTo(1);
@@ -135,19 +136,19 @@ class AdminRatingServiceTest {
         String pasted = "\u00A0\uFEFF" + KEY + " 조용한\u200B\u3000";
 
         assertThat(adminRatingService.getContents("all", null, pasted, 0, 20).content())
-                .extracting(AdminRatingContentSummary::id).containsExactly(quietId);
+                .extracting(AdminRatingsContentsResponse::id).containsExactly(quietId);
         // 한글 채움 문자(ㅤ)·점자 빈칸도 보이지 않는 글자로 보고 지운다
         String filler = "\u3164" + KEY + " 조용한\u2800";
         assertThat(adminRatingService.getContents("all", null, filler, 0, 20).content())
-                .extracting(AdminRatingContentSummary::id).containsExactly(quietId);
+                .extracting(AdminRatingsContentsResponse::id).containsExactly(quietId);
     }
 
     @Test
     @DisplayName("참여도 순위에도 처리 대기 신고 수를 붙인다")
     void 순위() {
-        List<AdminRatingContentSummary> ranking = adminRatingService.getRanking();
+        List<AdminRatingsRankingResponse> ranking = adminRatingService.getRanking();
 
-        assertThat(ranking).extracting(AdminRatingContentSummary::id).containsSubsequence(contentId, quietId);
+        assertThat(ranking).extracting(AdminRatingsRankingResponse::id).containsSubsequence(contentId, quietId);
         assertThat(ranking.stream().filter(c -> c.id().equals(contentId)).findFirst().orElseThrow()
                 .openAccuseCount()).isEqualTo(2);
     }
@@ -155,18 +156,18 @@ class AdminRatingServiceTest {
     @Test
     @DisplayName("특성은 항목마다 가장 많은 값 하나다. 같으면 값 이름순이고, 답한 회원이 없으면 값 없이 0명이다")
     void 특성() {
-        AdminRatingTraits traits = adminRatingService.getTraits(contentId);
+        AdminRatingsContentTraitsResponse traits = adminRatingService.getTraits(contentId);
 
         assertThat(traits.likeCount()).isEqualTo(3);
         assertThat(traits.dislikeCount()).isEqualTo(1);
-        assertThat(traits.like()).extracting(AdminRatingTrait::attribute)
+        assertThat(traits.like()).extracting(AdminRatingTraitResponse::attribute)
                 .containsExactly("ageGroup", "gender", "mbti", "occupation", "hobbies");
-        assertThat(traits.like()).extracting(AdminRatingTrait::label)
+        assertThat(traits.like()).extracting(AdminRatingTraitResponse::label)
                 .containsExactly("연령대", "성별", "MBTI", "직업", "취미");
-        assertThat(traits.like().get(0)).isEqualTo(new AdminRatingTrait("ageGroup", "연령대", "20대 초반", 2));
+        assertThat(traits.like().get(0)).isEqualTo(new AdminRatingTraitResponse("ageGroup", "연령대", "20대 초반", 2));
         // "응답하지 않음"은 저장하지 않는다
-        assertThat(traits.like().get(1)).isEqualTo(new AdminRatingTrait("gender", "성별", null, 0));
-        assertThat(traits.like().get(4)).isEqualTo(new AdminRatingTrait("hobbies", "취미", "독서", 1));
+        assertThat(traits.like().get(1)).isEqualTo(new AdminRatingTraitResponse("gender", "성별", null, 0));
+        assertThat(traits.like().get(4)).isEqualTo(new AdminRatingTraitResponse("hobbies", "취미", "독서", 1));
         assertThat(traits.dislike()).allSatisfy(trait -> assertThat(trait.count()).isZero());
     }
 
@@ -175,7 +176,7 @@ class AdminRatingServiceTest {
     void 숨김() {
         adminRatingService.changeContentVisibility(quietId, true);
         assertThat(adminRatingService.getContents("hidden", null, KEY, 0, 20).content())
-                .extracting(AdminRatingContentSummary::id).containsExactly(quietId);
+                .extracting(AdminRatingsContentsResponse::id).containsExactly(quietId);
 
         adminRatingService.changeContentVisibility(quietId, false);
         assertThat(adminRatingService.getContents("hidden", null, KEY, 0, 20).content()).isEmpty();

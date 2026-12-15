@@ -2,8 +2,8 @@ package com.trendizm.backend.accuse.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.trendizm.backend.accuse.application.dto.AccuseThresholdReachedEvent;
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.event.AccuseThresholdReachedEvent;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -30,7 +30,7 @@ class AccuseThresholdTest {
     private ApplicationEvents events;
 
     private void accuse(String target, Long targetId, Long userId) {
-        accuseService.accuse(new CreateAccuseCommand(target, targetId, OWNER, userId, "hate", null));
+        accuseService.accuseLookupMeme(new CreateAccuseCommand(target, targetId, OWNER, userId, "hate", null));
     }
 
     private List<AccuseThresholdReachedEvent> reached() {

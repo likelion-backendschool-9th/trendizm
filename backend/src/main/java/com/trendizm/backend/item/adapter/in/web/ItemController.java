@@ -7,14 +7,16 @@ import com.trendizm.backend.item.adapter.in.web.dto.CreateItemCommentRequest;
 import com.trendizm.backend.item.adapter.in.web.dto.CreateItemQuestionRequest;
 import com.trendizm.backend.item.adapter.in.web.dto.CreateItemRequest;
 import com.trendizm.backend.item.adapter.in.web.dto.UpdateItemCommentRequest;
-import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
-import com.trendizm.backend.item.application.dto.ItemBlockResponse;
-import com.trendizm.backend.item.application.dto.ItemCommentResponse;
-import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
-import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
-import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
+import com.trendizm.backend.item.application.dto.ItemAdjacentResponse;
+import com.trendizm.backend.item.application.dto.ItemCommentsResponse;
+import com.trendizm.backend.item.application.dto.ItemRecommendationsResponse;
 import com.trendizm.backend.item.application.dto.ItemResponse;
-import com.trendizm.backend.item.application.dto.ItemUnlockedResponse;
+import com.trendizm.backend.item.application.dto.ItemsBlocksResponse;
+import com.trendizm.backend.item.application.dto.ItemsCommentResponse;
+import com.trendizm.backend.item.application.dto.ItemsRecommendationUnlockResponse;
+import com.trendizm.backend.item.application.dto.ItemsResponse;
+import com.trendizm.backend.item.application.dto.ItemsUnlockedMeResponse;
+import com.trendizm.backend.item.application.dto.command.ItemQuestionQuery;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
 import com.trendizm.backend.item.application.port.ItemService;
@@ -62,7 +64,7 @@ public class ItemController {
      * 없는 slug면 ITEM_INVALID_CATEGORY
      */
     @GetMapping
-    public PageResponse<ItemQuestionSummaryResponse> getQuestions(
+    public PageResponse<ItemsResponse> getQuestions(
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String subcategory,
             @RequestParam(defaultValue = "0")
@@ -84,7 +86,7 @@ public class ItemController {
      * 조회(GET)라 로그인 없이도 여기까지 오지만, 보는 사람을 알 수 없으면 401로 응답한다
      */
     @GetMapping("/unlocked/me")
-    public PageResponse<ItemUnlockedResponse> getMyUnlocks(
+    public PageResponse<ItemsUnlockedMeResponse> getMyUnlocks(
             @RequestParam(defaultValue = "0")
             @Min(value = 0, message = "page는 0 이상이어야 합니다.")
             @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
@@ -100,13 +102,13 @@ public class ItemController {
 
     /** 이전/다음 글 (공개 글 기준). 예: { "previous": { "id": 2, "title": "..." }, "next": null } */
     @GetMapping("/{itemId}/adjacent")
-    public ItemAdjacentQuestions getAdjacentQuestions(@PathVariable Long itemId) {
+    public ItemAdjacentResponse getAdjacentQuestions(@PathVariable Long itemId) {
         return itemService.getAdjacentQuestions(itemId);
     }
 
     /** 질문 글 상세. 조회수(viewCount)가 1 오른다. 로그인한 회원은 글마다 24시간에 한 번만 센다 */
     @GetMapping("/{itemId}")
-    public ItemQuestionResponse getQuestion(
+    public ItemResponse getQuestion(
             @PathVariable Long itemId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
         return itemService.getQuestion(itemId, viewerId);
@@ -114,7 +116,7 @@ public class ItemController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ItemQuestionResponse createQuestion(
+    public ItemsResponse.Create createQuestion(
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateItemQuestionRequest request) {
         return itemService.createQuestion(request.toCommand(userId));
@@ -125,7 +127,7 @@ public class ItemController {
      * 댓글마다 대댓글(replies)이 오래된 순으로 들어 있고, page·size는 댓글 기준이다
      */
     @GetMapping("/{itemId}/comments")
-    public PageResponse<ItemCommentResponse> getComments(
+    public PageResponse<ItemCommentsResponse> getComments(
             @PathVariable Long itemId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,
             @RequestParam(defaultValue = "latest") String sort,
@@ -142,7 +144,7 @@ public class ItemController {
 
     @PostMapping("/{itemId}/comments")
     @ResponseStatus(HttpStatus.CREATED)
-    public ItemCommentResponse createComment(
+    public ItemCommentsResponse createComment(
             @PathVariable Long itemId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateItemCommentRequest request) {
@@ -151,7 +153,7 @@ public class ItemController {
 
     /** 내 댓글 수정(내용만) */
     @PatchMapping("/comments/{commentId}")
-    public ItemCommentResponse updateComment(
+    public ItemsCommentResponse updateComment(
             @PathVariable Long commentId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody UpdateItemCommentRequest request) {
@@ -204,7 +206,7 @@ public class ItemController {
      * 조회(GET)라 로그인 없이도 여기까지 오지만, 보는 사람을 알 수 없으면 401로 응답한다
      */
     @GetMapping("/blocks")
-    public List<ItemBlockResponse> getBlocks(@AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long userId) {
+    public List<ItemsBlocksResponse> getBlocks(@AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long userId) {
         if (userId == null) {
             throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
         }
@@ -246,7 +248,7 @@ public class ItemController {
 
     /** 추천 아이템 목록 ("추천해요" 많은 순). 잠긴 아이템은 이름·판매처·설명·이미지·링크가 null이다 */
     @GetMapping("/{itemId}/recommendations")
-    public List<ItemResponse> getRecommendations(
+    public List<ItemRecommendationsResponse> getRecommendations(
             @PathVariable Long itemId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
         return itemService.getRecommendations(itemId, viewerId);
@@ -254,7 +256,7 @@ public class ItemController {
 
     @PostMapping("/{itemId}/recommendations")
     @ResponseStatus(HttpStatus.CREATED)
-    public ItemResponse createRecommendation(
+    public ItemRecommendationsResponse createRecommendation(
             @PathVariable Long itemId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateItemRequest request) {
@@ -271,7 +273,7 @@ public class ItemController {
      * 이미 열람했거나 내가 등록한 아이템이면 포인트를 쓰지 않는다. 포인트가 부족하면 409 INSUFFICIENT_POINT_BALANCE
      */
     @PostMapping("/recommendations/{recommendationId}/unlock")
-    public ItemResponse unlockRecommendation(
+    public ItemsRecommendationUnlockResponse unlockRecommendation(
             @PathVariable Long recommendationId,
             @AuthenticationPrincipal(expression = "id") Long userId) {
         return itemService.unlockRecommendation(recommendationId, userId);

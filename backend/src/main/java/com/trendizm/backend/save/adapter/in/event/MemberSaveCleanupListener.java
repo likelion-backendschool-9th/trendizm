@@ -1,6 +1,6 @@
 package com.trendizm.backend.save.adapter.in.event;
 
-import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
+import com.trendizm.backend.member.application.event.MemberAnonymizedEvent;
 import com.trendizm.backend.save.application.port.SaveService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;

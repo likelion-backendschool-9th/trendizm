@@ -4,13 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
-import com.trendizm.backend.lookup.application.dto.CreateMemeCommentCommand;
-import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.MemeDeletedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
-import com.trendizm.backend.lookup.application.dto.UpdateMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationResponse;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationsResponse;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeAccuseCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeCommentCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.command.UpdateMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.command.VoteMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.event.MemeDeletedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.MemeAdminService;
@@ -62,13 +63,13 @@ class MemeInterpretationDeleteServiceTest {
     /** 내가 만든 문서와 내 의견 하나, 저장된 썸네일 */
     @BeforeEach
     void setUp() {
-        MemeInterpretationResponse created = write(ME, "내 뜻");
+        LookupInterpretationsResponse created = write(ME, "내 뜻");
         mine = created.id();
         memeId = created.memeId();
         memeRepository.findById(memeId).orElseThrow().changeThumbnail("0123456789abcdef0123456789abcdef.jpg");
     }
 
-    private MemeInterpretationResponse write(Long userId, String meaning) {
+    private LookupInterpretationsResponse write(Long userId, String meaning) {
         return interpretationService.createInterpretation(
                 new CreateMemeInterpretationCommand("잘못쓴말", userId, meaning, "내용", SOURCE, userId + "의 제목"));
     }
@@ -204,7 +205,7 @@ class MemeInterpretationDeleteServiceTest {
         interpretationService.deleteInterpretation(mine, ME);
         entityManager.flush();
 
-        MemeInterpretationResponse again = write(OTHER, "새 뜻");
+        LookupInterpretationsResponse again = write(OTHER, "새 뜻");
 
         assertThat(again.memeId()).isEqualTo(memeId);
         assertThat(meme().isDeleted()).isFalse();
@@ -234,7 +235,7 @@ class MemeInterpretationDeleteServiceTest {
     void 수정() {
         vote(OTHER, MemeVoteType.AGREE);
 
-        MemeInterpretationResponse edited = interpretationService.updateInterpretation(
+        LookupInterpretationResponse edited = interpretationService.updateInterpretation(
                 new UpdateMemeInterpretationCommand(mine, ME, "고친 뜻", "고친 내용"));
 
         assertThat(edited.meaning()).isEqualTo("고친 뜻");

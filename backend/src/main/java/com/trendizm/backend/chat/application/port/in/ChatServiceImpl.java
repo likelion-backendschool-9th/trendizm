@@ -1,9 +1,9 @@
 package com.trendizm.backend.chat.application.port.in;
 
-import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
-import com.trendizm.backend.chat.application.dto.ChatConversationResponse;
+import com.trendizm.backend.chat.application.dto.ChatAnswerSourceResponse;
+import com.trendizm.backend.chat.application.dto.ChatConversationMessagesResponse;
+import com.trendizm.backend.chat.application.dto.ChatConversationsResponse;
 import com.trendizm.backend.chat.application.dto.ChatMessageResponse;
-import com.trendizm.backend.chat.application.dto.ChatMessagesResult;
 import com.trendizm.backend.chat.application.exception.ChatErrorCode;
 import com.trendizm.backend.chat.application.port.ChatService;
 import com.trendizm.backend.chat.application.port.out.ChatConversationRepository;
@@ -14,8 +14,8 @@ import com.trendizm.backend.chat.domain.entity.ChatMessage;
 import com.trendizm.backend.chat.domain.entity.ChatMessageSource;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.lookup.application.dto.MemeSource;
-import com.trendizm.backend.lookup.application.dto.MemeSourceLink;
+import com.trendizm.backend.lookup.application.dto.MemeSourceLinkResponse;
+import com.trendizm.backend.lookup.application.dto.MemeSourceResponse;
 import com.trendizm.backend.lookup.application.port.MemeSourceService;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -41,10 +41,10 @@ public class ChatServiceImpl implements ChatService {
     private final MemeSourceService memeSourceService;
 
     @Override
-    public PageResponse<ChatConversationResponse> getConversations(Long userId, int page, int size) {
+    public PageResponse<ChatConversationsResponse> getConversations(Long userId, int page, int size) {
         return PageResponse.from(
                 conversationRepository.findByUserIdOrderByLastMessageAtDescIdDesc(userId, PageRequest.of(page, size)),
-                ChatConversationResponse::from);
+                ChatConversationsResponse::from);
     }
 
     /**
@@ -53,14 +53,14 @@ public class ChatServiceImpl implements ChatService {
      * 근거 문서의 단어도 한 번에 묻고, 답변한 뒤에 숨긴 문서는 뺀다
      */
     @Override
-    public ChatMessagesResult getMessages(Long userId, Long conversationId, Long beforeId, int size) {
+    public ChatConversationMessagesResponse getMessages(Long userId, Long conversationId, Long beforeId, int size) {
         ChatConversation conversation = findOwn(userId, conversationId);
         List<ChatMessage> newestFirst = messageRepository.findByConversationIdAndIdLessThanOrderByIdDesc(
                 conversation.getId(), beforeId == null ? Long.MAX_VALUE : beforeId, PageRequest.of(0, size + 1));
         boolean hasMore = newestFirst.size() > size;
         List<ChatMessage> messages = new ArrayList<>(newestFirst.subList(0, Math.min(size, newestFirst.size())));
         Collections.reverse(messages);
-        return new ChatMessagesResult(withSources(messages), hasMore);
+        return new ChatConversationMessagesResponse(withSources(messages), hasMore);
     }
 
     private List<ChatMessageResponse> withSources(List<ChatMessage> messages) {
@@ -69,18 +69,18 @@ public class ChatServiceImpl implements ChatService {
         }
         List<ChatMessageSource> sources = sourceRepository
                 .findByMessageIdIn(messages.stream().map(ChatMessage::getId).toList()).stream()
-                .filter(source -> MemeSource.TARGET.equals(source.getTarget()))
+                .filter(source -> MemeSourceResponse.TARGET.equals(source.getTarget()))
                 .toList();
-        Map<Long, MemeSourceLink> links = memeSourceService
+        Map<Long, MemeSourceLinkResponse> links = memeSourceService
                 .getLinks(sources.stream().map(ChatMessageSource::getTargetId).collect(Collectors.toSet())).stream()
-                .collect(Collectors.toMap(MemeSourceLink::id, Function.identity()));
-        Map<Long, List<ChatAnswerSource>> sourcesByMessage = sources.stream()
+                .collect(Collectors.toMap(MemeSourceLinkResponse::id, Function.identity()));
+        Map<Long, List<ChatAnswerSourceResponse>> sourcesByMessage = sources.stream()
                 .filter(source -> links.containsKey(source.getTargetId()))
                 .sorted(Comparator.comparingDouble(ChatMessageSource::getSimilarity).reversed()
                         .thenComparing(ChatMessageSource::getId))
                 .collect(Collectors.groupingBy(ChatMessageSource::getMessageId,
                         Collectors.mapping(
-                        source -> ChatAnswerSource.of(links.get(source.getTargetId()), source.getSimilarity()),
+                        source -> ChatAnswerSourceResponse.of(links.get(source.getTargetId()), source.getSimilarity()),
                         Collectors.toList())));
         return messages.stream()
                 .map(message -> ChatMessageResponse.from(message)

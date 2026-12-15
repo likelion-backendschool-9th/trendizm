@@ -2,12 +2,14 @@ package com.trendizm.backend.feed.adapter.in.web;
 
 import com.trendizm.backend.feed.adapter.in.web.dto.ClusterBulkFilterRequest;
 import com.trendizm.backend.feed.adapter.in.web.dto.ClusterIdsRequest;
-import com.trendizm.backend.feed.application.dto.ClusterBulkChange;
-import com.trendizm.backend.feed.application.dto.ClusterResponse;
-import com.trendizm.backend.feed.application.dto.ClusterSummary;
-import com.trendizm.backend.feed.application.dto.FeedCollectProgress;
-import com.trendizm.backend.feed.application.dto.FeedThumbnailCleanupResult;
-import com.trendizm.backend.feed.application.dto.FeedThumbnailOrphans;
+import com.trendizm.backend.feed.application.dto.AdminFeedsClustersCloseAllResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsClustersCloseResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsClustersOpenAllResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsClustersOpenResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsClustersResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsThumbnailsCleanupResponse;
 import com.trendizm.backend.feed.application.port.ClusterService;
 import com.trendizm.backend.feed.application.port.FeedCollectService;
 import com.trendizm.backend.global.response.PageResponse;
@@ -48,13 +50,13 @@ public class FeedAdminController {
      */
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public FeedCollectProgress startCollect() {
+    public AdminFeedsResponse.Collect startCollect() {
         return feedCollectService.startCollect();
     }
 
     /** 피드 수집 작업의 지금 상태와 처리한 개수. 서버를 켠 뒤 실행한 적이 없으면 state가 IDLE이다 */
     @GetMapping("/status")
-    public FeedCollectProgress getCollectStatus() {
+    public AdminFeedsStatusResponse getCollectStatus() {
         return feedCollectService.getCollectStatus();
     }
 
@@ -64,7 +66,7 @@ public class FeedAdminController {
      * - 피드 수집 중이면 409 FEED_COLLECT_RUNNING
      */
     @GetMapping("/thumbnails/cleanup")
-    public FeedThumbnailOrphans findOrphanThumbnails() {
+    public AdminFeedsThumbnailsCleanupResponse findOrphanThumbnails() {
         return feedCollectService.findOrphanThumbnails();
     }
 
@@ -74,7 +76,7 @@ public class FeedAdminController {
      * - 피드 수집 중이면 409 FEED_COLLECT_RUNNING
      */
     @PostMapping("/thumbnails/cleanup")
-    public FeedThumbnailCleanupResult cleanupThumbnails() {
+    public AdminFeedsThumbnailsCleanupResponse.Cleanup cleanupThumbnails() {
         return feedCollectService.cleanupThumbnails();
     }
 
@@ -86,7 +88,7 @@ public class FeedAdminController {
      * 항목마다 숨기지 않은 피드 수(feedCount)가 있다.
      */
     @GetMapping("/clusters")
-    public PageResponse<ClusterSummary> getClusters(
+    public PageResponse<AdminFeedsClustersResponse> getClusters(
             @RequestParam(name = "public", required = false) Boolean isPublic,
             @RequestParam(required = false)
             @Size(max = 50, message = "검색어는 50자 이하여야 합니다.")
@@ -103,13 +105,13 @@ public class FeedAdminController {
      * - 없는 클러스터 id가 있으면 400 FEED_CLUSTER_NOT_FOUND (아무것도 바꾸지 않는다)
      */
     @PostMapping("/clusters/open")
-    public List<ClusterResponse> openClusters(@Valid @RequestBody ClusterIdsRequest request) {
+    public List<AdminFeedsClustersOpenResponse> openClusters(@Valid @RequestBody ClusterIdsRequest request) {
         return clusterService.openClusters(request.clusterIds());
     }
 
     /** 클러스터를 비공개로 바꾼다. 응답과 오류는 공개(/clusters/open)와 같다 */
     @PostMapping("/clusters/close")
-    public List<ClusterResponse> closeClusters(@Valid @RequestBody ClusterIdsRequest request) {
+    public List<AdminFeedsClustersCloseResponse> closeClusters(@Valid @RequestBody ClusterIdsRequest request) {
         return clusterService.closeClusters(request.clusterIds());
     }
 
@@ -120,13 +122,13 @@ public class FeedAdminController {
      * - expectedTotal(화면에서 본 전체 개수)이 지금 개수와 다르면 409 FEED_CLUSTER_LIST_CHANGED
      */
     @PostMapping("/clusters/open-all")
-    public ClusterBulkChange openAllClusters(@Valid @RequestBody ClusterBulkFilterRequest request) {
+    public AdminFeedsClustersOpenAllResponse openAllClusters(@Valid @RequestBody ClusterBulkFilterRequest request) {
         return clusterService.openAll(request.isPublic(), request.query(), request.expectedTotal());
     }
 
     /** 목록과 같은 조건에 맞는 클러스터 중 공개인 것을 모두 비공개로 바꾼다. 응답은 공개(/clusters/open-all)와 같다 */
     @PostMapping("/clusters/close-all")
-    public ClusterBulkChange closeAllClusters(@Valid @RequestBody ClusterBulkFilterRequest request) {
+    public AdminFeedsClustersCloseAllResponse closeAllClusters(@Valid @RequestBody ClusterBulkFilterRequest request) {
         return clusterService.closeAll(request.isPublic(), request.query(), request.expectedTotal());
     }
 }

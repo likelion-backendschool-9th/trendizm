@@ -3,18 +3,18 @@ package com.trendizm.backend.item.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.item.application.dto.CreateItemAccuseCommand;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
-import com.trendizm.backend.item.application.dto.ItemAccuseTarget;
-import com.trendizm.backend.item.application.dto.ItemCommentResponse;
-import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
-import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.ItemAccuseTargetResponse;
+import com.trendizm.backend.item.application.dto.ItemCommentsResponse;
+import com.trendizm.backend.item.application.dto.ItemRecommendationsResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemAccuseCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.ItemQuestionQuery;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.ItemModerationService;
@@ -24,7 +24,7 @@ import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -86,7 +86,7 @@ class ItemModerationServiceTest {
 
     /** 신고 저장 규칙은 AccuseServiceTest에서 보므로 여기서는 accuse에 바로 넣는다 */
     private void accuse(String target, Long targetId, Long userId) {
-        accuseService.accuse(new CreateAccuseCommand(target, targetId, null, userId, "hate", null));
+        accuseService.accuseLookupMeme(new CreateAccuseCommand(target, targetId, null, userId, "hate", null));
     }
 
     private String closeAction(String target, Long targetId) {
@@ -97,7 +97,7 @@ class ItemModerationServiceTest {
         return actions.get(0);
     }
 
-    private List<ItemCommentResponse> comments() {
+    private List<ItemCommentsResponse> comments() {
         return itemService.getComments(questionId, viewer, 0, 20).content();
     }
 
@@ -111,23 +111,23 @@ class ItemModerationServiceTest {
     void 대상_조회() {
         itemService.changeQuestionVisibility(questionId, false);
 
-        ItemAccuseTarget question = moderationService.getQuestionTargets(List.of(questionId, -1L)).get(0);
+        ItemAccuseTargetResponse question = moderationService.getQuestionTargets(List.of(questionId, -1L)).get(0);
         assertThat(question.authorId()).isEqualTo(asker);
         assertThat(question.title()).isEqualTo("양말 추천해주세요");
         assertThat(question.text()).isEqualTo("따뜻한 양말");
         assertThat(question.status()).isEqualTo("hidden");
 
-        ItemAccuseTarget item = moderationService.getRecommendationTargets(List.of(itemId)).get(0);
+        ItemAccuseTargetResponse item = moderationService.getRecommendationTargets(List.of(itemId)).get(0);
         assertThat(item.authorId()).isEqualTo(recommender);
         assertThat(item.title()).isEqualTo("울 양말");
         assertThat(item.status()).isEqualTo("public");
         assertThat(item.questionTitle()).isEqualTo("양말 추천해주세요");
 
-        List<ItemAccuseTarget> comments = moderationService.getCommentTargets(List.of(commentId, replyId, -1L));
-        assertThat(comments).extracting(ItemAccuseTarget::id).containsExactlyInAnyOrder(commentId, replyId);
-        assertThat(comments).extracting(ItemAccuseTarget::questionId).containsOnly(questionId);
-        assertThat(comments).extracting(ItemAccuseTarget::title).containsOnlyNulls();
-        assertThat(comments).extracting(ItemAccuseTarget::updatedAt).doesNotContainNull();
+        List<ItemAccuseTargetResponse> comments = moderationService.getCommentTargets(List.of(commentId, replyId, -1L));
+        assertThat(comments).extracting(ItemAccuseTargetResponse::id).containsExactlyInAnyOrder(commentId, replyId);
+        assertThat(comments).extracting(ItemAccuseTargetResponse::questionId).containsOnly(questionId);
+        assertThat(comments).extracting(ItemAccuseTargetResponse::title).containsOnlyNulls();
+        assertThat(comments).extracting(ItemAccuseTargetResponse::updatedAt).doesNotContainNull();
         assertThat(moderationService.getCommentTargets(List.of())).isEmpty();
 
         itemService.changeRecommendationVisibility(itemId, false);
@@ -157,7 +157,7 @@ class ItemModerationServiceTest {
         assertThat(closeAction(ItemComment.TABLE_NAME, commentId)).isEqualTo("DELETED");
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM item_comment_likes WHERE comment_id = ?",
                 Long.class, commentId)).isZero();
-        ItemAccuseTarget target = moderationService.getCommentTargets(List.of(commentId)).get(0);
+        ItemAccuseTargetResponse target = moderationService.getCommentTargets(List.of(commentId)).get(0);
         assertThat(target.status()).isEqualTo("deleted");
         assertThat(target.updatedAt()).isNull();
     }
@@ -170,16 +170,16 @@ class ItemModerationServiceTest {
 
         moderationService.deleteComment(commentId);
 
-        List<ItemCommentResponse> listed = comments();
+        List<ItemCommentsResponse> listed = comments();
         assertThat(listed).hasSize(1);
-        ItemCommentResponse deleted = listed.get(0);
+        ItemCommentsResponse deleted = listed.get(0);
         assertThat(deleted.deleted()).isTrue();
         assertThat(deleted.content()).isNull();
         assertThat(deleted.authorNickname()).isNull();
         assertThat(deleted.likeCount()).isZero();
         assertThat(deleted.accusedByMe()).isFalse();
         assertThat(itemService.getComments(questionId, recommender, 0, 20).content().get(0).mine()).isFalse();
-        assertThat(deleted.replies()).extracting(ItemCommentResponse::id).containsExactly(replyId);
+        assertThat(deleted.replies()).extracting(ItemCommentsResponse::id).containsExactly(replyId);
 
         moderationService.deleteComment(replyId);
 
@@ -235,7 +235,7 @@ class ItemModerationServiceTest {
 
         assertThat(closeAction(Item.TABLE_NAME, itemId)).isEqualTo("AD_MARKED");
         entityManager.clear();
-        ItemResponse locked = itemService.getRecommendations(questionId, viewer).get(0);
+        ItemRecommendationsResponse locked = itemService.getRecommendations(questionId, viewer).get(0);
         assertThat(locked.locked()).isTrue();
         assertThat(locked.adDisclosures()).containsExactly("none", "admin-marked");
         assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content().get(0)

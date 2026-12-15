@@ -1,7 +1,7 @@
 package com.trendizm.backend.activity.application.port;
 
-import com.trendizm.backend.activity.application.dto.PopularSearch;
-import com.trendizm.backend.lookup.application.dto.MemeCardResponse;
+import com.trendizm.backend.activity.application.dto.ActivityPopularSearchesResponse;
+import com.trendizm.backend.lookup.application.dto.ActivityMeRecentMemesResponse;
 import java.util.List;
 
 /**
@@ -25,10 +25,10 @@ public interface ActivityService {
      * 그 전 24시간 순위와 비교한 변화가 들어간다. 5분 동안 같은 결과를 준다.
      * 집계를 읽지 못하면 직전 결과(없으면 빈 목록)를 주고 30초 뒤 다시 읽어 본다
      */
-    List<PopularSearch> getPopularSearches();
+    List<ActivityPopularSearchesResponse> getPopularSearches();
 
     /** 최근 본 밈 최대 size개(최신순, 같은 문서는 한 번, 숨기거나 지운 문서는 뺀다) */
-    List<MemeCardResponse> getRecentMemes(Long userId, int size);
+    List<ActivityMeRecentMemesResponse> getRecentMemes(Long userId, int size);
 
     /** 회원의 활동 기록을 지운다(탈퇴 회원 익명화. 익명화와 같은 트랜잭션에서 부른다) */
     void deleteRecordsOf(Long userId);

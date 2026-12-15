@@ -10,9 +10,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.trendizm.backend.embedding.application.port.EmbeddingService;
-import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeTitleChangedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeVisibilityChangedEvent;
+import com.trendizm.backend.lookup.application.event.MemeOpinionsChangedEvent;
+import com.trendizm.backend.lookup.application.event.MemeTitleChangedEvent;
+import com.trendizm.backend.lookup.application.event.MemeVisibilityChangedEvent;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

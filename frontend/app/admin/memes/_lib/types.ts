@@ -1,4 +1,4 @@
-// 관리자 밈 등록 관리 API 응답. 백엔드 admin.application.dto의 AdminMemeSummary·AdminMemeStats와 같은 모양이다.
+// 관리자 밈 등록 관리 API 응답. 백엔드 admin.application.dto의 AdminMemesResponse·AdminMemesStatsResponse와 같은 모양이다.
 
 /** GET /api/admin/memes 목록의 문서 하나 */
 export type AdminMeme = {

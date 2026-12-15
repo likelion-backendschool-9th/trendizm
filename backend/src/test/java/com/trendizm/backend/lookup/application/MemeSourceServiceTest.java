@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.trendizm.backend.lookup.application.dto.MemeSource;
-import com.trendizm.backend.lookup.application.dto.MemeSourceLink;
+import com.trendizm.backend.lookup.application.dto.MemeSourceLinkResponse;
+import com.trendizm.backend.lookup.application.dto.MemeSourceResponse;
 import com.trendizm.backend.lookup.application.port.MemeEmbeddingService;
 import com.trendizm.backend.lookup.application.port.MemeSourceService;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
@@ -54,14 +54,14 @@ class MemeSourceServiceTest {
         opinion(first, "셋째", 3);
         opinion(first, "둘째", 5);
 
-        List<MemeSource> sources = memeSourceService.getSources(List.of(warned.getId(), first.getId()));
+        List<MemeSourceResponse> sources = memeSourceService.getSources(List.of(warned.getId(), first.getId()));
 
-        assertThat(sources).extracting(MemeSource::word).containsExactly("경고단어", "럭키비키");
-        assertThat(sources).extracting(MemeSource::warned).containsExactly(true, false);
+        assertThat(sources).extracting(MemeSourceResponse::word).containsExactly("경고단어", "럭키비키");
+        assertThat(sources).extracting(MemeSourceResponse::warned).containsExactly(true, false);
         assertThat(sources.get(1).opinions()).containsExactly(
-                new MemeSource.Opinion("첫째", "첫째 설명", 9, 1),
-                new MemeSource.Opinion("둘째", "둘째 설명", 5, 1),
-                new MemeSource.Opinion("셋째", "셋째 설명", 3, 1));
+                new MemeSourceResponse.Opinion("첫째", "첫째 설명", 9, 1),
+                new MemeSourceResponse.Opinion("둘째", "둘째 설명", 5, 1),
+                new MemeSourceResponse.Opinion("셋째", "셋째 설명", 3, 1));
         verify(embeddingService, never()).refreshLater(first.getId());
     }
 
@@ -92,8 +92,8 @@ class MemeSourceServiceTest {
 
         assertThat(memeSourceService.getLinks(List.of(shown.getId(), warned.getId(), hidden.getId(), -1L)))
                 .containsExactlyInAnyOrder(
-                        new MemeSourceLink(shown.getId(), "럭키비키", "원영적 사고", "https://youtube.com/watch?v=lucky01", false),
-                        new MemeSourceLink(warned.getId(), "경고단어", null, "https://youtube.com/watch?v=warned1", true));
+                        new MemeSourceLinkResponse(shown.getId(), "럭키비키", "원영적 사고", "https://youtube.com/watch?v=lucky01", false),
+                        new MemeSourceLinkResponse(warned.getId(), "경고단어", null, "https://youtube.com/watch?v=warned1", true));
         assertThat(memeSourceService.getLinks(List.of())).isEmpty();
         verify(embeddingService, never()).refreshLater(hidden.getId());
     }

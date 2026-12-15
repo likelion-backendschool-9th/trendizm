@@ -1,6 +1,6 @@
 package com.trendizm.backend.admin.adapter.in.event;
 
-import com.trendizm.backend.accuse.application.dto.AccuseAutoHideReachedEvent;
+import com.trendizm.backend.accuse.application.event.AccuseAutoHideReachedEvent;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.atomic.AtomicInteger;

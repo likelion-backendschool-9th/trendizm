@@ -12,8 +12,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.trendizm.backend.admin.application.port.AdminFeedService;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
-import com.trendizm.backend.feed.application.dto.FeedAdminStats;
-import com.trendizm.backend.feed.application.dto.FeedAdminSummary;
+import com.trendizm.backend.feed.application.dto.AdminFeedVisibilityResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatsResponse;
 import com.trendizm.backend.global.response.PageResponse;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -94,7 +95,7 @@ class AdminFeedControllerTest {
     @Test
     @DisplayName("현황 숫자를 준다")
     void 현황() throws Exception {
-        when(feedService.getStats()).thenReturn(new FeedAdminStats(4, 3, 1));
+        when(feedService.getStats()).thenReturn(new AdminFeedsStatsResponse(4, 3, 1));
 
         mockMvc.perform(get("/api/admin/feeds/stats").with(ADMIN))
                 .andExpect(status().isOk())
@@ -106,7 +107,7 @@ class AdminFeedControllerTest {
     @Test
     @DisplayName("숨김 요청은 피드 id와 hidden을 넘긴다. hidden이 없으면 400")
     void 숨기기() throws Exception {
-        when(feedService.changeVisibility(3L, true)).thenReturn(summary(true));
+        when(feedService.changeVisibility(3L, true)).thenReturn(visibility(true));
 
         mockMvc.perform(put("/api/admin/feeds/3/visibility")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -143,12 +144,17 @@ class AdminFeedControllerTest {
         verifyNoInteractions(feedService);
     }
 
-    private static PageResponse<FeedAdminSummary> page() {
+    private static PageResponse<AdminFeedsResponse> page() {
         return new PageResponse<>(List.of(summary(false)), 0, 20, 1, 1, false);
     }
 
-    private static FeedAdminSummary summary(boolean hidden) {
-        return new FeedAdminSummary(3L, "youtube", "abc", "short", "예시", "채널", null,
+    private static AdminFeedsResponse summary(boolean hidden) {
+        return new AdminFeedsResponse(3L, "youtube", "abc", "short", "예시", "채널", null,
+                "https://www.youtube.com/shorts/abc", 10L, 15, LocalDateTime.of(2026, 12, 1, 9, 0), hidden, List.of());
+    }
+
+    private static AdminFeedVisibilityResponse visibility(boolean hidden) {
+        return new AdminFeedVisibilityResponse(3L, "youtube", "abc", "short", "예시", "채널", null,
                 "https://www.youtube.com/shorts/abc", 10L, 15, LocalDateTime.of(2026, 12, 1, 9, 0), hidden, List.of());
     }
 }

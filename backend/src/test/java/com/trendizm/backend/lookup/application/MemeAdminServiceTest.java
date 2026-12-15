@@ -5,10 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.lookup.application.dto.MemeAdminInterpretationResponse;
-import com.trendizm.backend.lookup.application.dto.MemeAdminStats;
-import com.trendizm.backend.lookup.application.dto.MemeAdminSummary;
-import com.trendizm.backend.lookup.application.dto.MemeTitleChangedEvent;
+import com.trendizm.backend.lookup.application.dto.AdminMemeInterpretationsResponse;
+import com.trendizm.backend.lookup.application.dto.MemeAdminStatsResponse;
+import com.trendizm.backend.lookup.application.dto.MemeAdminSummaryResponse;
+import com.trendizm.backend.lookup.application.event.MemeTitleChangedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAdminService;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
@@ -61,7 +61,7 @@ class MemeAdminServiceTest {
     }
 
     private List<Long> ids(String status, String keyword) {
-        return memeAdminService.getMemes(status, keyword, 0, 20).content().stream().map(MemeAdminSummary::id).toList();
+        return memeAdminService.getMemes(status, keyword, 0, 20).content().stream().map(MemeAdminSummaryResponse::id).toList();
     }
 
     @Test
@@ -71,11 +71,11 @@ class MemeAdminServiceTest {
         interpretationRepository.save(MemeInterpretation.create(open.getId(), WRITER, "다른 뜻", "설명"));
         interpretationRepository.save(MemeInterpretation.create(open.getId(), WRITER, "나쁜 뜻", "설명")).hide();
 
-        PageResponse<MemeAdminSummary> page = memeAdminService.getMemes("all", null, 0, 20);
+        PageResponse<MemeAdminSummaryResponse> page = memeAdminService.getMemes("all", null, 0, 20);
 
         assertThat(page.totalElements()).isEqualTo(3);
-        assertThat(page.content()).extracting(MemeAdminSummary::status).containsExactly("hidden", "warned", "public");
-        MemeAdminSummary tmi = page.content().get(2);
+        assertThat(page.content()).extracting(MemeAdminSummaryResponse::status).containsExactly("hidden", "warned", "public");
+        MemeAdminSummaryResponse tmi = page.content().get(2);
         assertThat(tmi.word()).isEqualTo("tmi");
         assertThat(tmi.title()).isEqualTo("TMI 뜻");
         assertThat(tmi.sourceUrl()).isEqualTo(open.getSourceUrl());
@@ -156,9 +156,9 @@ class MemeAdminServiceTest {
     @Test
     @DisplayName("페이지로 나눠 주고 전체 수는 조건에 맞는 문서 수다")
     void 페이지() {
-        PageResponse<MemeAdminSummary> second = memeAdminService.getMemes("all", null, 1, 2);
+        PageResponse<MemeAdminSummaryResponse> second = memeAdminService.getMemes("all", null, 1, 2);
 
-        assertThat(second.content()).extracting(MemeAdminSummary::id).containsExactly(open.getId());
+        assertThat(second.content()).extracting(MemeAdminSummaryResponse::id).containsExactly(open.getId());
         assertThat(second.totalElements()).isEqualTo(3);
         assertThat(second.hasNext()).isFalse();
     }
@@ -166,7 +166,7 @@ class MemeAdminServiceTest {
     @Test
     @DisplayName("문서 수: 경고 문서는 공개 중에 넣어 센다")
     void 문서_수() {
-        assertThat(memeAdminService.getStats()).isEqualTo(new MemeAdminStats(3, 2, 1));
+        assertThat(memeAdminService.getStats()).isEqualTo(new MemeAdminStatsResponse(3, 2, 1));
     }
 
     @Test
@@ -176,16 +176,16 @@ class MemeAdminServiceTest {
         deleted.markDeleted(LocalDateTime.now());
         List<Long> chosen = List.of(open.getId(), hidden.getId(), deleted.getId(), 9_999L);
 
-        PageResponse<MemeAdminSummary> all = memeAdminService.getMemesIn(chosen, null, 0, 20);
-        PageResponse<MemeAdminSummary> second = memeAdminService.getMemesIn(chosen, null, 1, 1);
+        PageResponse<MemeAdminSummaryResponse> all = memeAdminService.getMemesIn(chosen, null, 0, 20);
+        PageResponse<MemeAdminSummaryResponse> second = memeAdminService.getMemesIn(chosen, null, 1, 1);
 
-        assertThat(all.content()).extracting(MemeAdminSummary::id).containsExactly(hidden.getId(), open.getId());
+        assertThat(all.content()).extracting(MemeAdminSummaryResponse::id).containsExactly(hidden.getId(), open.getId());
         assertThat(all.totalElements()).isEqualTo(2);
-        assertThat(second.content()).extracting(MemeAdminSummary::id).containsExactly(open.getId());
+        assertThat(second.content()).extracting(MemeAdminSummaryResponse::id).containsExactly(open.getId());
         assertThat(second.hasNext()).isFalse();
-        assertThat(memeAdminService.getMemesIn(chosen, " tm ", 0, 20).content()).extracting(MemeAdminSummary::id)
+        assertThat(memeAdminService.getMemesIn(chosen, " tm ", 0, 20).content()).extracting(MemeAdminSummaryResponse::id)
                 .containsExactly(open.getId());
-        assertThat(memeAdminService.getMemesIn(chosen, "youtu.be/abcdef", 0, 20).content()).extracting(MemeAdminSummary::id)
+        assertThat(memeAdminService.getMemesIn(chosen, "youtu.be/abcdef", 0, 20).content()).extracting(MemeAdminSummaryResponse::id)
                 .containsExactly(open.getId());
         assertThat(memeAdminService.getMemesIn(List.of(), null, 0, 20).content()).isEmpty();
     }
@@ -196,9 +196,9 @@ class MemeAdminServiceTest {
         String word = hidden.getWord();
         String sourceUrl = hidden.getSourceUrl();
 
-        MemeAdminSummary hiddenTitle = memeAdminService.changeTitle(hidden.getId(), "  숨긴 제목  ");
-        MemeAdminSummary warnedTitle = memeAdminService.changeTitle(warned.getId(), "경고 제목");
-        MemeAdminSummary cleared = memeAdminService.changeTitle(open.getId(), "   ");
+        MemeAdminSummaryResponse hiddenTitle = memeAdminService.changeTitle(hidden.getId(), "  숨긴 제목  ");
+        MemeAdminSummaryResponse warnedTitle = memeAdminService.changeTitle(warned.getId(), "경고 제목");
+        MemeAdminSummaryResponse cleared = memeAdminService.changeTitle(open.getId(), "   ");
         // 보이지 않는 글자(NBSP·폭 없는 공백)만 있어도 제목 없음
         assertThat(memeAdminService.changeTitle(open.getId(), "\u00A0\u200B").title()).isNull();
 
@@ -271,11 +271,11 @@ class MemeAdminServiceTest {
         interpretationRepository.addVoteCounts(tiedNewer.getId(), 2, 0);
         interpretationRepository.addVoteCounts(hiddenOpinion.getId(), 9, 0);
 
-        List<MemeAdminInterpretationResponse> rows = memeAdminService.getInterpretations(open.getId());
+        List<AdminMemeInterpretationsResponse> rows = memeAdminService.getInterpretations(open.getId());
 
-        assertThat(rows).extracting(MemeAdminInterpretationResponse::meaning)
+        assertThat(rows).extracting(AdminMemeInterpretationsResponse::meaning)
                 .containsExactly("숨긴 뜻", "높은 뜻", "중간 뜻", "같은 뜻 나중", "같은 뜻 먼저", "낮은 뜻");
-        assertThat(rows).extracting(MemeAdminInterpretationResponse::aiReviewed)
+        assertThat(rows).extracting(AdminMemeInterpretationsResponse::aiReviewed)
                 .containsExactly(false, true, true, true, false, false);
         assertThat(rows.getFirst().status()).isEqualTo("hidden");
         assertThat(rows.getFirst().agreeCount()).isEqualTo(9);
@@ -298,16 +298,16 @@ class MemeAdminServiceTest {
             interpretationRepository.addVoteCounts(saved.get(i).getId(), i, 0);
         }
 
-        List<MemeAdminInterpretationResponse> rows = memeAdminService.getInterpretations(many.getId());
+        List<AdminMemeInterpretationsResponse> rows = memeAdminService.getInterpretations(many.getId());
 
         assertThat(rows).hasSize(50);
         assertThat(rows.getFirst().meaning()).isEqualTo("뜻50");
-        assertThat(rows).extracting(MemeAdminInterpretationResponse::meaning).doesNotContain("뜻0");
-        assertThat(rows).filteredOn(MemeAdminInterpretationResponse::aiReviewed).hasSize(3);
+        assertThat(rows).extracting(AdminMemeInterpretationsResponse::meaning).doesNotContain("뜻0");
+        assertThat(rows).filteredOn(AdminMemeInterpretationsResponse::aiReviewed).hasSize(3);
 
         interpretationRepository.save(MemeInterpretation.create(hidden.getId(), WRITER, "숨긴 문서 뜻", "내용"));
         assertThat(memeAdminService.getInterpretations(hidden.getId()))
-                .extracting(MemeAdminInterpretationResponse::meaning)
+                .extracting(AdminMemeInterpretationsResponse::meaning)
                 .containsExactly("숨긴 문서 뜻");
 
         Meme deleted = memeRepository.save(Meme.create("지운의견문서", WRITER, "https://example.com/post/gone", null));

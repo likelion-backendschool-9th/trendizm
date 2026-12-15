@@ -2,14 +2,14 @@ package com.trendizm.backend.rating.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.rating.application.dto.RatingContentAdminSummary;
-import com.trendizm.backend.rating.application.dto.RatingParticipants;
+import com.trendizm.backend.rating.application.dto.RatingContentAdminSummaryResponse;
+import com.trendizm.backend.rating.application.dto.RatingParticipantsResponse;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.application.port.RatingAdminService;
 import com.trendizm.backend.rating.application.port.out.RatingContentRepository;
 import com.trendizm.backend.rating.application.port.out.RatingRepository;
-import com.trendizm.backend.rating.application.port.out.ReviewContentId;
-import com.trendizm.backend.rating.application.port.out.SentimentCount;
+import com.trendizm.backend.rating.application.port.out.external.ReviewContentId;
+import com.trendizm.backend.rating.application.port.out.external.SentimentCount;
 import com.trendizm.backend.rating.domain.entity.RatingContent;
 import com.trendizm.backend.rating.domain.enums.RatingContentCategory;
 import com.trendizm.backend.rating.domain.enums.RatingContentVisibility;
@@ -42,8 +42,8 @@ public class RatingAdminServiceImpl implements RatingAdminService {
 
     /** 콘텐츠를 한 페이지 가져온 뒤 좋아요·싫어요 수를 한 번에 센다(쿼리 3번: 목록, 전체 수, 호불호 수) */
     @Override
-    public PageResponse<RatingContentAdminSummary> getContents(String visibility, String category, String keyword,
-                                                               int page, int size) {
+    public PageResponse<RatingContentAdminSummaryResponse> getContents(String visibility, String category, String keyword,
+                                                                       int page, int size) {
         Page<RatingContent> contents = findContents(parseVisibilities(visibility), parseCategory(category),
                 keyword == null ? "" : keyword.strip(), PageRequest.of(page, size, LATEST_FIRST));
         Map<Long, long[]> counts = countSentiments(contents.map(RatingContent::getId).getContent());
@@ -52,7 +52,7 @@ public class RatingAdminServiceImpl implements RatingAdminService {
 
     /** 사용자 화면의 "후기 많은 순"과 같은 조회를 쓴다 */
     @Override
-    public List<RatingContentAdminSummary> getTopContents(int limit) {
+    public List<RatingContentAdminSummaryResponse> getTopContents(int limit) {
         List<RatingContent> contents = contentRepository.findByVisibilityOrderByReviewCount(
                 RatingContentVisibility.PUBLIC, null, null, null, PageRequest.of(0, limit)).getContent();
         Map<Long, long[]> counts = countSentiments(contents.stream().map(RatingContent::getId).toList());
@@ -84,11 +84,11 @@ public class RatingAdminServiceImpl implements RatingAdminService {
     }
 
     @Override
-    public RatingParticipants getParticipants(Long contentId) {
+    public RatingParticipantsResponse getParticipants(Long contentId) {
         if (contentRepository.findById(contentId).isEmpty()) {
             throw new BusinessException(RatingErrorCode.RATING_CONTENT_NOT_FOUND);
         }
-        return new RatingParticipants(
+        return new RatingParticipantsResponse(
                 ratingRepository.findPublicUserIdsByContentIdAndSentiment(contentId, Sentiment.LIKE),
                 ratingRepository.findPublicUserIdsByContentIdAndSentiment(contentId, Sentiment.DISLIKE));
     }
@@ -120,9 +120,9 @@ public class RatingAdminServiceImpl implements RatingAdminService {
         return counts;
     }
 
-    private static RatingContentAdminSummary toSummary(RatingContent content, Map<Long, long[]> counts) {
+    private static RatingContentAdminSummaryResponse toSummary(RatingContent content, Map<Long, long[]> counts) {
         long[] count = counts.getOrDefault(content.getId(), new long[2]);
-        return new RatingContentAdminSummary(
+        return new RatingContentAdminSummaryResponse(
                 content.getId(),
                 content.getTitle(),
                 content.getCategory().getSlug(),

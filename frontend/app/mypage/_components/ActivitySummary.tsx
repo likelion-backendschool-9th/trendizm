@@ -7,7 +7,7 @@ import { apiFetch } from "@/lib/api/client";
 // 마이페이지 첫 화면의 활동 요약(#189). 보유 포인트와 작성한 댓글 수는 GET /api/mypage로 받는다.
 // 저장한 콘텐츠 수는 GET /api/saves/me/count로 받는다(#229). 숨겨진 글도 목록에 남아 있어서 함께 센다.
 
-/** 백엔드 MypageSummary */
+/** 백엔드 MypageResponse */
 type MypageSummary = { pointBalance: number; commentCount: number };
 
 export default function ActivitySummary() {

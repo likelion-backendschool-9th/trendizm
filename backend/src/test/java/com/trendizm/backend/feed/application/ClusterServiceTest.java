@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
-import com.trendizm.backend.feed.application.dto.ClusterBulkChange;
-import com.trendizm.backend.feed.application.dto.ClusterResponse;
-import com.trendizm.backend.feed.application.dto.ClusterSummary;
+import com.trendizm.backend.feed.application.dto.AdminFeedsClustersCloseAllResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsClustersCloseResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsClustersOpenAllResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsClustersOpenResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsClustersResponse;
+import com.trendizm.backend.feed.application.dto.FeedsClustersResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.ClusterService;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
@@ -64,22 +67,22 @@ class ClusterServiceTest {
         entityManager.createQuery("update Feed x set x.status = :status where x.id = :id")
                 .setParameter("status", FeedStatus.HIDDEN).setParameter("id", hidden).executeUpdate();
 
-        PageResponse<ClusterSummary> all = clusterService.getClusters(null, null, 0);
-        assertThat(all.content()).extracting(ClusterSummary::id, ClusterSummary::name, ClusterSummary::isPublic,
-                        ClusterSummary::feedCount)
+        PageResponse<AdminFeedsClustersResponse> all = clusterService.getClusters(null, null, 0);
+        assertThat(all.content()).extracting(AdminFeedsClustersResponse::id, AdminFeedsClustersResponse::name, AdminFeedsClustersResponse::isPublic,
+                        AdminFeedsClustersResponse::feedCount)
                 .containsExactly(tuple(nasa, "NASA 100%", false, 0L), tuple(fish, "방어", false, 0L),
                         tuple(space, "우주", true, 1L), tuple(food, "맛집", false, 2L));
         assertThat(all.totalElements()).isEqualTo(4);
         assertThat(all.size()).isEqualTo(50);
 
-        assertThat(clusterService.getClusters(true, null, 0).content()).extracting(ClusterSummary::id)
+        assertThat(clusterService.getClusters(true, null, 0).content()).extracting(AdminFeedsClustersResponse::id)
                 .containsExactly(space);
-        assertThat(clusterService.getClusters(false, " 맛 ", 0).content()).extracting(ClusterSummary::id)
+        assertThat(clusterService.getClusters(false, " 맛 ", 0).content()).extracting(AdminFeedsClustersResponse::id)
                 .containsExactly(food);
-        assertThat(clusterService.getClusters(null, "nasa", 0).content()).extracting(ClusterSummary::id)
+        assertThat(clusterService.getClusters(null, "nasa", 0).content()).extracting(AdminFeedsClustersResponse::id)
                 .containsExactly(nasa);
         // %·_는 글자 그대로 찾는다
-        assertThat(clusterService.getClusters(null, "0%", 0).content()).extracting(ClusterSummary::id)
+        assertThat(clusterService.getClusters(null, "0%", 0).content()).extracting(AdminFeedsClustersResponse::id)
                 .containsExactly(nasa);
         assertThat(clusterService.getClusters(null, "_", 0).content()).isEmpty();
         assertThat(clusterService.getClusters(true, "맛", 0).content()).isEmpty();
@@ -89,17 +92,18 @@ class ClusterServiceTest {
     @Test
     @DisplayName("받은 클러스터를 공개·비공개로 바꾸고 id 순으로 돌려준다. 같은 id는 한 번으로 보고, 받지 않은 클러스터는 그대로다")
     void 공개와_비공개() {
-        List<ClusterResponse> opened = clusterService.openClusters(List.of(space, food, space));
+        List<AdminFeedsClustersOpenResponse> opened = clusterService.openClusters(List.of(space, food, space));
 
-        assertThat(opened).extracting(ClusterResponse::id, ClusterResponse::name, ClusterResponse::isPublic)
+        assertThat(opened).extracting(AdminFeedsClustersOpenResponse::id, AdminFeedsClustersOpenResponse::name,
+                        AdminFeedsClustersOpenResponse::isPublic)
                 .containsExactly(tuple(food, "맛집", true), tuple(space, "우주", true));
         assertThat(isPublic(food)).isTrue();
         assertThat(isPublic(space)).isTrue();
         assertThat(isPublic(fish)).isFalse();
 
-        List<ClusterResponse> closed = clusterService.closeClusters(List.of(food, fish));
+        List<AdminFeedsClustersCloseResponse> closed = clusterService.closeClusters(List.of(food, fish));
 
-        assertThat(closed).extracting(ClusterResponse::id, ClusterResponse::isPublic)
+        assertThat(closed).extracting(AdminFeedsClustersCloseResponse::id, AdminFeedsClustersCloseResponse::isPublic)
                 .containsExactly(tuple(food, false), tuple(fish, false));
         assertThat(isPublic(food)).isFalse();
         assertThat(isPublic(space)).isTrue();
@@ -133,14 +137,14 @@ class ClusterServiceTest {
         Long underscored = clusterRepository.save(Cluster.create("a_b")).getId();
 
         long privateFood = clusterService.getClusters(false, "  맛 ", 0).totalElements();
-        ClusterBulkChange openedFood = openAllSeen(false, "  맛 ");
+        AdminFeedsClustersOpenAllResponse openedFood = openAllSeen(false, "  맛 ");
         assertThat(openedFood.changed()).isEqualTo(privateFood).isEqualTo(1);
         assertThat(isPublic(food)).isTrue();
         assertThat(isPublic(space)).isTrue();
         assertThat(isPublic(fish)).isFalse();
         assertThat(openAllSeen(false, "맛").changed()).isZero();
 
-        ClusterBulkChange openedRest = openAllSeen(null, null);
+        AdminFeedsClustersOpenAllResponse openedRest = openAllSeen(null, null);
         assertThat(openedRest.changed()).isEqualTo(4);
         assertThat(isPublic(fish)).isTrue();
         assertThat(isPublic(nasa)).isTrue();
@@ -149,7 +153,7 @@ class ClusterServiceTest {
         assertThat(openAllSeen(true, null).changed()).isZero();
         assertThat(openAllSeen(null, "없는이름").changed()).isZero();
 
-        ClusterBulkChange closedFood = closeAllSeen(null, "맛");
+        AdminFeedsClustersCloseAllResponse closedFood = closeAllSeen(null, "맛");
         assertThat(closedFood.changed()).isEqualTo(1);
         assertThat(isPublic(food)).isFalse();
         assertThat(isPublic(nasa)).isTrue();
@@ -161,12 +165,12 @@ class ClusterServiceTest {
         assertThat(isPublic(space)).isTrue();
         // %·_는 목록과 같이 글자 그대로다. "0%"는 "NASA 100%"만, "_"는 "a_b"만 고른다
         clusterService.closeClusters(List.of(hundred));
-        assertThat(clusterService.getClusters(null, "0%", 0).content()).extracting(ClusterSummary::id)
+        assertThat(clusterService.getClusters(null, "0%", 0).content()).extracting(AdminFeedsClustersResponse::id)
                 .containsExactly(nasa);
         assertThat(openAllSeen(null, "0%").changed()).isEqualTo(1);
         assertThat(isPublic(nasa)).isTrue();
         assertThat(isPublic(hundred)).isFalse();
-        assertThat(clusterService.getClusters(null, "_", 0).content()).extracting(ClusterSummary::id)
+        assertThat(clusterService.getClusters(null, "_", 0).content()).extracting(AdminFeedsClustersResponse::id)
                 .containsExactly(underscored);
         assertThat(closeAllSeen(null, "_").changed()).isEqualTo(1);
         assertThat(isPublic(underscored)).isFalse();
@@ -188,9 +192,9 @@ class ClusterServiceTest {
     void 응답_JSON() {
         JsonMapper mapper = JsonMapper.builder().build();
 
-        assertThat(mapper.writeValueAsString(new ClusterResponse(1L, "맛집", true)))
+        assertThat(mapper.writeValueAsString(new FeedsClustersResponse(1L, "맛집", true)))
                 .isEqualTo("{\"id\":1,\"name\":\"맛집\",\"isPublic\":true}");
-        assertThat(mapper.writeValueAsString(new ClusterSummary(1L, "맛집", true, 3)))
+        assertThat(mapper.writeValueAsString(new AdminFeedsClustersResponse(1L, "맛집", true, 3)))
                 .isEqualTo("{\"id\":1,\"name\":\"맛집\",\"isPublic\":true,\"feedCount\":3}");
     }
 
@@ -203,12 +207,12 @@ class ClusterServiceTest {
 
     /** 변경 감지로 DB에 저장됐는지 보려고 영속성 컨텍스트를 비우고 다시 읽는다 */
     /** 화면처럼 같은 조건의 목록 전체 개수를 보고 전체 공개한다 */
-    private ClusterBulkChange openAllSeen(Boolean isPublic, String query) {
+    private AdminFeedsClustersOpenAllResponse openAllSeen(Boolean isPublic, String query) {
         return clusterService.openAll(isPublic, query, clusterService.getClusters(isPublic, query, 0).totalElements());
     }
 
     /** 화면처럼 같은 조건의 목록 전체 개수를 보고 전체 비공개한다 */
-    private ClusterBulkChange closeAllSeen(Boolean isPublic, String query) {
+    private AdminFeedsClustersCloseAllResponse closeAllSeen(Boolean isPublic, String query) {
         return clusterService.closeAll(isPublic, query, clusterService.getClusters(isPublic, query, 0).totalElements());
     }
 

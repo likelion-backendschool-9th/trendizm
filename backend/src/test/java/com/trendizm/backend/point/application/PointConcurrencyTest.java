@@ -3,7 +3,7 @@ package com.trendizm.backend.point.application;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.point.application.dto.UnlockPaymentCommand;
+import com.trendizm.backend.point.application.dto.command.UnlockPaymentCommand;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
 import com.trendizm.backend.point.application.port.PointService;
 import java.util.ArrayList;

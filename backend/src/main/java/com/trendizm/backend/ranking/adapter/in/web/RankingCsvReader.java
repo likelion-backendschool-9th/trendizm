@@ -2,7 +2,7 @@ package com.trendizm.backend.ranking.adapter.in.web;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorResponse;
-import com.trendizm.backend.ranking.application.dto.internal.RankingImportRow;
+import com.trendizm.backend.ranking.application.dto.command.RankingImportRow;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;

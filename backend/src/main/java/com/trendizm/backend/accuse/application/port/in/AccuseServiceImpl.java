@@ -1,24 +1,30 @@
 package com.trendizm.backend.accuse.application.port.in;
 
 import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
-import com.trendizm.backend.accuse.application.dto.AccuseResponse;
-import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
-import com.trendizm.backend.accuse.application.dto.AccuseAutoHideReachedEvent;
-import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
-import com.trendizm.backend.accuse.application.dto.AccuseThresholdReachedEvent;
-import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.ItemAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.ItemsCommentAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.ItemsRecommendationAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.LookupCommentAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.LookupInterpretationAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.LookupMemeAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.RatingsReviewAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.AccuseTargetSummaryResponse;
+import com.trendizm.backend.accuse.application.event.AccuseAutoHideReachedEvent;
+import com.trendizm.backend.accuse.application.dto.AdminAccusesAutoHideResponse;
+import com.trendizm.backend.accuse.application.event.AccuseThresholdReachedEvent;
+import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummaryResponse;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.dto.ReceivedAccuseResponse;
-import com.trendizm.backend.accuse.application.dto.ReceivedAccuseStats;
+import com.trendizm.backend.accuse.application.dto.ReceivedAccuseStatsResponse;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.accuse.application.port.AccuseService;
-import com.trendizm.backend.accuse.application.port.out.AccuseReasonCount;
+import com.trendizm.backend.accuse.application.port.out.external.AccuseReasonCount;
 import com.trendizm.backend.accuse.application.port.out.AccuseRepository;
 import com.trendizm.backend.accuse.application.port.out.AccuseSettingRepository;
-import com.trendizm.backend.accuse.application.port.out.ClosedAccuseAction;
-import com.trendizm.backend.accuse.application.port.out.ClosedAccuseTarget;
-import com.trendizm.backend.accuse.application.port.out.OpenAccuseCount;
-import com.trendizm.backend.accuse.application.port.out.TargetAccuseCount;
+import com.trendizm.backend.accuse.application.port.out.external.ClosedAccuseAction;
+import com.trendizm.backend.accuse.application.port.out.external.ClosedAccuseTarget;
+import com.trendizm.backend.accuse.application.port.out.external.OpenAccuseCount;
+import com.trendizm.backend.accuse.application.port.out.external.TargetAccuseCount;
 import com.trendizm.backend.accuse.domain.entity.Accuse;
 import com.trendizm.backend.accuse.domain.entity.AccuseSetting;
 import com.trendizm.backend.accuse.domain.enums.AccuseCloseAction;
@@ -72,7 +78,47 @@ public class AccuseServiceImpl implements AccuseService {
      */
     @Override
     @Transactional
-    public AccuseResponse accuse(CreateAccuseCommand command) {
+    public LookupMemeAccusesResponse accuseLookupMeme(CreateAccuseCommand command) {
+        return LookupMemeAccusesResponse.from(save(command));
+    }
+
+    @Override
+    @Transactional
+    public LookupInterpretationAccusesResponse accuseLookupInterpretation(CreateAccuseCommand command) {
+        return LookupInterpretationAccusesResponse.from(save(command));
+    }
+
+    @Override
+    @Transactional
+    public LookupCommentAccusesResponse accuseLookupComment(CreateAccuseCommand command) {
+        return LookupCommentAccusesResponse.from(save(command));
+    }
+
+    @Override
+    @Transactional
+    public RatingsReviewAccusesResponse accuseRatingsReview(CreateAccuseCommand command) {
+        return RatingsReviewAccusesResponse.from(save(command));
+    }
+
+    @Override
+    @Transactional
+    public ItemAccusesResponse accuseItem(CreateAccuseCommand command) {
+        return ItemAccusesResponse.from(save(command));
+    }
+
+    @Override
+    @Transactional
+    public ItemsRecommendationAccusesResponse accuseItemsRecommendation(CreateAccuseCommand command) {
+        return ItemsRecommendationAccusesResponse.from(save(command));
+    }
+
+    @Override
+    @Transactional
+    public ItemsCommentAccusesResponse accuseItemsComment(CreateAccuseCommand command) {
+        return ItemsCommentAccusesResponse.from(save(command));
+    }
+
+    private Accuse save(CreateAccuseCommand command) {
         if (command.userId() != null && command.userId().equals(command.targetUserId())) {
             throw new BusinessException(AccuseErrorCode.ACCUSE_OWN_TARGET);
         }
@@ -101,7 +147,7 @@ public class AccuseServiceImpl implements AccuseService {
             throw new BusinessException(AccuseErrorCode.ACCUSE_ALREADY_EXISTS);
         }
         publishIfThresholdReached(saved);
-        return AccuseResponse.from(saved);
+        return saved;
     }
 
     /**
@@ -125,14 +171,14 @@ public class AccuseServiceImpl implements AccuseService {
     }
 
     @Override
-    public AccuseSettingResponse getAutoHideSetting() {
-        return AccuseSettingResponse.from(currentSetting());
+    public AdminAccusesAutoHideResponse getAutoHideSetting() {
+        return AdminAccusesAutoHideResponse.from(currentSetting());
     }
 
     /** 행이 없으면 만들고, 있으면 변경 감지로 저장한다 */
     @Override
     @Transactional
-    public AccuseSettingResponse changeAutoHideSetting(boolean enabled, int threshold) {
+    public AdminAccusesAutoHideResponse changeAutoHideSetting(boolean enabled, int threshold) {
         if (threshold < AccuseSetting.MIN_AUTO_HIDE_THRESHOLD || threshold > AccuseSetting.MAX_AUTO_HIDE_THRESHOLD) {
             throw new BusinessException(AccuseErrorCode.ACCUSE_INVALID_AUTO_HIDE_THRESHOLD);
         }
@@ -143,7 +189,7 @@ public class AccuseServiceImpl implements AccuseService {
                     return found;
                 })
                 .orElseGet(() -> settingRepository.save(AccuseSetting.create(enabled, threshold, now)));
-        return AccuseSettingResponse.from(setting);
+        return AdminAccusesAutoHideResponse.from(setting);
     }
 
     /** 변경 감지로 저장한다. 자동 숨김으로 닫힌 신고만 처리 값이 바뀐다 */
@@ -199,8 +245,8 @@ public class AccuseServiceImpl implements AccuseService {
     }
 
     @Override
-    public ReceivedAccuseStats getReceivedAccuseStats(Long memberId) {
-        return new ReceivedAccuseStats(
+    public ReceivedAccuseStatsResponse getReceivedAccuseStats(Long memberId) {
+        return new ReceivedAccuseStatsResponse(
                 accuseRepository.countByTargetUserIdAndClosedAtIsNull(memberId),
                 countClosedTargets(memberId, ACTIONED),
                 countClosedTargets(memberId, List.of(AccuseCloseAction.AD_MARKED)));
@@ -238,7 +284,7 @@ public class AccuseServiceImpl implements AccuseService {
 
     /** 대상 묶음을 먼저 페이지로 가져오고, 그 대상들의 사유별 건수를 한 번에 센다(쿼리 3번: 묶음, 전체 수, 사유) */
     @Override
-    public PageResponse<AccuseTargetSummary> getOpenAccuseSummaries(Collection<String> targets, int page, int size) {
+    public PageResponse<AccuseTargetSummaryResponse> getOpenAccuseSummaries(Collection<String> targets, int page, int size) {
         if (targets.isEmpty()) {
             return toPage(List.of(), page, size, 0);
         }
@@ -248,8 +294,8 @@ public class AccuseServiceImpl implements AccuseService {
         Map<TargetKey, Map<AccuseReason, Long>> reasonsByTarget = targetIds.isEmpty()
                 ? Map.of()
                 : groupReasons(accuseRepository.findOpenReasonCounts(targets, targetIds));
-        List<AccuseTargetSummary> content = counts.stream()
-                .map(count -> new AccuseTargetSummary(
+        List<AccuseTargetSummaryResponse> content = counts.stream()
+                .map(count -> new AccuseTargetSummaryResponse(
                         count.target(),
                         count.targetId(),
                         count.count(),
@@ -262,8 +308,8 @@ public class AccuseServiceImpl implements AccuseService {
 
     /** 대상 묶음을 먼저 페이지로 가져오고, 그 대상들의 사유별 건수와 마지막 처리를 구한다(쿼리 4번). 신고 내용은 읽지 않는다 */
     @Override
-    public PageResponse<ClosedAccuseSummary> getClosedAccuseSummaries(Collection<String> targets, LocalDateTime since,
-                                                                      int page, int size) {
+    public PageResponse<ClosedAccuseSummaryResponse> getClosedAccuseSummaries(Collection<String> targets, LocalDateTime since,
+                                                                              int page, int size) {
         if (targets.isEmpty()) {
             return toPage(List.of(), page, size, 0);
         }
@@ -279,7 +325,7 @@ public class AccuseServiceImpl implements AccuseService {
         Map<TargetKey, ClosedAccuseAction> lastActions = accuseRepository.findClosedActions(targets, targetIds).stream()
                 .collect(Collectors.toMap(row -> new TargetKey(row.target(), row.targetId()), Function.identity(),
                         BinaryOperator.maxBy(Comparator.comparing(ClosedAccuseAction::closedAt))));
-        List<ClosedAccuseSummary> content = closed.stream()
+        List<ClosedAccuseSummaryResponse> content = closed.stream()
                 .map(row -> {
                     TargetKey key = new TargetKey(row.target(), row.targetId());
                     return toClosedSummary(row, reasonsByTarget.getOrDefault(key, Map.of()), lastActions.get(key));
@@ -318,9 +364,9 @@ public class AccuseServiceImpl implements AccuseService {
         return result;
     }
 
-    private static ClosedAccuseSummary toClosedSummary(ClosedAccuseTarget closed, Map<AccuseReason, Long> reasons,
-                                                       ClosedAccuseAction lastAction) {
-        return new ClosedAccuseSummary(
+    private static ClosedAccuseSummaryResponse toClosedSummary(ClosedAccuseTarget closed, Map<AccuseReason, Long> reasons,
+                                                               ClosedAccuseAction lastAction) {
+        return new ClosedAccuseSummaryResponse(
                 closed.target(),
                 closed.targetId(),
                 sum(reasons.values()),

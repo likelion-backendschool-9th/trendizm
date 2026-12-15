@@ -1,9 +1,10 @@
 package com.trendizm.backend.auth.application.port.in;
 
+import com.trendizm.backend.auth.application.dto.AuthEmailVerificationConfirmResponse;
 import com.trendizm.backend.auth.application.exception.AuthErrorCode;
 import com.trendizm.backend.auth.application.port.EmailVerificationService;
-import com.trendizm.backend.auth.application.port.out.EmailVerificationStore;
-import com.trendizm.backend.auth.application.port.out.VerificationMailSender;
+import com.trendizm.backend.auth.application.port.out.external.EmailVerificationStore;
+import com.trendizm.backend.auth.application.port.out.external.VerificationMailSender;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.web.ClientIp;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -119,7 +120,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     // Redis만 쓴다. 클래스의 읽기 전용 트랜잭션이 걸리면 로그인 없이 열린 이 경로가 DB 연결을 하나씩 잡는다
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public String confirmSignupCode(String email, String code) {
+    public AuthEmailVerificationConfirmResponse confirmSignupCode(String email, String code) {
         String normalized = normalize(email);
         String saved = store.findCodeHash(normalized)
                 .orElseThrow(() -> new BusinessException(AuthErrorCode.EMAIL_CODE_EXPIRED));
@@ -142,7 +143,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         store.deleteCode(normalized);
         String token = newToken();
         store.markVerified(normalized, tokenHash(token), VERIFIED_TTL);
-        return token;
+        return new AuthEmailVerificationConfirmResponse(token);
     }
 
     /** 가입 토큰이 이 이메일을 확인할 때 준 것과 같은지. AuthServiceImpl.signup이 쓴다 */

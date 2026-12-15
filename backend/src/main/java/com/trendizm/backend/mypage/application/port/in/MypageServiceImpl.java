@@ -2,7 +2,7 @@ package com.trendizm.backend.mypage.application.port.in;
 
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
-import com.trendizm.backend.mypage.application.dto.MypageSummary;
+import com.trendizm.backend.mypage.application.dto.MypageResponse;
 import com.trendizm.backend.mypage.application.port.MypageService;
 import com.trendizm.backend.point.application.port.PointService;
 import lombok.RequiredArgsConstructor;
@@ -23,8 +23,8 @@ public class MypageServiceImpl implements MypageService {
      * 지갑이 없는 회원(포인트를 받은 적 없음)은 잔액 0이다(getBalance가 그렇게 준다)
      */
     @Override
-    public MypageSummary getSummary(Long userId) {
+    public MypageResponse getSummary(Long userId) {
         long comments = memeCommentService.countComments(userId) + itemService.countComments(userId);
-        return new MypageSummary(pointService.getBalance(userId).balance(), comments);
+        return new MypageResponse(pointService.getBalance(userId).balance(), comments);
     }
 }

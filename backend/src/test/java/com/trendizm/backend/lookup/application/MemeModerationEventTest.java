@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.MemeContentModeratedEvent;
+import com.trendizm.backend.lookup.application.event.MemeContentModeratedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
@@ -113,7 +113,8 @@ class MemeModerationEventTest {
     @Test
     @DisplayName("작성자가 먼저 지운 댓글을 관리자가 지우면 남은 대기 신고만 닫고, 작성자 알림은 발행하지 않는다")
     void 작성자가_지운_댓글() {
-        accuseService.accuse(new CreateAccuseCommand(MemeComment.TABLE_NAME, reply.getId(), COMMENTER, 999L, "hate", null));
+        accuseService.accuseLookupMeme(
+                new CreateAccuseCommand(MemeComment.TABLE_NAME, reply.getId(), COMMENTER, 999L, "hate", null));
         reply.markDeleted();
 
         moderationService.deleteComment(reply.getId(), "hate");

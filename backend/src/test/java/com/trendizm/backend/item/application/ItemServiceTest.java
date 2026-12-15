@@ -6,24 +6,24 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
-import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
-import com.trendizm.backend.item.application.dto.ItemBlockResponse;
-import com.trendizm.backend.item.application.dto.ItemCommentResponse;
-import com.trendizm.backend.item.application.dto.ItemQuestionConditions;
-import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
-import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
-import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
+import com.trendizm.backend.item.application.dto.ItemAdjacentResponse;
+import com.trendizm.backend.item.application.dto.ItemCommentsResponse;
+import com.trendizm.backend.item.application.dto.ItemQuestionConditionsResponse;
+import com.trendizm.backend.item.application.dto.ItemRecommendationsResponse;
 import com.trendizm.backend.item.application.dto.ItemResponse;
+import com.trendizm.backend.item.application.dto.ItemsBlocksResponse;
+import com.trendizm.backend.item.application.dto.ItemsResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.ItemQuestionQuery;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemCategory;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -69,7 +69,7 @@ class ItemServiceTest {
         return itemService.createComment(new CreateItemCommentCommand(questionId, parentId, userId, "댓글")).id();
     }
 
-    private ItemResponse recommend(Long questionId, Long userId) {
+    private ItemRecommendationsResponse recommend(Long questionId, Long userId) {
         return itemService.createRecommendation(new CreateItemCommand(questionId, userId, "포근 양말", "무신사",
                 12000, List.of("화이트", "폭신한 재질"), "정말 따뜻해요", "https://img.test/a.jpg",
                 "https://shop.test/a",
@@ -86,7 +86,7 @@ class ItemServiceTest {
     @Test
     @DisplayName("질문 글을 만들면 소분류로 대분류가 정해지고, 작성자에게는 mine = true다")
     void 질문_작성() {
-        ItemQuestionResponse created = itemService.createQuestion(
+        ItemsResponse.Create created = itemService.createQuestion(
                 new CreateItemQuestionCommand(asker, ItemSubcategory.SHOES, "운동화", "추천해 주세요"));
 
         assertThat(created.category().slug()).isEqualTo("fashion");
@@ -108,14 +108,14 @@ class ItemServiceTest {
         itemService.changeQuestionVisibility(hidden, false);
 
         assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content())
-                .extracting(ItemQuestionSummaryResponse::id)
+                .extracting(ItemsResponse::id)
                 .containsExactly(perfume, shoes, socks);
         assertThat(itemService.getQuestions(new ItemQuestionQuery(ItemCategory.FASHION, null, 0, 20)).content())
-                .extracting(ItemQuestionSummaryResponse::id)
+                .extracting(ItemsResponse::id)
                 .containsExactly(shoes, socks);
         assertThat(itemService.getQuestions(
                 new ItemQuestionQuery(ItemCategory.FASHION, ItemSubcategory.CLOTHING, 0, 20)).content())
-                .extracting(ItemQuestionSummaryResponse::id)
+                .extracting(ItemsResponse::id)
                 .containsExactly(socks);
     }
 
@@ -127,7 +127,7 @@ class ItemServiceTest {
         comment(questionId, parent, asker);
         recommend(questionId, recommender);
 
-        PageResponse<ItemQuestionSummaryResponse> page = itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20));
+        PageResponse<ItemsResponse> page = itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20));
 
         assertThat(page.content()).singleElement().satisfies(summary -> {
             assertThat(summary.authorNickname()).isEqualTo("질문자");
@@ -177,14 +177,14 @@ class ItemServiceTest {
         Long reply = comment(questionId, first, asker);
         Long secondReply = comment(questionId, first, recommender);
 
-        PageResponse<ItemCommentResponse> comments = itemService.getComments(questionId, null, 0, 20);
+        PageResponse<ItemCommentsResponse> comments = itemService.getComments(questionId, null, 0, 20);
 
         assertThat(comments.totalElements()).as("page는 댓글(대댓글 제외) 기준").isEqualTo(2);
-        assertThat(comments.content()).extracting(ItemCommentResponse::id).containsExactly(second, first);
+        assertThat(comments.content()).extracting(ItemCommentsResponse::id).containsExactly(second, first);
         assertThat(comments.content().get(0).replies()).isEmpty();
-        ItemCommentResponse firstComment = comments.content().get(1);
+        ItemCommentsResponse firstComment = comments.content().get(1);
         assertThat(firstComment.authorNickname()).isEqualTo("추천자");
-        assertThat(firstComment.replies()).extracting(ItemCommentResponse::id).containsExactly(reply, secondReply);
+        assertThat(firstComment.replies()).extracting(ItemCommentsResponse::id).containsExactly(reply, secondReply);
         assertThat(firstComment.replies().get(0).parentId()).isEqualTo(first);
         assertThat(firstComment.replies().get(0).authorNickname()).isEqualTo("질문자");
     }
@@ -214,13 +214,13 @@ class ItemServiceTest {
         itemService.likeComment(commentId, recommender);
         itemService.likeComment(replyId, asker);
 
-        ItemCommentResponse seenByAsker = itemService.getComments(questionId, asker, 0, 20).content().get(0);
+        ItemCommentsResponse seenByAsker = itemService.getComments(questionId, asker, 0, 20).content().get(0);
         assertThat(seenByAsker.likeCount()).isEqualTo(2);
         assertThat(seenByAsker.likedByMe()).isTrue();
         assertThat(seenByAsker.replies().get(0).likeCount()).isEqualTo(1);
         assertThat(seenByAsker.replies().get(0).likedByMe()).isTrue();
 
-        ItemCommentResponse seenByGuest = itemService.getComments(questionId, null, 0, 20).content().get(0);
+        ItemCommentsResponse seenByGuest = itemService.getComments(questionId, null, 0, 20).content().get(0);
         assertThat(seenByGuest.likedByMe()).isFalse();
     }
 
@@ -234,7 +234,7 @@ class ItemServiceTest {
         itemService.unlikeComment(commentId, asker);
         itemService.unlikeComment(commentId, asker);
 
-        ItemCommentResponse comment = itemService.getComments(questionId, asker, 0, 20).content().get(0);
+        ItemCommentsResponse comment = itemService.getComments(questionId, asker, 0, 20).content().get(0);
         assertThat(comment.likeCount()).isZero();
         assertThat(comment.likedByMe()).isFalse();
     }
@@ -260,17 +260,17 @@ class ItemServiceTest {
         itemService.blockQuestionAuthor(askerQuestion, recommender);
 
         assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20, recommender)).content())
-                .extracting(ItemQuestionSummaryResponse::id).doesNotContain(askerQuestion);
+                .extracting(ItemsResponse::id).doesNotContain(askerQuestion);
         assertThat(itemService.getQuestions(new ItemQuestionQuery(ItemCategory.FASHION, ItemSubcategory.CLOTHING, 0, 20,
-                recommender)).content()).extracting(ItemQuestionSummaryResponse::id).doesNotContain(askerQuestion);
+                recommender)).content()).extracting(ItemsResponse::id).doesNotContain(askerQuestion);
         assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20, third)).content())
-                .extracting(ItemQuestionSummaryResponse::id).contains(askerQuestion);
+                .extracting(ItemsResponse::id).contains(askerQuestion);
         assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content())
-                .extracting(ItemQuestionSummaryResponse::id).contains(askerQuestion);
+                .extracting(ItemsResponse::id).contains(askerQuestion);
 
         assertThat(itemService.getQuestion(askerQuestion, recommender).authorBlocked()).isTrue();
         assertThat(itemService.getQuestion(askerQuestion, third).authorBlocked()).isFalse();
-        assertThat(itemService.getBlocks(recommender)).extracting(ItemBlockResponse::nickname).containsExactly("질문자");
+        assertThat(itemService.getBlocks(recommender)).extracting(ItemsBlocksResponse::nickname).containsExactly("질문자");
     }
 
     @Test
@@ -282,7 +282,7 @@ class ItemServiceTest {
 
         itemService.blockCommentAuthor(commentId, asker);
 
-        ItemCommentResponse hidden = itemService.getComments(questionId, asker, 0, 20).content().get(0);
+        ItemCommentsResponse hidden = itemService.getComments(questionId, asker, 0, 20).content().get(0);
         assertThat(hidden.blocked()).isTrue();
         assertThat(hidden.content()).isNull();
         assertThat(hidden.authorNickname()).isNull();
@@ -321,7 +321,7 @@ class ItemServiceTest {
         assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content())
                 .filteredOn(summary -> summary.id().equals(questionId))
                 .singleElement()
-                .extracting(ItemQuestionSummaryResponse::solved)
+                .extracting(ItemsResponse::solved)
                 .isEqualTo(true);
 
         itemService.changeSolved(questionId, asker, false);
@@ -346,12 +346,12 @@ class ItemServiceTest {
     void 찾는_조건() {
         Long withConditions = itemService.createQuestion(new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING,
                 "양말 추천해주세요", "따뜻한 양말을 찾아요",
-                new ItemQuestionConditions(" 세련된 ", "화이트", "\u200B", "\u00A0 "))).id();
+                new ItemQuestionConditionsResponse(" 세련된 ", "화이트", "\u200B", "\u00A0 "))).id();
 
-        ItemQuestionConditions saved = itemService.getQuestion(withConditions, null).conditions();
-        assertThat(saved).isEqualTo(new ItemQuestionConditions("세련된", "화이트", null, null));
+        ItemQuestionConditionsResponse saved = itemService.getQuestion(withConditions, null).conditions();
+        assertThat(saved).isEqualTo(new ItemQuestionConditionsResponse("세련된", "화이트", null, null));
         assertThat(itemService.getQuestion(question(ItemSubcategory.CLOTHING), null).conditions())
-                .isEqualTo(ItemQuestionConditions.EMPTY);
+                .isEqualTo(ItemQuestionConditionsResponse.EMPTY);
     }
 
     @Test
@@ -364,7 +364,7 @@ class ItemServiceTest {
         itemService.markCurious(questionId, recommender);
         itemService.markCurious(questionId, third);
 
-        ItemQuestionResponse seenByRecommender = itemService.getQuestion(questionId, recommender);
+        ItemResponse seenByRecommender = itemService.getQuestion(questionId, recommender);
         assertThat(seenByRecommender.curiousCount()).isEqualTo(2);
         assertThat(seenByRecommender.curiousByMe()).isTrue();
         assertThat(itemService.getQuestion(questionId, asker).curiousByMe()).isFalse();
@@ -374,7 +374,7 @@ class ItemServiceTest {
         itemService.unmarkCurious(questionId, recommender);
         itemService.unmarkCurious(questionId, asker);
 
-        ItemQuestionResponse afterCancel = itemService.getQuestion(questionId, recommender);
+        ItemResponse afterCancel = itemService.getQuestion(questionId, recommender);
         assertThat(afterCancel.curiousCount()).isEqualTo(1);
         assertThat(afterCancel.curiousByMe()).isFalse();
     }
@@ -395,17 +395,17 @@ class ItemServiceTest {
     @DisplayName("추천 아이템은 등록자에게는 열린 상태, 다른 사람과 비로그인에게는 잠긴 상태(아이템 정보 null)로 보인다")
     void 추천_아이템_잠금() {
         Long questionId = question(ItemSubcategory.CLOTHING);
-        ItemResponse created = recommend(questionId, recommender);
+        ItemRecommendationsResponse created = recommend(questionId, recommender);
         assertThat(created.locked()).isFalse();
         assertThat(created.mine()).isTrue();
 
-        ItemResponse own = itemService.getRecommendations(questionId, recommender).get(0);
+        ItemRecommendationsResponse own = itemService.getRecommendations(questionId, recommender).get(0);
         assertThat(own.locked()).isFalse();
         assertThat(own.title()).isEqualTo("포근 양말");
         assertThat(own.tags()).as("jsonb 칼럼에 저장한 태그").containsExactly("화이트", "폭신한 재질");
 
         for (Long viewer : new Long[] {asker, null}) {
-            ItemResponse locked = itemService.getRecommendations(questionId, viewer).get(0);
+            ItemRecommendationsResponse locked = itemService.getRecommendations(questionId, viewer).get(0);
             assertThat(locked.locked()).isTrue();
             assertThat(locked.mine()).isFalse();
             assertThat(locked.title()).isNull();
@@ -455,7 +455,7 @@ class ItemServiceTest {
         Long last = question(ItemSubcategory.CLOTHING);
         itemService.changeQuestionVisibility(hidden, false);
 
-        ItemAdjacentQuestions ofMiddle = itemService.getAdjacentQuestions(middle);
+        ItemAdjacentResponse ofMiddle = itemService.getAdjacentQuestions(middle);
         assertThat(ofMiddle.previous().id()).isEqualTo(first);
         assertThat(ofMiddle.next().id()).isEqualTo(last);
         assertThat(ofMiddle.next().title()).isEqualTo("양말 추천해주세요");
@@ -478,13 +478,13 @@ class ItemServiceTest {
         itemService.likeComment(older, asker);
         itemService.likeComment(reply, asker);
 
-        List<ItemCommentResponse> byLikes =
+        List<ItemCommentsResponse> byLikes =
                 itemService.getComments(questionId, null, ItemCommentSort.LIKES, 0, 20).content();
-        assertThat(byLikes).extracting(ItemCommentResponse::id).containsExactly(popular, older, newer);
-        assertThat(byLikes.get(0).replies()).extracting(ItemCommentResponse::id).containsExactly(reply);
+        assertThat(byLikes).extracting(ItemCommentsResponse::id).containsExactly(popular, older, newer);
+        assertThat(byLikes.get(0).replies()).extracting(ItemCommentsResponse::id).containsExactly(reply);
 
         assertThat(itemService.getComments(questionId, null, ItemCommentSort.LATEST, 0, 20).content())
-                .extracting(ItemCommentResponse::id).containsExactly(newer, popular, older);
+                .extracting(ItemCommentsResponse::id).containsExactly(newer, popular, older);
         assertThat(itemService.getComments(questionId, null, ItemCommentSort.LIKES, 0, 2).totalElements())
                 .as("페이지 개수는 대댓글을 빼고 센다").isEqualTo(3);
     }
@@ -566,7 +566,7 @@ class ItemServiceTest {
         entityManager.clear();
     }
 
-    private ItemResponse recommendWith(Long questionId, ItemAdDisclosure... adDisclosures) {
+    private ItemRecommendationsResponse recommendWith(Long questionId, ItemAdDisclosure... adDisclosures) {
         return itemService.createRecommendation(new CreateItemCommand(questionId, recommender, "양말", null, null,
                 List.of(), "설명", null, null, List.of(adDisclosures)));
     }

@@ -1,25 +1,25 @@
 package com.trendizm.backend.admin.application.port.in;
 
 import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
-import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
-import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
-import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
+import com.trendizm.backend.accuse.application.dto.AccuseTargetSummaryResponse;
+import com.trendizm.backend.accuse.application.dto.AdminAccusesAutoHideResponse;
+import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummaryResponse;
 import com.trendizm.backend.accuse.application.port.AccuseService;
-import com.trendizm.backend.admin.application.dto.AdminAccuseDetail;
-import com.trendizm.backend.admin.application.dto.AdminAccuseRecommendation;
-import com.trendizm.backend.admin.application.dto.AdminAccuseSummary;
+import com.trendizm.backend.admin.application.dto.AdminAccuseRecommendationResponse;
+import com.trendizm.backend.admin.application.dto.AdminAccuseResponse;
+import com.trendizm.backend.admin.application.dto.AdminAccusesResponse;
 import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminAccuseService;
 import com.trendizm.backend.admin.domain.enums.AccuseTargetType;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.item.application.dto.ItemAccuseTarget;
+import com.trendizm.backend.item.application.dto.ItemAccuseTargetResponse;
 import com.trendizm.backend.item.application.port.ItemModerationService;
-import com.trendizm.backend.lookup.application.dto.MemeAccuseTarget;
+import com.trendizm.backend.lookup.application.dto.MemeAccuseTargetResponse;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
-import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberResponse;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.rating.application.dto.RatingAccuseTarget;
+import com.trendizm.backend.rating.application.dto.RatingAccuseTargetResponse;
 import com.trendizm.backend.rating.application.port.RatingModerationService;
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -52,8 +52,8 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
 
     /** 신고 묶음(accuse) → 대상 종류별 대상 내용(각 도메인) → 작성자 닉네임(member) 순으로 붙인다 */
     @Override
-    public PageResponse<AdminAccuseSummary> getAccuses(Collection<String> types, String status, int days,
-                                                       int page, int size) {
+    public PageResponse<AdminAccusesResponse> getAccuses(Collection<String> types, String status, int days,
+                                                         int page, int size) {
         List<AccuseTargetType> targetTypes = parseTypes(types);
         boolean open = parseOpen(status);
         List<String> tables = targetTypes.stream().map(AccuseTargetType::tableName).toList();
@@ -63,19 +63,19 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
                 : map(accuseService.getClosedAccuseSummaries(tables, LocalDateTime.now().minusDays(days), page, size),
                         AdminAccuseServiceImpl::toRow);
         Map<Key, TargetInfo> targets = loadTargets(rows.content().stream().map(Row::key).toList());
-        Map<Long, MemberInfo> authors = members(targets.values().stream().map(TargetInfo::authorId).toList());
+        Map<Long, MemberResponse> authors = members(targets.values().stream().map(TargetInfo::authorId).toList());
         return map(rows, row -> toSummary(row, targets.get(row.key()), authors));
     }
 
     @Override
-    public List<AdminAccuseDetail> getAccuseDetails(String type, Long targetId, String status) {
+    public List<AdminAccuseResponse> getAccuseDetails(String type, Long targetId, String status) {
         AccuseTargetType targetType = parseType(type);
         List<AccuseDetailResponse> accuses = parseOpen(status)
                 ? accuseService.getOpenAccuses(targetType.tableName(), targetId)
                 : accuseService.getClosedAccuses(targetType.tableName(), targetId);
-        Map<Long, MemberInfo> reporters = members(accuses.stream().map(AccuseDetailResponse::userId).toList());
+        Map<Long, MemberResponse> reporters = members(accuses.stream().map(AccuseDetailResponse::userId).toList());
         return accuses.stream()
-                .map(accuse -> new AdminAccuseDetail(accuse.id(), accuse.reason(), accuse.description(),
+                .map(accuse -> new AdminAccuseResponse(accuse.id(), accuse.reason(), accuse.description(),
                         accuse.targetContent(), accuse.userId(), nickname(reporters, accuse.userId()), accuse.createdAt(),
                         accuse.closedAt(), accuse.closeAction()))
                 .toList();
@@ -102,15 +102,15 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
     private record TargetInfo(Long authorId, String title, String text, String status, Long contextId,
                               String contextTitle, String contextUrl, boolean contextHidden,
                               LocalDateTime updatedAt, String warning,
-                              AdminAccuseRecommendation recommendation) {
+                              AdminAccuseRecommendationResponse recommendation) {
     }
 
-    private static Row toRow(AccuseTargetSummary summary) {
+    private static Row toRow(AccuseTargetSummaryResponse summary) {
         return new Row(new Key(typeOf(summary.target()), summary.targetId()), summary.openCount(),
                 summary.reasonCounts(), summary.lastAccusedAt(), summary.firstAccusedAt(), null);
     }
 
-    private static Row toRow(ClosedAccuseSummary summary) {
+    private static Row toRow(ClosedAccuseSummaryResponse summary) {
         return new Row(new Key(typeOf(summary.target()), summary.targetId()), summary.closedCount(),
                 summary.reasonCounts(), summary.lastClosedAt(), summary.lastClosedAt(), summary.closeAction());
     }
@@ -148,33 +148,33 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
     }
 
     /** 문서는 제목을 title로, 의견·댓글은 내용을 text로 둔다 */
-    private static TargetInfo memeInfo(MemeAccuseTarget target, boolean document) {
+    private static TargetInfo memeInfo(MemeAccuseTargetResponse target, boolean document) {
         return new TargetInfo(target.authorId(), document ? target.text() : null, document ? null : target.text(),
                 target.status(), target.memeId(), target.word(), target.sourceUrl(), false, target.updatedAt(), null,
                 null);
     }
 
-    private static TargetInfo itemInfo(ItemAccuseTarget target) {
+    private static TargetInfo itemInfo(ItemAccuseTargetResponse target) {
         return new TargetInfo(target.authorId(), target.title(), target.text(), target.status(), target.questionId(),
                 target.questionTitle(), null, target.questionHidden(), target.updatedAt(), null,
                 recommendation(target.recommendation()));
     }
 
-    private static AdminAccuseRecommendation recommendation(ItemAccuseTarget.Recommendation recommendation) {
-        return recommendation == null ? null : new AdminAccuseRecommendation(recommendation.seller(),
+    private static AdminAccuseRecommendationResponse recommendation(ItemAccuseTargetResponse.Recommendation recommendation) {
+        return recommendation == null ? null : new AdminAccuseRecommendationResponse(recommendation.seller(),
                 recommendation.linkUrl(), recommendation.imageUrl(), recommendation.adDisclosures());
     }
 
-    private static TargetInfo ratingInfo(RatingAccuseTarget target) {
+    private static TargetInfo ratingInfo(RatingAccuseTargetResponse target) {
         return new TargetInfo(target.authorId(), target.title(), target.text(), target.status(), target.contentId(),
                 target.contentTitle(), null, false, target.updatedAt(), target.warning(), null);
     }
 
-    private static AdminAccuseSummary toSummary(Row row, TargetInfo info, Map<Long, MemberInfo> authors) {
+    private static AdminAccusesResponse toSummary(Row row, TargetInfo info, Map<Long, MemberResponse> authors) {
         AccuseTargetType type = row.key().type();
         boolean edited = info != null && info.updatedAt() != null && row.editedSince() != null
                 && info.updatedAt().isAfter(row.editedSince());
-        return new AdminAccuseSummary(
+        return new AdminAccusesResponse(
                 type.slug(),
                 type.getLabel(),
                 row.key().targetId(),
@@ -196,13 +196,13 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
                 info == null ? null : info.recommendation());
     }
 
-    private Map<Long, MemberInfo> members(Collection<Long> memberIds) {
+    private Map<Long, MemberResponse> members(Collection<Long> memberIds) {
         Set<Long> ids = memberIds.stream().filter(Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
         return ids.isEmpty() ? Map.of() : memberService.getMembers(ids);
     }
 
-    private static String nickname(Map<Long, MemberInfo> members, Long memberId) {
-        MemberInfo member = memberId == null ? null : members.get(memberId);
+    private static String nickname(Map<Long, MemberResponse> members, Long memberId) {
+        MemberResponse member = memberId == null ? null : members.get(memberId);
         return member == null || member.withdrawn() ? UNKNOWN_MEMBER : member.nickname();
     }
 
@@ -234,13 +234,13 @@ public class AdminAccuseServiceImpl implements AdminAccuseService {
     }
 
     @Override
-    public AccuseSettingResponse getAutoHideSetting() {
+    public AdminAccusesAutoHideResponse getAutoHideSetting() {
         return accuseService.getAutoHideSetting();
     }
 
     @Override
     @Transactional
-    public AccuseSettingResponse changeAutoHideSetting(boolean enabled, int threshold) {
+    public AdminAccusesAutoHideResponse changeAutoHideSetting(boolean enabled, int threshold) {
         return accuseService.changeAutoHideSetting(enabled, threshold);
     }
 

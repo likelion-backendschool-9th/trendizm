@@ -2,8 +2,10 @@ package com.trendizm.backend.point.adapter.in.web;
 
 import com.trendizm.backend.point.adapter.in.web.dto.ConfirmPointChargeRequest;
 import com.trendizm.backend.point.adapter.in.web.dto.CreatePointChargeRequest;
-import com.trendizm.backend.point.application.dto.PointChargeResponse;
-import com.trendizm.backend.point.application.dto.RefundableCharge;
+import com.trendizm.backend.point.application.dto.PointsChargeRefundResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesConfirmResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesRefundableResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesResponse;
 import com.trendizm.backend.point.application.port.PointChargeService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -33,28 +35,28 @@ public class PointChargeController {
     /** 충전 주문 만들기. 응답의 orderId·orderName·amount로 포트원 결제창을 연다 */
     @PostMapping("/charges")
     @ResponseStatus(HttpStatus.CREATED)
-    public PointChargeResponse createCharge(@AuthenticationPrincipal(expression = "id") Long userId,
-                                            @Valid @RequestBody CreatePointChargeRequest request) {
+    public PointsChargesResponse createCharge(@AuthenticationPrincipal(expression = "id") Long userId,
+                                              @Valid @RequestBody CreatePointChargeRequest request) {
         return chargeService.createCharge(userId, request.amount());
     }
 
     /** 결제창이 끝나면 부른다. 결제가 확인되면 포인트를 지급하고 PAID 주문을 돌려준다 */
     @PostMapping("/charges/confirm")
-    public PointChargeResponse confirmCharge(@AuthenticationPrincipal(expression = "id") Long userId,
-                                             @Valid @RequestBody ConfirmPointChargeRequest request) {
+    public PointsChargesConfirmResponse confirmCharge(@AuthenticationPrincipal(expression = "id") Long userId,
+                                                      @Valid @RequestBody ConfirmPointChargeRequest request) {
         return chargeService.confirmCharge(userId, request.orderId());
     }
 
     /** 지금 직접 환불할 수 있는 충전(결제 확인 후 7일 안, 남은 포인트가 있음) */
     @GetMapping("/charges/refundable")
-    public List<RefundableCharge> getRefundableCharges(@AuthenticationPrincipal(expression = "id") Long userId) {
+    public List<PointsChargesRefundableResponse> getRefundableCharges(@AuthenticationPrincipal(expression = "id") Long userId) {
         return chargeService.getRefundableCharges(userId);
     }
 
     /** 충전 환불. 그 충전에서 쓰고 남은 포인트만큼 결제를 일부 취소하고 REFUNDED 주문을 돌려준다 */
     @PostMapping("/charges/{chargeId}/refund")
-    public PointChargeResponse refund(@AuthenticationPrincipal(expression = "id") Long userId,
-                                      @PathVariable Long chargeId) {
+    public PointsChargeRefundResponse refund(@AuthenticationPrincipal(expression = "id") Long userId,
+                                             @PathVariable Long chargeId) {
         return chargeService.refund(userId, chargeId);
     }
 

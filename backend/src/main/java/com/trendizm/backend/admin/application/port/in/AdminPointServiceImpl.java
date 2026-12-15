@@ -1,15 +1,18 @@
 package com.trendizm.backend.admin.application.port.in;
 
-import com.trendizm.backend.admin.application.dto.AdminPointChargeDetail;
-import com.trendizm.backend.admin.application.dto.AdminPointChargePage;
-import com.trendizm.backend.admin.application.dto.AdminPointChargeSummary;
+import com.trendizm.backend.admin.application.dto.AdminPointChargeSummaryResponse;
+import com.trendizm.backend.admin.application.dto.AdminPointsChargeRefundResponse;
+import com.trendizm.backend.admin.application.dto.AdminPointsChargeResolveResponse;
+import com.trendizm.backend.admin.application.dto.AdminPointsChargeResponse;
+import com.trendizm.backend.admin.application.dto.AdminPointsChargesResponse;
 import com.trendizm.backend.admin.application.port.AdminPointService;
+import com.trendizm.backend.admin.application.port.in.lib.AdminSearchKeyword;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.member.application.dto.MemberContact;
+import com.trendizm.backend.member.application.dto.MemberContactResponse;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.point.application.dto.PointChargeAdminDetail;
-import com.trendizm.backend.point.application.dto.PointChargeAdminItem;
-import com.trendizm.backend.point.application.dto.PointChargeAdminStats;
+import com.trendizm.backend.point.application.dto.AdminPointsStatsResponse;
+import com.trendizm.backend.point.application.dto.PointChargeAdminDetailResponse;
+import com.trendizm.backend.point.application.dto.PointChargeAdminItemResponse;
 import com.trendizm.backend.point.application.port.PointChargeQueryService;
 import com.trendizm.backend.point.application.port.PointChargeService;
 import java.util.List;
@@ -32,52 +35,59 @@ public class AdminPointServiceImpl implements AdminPointService {
     private final MemberService memberService;
 
     @Override
-    public AdminPointChargePage getCharges(String filter, String keyword, int page, int size) {
+    public AdminPointsChargesResponse getCharges(String filter, String keyword, int page, int size) {
         String query = searchKeyword(keyword);
         List<Long> userIds = query == null ? List.of() : memberService.findIdsByNicknameOrEmail(query, MEMBER_MATCH_LIMIT);
-        PageResponse<PointChargeAdminItem> found = chargeQueryService.search(filter, query, userIds, page, size);
-        Map<Long, MemberContact> members = memberService.getMemberContacts(
-                found.content().stream().map(PointChargeAdminItem::userId).toList());
-        List<AdminPointChargeSummary> rows = found.content().stream()
-                .map(item -> AdminPointChargeSummary.of(item, members.get(item.userId())))
+        PageResponse<PointChargeAdminItemResponse> found = chargeQueryService.search(filter, query, userIds, page, size);
+        Map<Long, MemberContactResponse> members = memberService.getMemberContacts(
+                found.content().stream().map(PointChargeAdminItemResponse::userId).toList());
+        List<AdminPointChargeSummaryResponse> rows = found.content().stream()
+                .map(item -> AdminPointChargeSummaryResponse.of(item, members.get(item.userId())))
                 .toList();
-        return new AdminPointChargePage(
+        return new AdminPointsChargesResponse(
                 new PageResponse<>(rows, found.page(), found.size(), found.totalElements(), found.totalPages(), found.hasNext()),
                 userIds.size() >= MEMBER_MATCH_LIMIT);
     }
 
     @Override
-    public PointChargeAdminStats getStats() {
+    public AdminPointsStatsResponse getStats() {
         return chargeQueryService.getStats();
     }
 
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public AdminPointChargeDetail getCharge(Long chargeId) {
-        return toDetail(chargeQueryService.getCharge(chargeId));
+    public AdminPointsChargeResponse getCharge(Long chargeId) {
+        return toDetail(chargeQueryService.getCharge(chargeId), AdminPointsChargeResponse::of);
     }
 
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public AdminPointChargeDetail refund(Long chargeId, Long adminId, String reason) {
+    public AdminPointsChargeRefundResponse refund(Long chargeId, Long adminId, String reason) {
         chargeService.refundByAdmin(chargeId, adminId, reason);
-        return getCharge(chargeId);
+        return toDetail(chargeQueryService.getCharge(chargeId), AdminPointsChargeRefundResponse::of);
     }
 
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public AdminPointChargeDetail resolve(Long chargeId) {
+    public AdminPointsChargeResolveResponse resolve(Long chargeId) {
         chargeService.resolvePendingRefund(chargeId);
-        return getCharge(chargeId);
+        return toDetail(chargeQueryService.getCharge(chargeId), AdminPointsChargeResolveResponse::of);
     }
 
-    private AdminPointChargeDetail toDetail(PointChargeAdminDetail charge) {
+    /** 충전 상세에 충전한 회원과 환불한 관리자의 연락처를 붙여 URL별 응답을 만든다 */
+    private <R> R toDetail(PointChargeAdminDetailResponse charge, DetailFactory<R> factory) {
         List<Long> ids = charge.refundedBy() == null
                 ? List.of(charge.userId())
                 : List.of(charge.userId(), charge.refundedBy());
-        Map<Long, MemberContact> members = memberService.getMemberContacts(ids);
-        return AdminPointChargeDetail.of(charge, members.get(charge.userId()),
+        Map<Long, MemberContactResponse> members = memberService.getMemberContacts(ids);
+        return factory.of(charge, members.get(charge.userId()),
                 charge.refundedBy() == null ? null : members.get(charge.refundedBy()));
+    }
+
+    /** URL별 상세 응답의 of(충전, 충전한 회원, 환불한 관리자) */
+    private interface DetailFactory<R> {
+
+        R of(PointChargeAdminDetailResponse charge, MemberContactResponse member, MemberContactResponse admin);
     }
 
     /** 앞뒤의 보이지 않는 글자를 지운다. 비면 검색하지 않는다 */

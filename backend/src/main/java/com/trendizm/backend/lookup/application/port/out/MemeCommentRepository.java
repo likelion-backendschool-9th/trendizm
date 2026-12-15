@@ -1,5 +1,6 @@
 package com.trendizm.backend.lookup.application.port.out;
 
+import com.trendizm.backend.lookup.application.port.out.external.CountByKey;
 import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import java.util.Collection;
 import java.util.List;

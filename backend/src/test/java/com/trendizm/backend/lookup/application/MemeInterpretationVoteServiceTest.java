@@ -4,16 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
-import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
-import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationVoteResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemeInterpretationsResponse;
+import com.trendizm.backend.lookup.application.dto.command.VoteMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationVoteRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
-import com.trendizm.backend.lookup.application.port.out.MyVote;
+import com.trendizm.backend.lookup.application.port.out.external.MyVote;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
@@ -72,14 +72,14 @@ class MemeInterpretationVoteServiceTest {
                 MemeInterpretation.create(hiddenMemeId, WRITER, "숨김 의견", "내용")).getId();
     }
 
-    private MemeVoteResult vote(Long userId, MemeVoteType type) {
+    private LookupInterpretationVoteResponse vote(Long userId, MemeVoteType type) {
         return interpretationService.vote(new VoteMemeInterpretationCommand(interpretationId, userId, type));
     }
 
     @Test
     @DisplayName("처음 투표하면 그쪽 수가 1 늘고 myVote에 내 투표가 나온다")
     void 처음_투표() {
-        MemeVoteResult response = vote(VOTER, MemeVoteType.AGREE);
+        LookupInterpretationVoteResponse response = vote(VOTER, MemeVoteType.AGREE);
 
         assertThat(response.interpretationId()).isEqualTo(interpretationId);
         assertThat(response.agreeCount()).isEqualTo(1);
@@ -92,7 +92,7 @@ class MemeInterpretationVoteServiceTest {
     void 같은_쪽_재투표() {
         vote(VOTER, MemeVoteType.AGREE);
 
-        MemeVoteResult response = vote(VOTER, MemeVoteType.AGREE);
+        LookupInterpretationVoteResponse response = vote(VOTER, MemeVoteType.AGREE);
 
         assertThat(response.agreeCount()).isEqualTo(1);
         assertThat(response.myVote()).isEqualTo("agree");
@@ -104,7 +104,7 @@ class MemeInterpretationVoteServiceTest {
         vote(VOTER, MemeVoteType.AGREE);
         vote(OTHER_VOTER, MemeVoteType.AGREE);
 
-        MemeVoteResult response = vote(VOTER, MemeVoteType.DISAGREE);
+        LookupInterpretationVoteResponse response = vote(VOTER, MemeVoteType.DISAGREE);
 
         assertThat(response.agreeCount()).isEqualTo(1);
         assertThat(response.disagreeCount()).isEqualTo(1);
@@ -116,7 +116,7 @@ class MemeInterpretationVoteServiceTest {
     @Test
     @DisplayName("자기 의견에도 투표할 수 있다")
     void 자기_의견_투표() {
-        MemeVoteResult response = vote(WRITER, MemeVoteType.AGREE);
+        LookupInterpretationVoteResponse response = vote(WRITER, MemeVoteType.AGREE);
 
         assertThat(response.agreeCount()).isEqualTo(1);
     }
@@ -126,8 +126,8 @@ class MemeInterpretationVoteServiceTest {
     void 투표_취소() {
         vote(VOTER, MemeVoteType.DISAGREE);
 
-        MemeVoteResult canceled = interpretationService.cancelVote(interpretationId, VOTER);
-        MemeVoteResult again = interpretationService.cancelVote(interpretationId, VOTER);
+        LookupInterpretationVoteResponse canceled = interpretationService.cancelVote(interpretationId, VOTER);
+        LookupInterpretationVoteResponse again = interpretationService.cancelVote(interpretationId, VOTER);
 
         assertThat(canceled.disagreeCount()).isZero();
         assertThat(canceled.myVote()).isNull();
@@ -141,11 +141,11 @@ class MemeInterpretationVoteServiceTest {
         vote(VOTER, MemeVoteType.AGREE);
 
         assertThat(interpretationService.getInterpretations(memeId, VOTER, MemeInterpretationSort.TRUST, 0, 20).content())
-                .extracting(MemeInterpretationResponse::myVote).containsExactly("agree");
+                .extracting(LookupMemeInterpretationsResponse::myVote).containsExactly("agree");
         assertThat(interpretationService.getInterpretations(memeId, OTHER_VOTER, MemeInterpretationSort.TRUST, 0, 20).content())
-                .extracting(MemeInterpretationResponse::myVote).containsExactly((String) null);
+                .extracting(LookupMemeInterpretationsResponse::myVote).containsExactly((String) null);
         assertThat(interpretationService.getInterpretations(memeId, null, MemeInterpretationSort.TRUST, 0, 20).content())
-                .extracting(MemeInterpretationResponse::myVote).containsExactly((String) null);
+                .extracting(LookupMemeInterpretationsResponse::myVote).containsExactly((String) null);
     }
 
     @Test
@@ -190,7 +190,7 @@ class MemeInterpretationVoteServiceTest {
                 interpretationId);
 
         // 이미 비동의라 바뀌는 행이 없다
-        MemeVoteResult response = vote(VOTER, MemeVoteType.DISAGREE);
+        LookupInterpretationVoteResponse response = vote(VOTER, MemeVoteType.DISAGREE);
 
         assertThat(response.agreeCount()).isZero();
         assertThat(response.disagreeCount()).isEqualTo(4);

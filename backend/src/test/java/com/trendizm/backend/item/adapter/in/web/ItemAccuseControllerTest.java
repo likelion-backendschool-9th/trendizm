@@ -7,12 +7,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.trendizm.backend.accuse.application.dto.AccuseResponse;
+import com.trendizm.backend.accuse.application.dto.ItemAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.ItemsCommentAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.ItemsRecommendationAccusesResponse;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.item.application.dto.CreateItemAccuseCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemAccuseCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
 import java.time.LocalDateTime;
@@ -35,8 +37,7 @@ class ItemAccuseControllerTest {
     private static final String QUESTION = "/api/items/{itemId}/accuses";
     private static final String RECOMMENDATION = "/api/items/recommendations/{id}/accuses";
     private static final String COMMENT = "/api/items/comments/{id}/accuses";
-    private static final AccuseResponse ACCUSED =
-            new AccuseResponse(1L, "false_info", "가격이 다릅니다", LocalDateTime.now());
+    private static final LocalDateTime ACCUSED_AT = LocalDateTime.now();
 
     @Autowired
     private MockMvc mockMvc;
@@ -52,9 +53,12 @@ class ItemAccuseControllerTest {
     @DisplayName("로그인하면 질문 글·추천 아이템·댓글을 같은 요청 형식으로 신고한다 (201). 내용은 앞뒤 공백을 지워 넘긴다")
     void 신고() throws Exception {
         CreateItemAccuseCommand question = new CreateItemAccuseCommand(3L, 7L, "false_info", "가격이 다릅니다");
-        given(itemAccuseService.accuseQuestion(question)).willReturn(ACCUSED);
-        given(itemAccuseService.accuseRecommendation(new CreateItemAccuseCommand(5L, 7L, "ad", null))).willReturn(ACCUSED);
-        given(itemAccuseService.accuseComment(new CreateItemAccuseCommand(9L, 7L, "etc", "도배"))).willReturn(ACCUSED);
+        given(itemAccuseService.accuseQuestion(question))
+                .willReturn(new ItemAccusesResponse(1L, "false_info", "가격이 다릅니다", ACCUSED_AT));
+        given(itemAccuseService.accuseRecommendation(new CreateItemAccuseCommand(5L, 7L, "ad", null)))
+                .willReturn(new ItemsRecommendationAccusesResponse(1L, "false_info", "가격이 다릅니다", ACCUSED_AT));
+        given(itemAccuseService.accuseComment(new CreateItemAccuseCommand(9L, 7L, "etc", "도배")))
+                .willReturn(new ItemsCommentAccusesResponse(1L, "false_info", "가격이 다릅니다", ACCUSED_AT));
 
         mockMvc.perform(accuse(QUESTION, 3L, "{\"reason\":\"false_info\",\"description\":\"  가격이 다릅니다 \"}")
                         .with(user(LOGIN_USER)))

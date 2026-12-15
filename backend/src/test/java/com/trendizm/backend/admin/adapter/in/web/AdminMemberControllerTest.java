@@ -11,17 +11,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.trendizm.backend.admin.application.dto.AdminMemberActivity;
-import com.trendizm.backend.admin.application.dto.AdminMemberActivityCounts;
-import com.trendizm.backend.admin.application.dto.AdminMemberSummary;
+import com.trendizm.backend.admin.application.dto.AdminMemberActivitiesCountsResponse;
+import com.trendizm.backend.admin.application.dto.AdminMemberActivitiesResponse;
+import com.trendizm.backend.admin.application.dto.AdminMembersResponse;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.member.application.dto.MemberAdminStats;
-import com.trendizm.backend.member.application.dto.MemberSanctionHistory;
-import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
+import com.trendizm.backend.member.application.dto.AdminMemberSanctionsResponse;
+import com.trendizm.backend.member.application.dto.AdminMembersStatsResponse;
+import com.trendizm.backend.member.application.dto.command.SanctionMemberCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -62,7 +62,7 @@ class AdminMemberControllerTest {
     @Test
     @DisplayName("회원 목록: status·page·size 기본값은 all, 0, 20이고 q는 없어도 된다")
     void 목록() throws Exception {
-        AdminMemberSummary member = new AdminMemberSummary(3L, "김밈", "kim@test.com", false, true, 12L, null, 4, 3, 1);
+        AdminMembersResponse member = new AdminMembersResponse(3L, "김밈", "kim@test.com", false, true, 12L, null, 4, 3, 1);
         when(memberService.getMembers("all", null, 0, 20)).thenReturn(new PageResponse<>(List.of(member), 0, 20, 1, 1, false));
 
         mockMvc.perform(get("/api/admin/members").with(ADMIN))
@@ -102,7 +102,7 @@ class AdminMemberControllerTest {
     @Test
     @DisplayName("회원 수를 준다")
     void 회원_수() throws Exception {
-        when(memberService.getStats()).thenReturn(new MemberAdminStats(12, 10, 2));
+        when(memberService.getStats()).thenReturn(new AdminMembersStatsResponse(12, 10, 2));
 
         mockMvc.perform(get("/api/admin/members/stats").with(ADMIN))
                 .andExpect(status().isOk())
@@ -143,9 +143,9 @@ class AdminMemberControllerTest {
     @Test
     @DisplayName("제재 이력과 위반 횟수, 사유별 최근 1년 횟수와 권장 기간을 준다")
     void 제재_이력() throws Exception {
-        when(memberService.getSanctions(3L)).thenReturn(new MemberSanctionHistory(1, 1,
-                List.of(new MemberSanctionHistory.ReasonCount("abuse", "욕설·비방", false, 1, "3d")),
-                List.of(new MemberSanctionHistory.Entry(
+        when(memberService.getSanctions(3L)).thenReturn(new AdminMemberSanctionsResponse(1, 1,
+                List.of(new AdminMemberSanctionsResponse.ReasonCount("abuse", "욕설·비방", false, 1, "3d")),
+                List.of(new AdminMemberSanctionsResponse.Entry(
                 12L, "abuse", "욕설·비방", null, LocalDateTime.of(2026, 12, 3, 18, 0), null, true, null, null, null))));
 
         mockMvc.perform(get("/api/admin/members/3/sanctions").with(ADMIN))
@@ -161,9 +161,9 @@ class AdminMemberControllerTest {
     @Test
     @DisplayName("활동 수와 목록: kind·page·size 기본값은 없고 0, 10이다")
     void 활동() throws Exception {
-        when(memberService.getActivityCounts(3L)).thenReturn(new AdminMemberActivityCounts(2, 1, 3, 4, 5, 6));
+        when(memberService.getActivityCounts(3L)).thenReturn(new AdminMemberActivitiesCountsResponse(2, 1, 3, 4, 5, 6));
         when(memberService.getActivities(3L, "meme-opinion", 0, 10)).thenReturn(new PageResponse<>(
-                List.of(new AdminMemberActivity("meme-opinion", 9L, LocalDateTime.of(2026, 12, 1, 9, 0),
+                List.of(new AdminMemberActivitiesResponse("meme-opinion", 9L, LocalDateTime.of(2026, 12, 1, 9, 0),
                         "뜻", "본문", false, 4L, "단어", true, null)),
                 0, 10, 1, 1, false));
 

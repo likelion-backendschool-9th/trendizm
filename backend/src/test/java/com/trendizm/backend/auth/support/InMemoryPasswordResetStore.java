@@ -1,7 +1,7 @@
 package com.trendizm.backend.auth.support;
 
-import com.trendizm.backend.auth.application.dto.PasswordResetEntry;
-import com.trendizm.backend.auth.application.port.out.PasswordResetStore;
+import com.trendizm.backend.auth.application.port.out.external.PasswordResetEntry;
+import com.trendizm.backend.auth.application.port.out.external.PasswordResetStore;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;

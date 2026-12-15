@@ -1,6 +1,6 @@
 package com.trendizm.backend.activity.support;
 
-import com.trendizm.backend.activity.application.port.out.ActivityDedupStore;
+import com.trendizm.backend.activity.application.port.out.external.ActivityDedupStore;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

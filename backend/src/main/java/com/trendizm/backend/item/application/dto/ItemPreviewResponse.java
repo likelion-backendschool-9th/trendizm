@@ -1,6 +1,6 @@
 package com.trendizm.backend.item.application.dto;
 
-import com.trendizm.backend.item.application.port.out.ItemPreviewRow;
+import com.trendizm.backend.item.application.port.out.external.ItemPreviewRow;
 import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import java.util.List;

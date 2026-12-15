@@ -15,14 +15,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.rating.application.dto.RatingAudience;
-import com.trendizm.backend.rating.application.dto.RatingAudienceQuery;
-import com.trendizm.backend.rating.application.dto.RatingContentQuery;
-import com.trendizm.backend.rating.application.dto.RatingContentResponse;
-import com.trendizm.backend.rating.application.dto.RatingReviewQuery;
+import com.trendizm.backend.rating.application.dto.RatingAudienceResponse;
+import com.trendizm.backend.rating.application.dto.RatingResponse;
 import com.trendizm.backend.rating.application.dto.RatingReviewResponse;
-import com.trendizm.backend.rating.application.dto.RatingReviewSaveResult;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.RatingReviewsMeResponse;
+import com.trendizm.backend.rating.application.dto.RatingReviewsResponse;
+import com.trendizm.backend.rating.application.dto.command.RatingAudienceQuery;
+import com.trendizm.backend.rating.application.dto.command.RatingContentQuery;
+import com.trendizm.backend.rating.application.dto.command.RatingReviewQuery;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.port.RatingContentSort;
 import com.trendizm.backend.rating.application.port.RatingService;
 import com.trendizm.backend.rating.application.port.ReviewSort;
@@ -66,7 +67,7 @@ class RatingControllerTest {
     void 상세() throws Exception {
         RatingContent content = RatingContent.create(RatingContentSubcategory.DRAMA, RatingContentStatus.ONGOING,
                 "드라마", null, null, null, null, null);
-        given(ratingService.getContent(1L)).willReturn(RatingContentResponse.from(content));
+        given(ratingService.getContent(1L)).willReturn(RatingResponse.from(content));
 
         mockMvc.perform(get("/api/ratings/1"))
                 .andExpect(status().isOk())
@@ -79,9 +80,9 @@ class RatingControllerTest {
     @Test
     @DisplayName("로그인하지 않아도 공통 특성을 볼 수 있고, sentiment가 없거나 틀리면 400")
     void 공통_특성() throws Exception {
-        given(ratingService.getAudience(new RatingAudienceQuery(1L, Sentiment.DISLIKE))).willReturn(new RatingAudience(6, 5, true,
-                List.of(new RatingAudience.Trait("ageGroup", "연령대", "20대 초반"),
-                        new RatingAudience.Trait("gender", "성별", null))));
+        given(ratingService.getAudience(new RatingAudienceQuery(1L, Sentiment.DISLIKE))).willReturn(new RatingAudienceResponse(6, 5, true,
+                List.of(new RatingAudienceResponse.Trait("ageGroup", "연령대", "20대 초반"),
+                        new RatingAudienceResponse.Trait("gender", "성별", null))));
 
         mockMvc.perform(get("/api/ratings/1/audience").param("sentiment", "dislike"))
                 .andExpect(status().isOk())
@@ -160,7 +161,7 @@ class RatingControllerTest {
     @DisplayName("로그인하지 않아도 후기 목록을 볼 수 있고, slug로 받은 정렬·필터 값을 넘긴다")
     void 후기_목록() throws Exception {
         given(ratingService.getReviews(new RatingReviewQuery(1L, Sentiment.DISLIKE, ReviewSort.SCORE_LOW, null, 0, 20)))
-                .willReturn(new PageResponse<>(List.of(review()), 0, 20, 1, 1, false));
+                .willReturn(new PageResponse<>(List.of(RatingReviewsResponse.of(review())), 0, 20, 1, 1, false));
 
         mockMvc.perform(get("/api/ratings/1/reviews").param("sentiment", "dislike").param("sort", "score-low"))
                 .andExpect(status().isOk())
@@ -179,8 +180,8 @@ class RatingControllerTest {
     @DisplayName("처음 쓰면 201과 적립 포인트를, 수정하면 200을 돌려준다")
     void 후기_작성() throws Exception {
         given(ratingService.saveReview(any()))
-                .willReturn(new RatingReviewSaveResult(review(), true, 10))
-                .willReturn(new RatingReviewSaveResult(review(), false, 0));
+                .willReturn(new RatingReviewsResponse.Save(review(), true, 10))
+                .willReturn(new RatingReviewsResponse.Save(review(), false, 0));
 
         mockMvc.perform(post("/api/ratings/1/reviews").with(user(LOGIN_USER))
                         .contentType(MediaType.APPLICATION_JSON).content(REVIEW_JSON))
@@ -212,7 +213,7 @@ class RatingControllerTest {
     @Test
     @DisplayName("내 후기는 로그인한 회원 id로 찾아 200, 쓴 후기가 없으면 204, 로그인하지 않으면 401")
     void 내_후기() throws Exception {
-        given(ratingService.getMyReview(1L, 7L)).willReturn(java.util.Optional.of(review()));
+        given(ratingService.getMyReview(1L, 7L)).willReturn(java.util.Optional.of(RatingReviewsMeResponse.of(review())));
         mockMvc.perform(get("/api/ratings/1/reviews/me").with(user(LOGIN_USER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("최고"))
@@ -230,7 +231,7 @@ class RatingControllerTest {
     @Test
     @DisplayName("경고문을 보내면 그대로 넘기고, 50자를 넘거나 제어 문자가 있으면 400 INVALID_INPUT")
     void 후기_경고문() throws Exception {
-        given(ratingService.saveReview(any())).willReturn(new RatingReviewSaveResult(review(), true, 10));
+        given(ratingService.saveReview(any())).willReturn(new RatingReviewsResponse.Save(review(), true, 10));
 
         mockMvc.perform(post("/api/ratings/1/reviews").with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sentiment\":\"like\",\"score\":5,\"title\":\"최고\",\"body\":\"재밌어요\","
@@ -300,7 +301,7 @@ class RatingControllerTest {
     @DisplayName("공감 많은 순 정렬 값을 받는다")
     void 공감순_정렬() throws Exception {
         given(ratingService.getReviews(new RatingReviewQuery(1L, null, ReviewSort.LIKES, null, 0, 20)))
-                .willReturn(new PageResponse<>(List.of(review()), 0, 20, 1, 1, false));
+                .willReturn(new PageResponse<>(List.of(RatingReviewsResponse.of(review())), 0, 20, 1, 1, false));
 
         mockMvc.perform(get("/api/ratings/1/reviews").param("sort", "likes"))
                 .andExpect(status().isOk())

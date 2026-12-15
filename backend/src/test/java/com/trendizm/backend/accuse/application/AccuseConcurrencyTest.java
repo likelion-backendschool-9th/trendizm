@@ -2,7 +2,7 @@ package com.trendizm.backend.accuse.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
@@ -47,7 +47,7 @@ class AccuseConcurrencyTest {
                 Callable<ErrorCode> request = () -> {
                     start.await();
                     try {
-                        accuseService.accuse(command);
+                        accuseService.accuseLookupMeme(command);
                         return null;
                     } catch (BusinessException e) {
                         return e.getErrorCode();

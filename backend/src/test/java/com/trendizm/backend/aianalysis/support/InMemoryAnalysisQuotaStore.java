@@ -1,6 +1,6 @@
 package com.trendizm.backend.aianalysis.support;
 
-import com.trendizm.backend.aianalysis.application.port.out.AnalysisQuotaStore;
+import com.trendizm.backend.aianalysis.application.port.out.external.AnalysisQuotaStore;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

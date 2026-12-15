@@ -1,7 +1,7 @@
 package com.trendizm.backend.member.adapter.out.persistence;
 
-import com.trendizm.backend.member.application.port.out.ProfileValueRow;
 import com.trendizm.backend.member.application.port.out.UserProfileValueRepository;
+import com.trendizm.backend.member.application.port.out.external.ProfileValueRow;
 import com.trendizm.backend.member.domain.entity.UserProfileValue;
 import java.util.Collection;
 import java.util.List;
@@ -28,7 +28,7 @@ public interface JpaUserProfileValueRepository
     /** 먼저 저장한 값부터(id 순서). 하나만 고르는 항목에 값이 여럿이면 호출하는 쪽이 첫 값을 쓴다 */
     @Override
     @Query("""
-            select new com.trendizm.backend.member.application.port.out.ProfileValueRow(v.userId, a.attribute, v.value)
+            select new com.trendizm.backend.member.application.port.out.external.ProfileValueRow(v.userId, a.attribute, v.value)
             from UserProfileValue v, UserProfileAttribute a
             where v.attributeId = a.id and v.userId in :userIds and a.attribute in :attributes
             order by v.id
@@ -39,7 +39,7 @@ public interface JpaUserProfileValueRepository
     /** 탈퇴한 회원(deleted_at이 있음)은 뺀다. 먼저 저장한 값부터(id 순서) */
     @Override
     @Query("""
-            select new com.trendizm.backend.member.application.port.out.ProfileValueRow(v.userId, a.attribute, v.value)
+            select new com.trendizm.backend.member.application.port.out.external.ProfileValueRow(v.userId, a.attribute, v.value)
             from UserProfileValue v, UserProfileAttribute a, Member m
             where v.attributeId = a.id and m.id = v.userId and m.deletedAt is null
               and v.userId in :userIds and a.attribute in :attributes

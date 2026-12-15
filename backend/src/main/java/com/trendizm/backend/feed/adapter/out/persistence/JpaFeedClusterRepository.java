@@ -1,7 +1,7 @@
 package com.trendizm.backend.feed.adapter.out.persistence;
 
-import com.trendizm.backend.feed.application.port.out.ClusterFeedCount;
 import com.trendizm.backend.feed.application.port.out.FeedClusterRepository;
+import com.trendizm.backend.feed.application.port.out.external.ClusterFeedCount;
 import com.trendizm.backend.feed.domain.entity.FeedCluster;
 import com.trendizm.backend.feed.domain.enums.FeedStatus;
 import java.util.Collection;
@@ -17,7 +17,7 @@ import org.springframework.data.repository.query.Param;
 public interface JpaFeedClusterRepository extends JpaRepository<FeedCluster, Long>, FeedClusterRepository {
 
     @Override
-    @Query("select new com.trendizm.backend.feed.application.port.out.ClusterFeedCount(fc.clusterId, count(f))"
+    @Query("select new com.trendizm.backend.feed.application.port.out.external.ClusterFeedCount(fc.clusterId, count(f))"
             + " from FeedCluster fc join Feed f on f.id = fc.feedId"
             + " where fc.clusterId in :clusterIds and f.status = :status"
             + " group by fc.clusterId")

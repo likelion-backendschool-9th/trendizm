@@ -1,7 +1,7 @@
 package com.trendizm.backend.admin.adapter.in.web;
 
-import com.trendizm.backend.admin.application.dto.AdminItemQuestionSummary;
-import com.trendizm.backend.admin.application.dto.AdminItemStats;
+import com.trendizm.backend.admin.application.dto.AdminItemsQuestionsResponse;
+import com.trendizm.backend.admin.application.dto.AdminItemsStatsResponse;
 import com.trendizm.backend.admin.application.port.AdminItemService;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
@@ -30,7 +30,7 @@ public class AdminItemController {
      * 예: GET /api/admin/items/questions?status=hidden&amp;category=fashion&amp;q=양말&amp;page=0&amp;size=20
      */
     @GetMapping("/questions")
-    public PageResponse<AdminItemQuestionSummary> getQuestions(
+    public PageResponse<AdminItemsQuestionsResponse> getQuestions(
             @RequestParam(defaultValue = "all") String status,
             @RequestParam(required = false)
             @Size(max = 30, message = "카테고리는 30자 이하여야 합니다.") String category,
@@ -49,7 +49,7 @@ public class AdminItemController {
 
     /** 질문 글 수(전체, 게시 중, 숨김)와 처리 대기 신고가 있는 질문 글 수 */
     @GetMapping("/stats")
-    public AdminItemStats getStats() {
+    public AdminItemsStatsResponse getStats() {
         return itemService.getStats();
     }
 }

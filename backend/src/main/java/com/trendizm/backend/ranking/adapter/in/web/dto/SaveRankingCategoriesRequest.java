@@ -1,7 +1,7 @@
 package com.trendizm.backend.ranking.adapter.in.web.dto;
 
 import com.trendizm.backend.global.validation.TextPattern;
-import com.trendizm.backend.ranking.application.dto.RankingCategoryDraft;
+import com.trendizm.backend.ranking.application.dto.command.RankingCategoryDraft;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

@@ -1,8 +1,10 @@
 package com.trendizm.backend.admin.application.port.in;
 
 import com.trendizm.backend.admin.application.port.AdminFeedService;
-import com.trendizm.backend.feed.application.dto.FeedAdminStats;
-import com.trendizm.backend.feed.application.dto.FeedAdminSummary;
+import com.trendizm.backend.admin.application.port.in.lib.AdminSearchKeyword;
+import com.trendizm.backend.feed.application.dto.AdminFeedVisibilityResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatsResponse;
 import com.trendizm.backend.feed.application.port.FeedAdminService;
 import com.trendizm.backend.global.response.PageResponse;
 import lombok.RequiredArgsConstructor;
@@ -17,19 +19,19 @@ public class AdminFeedServiceImpl implements AdminFeedService {
     private final FeedAdminService feedAdminService;
 
     @Override
-    public PageResponse<FeedAdminSummary> getFeeds(String status, String format, String platform, String query,
-                                                   String sort, int page, int size) {
+    public PageResponse<AdminFeedsResponse> getFeeds(String status, String format, String platform, String query,
+                                                     String sort, int page, int size) {
         return feedAdminService.getFeeds(status, format, platform, AdminSearchKeyword.strip(query), sort, page, size);
     }
 
     @Override
-    public FeedAdminStats getStats() {
+    public AdminFeedsStatsResponse getStats() {
         return feedAdminService.getStats();
     }
 
     @Override
     @Transactional
-    public FeedAdminSummary changeVisibility(Long feedId, boolean hidden) {
+    public AdminFeedVisibilityResponse changeVisibility(Long feedId, boolean hidden) {
         return feedAdminService.changeVisibility(feedId, hidden);
     }
 }

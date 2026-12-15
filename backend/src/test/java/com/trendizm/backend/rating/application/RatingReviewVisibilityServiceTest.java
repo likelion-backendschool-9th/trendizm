@@ -6,16 +6,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.point.application.port.PointService;
-import com.trendizm.backend.rating.application.dto.CreateRatingAccuseCommand;
-import com.trendizm.backend.rating.application.dto.RatingContentQuery;
-import com.trendizm.backend.rating.application.dto.RatingContentSummaryResponse;
-import com.trendizm.backend.rating.application.dto.RatingReviewQuery;
 import com.trendizm.backend.rating.application.dto.RatingReviewResponse;
-import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.RatingReviewsResponse;
+import com.trendizm.backend.rating.application.dto.RatingsResponse;
+import com.trendizm.backend.rating.application.dto.command.CreateRatingAccuseCommand;
+import com.trendizm.backend.rating.application.dto.command.RatingContentQuery;
+import com.trendizm.backend.rating.application.dto.command.RatingReviewQuery;
+import com.trendizm.backend.rating.application.dto.command.RegisterRatingContentCommand;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.application.port.RatingAccuseService;
 import com.trendizm.backend.rating.application.port.RatingContentSort;
@@ -93,7 +94,7 @@ class RatingReviewVisibilityServiceTest {
         return ratingService.saveReview(command(contentId, userId, score)).review().id();
     }
 
-    private List<RatingContentSummaryResponse> contents(RatingContentSort sort) {
+    private List<RatingsResponse> contents(RatingContentSort sort) {
         return ratingService.getContents(new RatingContentQuery(null, null, null, sort, 0, 20)).content();
     }
 
@@ -114,7 +115,7 @@ class RatingReviewVisibilityServiceTest {
         for (Sentiment sentiment : new Sentiment[] {null, Sentiment.LIKE}) {
             for (ReviewSort sort : ReviewSort.values()) {
                 var page = ratingService.getReviews(new RatingReviewQuery(contentId, sentiment, sort, writer, 0, 20));
-                assertThat(page.content()).extracting(RatingReviewResponse::id).containsExactly(visibleId);
+                assertThat(page.content()).extracting(RatingReviewsResponse::id).containsExactly(visibleId);
                 // 한 건씩 조회하면 개수 쿼리가 따로 나간다
                 assertThat(ratingService.getReviews(new RatingReviewQuery(contentId, sentiment, sort, null, 0, 1))
                         .totalElements()).isEqualTo(1);

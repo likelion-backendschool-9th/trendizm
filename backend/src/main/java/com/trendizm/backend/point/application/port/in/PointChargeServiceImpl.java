@@ -2,17 +2,19 @@ package com.trendizm.backend.point.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.validation.TextPattern;
-import com.trendizm.backend.point.application.dto.PointChargeResponse;
-import com.trendizm.backend.point.application.dto.RefundableCharge;
+import com.trendizm.backend.point.application.dto.PointsChargeRefundResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesConfirmResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesRefundableResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesResponse;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
 import com.trendizm.backend.point.application.port.PointChargeService;
-import com.trendizm.backend.point.application.port.out.PaymentGateway;
-import com.trendizm.backend.point.application.port.out.PgPayment;
-import com.trendizm.backend.point.application.port.out.PgWebhook;
 import com.trendizm.backend.point.application.port.out.PointChargeRepository;
 import com.trendizm.backend.point.application.port.out.PointHistoryRepository;
 import com.trendizm.backend.point.application.port.out.PointLotRepository;
 import com.trendizm.backend.point.application.port.out.PointWalletRepository;
+import com.trendizm.backend.point.application.port.out.external.PaymentGateway;
+import com.trendizm.backend.point.application.port.out.external.PgPayment;
+import com.trendizm.backend.point.application.port.out.external.PgWebhook;
 import com.trendizm.backend.point.domain.entity.PointCharge;
 import com.trendizm.backend.point.domain.entity.PointHistory;
 import com.trendizm.backend.point.domain.entity.PointLot;
@@ -63,7 +65,7 @@ public class PointChargeServiceImpl implements PointChargeService {
     /** 사전 등록(외부 HTTP)을 트랜잭션 밖에서 먼저 하고 주문은 짧게 저장한다. 저장에 실패해도 사전 등록만 남아 해가 없다 */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public PointChargeResponse createCharge(Long userId, int amount) {
+    public PointsChargesResponse createCharge(Long userId, int amount) {
         if (amount < MIN_AMOUNT || amount > MAX_AMOUNT || amount % AMOUNT_UNIT != 0) {
             throw new BusinessException(PointErrorCode.POINT_CHARGE_INVALID_AMOUNT);
         }
@@ -76,12 +78,12 @@ public class PointChargeServiceImpl implements PointChargeService {
         paymentGateway.preRegister(orderId, amount);
         PointCharge saved = new TransactionTemplate(transactionManager)
                 .execute(status -> chargeRepository.save(PointCharge.create(userId, orderId, amount)));
-        return PointChargeResponse.from(saved);
+        return PointsChargesResponse.from(saved);
     }
 
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public PointChargeResponse confirmCharge(Long userId, String orderId) {
+    public PointsChargesConfirmResponse confirmCharge(Long userId, String orderId) {
         PointCharge charge = chargeRepository.findByOrderId(orderId)
                 .filter(found -> found.getUserId().equals(userId))
                 .orElseThrow(() -> new BusinessException(PointErrorCode.POINT_CHARGE_NOT_FOUND));
@@ -96,7 +98,7 @@ public class PointChargeServiceImpl implements PointChargeService {
         }
         return switch (charge.getGrantStatus()) {
             // 환불한 주문도 결제는 됐던 주문이라 그대로 돌려준다
-            case GRANTED, REFUNDED -> PointChargeResponse.from(charge);
+            case GRANTED, REFUNDED -> PointsChargesConfirmResponse.from(charge);
             case PENDING -> throw new BusinessException(PointErrorCode.POINT_CHARGE_NOT_PAID);
             // 결제 취소와 금액 불일치(지급 안 함) 모두 회원에게는 실패로 알린다
             case NOT_GRANTED -> throw new BusinessException(PointErrorCode.POINT_CHARGE_FAILED);
@@ -148,27 +150,34 @@ public class PointChargeServiceImpl implements PointChargeService {
     }
 
     @Override
-    public List<RefundableCharge> getRefundableCharges(Long userId) {
+    public List<PointsChargesRefundableResponse> getRefundableCharges(Long userId) {
         LocalDateTime now = now();
         return chargeRepository.findByUserIdAndGrantStatusAndRefundedAmountAndApprovedAtAfterOrderByApprovedAtDesc(
                         userId, GrantStatus.GRANTED, 0, now.minus(PointCharge.REFUND_PERIOD)).stream()
                 .flatMap(charge -> lotRepository.findByChargeId(charge.getId())
                         .filter(lot -> lot.getRemaining() > 0)
-                        .map(lot -> RefundableCharge.of(charge, lot))
+                        .map(lot -> toRefundable(charge, lot))
                         .stream())
                 .toList();
     }
 
+    /** lot은 그 충전으로 받은 묶음이고, 남은 양이 환불 금액이다 */
+    private static PointsChargesRefundableResponse toRefundable(PointCharge charge, PointLot lot) {
+        return new PointsChargesRefundableResponse(charge.getId(), PointsChargesResponse.orderName(charge.getAmount()),
+                charge.getAmount(), lot.getRemaining(), charge.getApprovedAt(),
+                charge.getApprovedAt().plus(PointCharge.REFUND_PERIOD));
+    }
+
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public PointChargeResponse refund(Long userId, Long chargeId) {
-        return processRefund(chargeId, userId, null, null);
+    public PointsChargeRefundResponse refund(Long userId, Long chargeId) {
+        return PointsChargeRefundResponse.of(processRefund(chargeId, userId, null, null));
     }
 
     /** 잠그지 않고 읽어 어느 쪽인지 고르고, 각 흐름이 잠근 뒤 다시 확인한다 */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public PointChargeResponse refundByAdmin(Long chargeId, Long adminId, String reason) {
+    public PointsChargesResponse refundByAdmin(Long chargeId, Long adminId, String reason) {
         Objects.requireNonNull(adminId, "adminId");
         if (reason == null || reason.length() > PointCharge.MAX_REFUND_REASON_LENGTH
                 || !reason.matches(TextPattern.NO_CONTROL) || !reason.matches(TextPattern.HAS_VISIBLE)) {
@@ -192,7 +201,7 @@ public class PointChargeServiceImpl implements PointChargeService {
      *    취소됐을 수 있어서 환불 중으로 두고, 마무리 스케줄러가 PG에 다시 조회해 정한다.
      * userId가 null이면 관리자 환불이라 회원 확인과 기간 확인을 하지 않고, 처리자(adminId)와 사유를 남긴다.
      */
-    private PointChargeResponse processRefund(Long chargeId, Long userId, Long adminId, String reason) {
+    private PointsChargesResponse processRefund(Long chargeId, Long userId, Long adminId, String reason) {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         RefundTarget target = tx.execute(status -> reserveRefund(chargeId, userId, adminId, reason));
         return cancelReserved(tx, chargeId, target,
@@ -204,7 +213,7 @@ public class PointChargeServiceImpl implements PointChargeService {
      * PG가 실제로 결제한 금액은 주문 금액과 달라서, 먼저 PG에 조회해 취소할 금액을 정한다(트랜잭션 밖).
      * 그 뒤는 환불과 같다: 잠그고 취소할 금액을 잡아 두고 → PG 취소 → 마무리(CANCELLED / NOT_GRANTED) 또는 되돌리기
      */
-    private PointChargeResponse processVoid(Long chargeId, String orderId, Long adminId, String reason) {
+    private PointsChargesResponse processVoid(Long chargeId, String orderId, Long adminId, String reason) {
         PgPayment payment = paymentGateway.findPayment(orderId)
                 .orElseThrow(() -> new BusinessException(PointErrorCode.POINT_REFUND_NOT_ALLOWED));
         // 관리자가 포트원 콘솔에서 먼저 전액 취소한 결제는 PG를 다시 부르지 않고 시스템 안에서만 닫는다
@@ -234,7 +243,7 @@ public class PointChargeServiceImpl implements PointChargeService {
     }
 
     /** PG에서 이미 전액 취소된 금액 불일치 결제를 잠그고 다시 확인한 뒤, 취소 금액과 처리자·사유를 남기고 CANCELLED / NOT_GRANTED로 닫는다 */
-    private PointChargeResponse closeVoidedOutside(Long chargeId, int cancelledAmount, Long adminId, String reason) {
+    private PointsChargesResponse closeVoidedOutside(Long chargeId, int cancelledAmount, Long adminId, String reason) {
         return new TransactionTemplate(transactionManager).execute(status -> {
             PointCharge charge = chargeRepository.findByIdForUpdate(chargeId)
                     .orElseThrow(() -> new BusinessException(PointErrorCode.POINT_CHARGE_NOT_FOUND));
@@ -245,13 +254,13 @@ public class PointChargeServiceImpl implements PointChargeService {
             charge.completeRefund(now());
             log.info("PG에서 이미 취소된 금액 불일치 결제를 닫음 chargeId={} orderId={} amount={}",
                     chargeId, charge.getOrderId(), cancelledAmount);
-            return PointChargeResponse.from(charge);
+            return PointsChargesResponse.from(charge);
         });
     }
 
     /** 잡아 둔 금액만큼 PG 취소를 요청하고 결과대로 마무리·되돌리기·환불 중으로 둔다(환불과 금액 불일치 결제 취소가 같이 쓴다) */
-    private PointChargeResponse cancelReserved(TransactionTemplate tx, Long chargeId, RefundTarget target, String pgReason,
-                                               boolean byAdmin) {
+    private PointsChargesResponse cancelReserved(TransactionTemplate tx, Long chargeId, RefundTarget target, String pgReason,
+                                                 boolean byAdmin) {
         boolean completed;
         try {
             completed = paymentGateway.cancelPayment(target.orderId(), target.amount(), target.cancellableAmount(),
@@ -275,14 +284,14 @@ public class PointChargeServiceImpl implements PointChargeService {
             throw e;
         }
         if (!completed) {
-            return tx.execute(status -> PointChargeResponse.from(chargeRepository.findByIdForUpdate(chargeId).orElseThrow()));
+            return tx.execute(status -> PointsChargesResponse.from(chargeRepository.findByIdForUpdate(chargeId).orElseThrow()));
         }
         return completeLogged(tx, chargeId, target);
     }
 
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public PointChargeResponse resolvePendingRefund(Long chargeId) {
+    public PointsChargesResponse resolvePendingRefund(Long chargeId) {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         if (chargeRepository.findById(chargeId).isEmpty()) {
             throw new BusinessException(PointErrorCode.POINT_CHARGE_NOT_FOUND);
@@ -318,7 +327,7 @@ public class PointChargeServiceImpl implements PointChargeService {
     private RefundResolution resolve(TransactionTemplate tx, Long chargeId) {
         PointCharge charge = tx.execute(status -> chargeRepository.findByIdForUpdate(chargeId).orElseThrow());
         if (!charge.isRefundPending()) {
-            return new RefundResolution(RefundOutcome.PENDING, PointChargeResponse.from(charge));
+            return new RefundResolution(RefundOutcome.PENDING, PointsChargesResponse.from(charge));
         }
         RefundTarget target = new RefundTarget(charge.getOrderId(), charge.getRefundedAmount(), charge.getAmount());
         PgPayment payment;
@@ -330,7 +339,7 @@ public class PointChargeServiceImpl implements PointChargeService {
         if (payment == null) {
             log.error("환불 중인 충전의 PG 결제를 조회하지 못해 환불 중으로 둠 chargeId={} orderId={} amount={}",
                     chargeId, target.orderId(), target.amount());
-            return new RefundResolution(RefundOutcome.PENDING, PointChargeResponse.from(charge));
+            return new RefundResolution(RefundOutcome.PENDING, PointsChargesResponse.from(charge));
         }
         if (payment.cancelledAmount() == target.amount()) {
             return new RefundResolution(RefundOutcome.COMPLETED, completeLogged(tx, chargeId, target));
@@ -341,11 +350,11 @@ public class PointChargeServiceImpl implements PointChargeService {
         log.error("환불 중인 충전의 PG 취소 금액이 달라 환불 중으로 둠(관리자 확인 필요) chargeId={} orderId={} amount={} "
                 + "pgCancelled={} pgCancelPending={}", chargeId, target.orderId(), target.amount(),
                 payment.cancelledAmount(), payment.cancelPending());
-        return new RefundResolution(RefundOutcome.PENDING, PointChargeResponse.from(charge));
+        return new RefundResolution(RefundOutcome.PENDING, PointsChargesResponse.from(charge));
     }
 
     /** PG 취소 뒤 마무리. 실패하면 돈은 돌려줬는데 기록이 환불 중으로 남으므로 찾을 수 있게 남긴다 */
-    private PointChargeResponse completeLogged(TransactionTemplate tx, Long chargeId, RefundTarget target) {
+    private PointsChargesResponse completeLogged(TransactionTemplate tx, Long chargeId, RefundTarget target) {
         try {
             return tx.execute(status -> completeRefund(chargeId));
         } catch (RuntimeException e) {
@@ -356,7 +365,7 @@ public class PointChargeServiceImpl implements PointChargeService {
     }
 
     /** PG가 취소하지 않았을 때 포인트 되돌리기. 실패하면 포인트만 빠진 채 남으므로 찾을 수 있게 남긴다 */
-    private PointChargeResponse restoreLogged(TransactionTemplate tx, Long chargeId, RefundTarget target) {
+    private PointsChargesResponse restoreLogged(TransactionTemplate tx, Long chargeId, RefundTarget target) {
         try {
             return tx.execute(status -> restoreRefund(chargeId));
         } catch (RuntimeException e) {
@@ -396,11 +405,11 @@ public class PointChargeServiceImpl implements PointChargeService {
      * 빼 둔 포인트를 되돌리고 REFUND_CANCEL(+) 내역을 남긴다. 충전 → 지갑 순서로 잠근다.
      * 금액 불일치 결제 취소는 포인트를 뺀 적이 없어서 취소 전 상태로만 되돌린다
      */
-    private PointChargeResponse restoreRefund(Long chargeId) {
+    private PointsChargesResponse restoreRefund(Long chargeId) {
         PointCharge charge = chargeRepository.findByIdForUpdate(chargeId).orElseThrow();
         if (charge.getGrantStatus() != GrantStatus.GRANTED) {
             charge.cancelRefund();
-            return PointChargeResponse.from(charge);
+            return PointsChargesResponse.from(charge);
         }
         int amount = charge.getRefundedAmount();
         PointWallet wallet = walletRepository.findByUserIdForUpdate(charge.getUserId()).orElseThrow();
@@ -408,14 +417,14 @@ public class PointChargeServiceImpl implements PointChargeService {
         wallet.earn(amount);
         charge.cancelRefund();
         historyRepository.save(PointHistory.create(wallet, PointType.REFUND_CANCEL, amount, charge.getId()));
-        return PointChargeResponse.from(charge);
+        return PointsChargesResponse.from(charge);
     }
 
     /** 내역은 포인트를 뺄 때(1단계) 이미 남겼으므로 상태만 바꾼다(금액 불일치 결제 취소는 내역이 없다) */
-    private PointChargeResponse completeRefund(Long chargeId) {
+    private PointsChargesResponse completeRefund(Long chargeId) {
         PointCharge charge = chargeRepository.findByIdForUpdate(chargeId).orElseThrow();
         charge.completeRefund(now());
-        return PointChargeResponse.from(charge);
+        return PointsChargesResponse.from(charge);
     }
 
     /** 환불할 PG 결제와 금액. cancellableAmount는 지금 PG에서 취소할 수 있어야 하는 금액(아직 취소한 적 없으니 결제 금액 전체) */
@@ -424,7 +433,7 @@ public class PointChargeServiceImpl implements PointChargeService {
 
     private enum RefundOutcome { COMPLETED, RESTORED, PENDING }
 
-    private record RefundResolution(RefundOutcome outcome, PointChargeResponse charge) {
+    private record RefundResolution(RefundOutcome outcome, PointsChargesResponse charge) {
     }
 
     /** created_at(LocalDateTime.now)과 같은 시간대로 비교한다 */

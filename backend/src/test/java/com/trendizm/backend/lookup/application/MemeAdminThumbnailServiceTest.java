@@ -10,13 +10,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResult;
+import com.trendizm.backend.lookup.application.dto.MemeThumbnailRefreshResponse;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAdminService;
-import com.trendizm.backend.lookup.application.port.out.DownloadedImage;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
-import com.trendizm.backend.lookup.application.port.out.ThumbnailStorage;
-import com.trendizm.backend.lookup.application.port.out.WebImageClient;
+import com.trendizm.backend.lookup.application.port.out.external.DownloadedImage;
+import com.trendizm.backend.lookup.application.port.out.external.ThumbnailStorage;
+import com.trendizm.backend.lookup.application.port.out.external.WebImageClient;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.enums.ThumbnailImageType;
@@ -132,7 +132,7 @@ class MemeAdminThumbnailServiceTest {
                 .willReturn(Optional.of(new DownloadedImage(JPG, ThumbnailImageType.JPG)));
         given(thumbnailStorage.save(JPG, ThumbnailImageType.JPG)).willReturn(NEW);
 
-        MemeThumbnailRefreshResult result = memeAdminService.refreshThumbnail(id);
+        MemeThumbnailRefreshResponse result = memeAdminService.refreshThumbnail(id);
 
         assertThat(result.found()).isTrue();
         assertThat(result.meme().word()).isEqualTo(meme(id).getWord());

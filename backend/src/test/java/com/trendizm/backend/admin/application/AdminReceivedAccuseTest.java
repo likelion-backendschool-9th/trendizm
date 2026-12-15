@@ -3,13 +3,13 @@ package com.trendizm.backend.admin.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
-import com.trendizm.backend.admin.application.dto.AdminReceivedAccuse;
-import com.trendizm.backend.admin.application.dto.AdminReceivedAccuses;
+import com.trendizm.backend.admin.application.dto.AdminMemberAccusesResponse;
+import com.trendizm.backend.admin.application.dto.AdminReceivedAccuseResponse;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.time.Instant;
@@ -55,16 +55,17 @@ class AdminReceivedAccuseTest {
     }
 
     private Long accuse(String target, Long targetId, String reason, String content) {
-        return accuseService.accuse(new CreateAccuseCommand(target, targetId, writer, reporter, reason, null, content))
+        return accuseService.accuseLookupMeme(
+                new CreateAccuseCommand(target, targetId, writer, reporter, reason, null, content))
                 .id();
     }
 
     @Test
     @DisplayName("요약과 목록: 대상 종류는 신고 내역과 같은 slug, 상태는 open이나 처리 결과, 당시 글은 앞 200자(이모지를 자르지 않음)")
     void 받은_신고() {
-        AdminReceivedAccuses result = adminMemberService.getReceivedAccuses(writer, 0, 10);
-        Map<Long, AdminReceivedAccuse> byId = result.accuses().content().stream()
-                .collect(Collectors.toMap(AdminReceivedAccuse::id, accuse -> accuse));
+        AdminMemberAccusesResponse result = adminMemberService.getReceivedAccuses(writer, 0, 10);
+        Map<Long, AdminReceivedAccuseResponse> byId = result.accuses().content().stream()
+                .collect(Collectors.toMap(AdminReceivedAccuseResponse::id, accuse -> accuse));
 
         assertThat(List.of(result.total(), result.open(), result.actioned(), result.adMarked()))
                 .containsExactly(3L, 1L, 1L, 0L);
@@ -85,7 +86,7 @@ class AdminReceivedAccuseTest {
     @Test
     @DisplayName("신고받은 적 없는 회원은 0건, 탈퇴 회원도 볼 수 있고, 없는 회원이면 MEMBER_NOT_FOUND")
     void 회원_상태() {
-        AdminReceivedAccuses none = adminMemberService.getReceivedAccuses(reporter, 0, 10);
+        AdminMemberAccusesResponse none = adminMemberService.getReceivedAccuses(reporter, 0, 10);
         assertThat(none.total()).isZero();
         assertThat(none.accuses().content()).isEmpty();
 

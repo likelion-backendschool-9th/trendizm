@@ -1,16 +1,16 @@
 package com.trendizm.backend.activity.application.port.in;
 
-import com.trendizm.backend.activity.application.dto.PopularSearch;
+import com.trendizm.backend.activity.application.dto.ActivityPopularSearchesResponse;
 import com.trendizm.backend.activity.application.port.ActivityService;
-import com.trendizm.backend.activity.application.port.out.ActivityDedupStore;
-import com.trendizm.backend.activity.application.port.out.SearchCounter;
+import com.trendizm.backend.activity.application.port.out.external.ActivityDedupStore;
+import com.trendizm.backend.activity.application.port.out.external.SearchCounter;
 import com.trendizm.backend.activity.application.port.out.UserActivityLogRepository;
 import com.trendizm.backend.activity.domain.entity.UserActivityLog;
 import com.trendizm.backend.activity.domain.enums.ActivityAction;
 import com.trendizm.backend.activity.domain.enums.ActivityTargetType;
-import com.trendizm.backend.lookup.application.dto.MemeCardResponse;
-import com.trendizm.backend.lookup.application.dto.MemeSearchedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeViewedEvent;
+import com.trendizm.backend.lookup.application.dto.ActivityMeRecentMemesResponse;
+import com.trendizm.backend.lookup.application.event.MemeSearchedEvent;
+import com.trendizm.backend.lookup.application.event.MemeViewedEvent;
 import com.trendizm.backend.global.web.ClientIp;
 import com.trendizm.backend.lookup.application.port.MemeService;
 import java.time.Clock;
@@ -84,7 +84,7 @@ public class ActivityServiceImpl implements ActivityService {
     /** 인기 검색어를 다시 계산하는 요청을 하나로 묶는다 */
     private final ReentrantLock refreshLock = new ReentrantLock();
 
-    private record CachedPopular(List<PopularSearch> result, Instant until) {
+    private record CachedPopular(List<ActivityPopularSearchesResponse> result, Instant until) {
     }
 
     // ── 이벤트 ──
@@ -133,7 +133,7 @@ public class ActivityServiceImpl implements ActivityService {
      */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public List<PopularSearch> getPopularSearches() {
+    public List<ActivityPopularSearchesResponse> getPopularSearches() {
         CachedPopular cached = cachedPopular;
         if (cached != null && clock.instant().isBefore(cached.until())) {
             return cached.result();
@@ -148,13 +148,13 @@ public class ActivityServiceImpl implements ActivityService {
             if (cached != null && now.isBefore(cached.until())) {
                 return cached.result();
             }
-            List<PopularSearch> result;
+            List<ActivityPopularSearchesResponse> result;
             try {
                 result = popularSearches(now);
             } catch (RuntimeException e) {
                 // Redis·DB를 읽지 못했다. 빈 결과를 5분 동안 보이지 않게, 직전 결과를 잠깐 다시 쓰고 곧 다시 읽어 본다
                 log.warn("인기 검색어 집계 조회 실패: {}", e.getMessage());
-                List<PopularSearch> previous = cached == null ? List.of() : cached.result();
+                List<ActivityPopularSearchesResponse> previous = cached == null ? List.of() : cached.result();
                 cachedPopular = new CachedPopular(previous, now.plus(POPULAR_RETRY));
                 return previous;
             }
@@ -165,7 +165,7 @@ public class ActivityServiceImpl implements ActivityService {
         }
     }
 
-    private List<PopularSearch> popularSearches(Instant now) {
+    private List<ActivityPopularSearchesResponse> popularSearches(Instant now) {
         ZonedDateTime hour = now.atZone(ZONE);
         List<String> current = hours(hour, 0);
         List<String> previous = hours(hour, 24);
@@ -180,20 +180,23 @@ public class ActivityServiceImpl implements ActivityService {
                     String keyword = ranking.get(i);
                     Integer previousRank = previousRanks.get(keyword);
                     return previousRank == null
-                            ? new PopularSearch(i + 1, keyword, 0, true)
-                            : new PopularSearch(i + 1, keyword, previousRank - (i + 1), false);
+                            ? new ActivityPopularSearchesResponse(i + 1, keyword, 0, true)
+                            : new ActivityPopularSearchesResponse(i + 1, keyword, previousRank - (i + 1), false);
                 })
                 .toList();
     }
 
     @Override
-    public List<MemeCardResponse> getRecentMemes(Long userId, int size) {
+    public List<ActivityMeRecentMemesResponse> getRecentMemes(Long userId, int size) {
         Set<Long> ids = new LinkedHashSet<>();
         logRepository.findByUserIdAndActionAndTargetTypeOrderByCreatedAtDescIdDesc(
                         userId, ActivityAction.VIEW, ActivityTargetType.MEME, PageRequest.of(0, RECENT_SCAN))
                 .forEach(entry -> ids.add(entry.getTargetId()));
         // 숨기거나 지운 문서가 빠지므로 다 받은 뒤 size개로 자른다
-        return memeService.getVisibleMemes(List.copyOf(ids)).stream().limit(size).toList();
+        return memeService.getVisibleMemes(List.copyOf(ids)).stream()
+                .limit(size)
+                .map(ActivityMeRecentMemesResponse::of)
+                .toList();
     }
 
     @Override

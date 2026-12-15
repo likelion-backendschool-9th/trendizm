@@ -1,8 +1,12 @@
 package com.trendizm.backend.auth.application.port;
 
-import com.trendizm.backend.auth.application.dto.AvailabilityResponse;
-import com.trendizm.backend.auth.application.dto.LoginMember;
-import com.trendizm.backend.auth.application.dto.LoginResponse;
+import com.trendizm.backend.auth.application.dto.AuthCheckEmailResponse;
+import com.trendizm.backend.auth.application.dto.AuthCheckNicknameResponse;
+import com.trendizm.backend.auth.application.dto.AuthLoginResponse;
+import com.trendizm.backend.auth.application.dto.AuthMeResponse;
+import com.trendizm.backend.auth.application.dto.AuthReissueResponse;
+import com.trendizm.backend.auth.application.dto.AuthRestoreResponse;
+import com.trendizm.backend.auth.application.dto.AuthSignupResponse;
 
 /** 인증 유스케이스. 로그아웃·비밀번호 찾기 등은 각 작업에서 메서드를 추가한다. */
 public interface AuthService {
@@ -13,18 +17,18 @@ public interface AuthService {
      * 인증하지 않았거나, 30분이 지났거나, 토큰이 다르면 EMAIL_NOT_VERIFIED(400).
      * 이메일·닉네임이 이미 있으면 409 (MemberErrorCode.DUPLICATE_*)
      */
-    LoginResponse signup(String email, String password, String nickname, boolean marketingAgreed,
-                         String emailVerificationToken);
+    AuthSignupResponse signup(String email, String password, String nickname, boolean marketingAgreed,
+                              String emailVerificationToken);
 
-    AvailabilityResponse checkEmail(String email);
+    AuthCheckEmailResponse checkEmail(String email);
 
-    AvailabilityResponse checkNickname(String nickname);
+    AuthCheckNicknameResponse checkNickname(String nickname);
 
     /** 이메일이 없거나, 비밀번호가 틀리거나, 탈퇴한 회원이면 모두 LOGIN_FAILED(401) */
-    LoginResponse login(String email, String password, boolean rememberMe);
+    AuthLoginResponse login(String email, String password, boolean rememberMe);
 
     /** 리프레시 토큰으로 두 토큰을 새로 발급한다. 쓴 리프레시 토큰은 다시 쓸 수 없다. 실패하면 INVALID_REFRESH_TOKEN(401) */
-    LoginResponse reissue(String refreshToken);
+    AuthReissueResponse reissue(String refreshToken);
 
     /** 이 기기의 리프레시 토큰을 폐기한다. 토큰이 없거나 이미 없는 토큰이어도 성공으로 본다 */
     void logout(String refreshToken);
@@ -33,7 +37,7 @@ public interface AuthService {
      * 로그인한 회원 정보(헤더 표시용). 토큰은 맞지만 회원이 없거나 탈퇴했으면 UNAUTHORIZED(401),
      * 이용 제한이면 MEMBER_SUSPENDED(403)
      */
-    LoginMember me(Long memberId);
+    AuthMeResponse me(Long memberId);
 
     /**
      * 비밀번호 변경. 바꾼 뒤에는 이 기기를 포함한 모든 기기의 리프레시 토큰 재발급이 막힌다(다시 로그인해야 한다).
@@ -53,5 +57,5 @@ public interface AuthService {
      * 탈퇴 취소 후 로그인. 로그인처럼 이메일·비밀번호를 다시 확인한다.
      * 탈퇴하지 않은 계정이면 그냥 로그인한다. 틀리거나 복구 기간(30일)이 지났으면 LOGIN_FAILED(401)
      */
-    LoginResponse restore(String email, String password, boolean rememberMe);
+    AuthRestoreResponse restore(String email, String password, boolean rememberMe);
 }

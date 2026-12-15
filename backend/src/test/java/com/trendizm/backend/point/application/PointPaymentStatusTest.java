@@ -12,12 +12,14 @@ import static org.mockito.Mockito.verify;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.point.application.dto.PointChargeResponse;
+import com.trendizm.backend.point.application.dto.PointsChargeRefundResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesConfirmResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesResponse;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
 import com.trendizm.backend.point.application.port.PointChargeService;
 import com.trendizm.backend.point.application.port.PointService;
-import com.trendizm.backend.point.application.port.out.PaymentGateway;
-import com.trendizm.backend.point.application.port.out.PgPayment;
+import com.trendizm.backend.point.application.port.out.external.PaymentGateway;
+import com.trendizm.backend.point.application.port.out.external.PgPayment;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -77,14 +79,14 @@ class PointPaymentStatusTest {
     @Test
     @DisplayName("주문은 READY / PENDING, 금액이 같은 결제는 PAID / GRANTED. 화면용 옛 status도 같이 바뀐다")
     void 지급() {
-        PointChargeResponse created = chargeService.createCharge(USER, 1_000);
-        assertThat(created).extracting(PointChargeResponse::status, PointChargeResponse::paymentStatus,
-                PointChargeResponse::grantStatus).containsExactly("READY", "READY", "PENDING");
+        PointsChargesResponse created = chargeService.createCharge(USER, 1_000);
+        assertThat(created).extracting(PointsChargesResponse::status, PointsChargesResponse::paymentStatus,
+                PointsChargesResponse::grantStatus).containsExactly("READY", "READY", "PENDING");
 
-        PointChargeResponse paid = confirm(created.orderId(), new PgPayment(created.orderId(), "PAID", 1_000, "KRW"));
+        PointsChargesConfirmResponse paid = confirm(created.orderId(), new PgPayment(created.orderId(), "PAID", 1_000, "KRW"));
 
-        assertThat(paid).extracting(PointChargeResponse::status, PointChargeResponse::paymentStatus,
-                PointChargeResponse::grantStatus).containsExactly("PAID", "PAID", "GRANTED");
+        assertThat(paid).extracting(PointsChargesConfirmResponse::status, PointsChargesConfirmResponse::paymentStatus,
+                PointsChargesConfirmResponse::grantStatus).containsExactly("PAID", "PAID", "GRANTED");
     }
 
     @Test
@@ -107,14 +109,14 @@ class PointPaymentStatusTest {
     @DisplayName("회원 환불: 일부면 PARTIAL_CANCELLED, 전액이면 CANCELLED / REFUNDED. 처리자·사유는 비운다")
     void 회원_환불_상태() {
         Long partial = paidCharge(1_000);
-        pointService.payForUnlock(new com.trendizm.backend.point.application.dto.UnlockPaymentCommand(
+        pointService.payForUnlock(new com.trendizm.backend.point.application.dto.command.UnlockPaymentCommand(
                 USER, 99L, 1L, 300, 0));
         Long full = paidCharge(2_000);
 
-        assertThat(chargeService.refund(USER, partial)).extracting(PointChargeResponse::paymentStatus,
-                PointChargeResponse::grantStatus).containsExactly("PARTIAL_CANCELLED", "REFUNDED");
-        assertThat(chargeService.refund(USER, full)).extracting(PointChargeResponse::status,
-                PointChargeResponse::paymentStatus, PointChargeResponse::grantStatus)
+        assertThat(chargeService.refund(USER, partial)).extracting(PointsChargeRefundResponse::paymentStatus,
+                PointsChargeRefundResponse::grantStatus).containsExactly("PARTIAL_CANCELLED", "REFUNDED");
+        assertThat(chargeService.refund(USER, full)).extracting(PointsChargeRefundResponse::status,
+                PointsChargeRefundResponse::paymentStatus, PointsChargeRefundResponse::grantStatus)
                 .containsExactly("REFUNDED", "CANCELLED", "REFUNDED");
         assertThat(row(full)).containsEntry("REFUNDED_BY", null).containsEntry("REFUND_REASON", null);
     }
@@ -124,7 +126,7 @@ class PointPaymentStatusTest {
     void 관리자_환불_사유() {
         Long chargeId = paidCharge(1_000);
 
-        PointChargeResponse refunded = chargeService.refundByAdmin(chargeId, ADMIN, "중복 결제 문의");
+        PointsChargesResponse refunded = chargeService.refundByAdmin(chargeId, ADMIN, "중복 결제 문의");
 
         assertThat(refunded.grantStatus()).isEqualTo("REFUNDED");
         assertThat(row(chargeId)).containsEntry("REFUNDED_BY", ADMIN).containsEntry("REFUND_REASON", "중복 결제 문의");
@@ -152,11 +154,11 @@ class PointPaymentStatusTest {
         Long chargeId = idOf(orderId);
         given(paymentGateway.findPayment(orderId)).willReturn(Optional.of(new PgPayment(orderId, "PAID", 500, "KRW")));
 
-        PointChargeResponse voided = chargeService.refundByAdmin(chargeId, ADMIN, "결제창 금액 변조 의심");
+        PointsChargesResponse voided = chargeService.refundByAdmin(chargeId, ADMIN, "결제창 금액 변조 의심");
 
         verify(paymentGateway).cancelPayment(orderId, 500, 500, VOID_REASON, true);
-        assertThat(voided).extracting(PointChargeResponse::status, PointChargeResponse::paymentStatus,
-                PointChargeResponse::grantStatus, PointChargeResponse::refundedAmount)
+        assertThat(voided).extracting(PointsChargesResponse::status, PointsChargesResponse::paymentStatus,
+                PointsChargesResponse::grantStatus, PointsChargesResponse::refundedAmount)
                 .containsExactly("FAILED", "CANCELLED", "NOT_GRANTED", 500);
         assertThat(voided.refundedAt()).isNotNull();
         assertThat(row(chargeId)).containsEntry("REFUNDED_BY", ADMIN).containsEntry("REFUND_REASON", "결제창 금액 변조 의심");
@@ -173,11 +175,11 @@ class PointPaymentStatusTest {
         given(paymentGateway.findPayment(orderId))
                 .willReturn(Optional.of(new PgPayment(orderId, "CANCELLED", 500, "KRW", 500, false)));
 
-        PointChargeResponse closed = chargeService.refundByAdmin(chargeId, ADMIN, "콘솔에서 먼저 취소함");
+        PointsChargesResponse closed = chargeService.refundByAdmin(chargeId, ADMIN, "콘솔에서 먼저 취소함");
 
         verify(paymentGateway, never()).cancelPayment(anyString(), anyInt(), anyInt(), anyString(), anyBoolean());
-        assertThat(closed).extracting(PointChargeResponse::paymentStatus, PointChargeResponse::grantStatus,
-                PointChargeResponse::refundedAmount).containsExactly("CANCELLED", "NOT_GRANTED", 500);
+        assertThat(closed).extracting(PointsChargesResponse::paymentStatus, PointsChargesResponse::grantStatus,
+                PointsChargesResponse::refundedAmount).containsExactly("CANCELLED", "NOT_GRANTED", 500);
         assertThat(closed.refundedAt()).isNotNull();
         assertThat(row(chargeId)).containsEntry("REFUNDED_BY", ADMIN).containsEntry("REFUND_REASON", "콘솔에서 먼저 취소함");
         assertError(() -> chargeService.refundByAdmin(chargeId, ADMIN, "다시"), PointErrorCode.POINT_REFUND_NOT_ALLOWED);
@@ -234,8 +236,8 @@ class PointPaymentStatusTest {
         given(paymentGateway.findPayment(orderId)).willReturn(Optional.of(new PgPayment(orderId, "PAID", 500, "KRW")));
         given(paymentGateway.cancelPayment(anyString(), anyInt(), anyInt(), anyString(), anyBoolean())).willReturn(false);
 
-        PointChargeResponse requested = chargeService.refundByAdmin(chargeId, ADMIN, "사유");
-        assertThat(requested).extracting(PointChargeResponse::paymentStatus, PointChargeResponse::refundedAmount)
+        PointsChargesResponse requested = chargeService.refundByAdmin(chargeId, ADMIN, "사유");
+        assertThat(requested).extracting(PointsChargesResponse::paymentStatus, PointsChargesResponse::refundedAmount)
                 .containsExactly("PAID", 500);
         assertThat(requested.refundedAt()).isNull();
 
@@ -258,10 +260,10 @@ class PointPaymentStatusTest {
                 .given(paymentGateway).cancelPayment(anyString(), anyInt(), anyInt(), anyString(), anyBoolean());
         assertError(() -> chargeService.refundByAdmin(chargeId, ADMIN, "사유"), PointErrorCode.POINT_PG_UNAVAILABLE);
 
-        PointChargeResponse resolved = chargeService.resolvePendingRefund(chargeId);
+        PointsChargesResponse resolved = chargeService.resolvePendingRefund(chargeId);
 
-        assertThat(resolved).extracting(PointChargeResponse::paymentStatus, PointChargeResponse::grantStatus,
-                PointChargeResponse::refundedAmount).containsExactly("PAID", "NOT_GRANTED", 0);
+        assertThat(resolved).extracting(PointsChargesResponse::paymentStatus, PointsChargesResponse::grantStatus,
+                PointsChargesResponse::refundedAmount).containsExactly("PAID", "NOT_GRANTED", 0);
         assertThat(pointService.getBalance(USER).balance()).isZero();
         assertThat(jdbcTemplate.queryForObject("select count(*) from point_histories", Integer.class)).isZero();
     }
@@ -274,10 +276,10 @@ class PointPaymentStatusTest {
         insertLegacy("legacy-full", "REFUNDED", 1_000, 1_000);
         insertLegacy("legacy-failed", "FAILED", 1_000, 0);
 
-        assertThat(chargeService.confirmCharge(USER, "legacy-paid")).extracting(PointChargeResponse::paymentStatus,
-                PointChargeResponse::grantStatus).containsExactly("PAID", "GRANTED");
-        assertThat(chargeService.confirmCharge(USER, "legacy-partial")).extracting(PointChargeResponse::paymentStatus,
-                PointChargeResponse::grantStatus).containsExactly("PARTIAL_CANCELLED", "REFUNDED");
+        assertThat(chargeService.confirmCharge(USER, "legacy-paid")).extracting(PointsChargesConfirmResponse::paymentStatus,
+                PointsChargesConfirmResponse::grantStatus).containsExactly("PAID", "GRANTED");
+        assertThat(chargeService.confirmCharge(USER, "legacy-partial")).extracting(PointsChargesConfirmResponse::paymentStatus,
+                PointsChargesConfirmResponse::grantStatus).containsExactly("PARTIAL_CANCELLED", "REFUNDED");
         assertThat(chargeService.confirmCharge(USER, "legacy-full").paymentStatus()).isEqualTo("CANCELLED");
         assertError(() -> chargeService.confirmCharge(USER, "legacy-failed"), PointErrorCode.POINT_CHARGE_FAILED);
     }
@@ -293,10 +295,10 @@ class PointPaymentStatusTest {
         jdbcTemplate.update("update point_charges set payment_status = 'PAID', grant_status = 'GRANTED' where order_id = ?",
                 "drift-refunded");
 
-        assertThat(chargeService.confirmCharge(USER, "drift-paid")).extracting(PointChargeResponse::paymentStatus,
-                PointChargeResponse::grantStatus).containsExactly("PAID", "GRANTED");
-        assertThat(chargeService.confirmCharge(USER, "drift-refunded")).extracting(PointChargeResponse::paymentStatus,
-                PointChargeResponse::grantStatus).containsExactly("PARTIAL_CANCELLED", "REFUNDED");
+        assertThat(chargeService.confirmCharge(USER, "drift-paid")).extracting(PointsChargesConfirmResponse::paymentStatus,
+                PointsChargesConfirmResponse::grantStatus).containsExactly("PAID", "GRANTED");
+        assertThat(chargeService.confirmCharge(USER, "drift-refunded")).extracting(PointsChargesConfirmResponse::paymentStatus,
+                PointsChargesConfirmResponse::grantStatus).containsExactly("PARTIAL_CANCELLED", "REFUNDED");
     }
 
     /** 결제를 확인해 PAID / GRANTED가 된 충전 id */
@@ -313,7 +315,7 @@ class PointPaymentStatusTest {
         return orderId;
     }
 
-    private PointChargeResponse confirm(String orderId, PgPayment payment) {
+    private PointsChargesConfirmResponse confirm(String orderId, PgPayment payment) {
         given(paymentGateway.findPayment(orderId)).willReturn(Optional.of(payment));
         return chargeService.confirmCharge(USER, orderId);
     }

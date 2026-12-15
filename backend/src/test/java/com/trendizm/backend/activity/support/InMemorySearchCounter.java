@@ -1,6 +1,6 @@
 package com.trendizm.backend.activity.support;
 
-import com.trendizm.backend.activity.application.port.out.SearchCounter;
+import com.trendizm.backend.activity.application.port.out.external.SearchCounter;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;

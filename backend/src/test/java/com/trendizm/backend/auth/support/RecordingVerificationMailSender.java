@@ -1,6 +1,6 @@
 package com.trendizm.backend.auth.support;
 
-import com.trendizm.backend.auth.application.port.out.VerificationMailSender;
+import com.trendizm.backend.auth.application.port.out.external.VerificationMailSender;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.context.annotation.Primary;

@@ -3,29 +3,31 @@ package com.trendizm.backend.lookup.application.port.in;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.lookup.application.dto.AddMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.MemeCreatedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeDeletedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeInterpretationAddedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
-import com.trendizm.backend.lookup.application.dto.MemeInterpretationVotedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeVisibilityChangedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
-import com.trendizm.backend.lookup.application.dto.UpdateMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.MemeViewedEvent;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationsResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemeInterpretationsResponse;
+import com.trendizm.backend.lookup.application.dto.command.AddMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.event.MemeCreatedEvent;
+import com.trendizm.backend.lookup.application.event.MemeDeletedEvent;
+import com.trendizm.backend.lookup.application.event.MemeInterpretationAddedEvent;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationResponse;
+import com.trendizm.backend.lookup.application.event.MemeInterpretationVotedEvent;
+import com.trendizm.backend.lookup.application.event.MemeOpinionsChangedEvent;
+import com.trendizm.backend.lookup.application.event.MemeVisibilityChangedEvent;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationVoteResponse;
+import com.trendizm.backend.lookup.application.dto.command.UpdateMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.command.VoteMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.event.MemeViewedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
-import com.trendizm.backend.lookup.application.port.out.CountByKey;
+import com.trendizm.backend.lookup.application.port.out.external.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationVoteRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
-import com.trendizm.backend.lookup.application.port.out.MyVote;
-import com.trendizm.backend.lookup.application.port.out.VoteCounts;
+import com.trendizm.backend.lookup.application.port.out.external.MyVote;
+import com.trendizm.backend.lookup.application.port.out.external.VoteCounts;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
@@ -33,7 +35,7 @@ import com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
-import com.trendizm.backend.member.application.dto.MemberInfo;
+import com.trendizm.backend.member.application.dto.MemberResponse;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -75,7 +77,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
     /** 문서 생성과 의견 저장이 한 트랜잭션이라, 의견 저장이 실패하면 새 문서도 롤백되어 빈 문서가 남지 않는다 */
     @Override
     @Transactional
-    public MemeInterpretationResponse createInterpretation(CreateMemeInterpretationCommand command) {
+    public LookupInterpretationsResponse createInterpretation(CreateMemeInterpretationCommand command) {
         String word = Meme.normalizeWord(command.word());
         // 요청 검증(100자)은 바꾸기 전 길이라, 소문자로 바꾸며 길어진 단어는 여기서 막는다.
         // 막지 않으면 DB 길이 오류가 아래 중복 처리(MEME_ALREADY_EXISTS)로 잘못 바뀐다
@@ -97,29 +99,31 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
         if (meme.isHidden()) {
             throw new BusinessException(MemeErrorCode.MEME_NOT_FOUND);
         }
-        return saveInterpretation(meme, command.userId(), command.meaning(), command.content());
+        return LookupInterpretationsResponse.of(
+                saveInterpretation(meme, command.userId(), command.meaning(), command.content()));
     }
 
     @Override
     @Transactional
-    public MemeInterpretationResponse addInterpretation(AddMemeInterpretationCommand command) {
+    public LookupMemeInterpretationsResponse addInterpretation(AddMemeInterpretationCommand command) {
         Meme meme = memeRepository.findByIdForUpdate(command.memeId())
                 .filter(found -> !found.isHidden())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
-        return saveInterpretation(meme, command.userId(), command.meaning(), command.content());
+        return LookupMemeInterpretationsResponse.of(
+                saveInterpretation(meme, command.userId(), command.meaning(), command.content()));
     }
 
     /**
      * 문서 주인에게 새 해석 알림이 가도록 이벤트를 발행한다. 주인이 직접 쓴 해석이면 알림 쪽에서 거른다.
      * 의견이 바뀌었다는 이벤트(MemeOpinionsChangedEvent)도 발행한다.
      */
-    private MemeInterpretationResponse saveInterpretation(Meme meme, Long userId, String meaning, String content) {
+    private LookupInterpretationResponse saveInterpretation(Meme meme, Long userId, String meaning, String content) {
         MemeInterpretation interpretation =
                 interpretationRepository.save(MemeInterpretation.create(meme.getId(), userId, meaning, content));
         eventPublisher.publishEvent(new MemeInterpretationAddedEvent(
                 meme.getId(), interpretation.getId(), meme.getUserId(), userId, meme.getWord()));
         eventPublisher.publishEvent(new MemeOpinionsChangedEvent(meme.getId()));
-        return MemeInterpretationResponse.from(interpretation)
+        return LookupInterpretationResponse.from(interpretation)
                 .withAuthor(nicknames(Set.of(userId)).get(userId))
                 .withViewer(true, false);
     }
@@ -158,7 +162,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
 
     @Override
     @Transactional
-    public MemeInterpretationResponse updateInterpretation(UpdateMemeInterpretationCommand command) {
+    public LookupInterpretationResponse updateInterpretation(UpdateMemeInterpretationCommand command) {
         MemeInterpretation interpretation = getOwnInterpretation(command.interpretationId(), command.userId());
         interpretation.edit(command.meaning(), command.content());
         // updated_at은 flush할 때 채워지므로, 응답에 새 수정 시각이 나가도록 먼저 반영한다 (댓글 수정과 같은 방식)
@@ -254,7 +258,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
     }
 
     @Override
-    public PageResponse<MemeInterpretationResponse> getInterpretations(
+    public PageResponse<LookupMemeInterpretationsResponse> getInterpretations(
             Long memeId, Long viewerId, MemeInterpretationSort sort, int page, int size) {
         Meme meme = memeRepository.findById(memeId)
                 .filter(found -> !found.isHidden())
@@ -269,20 +273,21 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
         if (page == 0 && viewerId != null) {
             eventPublisher.publishEvent(new MemeViewedEvent(meme.getId(), viewerId));
         }
-        return PageResponse.from(interpretations, responses(content, viewerId));
+        return PageResponse.from(interpretations,
+                responses(content, viewerId).andThen(LookupMemeInterpretationsResponse::of));
     }
 
     @Override
-    public MemeInterpretationResponse getInterpretation(Long interpretationId, Long viewerId) {
+    public LookupInterpretationResponse getInterpretation(Long interpretationId, Long viewerId) {
         MemeInterpretation interpretation = getVisibleInterpretation(interpretationId);
         return responses(List.of(interpretation), viewerId).apply(interpretation);
     }
 
     /** 의견들을 응답으로 바꾸는 함수. 작성자 닉네임·댓글 수·내 투표·내가 신고했는지를 의견마다 묻지 않고 한 번에 조회해 둔다 */
-    private Function<MemeInterpretation, MemeInterpretationResponse> responses(
+    private Function<MemeInterpretation, LookupInterpretationResponse> responses(
             List<MemeInterpretation> interpretations, Long viewerId) {
         if (interpretations.isEmpty()) {
-            return MemeInterpretationResponse::from;
+            return LookupInterpretationResponse::from;
         }
         List<Long> ids = interpretations.stream().map(MemeInterpretation::getId).toList();
         Map<Long, String> nicknames = nicknames(interpretations.stream().map(MemeInterpretation::getUserId).toList());
@@ -294,7 +299,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
                 .filter(interpretation -> !interpretation.getUserId().equals(viewerId))
                 .map(MemeInterpretation::getId)
                 .toList(), viewerId);
-        return interpretation -> MemeInterpretationResponse.from(interpretation)
+        return interpretation -> LookupInterpretationResponse.from(interpretation)
                 .withAuthor(nicknames.get(interpretation.getUserId()))
                 .withMyVote(myVotes.get(interpretation.getId()))
                 .withCommentCount(commentCounts.getOrDefault(interpretation.getId(), 0L))
@@ -309,7 +314,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
      */
     @Override
     @Transactional
-    public MemeVoteResult vote(VoteMemeInterpretationCommand command) {
+    public LookupInterpretationVoteResponse vote(VoteMemeInterpretationCommand command) {
         MemeInterpretation interpretation = interpretationRepository.findById(command.interpretationId())
                 .filter(found -> !found.isHidden())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
@@ -326,7 +331,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
             interpretationRepository.addVoteCounts(interpretationId, agree ? 1 : -1, agree ? -1 : 1);
             changed = true;
         }
-        MemeVoteResult result = currentState(interpretationId, command.userId());
+        LookupInterpretationVoteResponse result = currentState(interpretationId, command.userId());
         if (changed) {
             eventPublisher.publishEvent(new MemeOpinionsChangedEvent(meme.getId()));
         }
@@ -339,7 +344,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
 
     @Override
     @Transactional
-    public MemeVoteResult cancelVote(Long interpretationId, Long userId) {
+    public LookupInterpretationVoteResponse cancelVote(Long interpretationId, Long userId) {
         MemeInterpretation interpretation = getVisibleInterpretation(interpretationId);
         Long id = interpretation.getId();
         voteRepository.findMyVote(id, userId).ifPresent(vote -> {
@@ -373,11 +378,11 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
      * 처리 후의 수와 내 투표. 엔티티 대신 projection으로 읽어서, 바뀐 행이 없어 영속성 컨텍스트가 비워지지 않았거나
      * 그사이 다른 요청이 투표를 바꿨어도 트랜잭션 초반에 읽은 값이 아니라 DB 값을 돌려준다
      */
-    private MemeVoteResult currentState(Long interpretationId, Long userId) {
+    private LookupInterpretationVoteResponse currentState(Long interpretationId, Long userId) {
         VoteCounts counts = interpretationRepository.findVoteCountsById(interpretationId)
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
         String myVote = voteRepository.findMyVote(interpretationId, userId).map(vote -> vote.type().slug()).orElse(null);
-        return new MemeVoteResult(interpretationId, counts.agreeCount(), counts.disagreeCount(), myVote);
+        return new LookupInterpretationVoteResponse(interpretationId, counts.agreeCount(), counts.disagreeCount(), myVote);
     }
 
     /** 회원 id → 닉네임. 목록의 작성자를 한 번에 가져온다. 탈퇴했거나 없는 회원은 UNKNOWN_AUTHOR */
@@ -386,12 +391,12 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
         if (ids.isEmpty()) {
             return Map.of();
         }
-        Map<Long, MemberInfo> members = memberService.getMembers(ids);
+        Map<Long, MemberResponse> members = memberService.getMembers(ids);
         return ids.stream().collect(Collectors.toMap(Function.identity(), id -> displayName(members.get(id))));
     }
 
     /** 탈퇴했거나 없는 회원은 UNKNOWN_AUTHOR. 문서 목록(MemeServiceImpl)도 쓴다 */
-    static String displayName(MemberInfo member) {
+    static String displayName(MemberResponse member) {
         return member == null || member.withdrawn() ? UNKNOWN_AUTHOR : member.nickname();
     }
 

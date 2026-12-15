@@ -1,7 +1,7 @@
 package com.trendizm.backend.feed.adapter.in.web;
 
-import com.trendizm.backend.feed.application.dto.FeedCursorPage;
-import com.trendizm.backend.feed.application.dto.FeedPlatformInfo;
+import com.trendizm.backend.feed.application.dto.FeedsCategoriesResponse;
+import com.trendizm.backend.feed.application.dto.FeedsResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.FeedClickService;
 import com.trendizm.backend.feed.application.port.FeedService;
@@ -57,7 +57,7 @@ public class FeedController {
      * (FeedService.getClusterFeeds). 다음 페이지도 같은 cluster로 부른다. 최대 MAX_CLUSTER_FILTER개.
      */
     @GetMapping
-    public FeedCursorPage getFeeds(
+    public FeedsResponse getFeeds(
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,
             @RequestParam(required = false) String type,
             @RequestParam(required = false)
@@ -82,7 +82,7 @@ public class FeedController {
      * 예: [{ "slug": "youtube", "label": "YouTube" }, ...]
      */
     @GetMapping("/categories")
-    public List<FeedPlatformInfo> getCategories() {
+    public List<FeedsCategoriesResponse> getCategories() {
         return feedService.getCategories();
     }
 

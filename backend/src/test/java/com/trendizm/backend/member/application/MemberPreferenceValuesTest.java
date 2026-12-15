@@ -2,7 +2,7 @@ package com.trendizm.backend.member.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.trendizm.backend.member.application.dto.FurtherQuestionInfo;
+import com.trendizm.backend.member.application.dto.FurtherQuestionResponse;
 import com.trendizm.backend.member.application.port.MemberFurtherService;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
@@ -38,7 +38,7 @@ class MemberPreferenceValuesTest {
 
     @BeforeEach
     void setUp() {
-        for (FurtherQuestionInfo question : furtherService.getFurther(member()).questions()) {
+        for (FurtherQuestionResponse question : furtherService.getFurther(member()).questions()) {
             question.options().forEach(option -> options.put(List.of(question.code(), option.label()), option.id()));
         }
     }

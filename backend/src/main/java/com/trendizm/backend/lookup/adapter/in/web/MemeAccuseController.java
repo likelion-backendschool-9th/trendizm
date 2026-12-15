@@ -1,6 +1,8 @@
 package com.trendizm.backend.lookup.adapter.in.web;
 
-import com.trendizm.backend.accuse.application.dto.AccuseResponse;
+import com.trendizm.backend.accuse.application.dto.LookupCommentAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.LookupInterpretationAccusesResponse;
+import com.trendizm.backend.accuse.application.dto.LookupMemeAccusesResponse;
 import com.trendizm.backend.lookup.adapter.in.web.dto.CreateMemeAccuseRequest;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import jakarta.validation.Valid;
@@ -28,7 +30,7 @@ public class MemeAccuseController {
 
     @PostMapping("/memes/{memeId}/accuses")
     @ResponseStatus(HttpStatus.CREATED)
-    public AccuseResponse accuseMeme(
+    public LookupMemeAccusesResponse accuseMeme(
             @PathVariable Long memeId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateMemeAccuseRequest request) {
@@ -37,7 +39,7 @@ public class MemeAccuseController {
 
     @PostMapping("/interpretations/{interpretationId}/accuses")
     @ResponseStatus(HttpStatus.CREATED)
-    public AccuseResponse accuseInterpretation(
+    public LookupInterpretationAccusesResponse accuseInterpretation(
             @PathVariable Long interpretationId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateMemeAccuseRequest request) {
@@ -47,7 +49,7 @@ public class MemeAccuseController {
     /** 댓글과 대댓글 모두 이 경로로 신고한다 */
     @PostMapping("/comments/{commentId}/accuses")
     @ResponseStatus(HttpStatus.CREATED)
-    public AccuseResponse accuseComment(
+    public LookupCommentAccusesResponse accuseComment(
             @PathVariable Long commentId,
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateMemeAccuseRequest request) {

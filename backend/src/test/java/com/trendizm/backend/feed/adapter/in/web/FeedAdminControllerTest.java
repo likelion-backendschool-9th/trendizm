@@ -10,7 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
-import com.trendizm.backend.feed.application.dto.ClusterBulkChange;
+import com.trendizm.backend.feed.application.dto.AdminFeedsClustersCloseAllResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsClustersOpenAllResponse;
 import com.trendizm.backend.feed.application.port.ClusterService;
 import com.trendizm.backend.feed.application.port.FeedCollectService;
 import java.util.List;
@@ -47,8 +48,8 @@ class FeedAdminControllerTest {
     @Test
     @DisplayName("조건 전체를 공개·비공개로 바꾸면 바뀐 개수를 주고, 필터를 그대로 넘긴다")
     void 조건_전체_변경() throws Exception {
-        when(clusterService.openAll(false, "방어", 40L)).thenReturn(new ClusterBulkChange(12));
-        when(clusterService.closeAll(null, null, 7L)).thenReturn(new ClusterBulkChange(3));
+        when(clusterService.openAll(false, "방어", 40L)).thenReturn(new AdminFeedsClustersOpenAllResponse(12));
+        when(clusterService.closeAll(null, null, 7L)).thenReturn(new AdminFeedsClustersCloseAllResponse(3));
 
         mockMvc.perform(post("/api/admin/feeds/clusters/open-all")
                         .contentType(MediaType.APPLICATION_JSON)

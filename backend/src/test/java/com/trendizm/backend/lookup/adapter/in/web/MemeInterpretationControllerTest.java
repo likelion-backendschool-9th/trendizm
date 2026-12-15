@@ -16,12 +16,14 @@ import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.lookup.application.dto.AddMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.CreateMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.MemeInterpretationResponse;
-import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
-import com.trendizm.backend.lookup.application.dto.UpdateMemeInterpretationCommand;
-import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationResponse;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationVoteResponse;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationsResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemeInterpretationsResponse;
+import com.trendizm.backend.lookup.application.dto.command.AddMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.command.UpdateMemeInterpretationCommand;
+import com.trendizm.backend.lookup.application.dto.command.VoteMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
@@ -46,7 +48,7 @@ class MemeInterpretationControllerTest {
     private static final String LIST = "/api/lookup/memes/{memeId}/interpretations";
     private static final String VOTE = "/api/lookup/interpretations/{interpretationId}/vote";
     private static final String DETAIL = "/api/lookup/interpretations/{interpretationId}";
-    private static final MemeInterpretationResponse INTERPRETATION = new MemeInterpretationResponse(
+    private static final LookupInterpretationResponse INTERPRETATION = new LookupInterpretationResponse(
             1L, 3L, 7L, "밈장인", "알아서 잘 딱 깔끔하고 센스 있게", "내용", 0, 0, null, 0, false, false,
             LocalDateTime.now(), LocalDateTime.now());
 
@@ -61,7 +63,7 @@ class MemeInterpretationControllerTest {
     void 의견_작성() throws Exception {
         CreateMemeInterpretationCommand command = new CreateMemeInterpretationCommand(
                 "50%/할인", 7L, "알아서 잘 딱 깔끔하고 센스 있게", "내용", "https://video.example.com/watch/01", null);
-        given(interpretationService.createInterpretation(command)).willReturn(INTERPRETATION);
+        given(interpretationService.createInterpretation(command)).willReturn(LookupInterpretationsResponse.of(INTERPRETATION));
 
         mockMvc.perform(post(CREATE).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -142,7 +144,7 @@ class MemeInterpretationControllerTest {
     void 허용되는_주소() throws Exception {
         CreateMemeInterpretationCommand command = new CreateMemeInterpretationCommand(
                 "TMI", 7L, "뜻", "내용", "HTTP://example.com/a", null);
-        given(interpretationService.createInterpretation(command)).willReturn(INTERPRETATION);
+        given(interpretationService.createInterpretation(command)).willReturn(LookupInterpretationsResponse.of(INTERPRETATION));
 
         mockMvc.perform(post(CREATE).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"word\":\"TMI\",\"meaning\":\"뜻\",\"content\":\"내용\","
@@ -165,7 +167,7 @@ class MemeInterpretationControllerTest {
     @DisplayName("목록에서 고른 문서에 의견을 쓴다")
     void 고른_문서에_작성() throws Exception {
         given(interpretationService.addInterpretation(new AddMemeInterpretationCommand(3L, 7L, "뜻", "내용")))
-                .willReturn(INTERPRETATION);
+                .willReturn(LookupMemeInterpretationsResponse.of(INTERPRETATION));
 
         mockMvc.perform(post(LIST, 3L).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"meaning\":\" 뜻 \",\"content\":\"내용\"}"))
@@ -189,7 +191,7 @@ class MemeInterpretationControllerTest {
     @DisplayName("의견 목록은 로그인 없이 볼 수 있다 (viewerId는 null)")
     void 목록() throws Exception {
         given(interpretationService.getInterpretations(3L, null, MemeInterpretationSort.TRUST, 0, 20))
-                .willReturn(new PageResponse<>(List.of(INTERPRETATION), 0, 20, 1, 1, false));
+                .willReturn(new PageResponse<>(List.of(LookupMemeInterpretationsResponse.of(INTERPRETATION)), 0, 20, 1, 1, false));
 
         mockMvc.perform(get(LIST, 3L))
                 .andExpect(status().isOk())
@@ -204,7 +206,7 @@ class MemeInterpretationControllerTest {
     @DisplayName("sort=latest면 최신순으로 넘기고, 없는 정렬이면 400 MEME_INVALID_SORT")
     void 목록_정렬() throws Exception {
         given(interpretationService.getInterpretations(3L, null, MemeInterpretationSort.LATEST, 0, 20))
-                .willReturn(new PageResponse<>(List.of(INTERPRETATION), 0, 20, 1, 1, false));
+                .willReturn(new PageResponse<>(List.of(LookupMemeInterpretationsResponse.of(INTERPRETATION)), 0, 20, 1, 1, false));
 
         mockMvc.perform(get(LIST, 3L).param("sort", "latest"))
                 .andExpect(status().isOk())
@@ -229,7 +231,8 @@ class MemeInterpretationControllerTest {
     @DisplayName("로그인하고 목록을 보면 viewerId를 넘긴다 (myVote 표시용)")
     void 로그인_목록() throws Exception {
         given(interpretationService.getInterpretations(3L, 7L, MemeInterpretationSort.TRUST, 0, 20))
-                .willReturn(new PageResponse<>(List.of(INTERPRETATION.withMyVote("agree")), 0, 20, 1, 1, false));
+                .willReturn(new PageResponse<>(List.of(LookupMemeInterpretationsResponse.of(INTERPRETATION.withMyVote("agree"))),
+                        0, 20, 1, 1, false));
 
         mockMvc.perform(get(LIST, 3L).with(user(LOGIN_USER)))
                 .andExpect(status().isOk())
@@ -303,7 +306,7 @@ class MemeInterpretationControllerTest {
     @DisplayName("로그인하면 투표할 수 있다. 종류는 대소문자를 무시한다")
     void 투표() throws Exception {
         given(interpretationService.vote(new VoteMemeInterpretationCommand(1L, 7L, MemeVoteType.DISAGREE)))
-                .willReturn(new MemeVoteResult(1L, 2, 3, "disagree"));
+                .willReturn(new LookupInterpretationVoteResponse(1L, 2, 3, "disagree"));
 
         mockMvc.perform(put(VOTE, 1L).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"type\":\"Disagree\"}"))
@@ -328,7 +331,7 @@ class MemeInterpretationControllerTest {
     @Test
     @DisplayName("로그인하면 투표를 취소할 수 있다")
     void 투표_취소() throws Exception {
-        given(interpretationService.cancelVote(1L, 7L)).willReturn(new MemeVoteResult(1L, 2, 2, null));
+        given(interpretationService.cancelVote(1L, 7L)).willReturn(new LookupInterpretationVoteResponse(1L, 2, 2, null));
 
         mockMvc.perform(delete(VOTE, 1L).with(user(LOGIN_USER)))
                 .andExpect(status().isOk())

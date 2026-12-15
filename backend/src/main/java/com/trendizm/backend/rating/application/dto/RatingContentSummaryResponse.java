@@ -12,14 +12,14 @@ import java.util.List;
  */
 public record RatingContentSummaryResponse(
         Long id,
-        RatingCategoryInfo category,
-        RatingCategoryInfo subcategory,
-        RatingStatusInfo status,
+        RatingCategoryResponse category,
+        RatingCategoryResponse subcategory,
+        RatingStatusResponse status,
         String title,
         String imageUrl,
         Integer ageRating,
         LocalDate releasedAt,
-        SentimentStats stats,
+        SentimentStatsResponse stats,
         List<RatingReviewResponse> likePreviews,
         List<RatingReviewResponse> dislikePreviews
 ) {
@@ -27,19 +27,19 @@ public record RatingContentSummaryResponse(
     public static RatingContentSummaryResponse from(RatingContent content) {
         return new RatingContentSummaryResponse(
                 content.getId(),
-                RatingCategoryInfo.of(content.getCategory()),
-                RatingCategoryInfo.of(content.getSubcategory()),
-                RatingStatusInfo.of(content),
+                RatingCategoryResponse.of(content.getCategory()),
+                RatingCategoryResponse.of(content.getSubcategory()),
+                RatingStatusResponse.from(content),
                 content.getTitle(),
                 content.getImageUrl(),
                 content.getAgeRating(),
                 content.getReleasedAt(),
-                SentimentStats.EMPTY,
+                SentimentStatsResponse.EMPTY,
                 List.of(),
                 List.of());
     }
 
-    public RatingContentSummaryResponse withStats(SentimentStats stats) {
+    public RatingContentSummaryResponse withStats(SentimentStatsResponse stats) {
         return new RatingContentSummaryResponse(id, category, subcategory, status, title, imageUrl, ageRating,
                 releasedAt, stats, likePreviews, dislikePreviews);
     }

@@ -4,12 +4,14 @@ import com.trendizm.backend.ranking.adapter.in.web.dto.CreateRankingSnapshotRequ
 import com.trendizm.backend.ranking.adapter.in.web.dto.SaveRankingBoardRequest;
 import com.trendizm.backend.ranking.adapter.in.web.dto.SaveRankingCategoriesRequest;
 import com.trendizm.backend.ranking.adapter.in.web.dto.UpdateRankingLinkRequest;
-import com.trendizm.backend.ranking.application.dto.RankingImportResult;
-import com.trendizm.backend.ranking.application.dto.RankingLinkResponse;
-import com.trendizm.backend.ranking.application.dto.RankingServerCsv;
-import com.trendizm.backend.ranking.application.dto.RankingSnapshot;
-import com.trendizm.backend.ranking.application.dto.RankingTabs;
-import com.trendizm.backend.ranking.application.dto.RankingThumbnailStatus;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsCategoriesResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsLinkResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsLinkThumbnailResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsNewResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsServerResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsSnapshotsRankedResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsTabsResponse;
 import com.trendizm.backend.ranking.application.port.RankingEditService;
 import com.trendizm.backend.ranking.application.port.RankingService;
 import com.trendizm.backend.ranking.application.port.RankingThumbnailService;
@@ -57,7 +59,7 @@ public class RankingAdminController {
      * platform을 주지 않으면 카테고리는 빈 목록이다. 없는 platform이면 404 RANKING_PLATFORM_NOT_FOUND
      */
     @GetMapping("/tabs")
-    public RankingTabs getTabs(@RequestParam(required = false) String platform) {
+    public AdminRankingsTabsResponse getTabs(@RequestParam(required = false) String platform) {
         return rankingService.getAdminTabs(platform);
     }
 
@@ -67,7 +69,7 @@ public class RankingAdminController {
      * platform·category가 없으면 400 INVALID_INPUT, 없는 값(다른 플랫폼의 카테고리 포함)이면 404
      */
     @GetMapping
-    public RankingSnapshot getSnapshot(@RequestParam String platform, @RequestParam String category) {
+    public AdminRankingsResponse getSnapshot(@RequestParam String platform, @RequestParam String category) {
         return rankingService.getAdminSnapshot(platform, category);
     }
 
@@ -84,8 +86,8 @@ public class RankingAdminController {
      * - 지울 카테고리에 저장된 순위가 있으면 409 RANKING_CATEGORY_IN_USE
      */
     @PutMapping("/categories")
-    public RankingTabs saveCategories(@RequestParam String platform,
-                                      @Valid @RequestBody SaveRankingCategoriesRequest request) {
+    public AdminRankingsCategoriesResponse saveCategories(@RequestParam String platform,
+                                                          @Valid @RequestBody SaveRankingCategoriesRequest request) {
         return rankingService.saveCategories(platform, request.toDrafts(), request.shouldCreateUncategorized());
     }
 
@@ -104,8 +106,8 @@ public class RankingAdminController {
      *   한 순위에 같은 주소가 두 번이면 409 RANKING_LINK_DUPLICATE
      */
     @PutMapping
-    public RankingSnapshot saveBoard(@RequestParam String platform, @RequestParam String category,
-                                     @Valid @RequestBody SaveRankingBoardRequest request) {
+    public AdminRankingsResponse saveBoard(@RequestParam String platform, @RequestParam String category,
+                                           @Valid @RequestBody SaveRankingBoardRequest request) {
         return rankingEditService.saveBoard(platform, category, request.collectedAt(), request.toDrafts());
     }
 
@@ -118,8 +120,8 @@ public class RankingAdminController {
      */
     @PostMapping("/new")
     @ResponseStatus(HttpStatus.CREATED)
-    public RankingSnapshot createSnapshot(@RequestParam String platform, @RequestParam String category,
-                                          @Valid @RequestBody CreateRankingSnapshotRequest request) {
+    public AdminRankingsNewResponse createSnapshot(@RequestParam String platform, @RequestParam String category,
+                                                   @Valid @RequestBody CreateRankingSnapshotRequest request) {
         return rankingEditService.createSnapshot(platform, category, request.toDrafts());
     }
 
@@ -130,7 +132,7 @@ public class RankingAdminController {
      *   같은 순위에 같은 주소의 다른 링크가 있으면 409 RANKING_LINK_DUPLICATE
      */
     @PatchMapping("/links/{linkId}")
-    public RankingLinkResponse updateLink(@PathVariable Long linkId, @Valid @RequestBody UpdateRankingLinkRequest request) {
+    public AdminRankingsLinkResponse updateLink(@PathVariable Long linkId, @Valid @RequestBody UpdateRankingLinkRequest request) {
         return rankingEditService.updateLink(linkId, request.title(), request.url());
     }
 
@@ -142,9 +144,9 @@ public class RankingAdminController {
      */
     @PutMapping(value = "/links/{linkId}/thumbnail",
             consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, IMAGE_WEBP_VALUE, MediaType.IMAGE_GIF_VALUE})
-    public RankingLinkResponse uploadThumbnail(@PathVariable Long linkId,
-                                               @RequestHeader(HttpHeaders.CONTENT_TYPE) String contentType,
-                                               @RequestBody byte[] image) {
+    public AdminRankingsLinkThumbnailResponse uploadThumbnail(@PathVariable Long linkId,
+                                                              @RequestHeader(HttpHeaders.CONTENT_TYPE) String contentType,
+                                                              @RequestBody byte[] image) {
         return rankingThumbnailService.uploadThumbnail(linkId, contentType, image);
     }
 
@@ -154,14 +156,14 @@ public class RankingAdminController {
      * - 없는 링크면 404 RANKING_LINK_NOT_FOUND
      */
     @DeleteMapping("/links/{linkId}/thumbnail")
-    public RankingLinkResponse deleteThumbnail(@PathVariable Long linkId) {
+    public AdminRankingsLinkThumbnailResponse deleteThumbnail(@PathVariable Long linkId) {
         return rankingThumbnailService.deleteThumbnail(linkId);
     }
 
     /** 바이트로 받아 UTF-8로 직접 읽는다. Content-Type에 charset이 없어도 한글이 깨지지 않는다 */
     @PostMapping(consumes = "text/csv")
     @ResponseStatus(HttpStatus.CREATED)
-    public RankingImportResult importRankings(@RequestBody byte[] csv) {
+    public AdminRankingsResponse.Import importRankings(@RequestBody byte[] csv) {
         return rankingService.importRankings(RankingCsvReader.read(csv));
     }
 
@@ -174,7 +176,7 @@ public class RankingAdminController {
      * - 맞는 폴더가 없으면 404 RANKING_SERVER_CSV_NOT_FOUND, 5MB보다 크면 413 RANKING_CSV_TOO_LARGE
      */
     @GetMapping("/server")
-    public RankingServerCsv getServerCsv(@RequestParam String platform) {
+    public AdminRankingsServerResponse getServerCsv(@RequestParam String platform) {
         return rankingService.getServerCsv(platform);
     }
 
@@ -192,7 +194,7 @@ public class RankingAdminController {
      */
     @PostMapping("/snapshots-ranked")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public RankingThumbnailStatus startThumbnailRefresh(@RequestParam String platform) {
+    public AdminRankingsSnapshotsRankedResponse startThumbnailRefresh(@RequestParam String platform) {
         return rankingThumbnailService.startRefresh(platform);
     }
 
@@ -201,7 +203,7 @@ public class RankingAdminController {
      * 화면은 한 번 불러 모든 플랫폼의 진행 상황을 받는다. 실행한 적이 없는 플랫폼은 state가 IDLE이다
      */
     @GetMapping("/snapshots-ranked")
-    public List<RankingThumbnailStatus> getThumbnailRefreshStatuses() {
+    public List<AdminRankingsSnapshotsRankedResponse> getThumbnailRefreshStatuses() {
         return rankingThumbnailService.getRefreshStatuses();
     }
 }

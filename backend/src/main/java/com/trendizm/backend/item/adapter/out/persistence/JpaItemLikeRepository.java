@@ -1,7 +1,7 @@
 package com.trendizm.backend.item.adapter.out.persistence;
 
-import com.trendizm.backend.item.application.port.out.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemLikeRepository;
+import com.trendizm.backend.item.application.port.out.external.CountByKey;
 import com.trendizm.backend.item.domain.entity.ItemLike;
 import java.util.Collection;
 import java.util.List;
@@ -33,7 +33,7 @@ public interface JpaItemLikeRepository extends JpaRepository<ItemLike, Long>, It
 
     @Override
     @Query("""
-            select new com.trendizm.backend.item.application.port.out.CountByKey(l.itemId, count(l))
+            select new com.trendizm.backend.item.application.port.out.external.CountByKey(l.itemId, count(l))
             from ItemLike l
             where l.itemId in :itemIds
             group by l.itemId

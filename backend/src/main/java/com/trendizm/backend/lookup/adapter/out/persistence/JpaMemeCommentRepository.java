@@ -1,7 +1,7 @@
 package com.trendizm.backend.lookup.adapter.out.persistence;
 
-import com.trendizm.backend.lookup.application.port.out.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
+import com.trendizm.backend.lookup.application.port.out.external.CountByKey;
 import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
@@ -44,7 +44,7 @@ public interface JpaMemeCommentRepository extends JpaRepository<MemeComment, Lon
 
     @Override
     @Query("""
-            select new com.trendizm.backend.lookup.application.port.out.CountByKey(c.interpretationId, count(c))
+            select new com.trendizm.backend.lookup.application.port.out.external.CountByKey(c.interpretationId, count(c))
             from MemeComment c
             where c.interpretationId in :interpretationIds and c.parentId is null
               and (c.deletedAt is null
@@ -55,7 +55,7 @@ public interface JpaMemeCommentRepository extends JpaRepository<MemeComment, Lon
 
     @Override
     @Query("""
-            select new com.trendizm.backend.lookup.application.port.out.CountByKey(c.userId, count(c))
+            select new com.trendizm.backend.lookup.application.port.out.external.CountByKey(c.userId, count(c))
             from MemeComment c
             where c.userId in :userIds and c.deletedAt is null
             group by c.userId

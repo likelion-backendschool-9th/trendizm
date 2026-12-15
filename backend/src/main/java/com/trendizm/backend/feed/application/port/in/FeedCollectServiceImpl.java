@@ -1,9 +1,9 @@
 package com.trendizm.backend.feed.application.port.in;
 
-import com.trendizm.backend.feed.application.dto.FeedCollectProgress;
-import com.trendizm.backend.feed.application.dto.FeedCollectProgress.FailedRow;
-import com.trendizm.backend.feed.application.dto.FeedThumbnailCleanupResult;
-import com.trendizm.backend.feed.application.dto.FeedThumbnailOrphans;
+import com.trendizm.backend.feed.application.dto.AdminFeedsResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse.FailedRow;
+import com.trendizm.backend.feed.application.dto.AdminFeedsThumbnailsCleanupResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.FeedCollectService;
 import com.trendizm.backend.feed.application.port.in.lib.FeedSourceUrl;
@@ -26,7 +26,7 @@ import com.trendizm.backend.feed.domain.enums.FeedFormat;
 import com.trendizm.backend.feed.domain.enums.FeedPlatform;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.web.ImageType;
-import com.trendizm.backend.ranking.application.dto.RankingLinkSource;
+import com.trendizm.backend.ranking.application.dto.RankingLinkSourceResponse;
 import com.trendizm.backend.ranking.application.port.RankingService;
 import jakarta.annotation.PreDestroy;
 import java.time.Clock;
@@ -104,7 +104,7 @@ public class FeedCollectServiceImpl implements FeedCollectService {
     private final Clock clock;
 
     /** 지금 상태. 작업 스레드(와 파이프라인 진행 알림)가 바뀔 때마다 새 record로 바꿔 끼우고, 조회는 읽기만 한다 */
-    private volatile FeedCollectProgress status = FeedCollectProgress.idle();
+    private volatile AdminFeedsStatusResponse status = AdminFeedsStatusResponse.idle();
     /** 마지막 작업 스레드. 서버를 끌 때 멈추게 한다. 시작·종료(synchronized)에서만 쓴다 */
     private Thread worker;
 
@@ -133,7 +133,7 @@ public class FeedCollectServiceImpl implements FeedCollectService {
     }
 
     /**
-     * 작업 스레드의 진행 상황. publish로 FeedCollectProgress를 만들어 상태(status)에 넣는다.
+     * 작업 스레드의 진행 상황. publish로 AdminFeedsStatusResponse를 만들어 상태(status)에 넣는다.
      * 파이프라인 진행 알림(analyzed)은 다른 스레드에서 오므로 publish는 synchronized이고, 끝난 상태를 넣은 뒤에는 바꾸지 않는다.
      */
     private final class Progress {
@@ -168,7 +168,7 @@ public class FeedCollectServiceImpl implements FeedCollectService {
             if (state.isActive()) {
                 stage = message;
             }
-            status = new FeedCollectProgress(state, startedAt, finished ? clock.instant() : null, linkCount,
+            status = new AdminFeedsStatusResponse(state, startedAt, finished ? clock.instant() : null, linkCount,
                     unsupportedCount, alreadyCollectedCount, targetCount, analyzedCount, pipelineErrorCount, folder,
                     rowCount, createdCount, skippedCount, failedCount, clusterCreatedCount, thumbnailMissingCount,
                     message, List.copyOf(failed));
@@ -189,32 +189,32 @@ public class FeedCollectServiceImpl implements FeedCollectService {
     }
 
     @Override
-    public synchronized FeedCollectProgress startCollect() {
+    public synchronized AdminFeedsResponse.Collect startCollect() {
         if (status.state().isActive()) {
             throw new BusinessException(FeedErrorCode.FEED_COLLECT_RUNNING);
         }
         Progress progress = new Progress(clock.instant());
         progress.publish(FeedCollectJobState.RUNNING, "수집할 영상을 고르는 중입니다.");
-        FeedCollectProgress started = status;
+        AdminFeedsStatusResponse started = status;
         worker = Thread.ofPlatform().name("feed-collect").daemon(true).start(() -> run(progress));
-        return started;
+        return AdminFeedsResponse.Collect.of(started);
     }
 
     @Override
-    public FeedCollectProgress getCollectStatus() {
+    public AdminFeedsStatusResponse getCollectStatus() {
         return status;
     }
 
     @Override
-    public synchronized FeedThumbnailOrphans findOrphanThumbnails() {
+    public synchronized AdminFeedsThumbnailsCleanupResponse findOrphanThumbnails() {
         requireNotCollecting();
         List<String> files = thumbnailStorage.listFilenames();
         List<String> orphans = orphans(files);
-        return new FeedThumbnailOrphans(files.size(), orphans.size(), orphans);
+        return new AdminFeedsThumbnailsCleanupResponse(files.size(), orphans.size(), orphans);
     }
 
     @Override
-    public synchronized FeedThumbnailCleanupResult cleanupThumbnails() {
+    public synchronized AdminFeedsThumbnailsCleanupResponse.Cleanup cleanupThumbnails() {
         requireNotCollecting();
         List<String> files = thumbnailStorage.listFilenames();
         List<String> deleted = new ArrayList<>();
@@ -230,7 +230,7 @@ public class FeedCollectServiceImpl implements FeedCollectService {
             }
         }
         log.info("피드 썸네일 정리: 파일 {}, 지움 {}, 실패 {}", files.size(), deleted.size(), failed.size());
-        return new FeedThumbnailCleanupResult(files.size(), deleted.size(), deleted, failed);
+        return new AdminFeedsThumbnailsCleanupResponse.Cleanup(files.size(), deleted.size(), deleted, failed);
     }
 
     private void requireNotCollecting() {
@@ -330,10 +330,10 @@ public class FeedCollectServiceImpl implements FeedCollectService {
 
     /** 순위 링크에서 대상 영상을 고른다. 처음 나온 링크(최근 링크)의 값을 쓰고, 이미 피드에 있는 영상은 뺀다 */
     private Map<FeedKey, FeedPipelineLink> selectTargets(Progress progress) {
-        List<RankingLinkSource> links = rankingService.getAllLinks();
+        List<RankingLinkSourceResponse> links = rankingService.getAllLinks();
         Map<FeedKey, FeedPipelineLink> targets = new LinkedHashMap<>();
         int unsupported = 0;
-        for (RankingLinkSource link : links) {
+        for (RankingLinkSourceResponse link : links) {
             Optional<FeedSource> source = FeedSourceUrl.parse(link.url());
             if (source.isEmpty()) {
                 unsupported++;

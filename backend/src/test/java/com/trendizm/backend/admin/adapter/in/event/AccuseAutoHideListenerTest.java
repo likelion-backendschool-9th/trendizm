@@ -7,7 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
-import com.trendizm.backend.accuse.application.dto.AccuseAutoHideReachedEvent;
+import com.trendizm.backend.accuse.application.event.AccuseAutoHideReachedEvent;
 import com.trendizm.backend.admin.application.exception.AdminErrorCode;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
 import com.trendizm.backend.global.error.BusinessException;

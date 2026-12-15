@@ -2,11 +2,11 @@ package com.trendizm.backend.admin.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.trendizm.backend.admin.application.dto.AdminMemberSummary;
+import com.trendizm.backend.admin.application.dto.AdminMembersResponse;
 import com.trendizm.backend.admin.application.port.AdminMemberService;
-import com.trendizm.backend.item.application.dto.CreateItemCommand;
-import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
@@ -16,10 +16,10 @@ import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.command.RegisterRatingContentCommand;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.port.RatingService;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
 import java.util.List;
@@ -70,15 +70,15 @@ class AdminMemberServiceTest {
                 "ongoing", "여름의 끝에서", null, null, null, null, null)).id();
         ratingService.saveReview(new SaveRatingReviewCommand(content, writer, Sentiment.LIKE, 5, "제목", "본문", null, null));
 
-        List<AdminMemberSummary> members = adminMemberService.getMembers("all", "@test.com", 0, 20).content();
+        List<AdminMembersResponse> members = adminMemberService.getMembers("all", "@test.com", 0, 20).content();
 
-        assertThat(members).extracting(AdminMemberSummary::id).containsExactly(writer, other, quiet);
-        assertThat(members.get(0)).extracting(AdminMemberSummary::postCount, AdminMemberSummary::commentCount,
-                AdminMemberSummary::reviewCount).containsExactly(4L, 3L, 1L);
-        assertThat(members.get(1)).extracting(AdminMemberSummary::postCount, AdminMemberSummary::commentCount,
-                AdminMemberSummary::reviewCount).containsExactly(0L, 1L, 0L);
-        assertThat(members.get(2)).extracting(AdminMemberSummary::postCount, AdminMemberSummary::commentCount,
-                AdminMemberSummary::reviewCount).containsExactly(0L, 0L, 0L);
+        assertThat(members).extracting(AdminMembersResponse::id).containsExactly(writer, other, quiet);
+        assertThat(members.get(0)).extracting(AdminMembersResponse::postCount, AdminMembersResponse::commentCount,
+                AdminMembersResponse::reviewCount).containsExactly(4L, 3L, 1L);
+        assertThat(members.get(1)).extracting(AdminMembersResponse::postCount, AdminMembersResponse::commentCount,
+                AdminMembersResponse::reviewCount).containsExactly(0L, 1L, 0L);
+        assertThat(members.get(2)).extracting(AdminMembersResponse::postCount, AdminMembersResponse::commentCount,
+                AdminMembersResponse::reviewCount).containsExactly(0L, 0L, 0L);
     }
 
     @Test

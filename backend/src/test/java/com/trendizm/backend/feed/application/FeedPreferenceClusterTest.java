@@ -2,8 +2,8 @@ package com.trendizm.backend.feed.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.trendizm.backend.feed.application.dto.FeedCursorPage;
 import com.trendizm.backend.feed.application.dto.FeedResponse;
+import com.trendizm.backend.feed.application.dto.FeedsResponse;
 import com.trendizm.backend.feed.application.port.FeedService;
 import com.trendizm.backend.feed.application.port.in.lib.PreferenceQuestions;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
@@ -14,8 +14,8 @@ import com.trendizm.backend.feed.domain.entity.Feed;
 import com.trendizm.backend.feed.domain.entity.FeedCluster;
 import com.trendizm.backend.feed.domain.enums.FeedFormat;
 import com.trendizm.backend.feed.domain.enums.FeedPlatform;
-import com.trendizm.backend.member.application.dto.FurtherOptionInfo;
-import com.trendizm.backend.member.application.dto.FurtherQuestionInfo;
+import com.trendizm.backend.member.application.dto.FurtherOptionResponse;
+import com.trendizm.backend.member.application.dto.FurtherQuestionResponse;
 import com.trendizm.backend.member.application.port.MemberFurtherService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
@@ -59,7 +59,7 @@ class FeedPreferenceClusterTest {
         List<String> labels = furtherService.getFurther(memberId).questions().stream()
                 .filter(question -> PreferenceQuestions.CODES.contains(question.code()))
                 .flatMap(question -> question.options().stream())
-                .map(FurtherOptionInfo::label)
+                .map(FurtherOptionResponse::label)
                 .distinct()
                 .toList();
 
@@ -93,7 +93,7 @@ class FeedPreferenceClusterTest {
     /** 고를 값을 "항목:이름"으로 받아 사용자화 정보로 저장한다 */
     private void answer(Long memberId, String... answers) {
         Map<List<String>, Long> options = new HashMap<>();
-        for (FurtherQuestionInfo question : furtherService.getFurther(memberId).questions()) {
+        for (FurtherQuestionResponse question : furtherService.getFurther(memberId).questions()) {
             question.options().forEach(option -> options.put(List.of(question.code(), option.label()), option.id()));
         }
         List<Long> optionIds = new ArrayList<>();
@@ -111,7 +111,7 @@ class FeedPreferenceClusterTest {
         return feed.getId();
     }
 
-    private static List<Long> ids(FeedCursorPage page) {
+    private static List<Long> ids(FeedsResponse page) {
         return page.content().stream().map(FeedResponse::id).toList();
     }
 }

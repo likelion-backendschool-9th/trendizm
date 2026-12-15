@@ -1,6 +1,6 @@
 package com.trendizm.backend.activity.adapter.out.redis;
 
-import com.trendizm.backend.activity.application.port.out.SearchCounter;
+import com.trendizm.backend.activity.application.port.out.external.SearchCounter;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;

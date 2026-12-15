@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
-import com.trendizm.backend.lookup.application.dto.MemeThumbnailImage;
+import com.trendizm.backend.lookup.application.dto.LookupMemesThumbnailResponse;
 import com.trendizm.backend.lookup.application.port.MemeThumbnailService;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -35,7 +35,7 @@ class MemeThumbnailControllerTest {
     @Test
     @DisplayName("로그인 없이 이미지를 받는다. 저장한 형식의 Content-Type, 긴 캐시, nosniff를 붙인다")
     void 이미지() throws Exception {
-        given(thumbnailService.getThumbnail(FILENAME)).willReturn(Optional.of(new MemeThumbnailImage(PNG, "image/png")));
+        given(thumbnailService.getThumbnail(FILENAME)).willReturn(Optional.of(new LookupMemesThumbnailResponse(PNG, "image/png")));
 
         mockMvc.perform(get(THUMBNAIL, FILENAME))
                 .andExpect(status().isOk())

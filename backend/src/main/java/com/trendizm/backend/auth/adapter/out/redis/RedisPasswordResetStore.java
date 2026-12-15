@@ -1,7 +1,7 @@
 package com.trendizm.backend.auth.adapter.out.redis;
 
-import com.trendizm.backend.auth.application.dto.PasswordResetEntry;
-import com.trendizm.backend.auth.application.port.out.PasswordResetStore;
+import com.trendizm.backend.auth.application.port.out.external.PasswordResetEntry;
+import com.trendizm.backend.auth.application.port.out.external.PasswordResetStore;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

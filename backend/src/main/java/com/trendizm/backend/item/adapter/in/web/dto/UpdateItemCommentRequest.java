@@ -1,7 +1,7 @@
 package com.trendizm.backend.item.adapter.in.web.dto;
 
 import com.trendizm.backend.global.validation.TextPattern;
-import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
+import com.trendizm.backend.item.application.dto.command.UpdateItemCommentCommand;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;

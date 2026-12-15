@@ -2,7 +2,7 @@ package com.trendizm.backend.admin.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.trendizm.backend.admin.application.dto.AdminMemeSummary;
+import com.trendizm.backend.admin.application.dto.AdminMemesResponse;
 import com.trendizm.backend.admin.application.port.AdminMemeService;
 import com.trendizm.backend.admin.application.port.AdminModerationService;
 import com.trendizm.backend.aianalysis.application.port.out.AiAnalysisRepository;
@@ -54,19 +54,19 @@ class AdminMemeServiceTest {
     }
 
     private List<Long> aiTab() {
-        return adminMemeService.getMemes("ai", null, 0, 20).content().stream().map(AdminMemeSummary::id).toList();
+        return adminMemeService.getMemes("ai", null, 0, 20).content().stream().map(AdminMemesResponse::id).toList();
     }
 
     @Test
     @DisplayName("AI 확인 필요(status=ai)는 표시됐고 아직 확인하지 않은 문서만 최신순. 행에는 그때만 AI 표시가 붙고, 문서 수에도 센다")
     void AI_확인_필요() {
         assertThat(aiTab()).containsExactly(ad.getId(), hate.getId());
-        assertThat(adminMemeService.getMemes(" AI ", "광고", 0, 20).content()).extracting(AdminMemeSummary::id)
+        assertThat(adminMemeService.getMemes(" AI ", "광고", 0, 20).content()).extracting(AdminMemesResponse::id)
                 .containsExactly(ad.getId());
 
-        List<AdminMemeSummary> all = adminMemeService.getMemes("all", null, 0, 20).content();
-        AdminMemeSummary hateRow = all.stream().filter(row -> row.id().equals(hate.getId())).findFirst().orElseThrow();
-        assertThat(hateRow.ai()).isEqualTo(new AdminMemeSummary.AiFlag("hate", "혐오·비하", "특정 집단 비하"));
+        List<AdminMemesResponse> all = adminMemeService.getMemes("all", null, 0, 20).content();
+        AdminMemesResponse hateRow = all.stream().filter(row -> row.id().equals(hate.getId())).findFirst().orElseThrow();
+        assertThat(hateRow.ai()).isEqualTo(new AdminMemesResponse.AiFlag("hate", "혐오·비하", "특정 집단 비하"));
         assertThat(all).filteredOn(row -> row.id().equals(fine.getId()) || row.id().equals(checked.getId()))
                 .allSatisfy(row -> assertThat(row.ai()).isNull());
         assertThat(adminMemeService.getStats().aiToCheck()).isEqualTo(2);

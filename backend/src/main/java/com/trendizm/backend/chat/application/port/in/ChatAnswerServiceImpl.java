@@ -1,29 +1,29 @@
 package com.trendizm.backend.chat.application.port.in;
 
-import com.trendizm.backend.chat.application.dto.AskQuestionCommand;
-import com.trendizm.backend.chat.application.dto.ChatAnswerResult;
-import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
-import com.trendizm.backend.chat.application.dto.ChatCancelResult;
-import com.trendizm.backend.chat.application.dto.ChatQuotaResult;
-import com.trendizm.backend.chat.application.dto.ChatTurn;
+import com.trendizm.backend.chat.application.dto.ChatAnswerResponse;
+import com.trendizm.backend.chat.application.dto.ChatAnswerSourceResponse;
+import com.trendizm.backend.chat.application.dto.ChatMessageCancelResponse;
+import com.trendizm.backend.chat.application.dto.ChatQuotaResponse;
+import com.trendizm.backend.chat.application.dto.command.AskQuestionCommand;
 import com.trendizm.backend.chat.application.exception.ChatErrorCode;
 import com.trendizm.backend.chat.application.port.ChatAnswerListener;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
-import com.trendizm.backend.chat.application.port.out.AnswerGenerator;
-import com.trendizm.backend.chat.application.port.out.ChatCancelStore;
 import com.trendizm.backend.chat.application.port.out.ChatConversationRepository;
 import com.trendizm.backend.chat.application.port.out.ChatMessageRepository;
 import com.trendizm.backend.chat.application.port.out.ChatMessageSourceRepository;
-import com.trendizm.backend.chat.application.port.out.ChatQuotaStore;
+import com.trendizm.backend.chat.application.port.out.external.AnswerGenerator;
+import com.trendizm.backend.chat.application.port.out.external.ChatCancelStore;
+import com.trendizm.backend.chat.application.port.out.external.ChatQuotaStore;
+import com.trendizm.backend.chat.application.port.out.external.ChatTurn;
 import com.trendizm.backend.chat.domain.entity.ChatConversation;
 import com.trendizm.backend.chat.domain.entity.ChatMessage;
 import com.trendizm.backend.chat.domain.entity.ChatMessageSource;
 import com.trendizm.backend.chat.domain.enums.ChatRole;
-import com.trendizm.backend.embedding.application.dto.EmbeddingMatch;
+import com.trendizm.backend.embedding.application.dto.EmbeddingMatchResponse;
 import com.trendizm.backend.embedding.application.port.EmbeddingService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.lookup.application.dto.MemeSource;
+import com.trendizm.backend.lookup.application.dto.MemeSourceResponse;
 import com.trendizm.backend.lookup.application.port.MemeSourceService;
 import java.time.Clock;
 import java.time.Duration;
@@ -209,15 +209,15 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
     /** Redis에 기록만 한다. 답변을 만드는 스레드가 저장하기 직전에 확인한다. 답변이 가장 오래 걸려도 남아 있게 LOCK_TTL 동안 둔다 */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public ChatCancelResult cancel(Long userId, String requestId) {
-        return new ChatCancelResult(cancelStore.cancel(userId, requestId, LOCK_TTL));
+    public ChatMessageCancelResponse cancel(Long userId, String requestId) {
+        return new ChatMessageCancelResponse(cancelStore.cancel(userId, requestId, LOCK_TTL));
     }
 
     /** Redis만 읽는다. 한도를 낮춰 이미 더 썼으면 0으로 준다 */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public ChatQuotaResult getQuota(Long userId) {
-        return new ChatQuotaResult(embeddingService.isEnabled(), dailyLimit,
+    public ChatQuotaResponse getQuota(Long userId) {
+        return new ChatQuotaResponse(embeddingService.isEnabled(), dailyLimit,
                 Math.max(0, dailyLimit - quotaStore.used(userId, today())));
     }
 
@@ -245,7 +245,7 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
     /** 전용 스레드에서 돈다. 잠금을 먼저 푼 뒤 결과를 알려서, 화면이 답변을 다 받고 바로 다음 질문을 해도 막히지 않게 한다 */
     private void answer(AskQuestionCommand command, ChatAnswerListener listener, String lock, LocalDate day,
                         LocalDate globalDay, int globalCalls) {
-        ChatAnswerResult result = null;
+        ChatAnswerResponse result = null;
         ErrorCode error = null;
         boolean refund = false;
         AtomicInteger aiCalls = new AtomicInteger();
@@ -284,7 +284,7 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
     }
 
     /** 저장까지 끝나면 결과를, 받는 쪽이 끊어서 멈췄으면 null. aiCalls에는 Flash Lite를 부르기 직전마다 1을 더한다 */
-    private ChatAnswerResult generate(AskQuestionCommand command, ChatAnswerListener listener, AtomicInteger aiCalls) {
+    private ChatAnswerResponse generate(AskQuestionCommand command, ChatAnswerListener listener, AtomicInteger aiCalls) {
         List<ChatTurn> history = history(command.conversationId());
         String searchQuestion = command.question();
         if (!history.isEmpty()) {
@@ -292,22 +292,22 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
             searchQuestion = answerGenerator.rewriteQuestion(history, command.question());
         }
 
-        List<EmbeddingMatch> matches = embeddingService.search(MemeSource.TARGET, searchQuestion, topK).stream()
+        List<EmbeddingMatchResponse> matches = embeddingService.search(MemeSourceResponse.TARGET, searchQuestion, topK).stream()
                 .filter(match -> match.similarity() >= minSimilarity)
                 .toList();
         Map<Long, Double> similarities = matches.stream()
-                .collect(Collectors.toMap(EmbeddingMatch::targetId, EmbeddingMatch::similarity));
-        List<MemeSource> memes = memeSourceService.getSources(matches.stream().map(EmbeddingMatch::targetId).toList());
+                .collect(Collectors.toMap(EmbeddingMatchResponse::targetId, EmbeddingMatchResponse::similarity));
+        List<MemeSourceResponse> memes = memeSourceService.getSources(matches.stream().map(EmbeddingMatchResponse::targetId).toList());
 
         // 질문을 다시 쓰거나 문서를 찾는 동안에는 화면이 끊은 것을 알 수 없다. 이미 정지했으면 답변을 만들지 않는다
         checkNotCanceled(command, () -> cancelStore.isCanceled(command.userId(), command.requestId()));
 
         // 유사도 기준을 넘었어도 질문과 상관없는 문서일 수 있다. 답변에 실제로 쓴 문서만 근거로 보내고 저장한다
-        List<ChatAnswerSource> sources = new ArrayList<>();
+        List<ChatAnswerSourceResponse> sources = new ArrayList<>();
         StringBuilder answer = new StringBuilder();
         aiCalls.incrementAndGet();
         boolean finished = answerGenerator.streamAnswer(history, command.question(), memes, used -> {
-            used.forEach(meme -> sources.add(ChatAnswerSource.of(meme, similarities.get(meme.id()))));
+            used.forEach(meme -> sources.add(ChatAnswerSourceResponse.of(meme, similarities.get(meme.id()))));
             listener.onSources(List.copyOf(sources));
         }, part -> {
             // PostgreSQL은 NULL 문자를 저장하지 못한다(H2 테스트에서는 드러나지 않는다)
@@ -356,7 +356,7 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
      * 이어지는 대화는 먼저 마지막 메시지 시각을 바꿔 본다. 만드는 동안 대화가 지워졌으면 0행이라 저장하지 않고 끝낸다
      * (대화 없는 메시지가 남지 않게). 1행이면 그 행이 잠겨서, 뒤이은 삭제는 여기서 저장한 메시지까지 함께 지운다
      */
-    private ChatAnswerResult save(AskQuestionCommand command, String answer, List<ChatAnswerSource> sources) {
+    private ChatAnswerResponse save(AskQuestionCommand command, String answer, List<ChatAnswerSourceResponse> sources) {
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault());
         ChatConversation conversation;
         if (command.conversationId() == null) {
@@ -376,7 +376,7 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
                 ChatMessage.create(conversation.getId(), ChatRole.ASSISTANT, answer, grounded));
         sources.forEach(source -> sourceRepository.save(
                 ChatMessageSource.create(saved.getId(), source.target(), source.targetId(), source.similarity())));
-        return new ChatAnswerResult(conversation.getId(), conversation.getTitle(), question.getId(), saved.getId(), grounded);
+        return new ChatAnswerResponse(conversation.getId(), conversation.getTitle(), question.getId(), saved.getId(), grounded);
     }
 
     /** 정리가 실패해도 원래 결과를 가리지 않는다. 잠금은 LOCK_TTL 뒤에 저절로 풀린다 */

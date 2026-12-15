@@ -2,9 +2,9 @@ package com.trendizm.backend.point.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
-import com.trendizm.backend.point.application.dto.PointBalanceResponse;
-import com.trendizm.backend.point.application.dto.PointHistoryResponse;
-import com.trendizm.backend.point.application.dto.UnlockPaymentCommand;
+import com.trendizm.backend.point.application.dto.PointsMeResponse;
+import com.trendizm.backend.point.application.dto.PointsResponse;
+import com.trendizm.backend.point.application.dto.command.UnlockPaymentCommand;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
 import com.trendizm.backend.point.application.port.PointHistoryFilter;
 import com.trendizm.backend.point.application.port.PointService;
@@ -54,17 +54,17 @@ public class PointServiceImpl implements PointService {
     private final Clock clock;
 
     @Override
-    public PointBalanceResponse getBalance(Long userId) {
+    public PointsMeResponse getBalance(Long userId) {
         return walletRepository.findByUserId(userId)
-                .map(PointBalanceResponse::from)
-                .orElseGet(PointBalanceResponse::empty);
+                .map(PointsMeResponse::from)
+                .orElseGet(PointsMeResponse::empty);
     }
 
     @Override
-    public PageResponse<PointHistoryResponse> getHistories(Long userId, PointHistoryFilter filter, int page, int size) {
+    public PageResponse<PointsResponse> getHistories(Long userId, PointHistoryFilter filter, int page, int size) {
         return PageResponse.from(
                 historyRepository.findByUserIdAndTypeIn(userId, typesOf(filter), PageRequest.of(page, size, LATEST_FIRST)),
-                PointHistoryResponse::from);
+                PointsResponse::from);
     }
 
     @Override

@@ -1,5 +1,8 @@
 package com.trendizm.backend.item.application.port.out;
 
+import com.trendizm.backend.item.application.port.out.external.CountByKey;
+import com.trendizm.backend.item.application.port.out.external.ItemAdDisclosureRow;
+import com.trendizm.backend.item.application.port.out.external.ItemPreviewRow;
 import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.enums.ItemStatus;
 import java.util.Collection;

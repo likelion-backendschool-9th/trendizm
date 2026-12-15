@@ -12,16 +12,17 @@ import static org.mockito.Mockito.verify;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.point.application.dto.PointChargeResponse;
-import com.trendizm.backend.point.application.dto.PointHistoryResponse;
-import com.trendizm.backend.point.application.dto.RefundableCharge;
-import com.trendizm.backend.point.application.dto.UnlockPaymentCommand;
+import com.trendizm.backend.point.application.dto.PointsChargeRefundResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesRefundableResponse;
+import com.trendizm.backend.point.application.dto.PointsChargesResponse;
+import com.trendizm.backend.point.application.dto.PointsResponse;
+import com.trendizm.backend.point.application.dto.command.UnlockPaymentCommand;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
 import com.trendizm.backend.point.application.port.PointChargeService;
 import com.trendizm.backend.point.application.port.PointHistoryFilter;
 import com.trendizm.backend.point.application.port.PointService;
-import com.trendizm.backend.point.application.port.out.PaymentGateway;
-import com.trendizm.backend.point.application.port.out.PgPayment;
+import com.trendizm.backend.point.application.port.out.external.PaymentGateway;
+import com.trendizm.backend.point.application.port.out.external.PgPayment;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -101,7 +102,7 @@ class PointLotFlowTest {
         Long chargeId = paidCharge(USER, 1_000);
         unlock(USER, 300);
 
-        PointChargeResponse refunded = chargeService.refund(USER, chargeId);
+        PointsChargeRefundResponse refunded = chargeService.refund(USER, chargeId);
 
         assertThat(refunded.status()).isEqualTo("REFUNDED");
         assertThat(refunded.refundedAmount()).isEqualTo(1_000);
@@ -123,7 +124,7 @@ class PointLotFlowTest {
         Long chargeId = paidCharge(USER, 1_000);
         unlock(USER, 300);
 
-        PointChargeResponse refunded = chargeService.refund(USER, chargeId);
+        PointsChargeRefundResponse refunded = chargeService.refund(USER, chargeId);
 
         assertThat(refunded.refundedAmount()).isEqualTo(700);
         verify(paymentGateway).cancelPayment(anyString(), eq(700), eq(1_000), anyString(), eq(false));
@@ -172,7 +173,7 @@ class PointLotFlowTest {
         assertThat(pointService.getBalance(USER).balance()).isEqualTo(1_000);
         assertThat(refundable(USER)).containsEntry(chargeId, 1_000);
         assertThat(histories(USER, PointHistoryFilter.CHARGE))
-                .extracting(PointHistoryResponse::type, PointHistoryResponse::amount, PointHistoryResponse::balanceAfter)
+                .extracting(PointsResponse::type, PointsResponse::amount, PointsResponse::balanceAfter)
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple("REFUND_CANCEL", 1_000, 1_000),
                         org.assertj.core.groups.Tuple.tuple("REFUND", -1_000, 0),
@@ -194,7 +195,7 @@ class PointLotFlowTest {
 
         given(paymentGateway.findPayment(orderId)).willReturn(Optional.of(
                 new PgPayment(orderId, "CANCELLED", 1_000, "KRW", 1_000, false)));
-        PointChargeResponse resolved = chargeService.resolvePendingRefund(chargeId);
+        PointsChargesResponse resolved = chargeService.resolvePendingRefund(chargeId);
 
         assertThat(resolved.status()).isEqualTo("REFUNDED");
         assertThat(pointService.getBalance(USER).balance()).isZero();
@@ -211,7 +212,7 @@ class PointLotFlowTest {
 
         given(paymentGateway.findPayment(orderId)).willReturn(Optional.of(
                 new PgPayment(orderId, "PAID", 1_000, "KRW", 0, false)));
-        PointChargeResponse resolved = chargeService.resolvePendingRefund(chargeId);
+        PointsChargesResponse resolved = chargeService.resolvePendingRefund(chargeId);
 
         assertThat(resolved.status()).isEqualTo("PAID");
         assertThat(resolved.refundedAmount()).isZero();
@@ -250,7 +251,7 @@ class PointLotFlowTest {
         Long chargeId = paidCharge(USER, 1_000);
         given(paymentGateway.cancelPayment(anyString(), anyInt(), anyInt(), anyString(), anyBoolean())).willReturn(false);
 
-        PointChargeResponse requested = chargeService.refund(USER, chargeId);
+        PointsChargeRefundResponse requested = chargeService.refund(USER, chargeId);
         assertThat(requested.status()).isEqualTo("PAID");
         assertThat(requested.refundedAmount()).isEqualTo(1_000);
 
@@ -338,11 +339,11 @@ class PointLotFlowTest {
 
     private java.util.Map<Long, Integer> refundable(Long userId) {
         return chargeService.getRefundableCharges(userId).stream()
-                .collect(java.util.stream.Collectors.toMap(RefundableCharge::id,
-                        RefundableCharge::refundableAmount));
+                .collect(java.util.stream.Collectors.toMap(PointsChargesRefundableResponse::id,
+                        PointsChargesRefundableResponse::refundableAmount));
     }
 
-    private List<PointHistoryResponse> histories(Long userId, PointHistoryFilter filter) {
+    private List<PointsResponse> histories(Long userId, PointHistoryFilter filter) {
         return pointService.getHistories(userId, filter, 0, 20).content();
     }
 

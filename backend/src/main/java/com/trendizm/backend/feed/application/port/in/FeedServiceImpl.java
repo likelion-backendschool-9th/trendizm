@@ -1,8 +1,8 @@
 package com.trendizm.backend.feed.application.port.in;
 
-import com.trendizm.backend.feed.application.dto.FeedCursorPage;
-import com.trendizm.backend.feed.application.dto.FeedPlatformInfo;
 import com.trendizm.backend.feed.application.dto.FeedResponse;
+import com.trendizm.backend.feed.application.dto.FeedsCategoriesResponse;
+import com.trendizm.backend.feed.application.dto.FeedsResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.FeedClickService;
 import com.trendizm.backend.feed.application.port.FeedService;
@@ -13,8 +13,8 @@ import com.trendizm.backend.feed.application.port.in.lib.FeedCursor.PersonalKey;
 import com.trendizm.backend.feed.application.port.in.lib.PreferenceQuestions;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
 import com.trendizm.backend.feed.application.port.out.FeedRepository;
-import com.trendizm.backend.feed.application.port.out.FeedScore;
 import com.trendizm.backend.feed.application.port.out.UserClusterRepository;
+import com.trendizm.backend.feed.application.port.out.external.FeedScore;
 import com.trendizm.backend.feed.domain.entity.Cluster;
 import com.trendizm.backend.feed.domain.entity.Feed;
 import com.trendizm.backend.feed.domain.enums.FeedFormat;
@@ -62,8 +62,8 @@ public class FeedServiceImpl implements FeedService {
     private final MemberService memberService;
 
     @Override
-    public List<FeedPlatformInfo> getCategories() {
-        return Arrays.stream(FeedPlatform.values()).map(FeedPlatformInfo::of).toList();
+    public List<FeedsCategoriesResponse> getCategories() {
+        return Arrays.stream(FeedPlatform.values()).map(FeedsCategoriesResponse::of).toList();
     }
 
     /**
@@ -72,7 +72,7 @@ public class FeedServiceImpl implements FeedService {
      */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public FeedCursorPage getFeeds(Long viewerId, FeedType type, String cursor, int size) {
+    public FeedsResponse getFeeds(Long viewerId, FeedType type, String cursor, int size) {
         FeedCursor position = FeedCursor.parse(cursor)
                 .orElseThrow(() -> new BusinessException(FeedErrorCode.FEED_INVALID_CURSOR));
         Set<FeedFormat> formats = formatsOf(type);
@@ -117,13 +117,13 @@ public class FeedServiceImpl implements FeedService {
             }
         }
         boolean more = !personal.isEmpty() || !open.isEmpty();
-        return new FeedCursorPage(content, more ? new FeedCursor(lastPersonal, lastOpen).format() : null);
+        return new FeedsResponse(content, more ? new FeedCursor(lastPersonal, lastOpen).format() : null);
     }
 
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public FeedCursorPage getClusterFeeds(Long viewerId, FeedType type, Collection<Long> clusterIds, String cursor,
-                                          int size) {
+    public FeedsResponse getClusterFeeds(Long viewerId, FeedType type, Collection<Long> clusterIds, String cursor,
+                                         int size) {
         FeedCursor position = FeedCursor.parse(cursor)
                 .orElseThrow(() -> new BusinessException(FeedErrorCode.FEED_INVALID_CURSOR));
         if (!clusterRepository.existsByIsPublicTrue()) {
@@ -141,7 +141,7 @@ public class FeedServiceImpl implements FeedService {
             Feed last = page.get(page.size() - 1);
             next = new FeedCursor(null, new OpenKey(last.getSortPublishedAt(), last.getId())).format();
         }
-        return new FeedCursorPage(page.stream().map(FeedResponse::from).toList(), next);
+        return new FeedsResponse(page.stream().map(FeedResponse::from).toList(), next);
     }
 
     /** 개인화 목록의 몫: MAX_PERSONAL_SHARE × min(n, FULL_SHARE_CLUSTERS) / FULL_SHARE_CLUSTERS */

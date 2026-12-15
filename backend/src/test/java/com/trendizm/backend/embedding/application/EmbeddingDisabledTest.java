@@ -8,10 +8,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.trendizm.backend.embedding.application.dto.SaveEmbeddingCommand;
+import com.trendizm.backend.embedding.application.dto.command.SaveEmbeddingCommand;
 import com.trendizm.backend.embedding.application.exception.EmbeddingErrorCode;
 import com.trendizm.backend.embedding.application.port.EmbeddingService;
-import com.trendizm.backend.embedding.application.port.out.EmbeddingGenerator;
+import com.trendizm.backend.embedding.application.port.out.external.EmbeddingGenerator;
 import com.trendizm.backend.global.error.BusinessException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

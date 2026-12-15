@@ -1,18 +1,18 @@
 package com.trendizm.backend.rating.application;
 
-import com.trendizm.backend.rating.application.dto.RatingReviewQuery;
+import com.trendizm.backend.accuse.application.dto.RatingsReviewAccusesResponse;
+import com.trendizm.backend.rating.application.dto.command.RatingReviewQuery;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.trendizm.backend.accuse.application.dto.AccuseResponse;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
+import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
-import com.trendizm.backend.rating.application.dto.CreateRatingAccuseCommand;
-import com.trendizm.backend.rating.application.dto.RegisterRatingContentCommand;
-import com.trendizm.backend.rating.application.dto.SaveRatingReviewCommand;
+import com.trendizm.backend.rating.application.dto.command.CreateRatingAccuseCommand;
+import com.trendizm.backend.rating.application.dto.command.RegisterRatingContentCommand;
+import com.trendizm.backend.rating.application.dto.command.SaveRatingReviewCommand;
 import com.trendizm.backend.rating.application.exception.RatingErrorCode;
 import com.trendizm.backend.rating.application.port.RatingAccuseService;
 import com.trendizm.backend.rating.application.port.RatingService;
@@ -75,7 +75,7 @@ class RatingAccuseServiceTest {
     @Test
     @DisplayName("후기를 신고하면 대상은 ratings 테이블(Rating.TABLE_NAME), 신고받은 회원은 후기 작성자로 저장된다")
     void 후기_신고() {
-        AccuseResponse saved = ratingAccuseService.accuseReview(command(reviewId, reporter));
+        RatingsReviewAccusesResponse saved = ratingAccuseService.accuseReview(command(reviewId, reporter));
 
         assertThat(Rating.TABLE_NAME).isEqualTo("ratings");
         assertThat(saved.reason()).isEqualTo("hate");

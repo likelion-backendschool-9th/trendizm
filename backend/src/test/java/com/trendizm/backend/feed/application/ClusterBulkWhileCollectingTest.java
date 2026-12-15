@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 
-import com.trendizm.backend.feed.application.dto.FeedCollectProgress;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.ClusterService;
 import com.trendizm.backend.feed.application.port.FeedCollectService;
@@ -70,8 +70,8 @@ class ClusterBulkWhileCollectingTest {
                 .satisfies(cluster -> assertThat(cluster.isPublic()).isFalse());
     }
 
-    private static FeedCollectProgress progress(FeedCollectJobState state) {
-        return new FeedCollectProgress(state, Instant.now(), null, 0, 0, 0, 0, 0, 0, null, 0, 0, 0, 0, 0, 0,
+    private static AdminFeedsStatusResponse progress(FeedCollectJobState state) {
+        return new AdminFeedsStatusResponse(state, Instant.now(), null, 0, 0, 0, 0, 0, 0, null, 0, 0, 0, 0, 0, 0,
                 null, List.of());
     }
 }

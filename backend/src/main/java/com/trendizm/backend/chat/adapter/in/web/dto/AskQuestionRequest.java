@@ -1,6 +1,6 @@
 package com.trendizm.backend.chat.adapter.in.web.dto;
 
-import com.trendizm.backend.chat.application.dto.AskQuestionCommand;
+import com.trendizm.backend.chat.application.dto.command.AskQuestionCommand;
 import com.trendizm.backend.global.validation.TextPattern;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;

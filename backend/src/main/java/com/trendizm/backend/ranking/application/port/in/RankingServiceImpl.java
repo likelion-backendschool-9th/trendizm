@@ -1,19 +1,21 @@
 package com.trendizm.backend.ranking.application.port.in;
 
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.ranking.application.dto.RankingCategoryDraft;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsCategoriesResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsResponse;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsTabsResponse;
+import com.trendizm.backend.ranking.application.dto.command.RankingCategoryDraft;
 import com.trendizm.backend.ranking.application.dto.RankingCategoryResponse;
-import com.trendizm.backend.ranking.application.dto.RankingImportResult;
-import com.trendizm.backend.ranking.application.dto.RankingImportResult.MergedKeyword;
-import com.trendizm.backend.ranking.application.dto.RankingImportResult.SkippedRow;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsResponse.Import.MergedKeyword;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsResponse.Import.SkippedRow;
 import com.trendizm.backend.ranking.application.dto.RankingLinkResponse;
-import com.trendizm.backend.ranking.application.dto.RankingLinkSource;
+import com.trendizm.backend.ranking.application.dto.RankingLinkSourceResponse;
 import com.trendizm.backend.ranking.application.dto.RankingResponse;
-import com.trendizm.backend.ranking.application.dto.RankingServerCsv;
-import com.trendizm.backend.ranking.application.dto.RankingSnapshot;
-import com.trendizm.backend.ranking.application.dto.RankingTabs;
-import com.trendizm.backend.ranking.application.dto.RankingTabs.PlatformTab;
-import com.trendizm.backend.ranking.application.dto.internal.RankingImportRow;
+import com.trendizm.backend.ranking.application.dto.AdminRankingsServerResponse;
+import com.trendizm.backend.ranking.application.dto.RankingsResponse;
+import com.trendizm.backend.ranking.application.dto.RankingsTabsResponse;
+import com.trendizm.backend.ranking.application.dto.RankingsTabsResponse.PlatformTab;
+import com.trendizm.backend.ranking.application.dto.command.RankingImportRow;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.RankingService;
 import com.trendizm.backend.ranking.application.port.in.lib.RankingImportRules;
@@ -74,18 +76,18 @@ public class RankingServiceImpl implements RankingService {
      * 범위(최신 스냅샷, 1~10위, 미분류 제외)를 바꾸면 썸네일 갱신 대상(RankingLinkRepository.findRankedLinks)도 맞춘다.
      */
     @Override
-    public RankingSnapshot getLatestSnapshot(String platformSlug, String categorySlug) {
+    public RankingsResponse getLatestSnapshot(String platformSlug, String categorySlug) {
         return latestSnapshot(platformSlug, categorySlug, false);
     }
 
     /** 관리자 화면용. getLatestSnapshot과 같지만 미분류 카테고리도 주고, 10위 밖의 순위도 모두 준다 */
     @Override
-    public RankingSnapshot getAdminSnapshot(String platformSlug, String categorySlug) {
-        return latestSnapshot(platformSlug, categorySlug, true);
+    public AdminRankingsResponse getAdminSnapshot(String platformSlug, String categorySlug) {
+        return AdminRankingsResponse.of(latestSnapshot(platformSlug, categorySlug, true));
     }
 
     /** admin이면 미분류 카테고리도 찾고, 스냅샷의 순위를 모두 준다. 아니면 미분류는 없는 카테고리이고 1~10위만 준다 */
-    private RankingSnapshot latestSnapshot(String platformSlug, String categorySlug, boolean admin) {
+    private RankingsResponse latestSnapshot(String platformSlug, String categorySlug, boolean admin) {
         Platform platform = Platform.fromSlug(platformSlug)
                 .orElseThrow(() -> new BusinessException(RankingErrorCode.RANKING_PLATFORM_NOT_FOUND));
         Long categoryId = tabRepository.findByPlatformAndSlug(platform, categorySlug)
@@ -96,7 +98,7 @@ public class RankingServiceImpl implements RankingService {
         Optional<TrendRanking> latest =
                 rankingRepository.findFirstByPlatformAndCategoryIdOrderByCollectedAtDesc(platform, categoryId);
         if (latest.isEmpty()) {
-            return new RankingSnapshot(platform.name(), categoryId, null, null, List.of());
+            return new RankingsResponse(platform.name(), categoryId, null, null, List.of());
         }
 
         LocalDateTime collectedAt = latest.get().getCollectedAt();
@@ -115,7 +117,7 @@ public class RankingServiceImpl implements RankingService {
                 .map(ranking -> RankingResponse.from(ranking)
                         .withLinks(linksByRankingId.getOrDefault(ranking.getId(), List.of())))
                 .toList();
-        return new RankingSnapshot(platform.name(), categoryId, first.getStartedAt(), first.getCollectedAt(), responses);
+        return new RankingsResponse(platform.name(), categoryId, first.getStartedAt(), first.getCollectedAt(), responses);
     }
 
     /**
@@ -123,20 +125,20 @@ public class RankingServiceImpl implements RankingService {
      * 주지 않으면 빈 목록이다. 카테고리가 없는 플랫폼도 빈 목록이다
      */
     @Override
-    public RankingTabs getTabs(String platformSlug) {
+    public RankingsTabsResponse getTabs(String platformSlug) {
         return tabs(platformSlug, false);
     }
 
     /** 관리자 화면용. getTabs와 같지만 카테고리에 미분류도 넣는다. 미분류는 id와 관계없이 맨 뒤다 */
     @Override
-    public RankingTabs getAdminTabs(String platformSlug) {
-        return tabs(platformSlug, true);
+    public AdminRankingsTabsResponse getAdminTabs(String platformSlug) {
+        return AdminRankingsTabsResponse.of(tabs(platformSlug, true));
     }
 
-    private RankingTabs tabs(String platformSlug, boolean includeUncategorized) {
+    private RankingsTabsResponse tabs(String platformSlug, boolean includeUncategorized) {
         List<PlatformTab> platforms = Arrays.stream(Platform.values()).map(PlatformTab::from).toList();
         if (platformSlug == null) {
-            return new RankingTabs(platforms, List.of());
+            return new RankingsTabsResponse(platforms, List.of());
         }
         Platform platform = Platform.fromSlug(platformSlug)
                 .orElseThrow(() -> new BusinessException(RankingErrorCode.RANKING_PLATFORM_NOT_FOUND));
@@ -148,7 +150,7 @@ public class RankingServiceImpl implements RankingService {
                         .thenComparing(TrendRankingCategory::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(RankingCategoryResponse::from)
                 .toList();
-        return new RankingTabs(platforms, categories);
+        return new RankingsTabsResponse(platforms, categories);
     }
 
     /**
@@ -160,7 +162,8 @@ public class RankingServiceImpl implements RankingService {
      */
     @Override
     @Transactional
-    public RankingTabs saveCategories(String platformSlug, List<RankingCategoryDraft> drafts, boolean createUncategorized) {
+    public AdminRankingsCategoriesResponse saveCategories(String platformSlug, List<RankingCategoryDraft> drafts,
+            boolean createUncategorized) {
         Platform platform = Platform.fromSlug(platformSlug)
                 .orElseThrow(() -> new BusinessException(RankingErrorCode.RANKING_PLATFORM_NOT_FOUND));
         List<TrendRankingCategory> existing = tabRepository.findByPlatformOrderByIdAsc(platform);
@@ -231,7 +234,7 @@ public class RankingServiceImpl implements RankingService {
             }
             throw e;
         }
-        return tabs(platformSlug, true);
+        return AdminRankingsCategoriesResponse.of(tabs(platformSlug, true));
     }
 
     /**
@@ -284,7 +287,7 @@ public class RankingServiceImpl implements RankingService {
      */
     @Override
     @Transactional
-    public RankingImportResult importRankings(List<RankingImportRow> rows) {
+    public AdminRankingsResponse.Import importRankings(List<RankingImportRow> rows) {
         List<ParsedRow> parsed = RankingImportRules.parse(rows);
         LocalDateTime collectedAt = parsed.getFirst().collectedAt();
 
@@ -349,7 +352,7 @@ public class RankingServiceImpl implements RankingService {
             }
             throw e;
         }
-        return new RankingImportResult(collectedAt, rankingCount, linkCount, skipped, merged);
+        return new AdminRankingsResponse.Import(collectedAt, rankingCount, linkCount, skipped, merged);
     }
 
     /**
@@ -358,7 +361,7 @@ public class RankingServiceImpl implements RankingService {
      * 내용은 UTF-8로 읽는다. 맨 앞의 BOM은 그대로 두고 업로드할 때 RankingCsvReader가 지운다
      */
     @Override
-    public RankingServerCsv getServerCsv(String platformSlug) {
+    public AdminRankingsServerResponse getServerCsv(String platformSlug) {
         Platform platform = Platform.fromSlug(platformSlug)
                 .orElseThrow(() -> new BusinessException(RankingErrorCode.RANKING_PLATFORM_NOT_FOUND));
         RankingSnapshotFile file = snapshotFiles.findLatest(platform, MAX_SERVER_CSV_BYTES)
@@ -366,11 +369,11 @@ public class RankingServiceImpl implements RankingService {
         if (file.content().length > MAX_SERVER_CSV_BYTES) {
             throw new BusinessException(RankingErrorCode.RANKING_CSV_TOO_LARGE);
         }
-        return new RankingServerCsv(file.folder(), file.filename(), new String(file.content(), StandardCharsets.UTF_8));
+        return new AdminRankingsServerResponse(file.folder(), file.filename(), new String(file.content(), StandardCharsets.UTF_8));
     }
 
     @Override
-    public List<RankingLinkSource> getAllLinks() {
+    public List<RankingLinkSourceResponse> getAllLinks() {
         return linkRepository.findAllSources();
     }
 

@@ -1,9 +1,9 @@
 package com.trendizm.backend.admin.adapter.in.web;
 
-import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
+import com.trendizm.backend.accuse.application.dto.AdminAccusesAutoHideResponse;
 import com.trendizm.backend.admin.adapter.in.web.dto.ChangeAutoHideRequest;
-import com.trendizm.backend.admin.application.dto.AdminAccuseDetail;
-import com.trendizm.backend.admin.application.dto.AdminAccuseSummary;
+import com.trendizm.backend.admin.application.dto.AdminAccuseResponse;
+import com.trendizm.backend.admin.application.dto.AdminAccusesResponse;
 import com.trendizm.backend.admin.application.port.AdminAccuseService;
 import com.trendizm.backend.global.response.PageResponse;
 import jakarta.validation.Valid;
@@ -40,7 +40,7 @@ public class AdminAccuseController {
      * 처리됨(closed)은 최근 days일(기본 90) 안에 처리된 대상만 준다. 더 오래된 처리는 days를 늘려서 본다.
      */
     @GetMapping
-    public PageResponse<AdminAccuseSummary> getAccuses(
+    public PageResponse<AdminAccusesResponse> getAccuses(
             @RequestParam List<String> types,
             @RequestParam(defaultValue = "open") String status,
             @RequestParam(defaultValue = "90")
@@ -57,8 +57,8 @@ public class AdminAccuseController {
 
     /** 대상 하나의 신고 내용. 예: GET /api/admin/accuses/meme-comments/9?status=open */
     @GetMapping("/{type}/{targetId}")
-    public List<AdminAccuseDetail> getAccuseDetails(@PathVariable String type, @PathVariable Long targetId,
-                                                    @RequestParam(defaultValue = "open") String status) {
+    public List<AdminAccuseResponse> getAccuseDetails(@PathVariable String type, @PathVariable Long targetId,
+                                                      @RequestParam(defaultValue = "open") String status) {
         return accuseService.getAccuseDetails(type, targetId, status);
     }
 
@@ -71,7 +71,7 @@ public class AdminAccuseController {
 
     /** 신고 누적 자동 숨김 설정(#210). 예: GET /api/admin/accuses/auto-hide */
     @GetMapping("/auto-hide")
-    public AccuseSettingResponse getAutoHideSetting() {
+    public AdminAccusesAutoHideResponse getAutoHideSetting() {
         return accuseService.getAutoHideSetting();
     }
 
@@ -80,7 +80,7 @@ public class AdminAccuseController {
      * 예: PUT /api/admin/accuses/auto-hide { "enabled": true, "threshold": 10 }
      */
     @PutMapping("/auto-hide")
-    public AccuseSettingResponse changeAutoHideSetting(@Valid @RequestBody ChangeAutoHideRequest request) {
+    public AdminAccusesAutoHideResponse changeAutoHideSetting(@Valid @RequestBody ChangeAutoHideRequest request) {
         return accuseService.changeAutoHideSetting(request.enabled(), request.threshold());
     }
 

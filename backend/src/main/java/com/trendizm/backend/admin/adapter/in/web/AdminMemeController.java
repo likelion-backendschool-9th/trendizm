@@ -1,14 +1,16 @@
 package com.trendizm.backend.admin.adapter.in.web;
 
 import com.trendizm.backend.admin.adapter.in.web.dto.ChangeMemeTitleRequest;
+import com.trendizm.backend.admin.application.dto.AdminMemeResponse;
+import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailResponse;
+import com.trendizm.backend.admin.application.dto.AdminMemesResponse;
 import com.trendizm.backend.admin.application.port.AdminMemeService;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
-import com.trendizm.backend.admin.application.dto.AdminMemeStats;
-import com.trendizm.backend.admin.application.dto.AdminMemeSummary;
-import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailRefreshResult;
-import com.trendizm.backend.aianalysis.application.dto.AiAnalysisBackfillResult;
-import com.trendizm.backend.lookup.application.dto.MemeAdminInterpretationResponse;
+import com.trendizm.backend.admin.application.dto.AdminMemesStatsResponse;
+import com.trendizm.backend.admin.application.dto.AdminMemeThumbnailRefreshResponse;
+import com.trendizm.backend.aianalysis.application.dto.AdminMemesAiBackfillResponse;
+import com.trendizm.backend.lookup.application.dto.AdminMemeInterpretationsResponse;
 import java.util.List;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -48,7 +50,7 @@ public class AdminMemeController {
      * q는 단어나 원문 URL에서 찾을 글자. 예: GET /api/admin/memes?status=hidden&amp;q=억까&amp;page=0&amp;size=20
      */
     @GetMapping
-    public PageResponse<AdminMemeSummary> getMemes(
+    public PageResponse<AdminMemesResponse> getMemes(
             @RequestParam(defaultValue = "all") String status,
             @RequestParam(required = false)
             @Size(max = 500, message = "검색어는 500자 이하여야 합니다.")
@@ -69,13 +71,13 @@ public class AdminMemeController {
      * 예: GET /api/admin/memes/3/interpretations
      */
     @GetMapping("/{memeId}/interpretations")
-    public List<MemeAdminInterpretationResponse> getInterpretations(@PathVariable Long memeId) {
+    public List<AdminMemeInterpretationsResponse> getInterpretations(@PathVariable Long memeId) {
         return memeService.getInterpretations(memeId);
     }
 
     /** 문서 수: 전체, 공개 중(경고 문서 포함), 숨김, AI 확인 필요 */
     @GetMapping("/stats")
-    public AdminMemeStats getStats() {
+    public AdminMemesStatsResponse getStats() {
         return memeService.getStats();
     }
 
@@ -92,7 +94,7 @@ public class AdminMemeController {
      * 예: POST /api/admin/memes/ai-backfill?afterId=0&amp;limit=100
      */
     @PostMapping("/ai-backfill")
-    public AiAnalysisBackfillResult backfillAi(
+    public AdminMemesAiBackfillResponse backfillAi(
             @RequestParam(required = false) @Min(value = 0, message = "afterId는 0 이상이어야 합니다.") Long afterId,
             @RequestParam(defaultValue = "100")
             @Min(value = 1, message = "limit은 1 이상이어야 합니다.")
@@ -102,13 +104,13 @@ public class AdminMemeController {
 
     /** 출처 제목 변경. 비우면 제목 없음. 단어와 출처 주소는 바꾸지 않는다. 예: PATCH /api/admin/memes/3 */
     @PatchMapping("/{memeId}")
-    public AdminMemeSummary changeTitle(@PathVariable Long memeId, @Valid @RequestBody ChangeMemeTitleRequest request) {
+    public AdminMemeResponse changeTitle(@PathVariable Long memeId, @Valid @RequestBody ChangeMemeTitleRequest request) {
         return memeService.changeTitle(memeId, request.title());
     }
 
     /** 썸네일 지우기. 이미 없으면 그대로 둔다. 예: DELETE /api/admin/memes/3/thumbnail */
     @DeleteMapping("/{memeId}/thumbnail")
-    public AdminMemeSummary removeThumbnail(@PathVariable Long memeId) {
+    public AdminMemeThumbnailResponse removeThumbnail(@PathVariable Long memeId) {
         return memeService.removeThumbnail(memeId);
     }
 
@@ -117,7 +119,7 @@ public class AdminMemeController {
      * 못 받으면 found는 false이고 기존 썸네일은 그대로다. 예: POST /api/admin/memes/3/thumbnail/refresh
      */
     @PostMapping("/{memeId}/thumbnail/refresh")
-    public AdminMemeThumbnailRefreshResult refreshThumbnail(@PathVariable Long memeId) {
+    public AdminMemeThumbnailRefreshResponse refreshThumbnail(@PathVariable Long memeId) {
         return memeService.refreshThumbnail(memeId);
     }
 }

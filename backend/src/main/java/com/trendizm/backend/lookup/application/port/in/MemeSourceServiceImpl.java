@@ -1,12 +1,13 @@
 package com.trendizm.backend.lookup.application.port.in;
 
-import com.trendizm.backend.lookup.application.dto.MemeSource;
-import com.trendizm.backend.lookup.application.dto.MemeSourceLink;
+import com.trendizm.backend.lookup.application.dto.MemeSourceLinkResponse;
+import com.trendizm.backend.lookup.application.dto.MemeSourceResponse;
 import com.trendizm.backend.lookup.application.port.MemeEmbeddingService;
 import com.trendizm.backend.lookup.application.port.MemeSourceService;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.domain.entity.Meme;
+import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -32,37 +33,43 @@ public class MemeSourceServiceImpl implements MemeSourceService {
 
     /** 의견은 문서마다 한 번씩 조회한다. 문서는 검색 개수(기본 5)만큼이라 많지 않다 */
     @Override
-    public List<MemeSource> getSources(List<Long> memeIds) {
+    public List<MemeSourceResponse> getSources(List<Long> memeIds) {
         if (memeIds.isEmpty()) {
             return List.of();
         }
         Map<Long, Meme> visible = memeRepository.findByIdIn(memeIds).stream()
                 .filter(meme -> !meme.isHidden())
                 .collect(Collectors.toMap(Meme::getId, Function.identity()));
-        List<MemeSource> sources = new ArrayList<>();
+        List<MemeSourceResponse> sources = new ArrayList<>();
         for (Long memeId : memeIds) {
             Meme meme = visible.get(memeId);
             if (meme == null) {
                 embeddingService.refreshLater(memeId);
                 continue;
             }
-            List<MemeSource.Opinion> opinions = interpretationRepository
+            List<MemeSourceResponse.Opinion> opinions = interpretationRepository
                     .findTopByMemeIdOrderByTrust(memeId, PageRequest.of(0, TOP_OPINIONS)).stream()
-                    .map(MemeSource.Opinion::from)
+                    .map(MemeSourceServiceImpl::toOpinion)
                     .toList();
-            sources.add(MemeSource.of(meme, opinions));
+            sources.add(new MemeSourceResponse(meme.getId(), meme.getWord(), meme.getTitle(), meme.getSourceUrl(),
+                    meme.isWarned(), opinions));
         }
         return sources;
     }
 
+    private static MemeSourceResponse.Opinion toOpinion(MemeInterpretation interpretation) {
+        return new MemeSourceResponse.Opinion(interpretation.getMeaning(), interpretation.getContent(),
+                interpretation.getAgreeCount(), interpretation.getDisagreeCount());
+    }
+
     @Override
-    public List<MemeSourceLink> getLinks(Collection<Long> memeIds) {
+    public List<MemeSourceLinkResponse> getLinks(Collection<Long> memeIds) {
         if (memeIds.isEmpty()) {
             return List.of();
         }
         return memeRepository.findByIdIn(memeIds).stream()
                 .filter(meme -> !meme.isHidden())
-                .map(MemeSourceLink::from)
+                .map(MemeSourceLinkResponse::from)
                 .toList();
     }
 }

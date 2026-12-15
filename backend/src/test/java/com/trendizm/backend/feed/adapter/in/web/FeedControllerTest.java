@@ -13,8 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
-import com.trendizm.backend.feed.application.dto.FeedCursorPage;
-import com.trendizm.backend.feed.application.dto.FeedPlatformInfo;
+import com.trendizm.backend.feed.application.dto.FeedsCategoriesResponse;
+import com.trendizm.backend.feed.application.dto.FeedsResponse;
 import com.trendizm.backend.feed.application.port.FeedClickService;
 import com.trendizm.backend.feed.application.port.FeedService;
 import com.trendizm.backend.feed.application.port.FeedType;
@@ -44,13 +44,13 @@ class FeedControllerTest {
 
     @BeforeEach
     void setUp() {
-        given(feedService.getFeeds(any(), any(), any(), anyInt())).willReturn(new FeedCursorPage(List.of(), null));
+        given(feedService.getFeeds(any(), any(), any(), anyInt())).willReturn(new FeedsResponse(List.of(), null));
     }
 
     @Test
     @DisplayName("플랫폼 목록은 로그인 없이 부르고 slug·label 목록을 그대로 준다")
     void 플랫폼_목록() throws Exception {
-        given(feedService.getCategories()).willReturn(List.of(new FeedPlatformInfo("youtube", "YouTube")));
+        given(feedService.getCategories()).willReturn(List.of(new FeedsCategoriesResponse("youtube", "YouTube")));
 
         mockMvc.perform(get("/api/feeds/categories"))
                 .andExpect(status().isOk())
@@ -87,7 +87,7 @@ class FeedControllerTest {
     @DisplayName("cluster를 넘기면 클러스터로 거른 목록을 부른다. 같은 id는 한 번만 넘기고, 없으면 원래 목록이다")
     void 클러스터() throws Exception {
         given(feedService.getClusterFeeds(any(), any(), any(), any(), anyInt()))
-                .willReturn(new FeedCursorPage(List.of(), null));
+                .willReturn(new FeedsResponse(List.of(), null));
 
         mockMvc.perform(get("/api/feeds").param("type", "short").param("cluster", "3", "1", "3").param("cursor", "p-.o-")
                         .with(user(LOGIN_USER)))

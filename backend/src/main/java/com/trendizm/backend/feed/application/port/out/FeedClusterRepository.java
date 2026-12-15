@@ -1,5 +1,6 @@
 package com.trendizm.backend.feed.application.port.out;
 
+import com.trendizm.backend.feed.application.port.out.external.ClusterFeedCount;
 import com.trendizm.backend.feed.domain.entity.FeedCluster;
 import com.trendizm.backend.feed.domain.enums.FeedStatus;
 import java.util.Collection;

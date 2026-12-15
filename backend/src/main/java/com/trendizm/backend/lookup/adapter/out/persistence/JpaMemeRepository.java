@@ -1,7 +1,7 @@
 package com.trendizm.backend.lookup.adapter.out.persistence;
 
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
-import com.trendizm.backend.lookup.application.port.out.MemeStatusCount;
+import com.trendizm.backend.lookup.application.port.out.external.MemeStatusCount;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import jakarta.persistence.LockModeType;
@@ -79,7 +79,7 @@ public interface JpaMemeRepository extends JpaRepository<Meme, Long>, MemeReposi
 
     @Override
     @Query("""
-            select new com.trendizm.backend.lookup.application.port.out.MemeStatusCount(m.status, count(m))
+            select new com.trendizm.backend.lookup.application.port.out.external.MemeStatusCount(m.status, count(m))
             from Meme m
             where m.deletedAt is null
             group by m.status

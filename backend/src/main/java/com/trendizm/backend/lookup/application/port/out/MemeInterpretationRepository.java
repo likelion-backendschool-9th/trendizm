@@ -1,5 +1,7 @@
 package com.trendizm.backend.lookup.application.port.out;
 
+import com.trendizm.backend.lookup.application.port.out.external.CountByKey;
+import com.trendizm.backend.lookup.application.port.out.external.VoteCounts;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus;
 import java.util.Collection;

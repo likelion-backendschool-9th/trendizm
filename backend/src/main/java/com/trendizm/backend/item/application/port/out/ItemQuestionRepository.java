@@ -1,5 +1,7 @@
 package com.trendizm.backend.item.application.port.out;
 
+import com.trendizm.backend.item.application.port.out.external.CountByKey;
+import com.trendizm.backend.item.application.port.out.external.ItemQuestionStatusCount;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
 import com.trendizm.backend.item.domain.enums.ItemCategory;
 import com.trendizm.backend.item.domain.enums.ItemQuestionStatus;

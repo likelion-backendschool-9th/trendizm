@@ -1,6 +1,6 @@
 package com.trendizm.backend.lookup.application.port;
 
-import com.trendizm.backend.lookup.application.dto.MemeEmbeddingBackfillResult;
+import com.trendizm.backend.lookup.application.dto.AdminLookupEmbeddingsBackfillResponse;
 
 /**
  * 밈 문서의 AI 검색용 임베딩 (lookup → embedding). 임베딩할 텍스트는 단어 + 제목 + 신뢰도 상위 공개 의견 3개다.
@@ -20,5 +20,5 @@ public interface MemeEmbeddingService {
      * AI 기능이 꺼져 있으면 MEME_EMBEDDING_DISABLED. Gemini 오류(한도 초과 등)가 나면 그 자리에서 멈추고 오류를 그대로 던진다.
      * 대기열이 가득 찼거나 서버가 꺼지는 중이면 MEME_EMBEDDING_BUSY
      */
-    MemeEmbeddingBackfillResult backfill(Long afterId, int limit);
+    AdminLookupEmbeddingsBackfillResponse backfill(Long afterId, int limit);
 }

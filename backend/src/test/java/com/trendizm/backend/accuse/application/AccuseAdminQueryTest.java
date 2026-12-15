@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
-import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
-import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
-import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.AccuseTargetSummaryResponse;
+import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummaryResponse;
+import com.trendizm.backend.accuse.application.dto.command.CreateAccuseCommand;
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.response.PageResponse;
 import jakarta.persistence.EntityManager;
@@ -39,7 +39,8 @@ class AccuseAdminQueryTest {
     private EntityManager entityManager;
 
     private Long accuse(String target, Long targetId, Long userId, String reason, String description) {
-        return accuseService.accuse(new CreateAccuseCommand(target, targetId, 99L, userId, reason, description)).id();
+        return accuseService.accuseLookupMeme(
+                new CreateAccuseCommand(target, targetId, 99L, userId, reason, description)).id();
     }
 
     private void setCreatedAt(Long accuseId, LocalDateTime createdAt) {
@@ -57,11 +58,11 @@ class AccuseAdminQueryTest {
         accuseService.closeOpenAccuses(TARGET, 3L, "hidden");
         accuse("meme_comments", 1L, 1L, "hate", null);
 
-        PageResponse<AccuseTargetSummary> page = accuseService.getOpenAccuseSummaries(List.of(TARGET), 0, 20);
+        PageResponse<AccuseTargetSummaryResponse> page = accuseService.getOpenAccuseSummaries(List.of(TARGET), 0, 20);
 
         assertThat(page.totalElements()).isEqualTo(2);
-        assertThat(page.content()).extracting(AccuseTargetSummary::targetId).containsExactly(1L, 2L);
-        AccuseTargetSummary first = page.content().get(0);
+        assertThat(page.content()).extracting(AccuseTargetSummaryResponse::targetId).containsExactly(1L, 2L);
+        AccuseTargetSummaryResponse first = page.content().get(0);
         assertThat(first.openCount()).isEqualTo(3);
         assertThat(first.reasonCounts()).containsExactly(Map.entry("hate", 2L), Map.entry("etc", 1L));
         assertThat(first.lastAccusedAt()).isNotNull();
@@ -78,17 +79,17 @@ class AccuseAdminQueryTest {
         setCreatedAt(recent, LocalDateTime.of(2026, 11, 3, 9, 0));
         setCreatedAt(middle, LocalDateTime.of(2026, 11, 2, 9, 0));
 
-        PageResponse<AccuseTargetSummary> first = accuseService.getOpenAccuseSummaries(List.of(TARGET), 0, 2);
-        PageResponse<AccuseTargetSummary> second = accuseService.getOpenAccuseSummaries(List.of(TARGET), 1, 2);
+        PageResponse<AccuseTargetSummaryResponse> first = accuseService.getOpenAccuseSummaries(List.of(TARGET), 0, 2);
+        PageResponse<AccuseTargetSummaryResponse> second = accuseService.getOpenAccuseSummaries(List.of(TARGET), 1, 2);
 
-        assertThat(first.content()).extracting(AccuseTargetSummary::targetId).containsExactly(2L, 3L);
+        assertThat(first.content()).extracting(AccuseTargetSummaryResponse::targetId).containsExactly(2L, 3L);
         assertThat(first.hasNext()).isTrue();
         assertThat(first.totalElements()).isEqualTo(3);
-        assertThat(second.content()).extracting(AccuseTargetSummary::targetId).containsExactly(1L);
+        assertThat(second.content()).extracting(AccuseTargetSummaryResponse::targetId).containsExactly(1L);
         assertThat(first.content().get(0).lastAccusedAt()).isEqualTo(LocalDateTime.of(2026, 11, 3, 9, 0));
 
         setCreatedAt(accuse(TARGET, 2L, 2L, "hate", null), LocalDateTime.of(2026, 11, 5, 9, 0));
-        AccuseTargetSummary twice = accuseService.getOpenAccuseSummaries(List.of(TARGET), 0, 1).content().get(0);
+        AccuseTargetSummaryResponse twice = accuseService.getOpenAccuseSummaries(List.of(TARGET), 0, 1).content().get(0);
         assertThat(twice.targetId()).isEqualTo(2L);
         assertThat(twice.firstAccusedAt()).isEqualTo(LocalDateTime.of(2026, 11, 3, 9, 0));
         assertThat(twice.lastAccusedAt()).isEqualTo(LocalDateTime.of(2026, 11, 5, 9, 0));
@@ -130,18 +131,18 @@ class AccuseAdminQueryTest {
         accuse("ratings", 5L, 1L, "etc", "기타 사유");
         accuse("items", 9L, 1L, "hate", null);
 
-        PageResponse<AccuseTargetSummary> page =
+        PageResponse<AccuseTargetSummaryResponse> page =
                 accuseService.getOpenAccuseSummaries(List.of(TARGET, "meme_comments", "ratings"), 0, 20);
 
         assertThat(page.totalElements()).isEqualTo(3);
-        assertThat(page.content()).extracting(AccuseTargetSummary::target).first().isEqualTo("meme_comments");
-        AccuseTargetSummary comment = page.content().get(0);
+        assertThat(page.content()).extracting(AccuseTargetSummaryResponse::target).first().isEqualTo("meme_comments");
+        AccuseTargetSummaryResponse comment = page.content().get(0);
         assertThat(comment.targetId()).isEqualTo(1L);
         assertThat(comment.openCount()).isEqualTo(2);
         assertThat(comment.reasonCounts()).containsExactly(Map.entry("ad", 2L));
-        AccuseTargetSummary meme = page.content().stream().filter(s -> s.target().equals(TARGET)).findFirst().orElseThrow();
+        AccuseTargetSummaryResponse meme = page.content().stream().filter(s -> s.target().equals(TARGET)).findFirst().orElseThrow();
         assertThat(meme.reasonCounts()).containsExactly(Map.entry("hate", 1L));
-        assertThat(page.content()).extracting(AccuseTargetSummary::target).doesNotContain("items");
+        assertThat(page.content()).extracting(AccuseTargetSummaryResponse::target).doesNotContain("items");
     }
 
     @Test
@@ -160,10 +161,10 @@ class AccuseAdminQueryTest {
         accuseService.closeOpenAccuses(TARGET, 1L, "warned");
         accuse(TARGET, 1L, 4L, "hate", null);
 
-        PageResponse<ClosedAccuseSummary> page = accuseService.getClosedAccuseSummaries(List.of(TARGET), SINCE, 0, 20);
+        PageResponse<ClosedAccuseSummaryResponse> page = accuseService.getClosedAccuseSummaries(List.of(TARGET), SINCE, 0, 20);
 
         assertThat(page.totalElements()).isEqualTo(2);
-        ClosedAccuseSummary warned = page.content().stream().filter(s -> s.targetId().equals(1L)).findFirst().orElseThrow();
+        ClosedAccuseSummaryResponse warned = page.content().stream().filter(s -> s.targetId().equals(1L)).findFirst().orElseThrow();
         assertThat(warned.closedCount()).isEqualTo(3);
         assertThat(warned.closeAction()).isEqualTo("warned");
         assertThat(warned.reasonCounts())
@@ -184,12 +185,12 @@ class AccuseAdminQueryTest {
         jdbcTemplate.update("UPDATE accuses SET closed_at = ?, close_action = 'HIDDEN' WHERE id = ?",
                 LocalDateTime.of(2026, 11, 2, 9, 0), recent);
 
-        PageResponse<ClosedAccuseSummary> first = accuseService.getClosedAccuseSummaries(List.of(TARGET), SINCE, 0, 1);
+        PageResponse<ClosedAccuseSummaryResponse> first = accuseService.getClosedAccuseSummaries(List.of(TARGET), SINCE, 0, 1);
 
-        assertThat(first.content()).extracting(ClosedAccuseSummary::targetId).containsExactly(2L);
+        assertThat(first.content()).extracting(ClosedAccuseSummaryResponse::targetId).containsExactly(2L);
         assertThat(first.hasNext()).isTrue();
         assertThat(first.content().get(0).lastClosedAt()).isEqualTo(LocalDateTime.of(2026, 11, 2, 9, 0));
-        ClosedAccuseSummary legacy = accuseService.getClosedAccuseSummaries(List.of(TARGET), SINCE, 1, 1).content().get(0);
+        ClosedAccuseSummaryResponse legacy = accuseService.getClosedAccuseSummaries(List.of(TARGET), SINCE, 1, 1).content().get(0);
         assertThat(legacy.targetId()).isEqualTo(1L);
         assertThat(legacy.closeAction()).isNull();
     }
@@ -206,10 +207,10 @@ class AccuseAdminQueryTest {
         setClosed(boundary, SINCE, "HIDDEN");
         setClosed(older, SINCE.minusDays(30), "DISMISSED");
 
-        PageResponse<ClosedAccuseSummary> page = accuseService.getClosedAccuseSummaries(List.of(TARGET), SINCE, 0, 20);
+        PageResponse<ClosedAccuseSummaryResponse> page = accuseService.getClosedAccuseSummaries(List.of(TARGET), SINCE, 0, 20);
 
         assertThat(page.totalElements()).isEqualTo(1);
-        ClosedAccuseSummary summary = page.content().get(0);
+        ClosedAccuseSummaryResponse summary = page.content().get(0);
         assertThat(summary.targetId()).isEqualTo(2L);
         assertThat(summary.closedCount()).isEqualTo(2);
         assertThat(summary.closeAction()).isEqualTo("hidden");
@@ -225,11 +226,11 @@ class AccuseAdminQueryTest {
         accuseService.closeOpenAccuses(TARGET, 1L, "warned");
         accuseService.closeOpenAccuses("ratings", 1L, "dismissed");
 
-        List<ClosedAccuseSummary> content = accuseService.getClosedAccuseSummaries(
+        List<ClosedAccuseSummaryResponse> content = accuseService.getClosedAccuseSummaries(
                 List.of(TARGET, "ratings"), SINCE, 0, 20).content();
 
-        assertThat(content).extracting(ClosedAccuseSummary::target, ClosedAccuseSummary::closedCount,
-                        ClosedAccuseSummary::closeAction)
+        assertThat(content).extracting(ClosedAccuseSummaryResponse::target, ClosedAccuseSummaryResponse::closedCount,
+                        ClosedAccuseSummaryResponse::closeAction)
                 .containsExactlyInAnyOrder(tuple(TARGET, 1L, "warned"), tuple("ratings", 2L, "dismissed"));
     }
 

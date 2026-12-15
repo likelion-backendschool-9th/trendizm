@@ -1,8 +1,8 @@
 package com.trendizm.backend.auth.adapter.out.security;
 
 import com.trendizm.backend.auth.config.JwtProperties;
-import com.trendizm.backend.auth.application.dto.AccessTokenClaims;
-import com.trendizm.backend.auth.application.port.out.TokenProvider;
+import com.trendizm.backend.auth.application.port.out.external.AccessTokenClaims;
+import com.trendizm.backend.auth.application.port.out.external.TokenProvider;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;

@@ -33,7 +33,7 @@ Spring Boot 4와 Next.js 16은 이전 버전과 API가 다르다. 이전 버전 
 
 ## 백엔드 구조 (헥사고날)
 
-도메인 패키지(`accuse`, `activity`, `aianalysis`, `auth`, `feed`, `item`, `lookup`, `notification`, `ranking`, `rating`)마다 같은 구조를 따른다. `feed`를 예로 들면:
+도메인 패키지(`accuse`, `activity`, `admin`, `aianalysis`, `auth`, `chat`, `embedding`, `feed`, `item`, `lookup`, `member`, `mypage`, `notification`, `point`, `ranking`, `rating`, `save`)마다 같은 구조를 따른다. `feed`를 예로 들면:
 
 ```
 com.trendizm.backend.feed
@@ -43,9 +43,13 @@ com.trendizm.backend.feed
 ├── application
 │   ├── port/FeedService.java                   유스케이스 인터페이스 (in 포트)
 │   ├── port/in/FeedServiceImpl.java            유스케이스 구현
+│   ├── port/in/lib/                            ServiceImpl만 쓰는 보조 규칙 (필요할 때만)
 │   ├── port/out/FeedRepository.java            저장소 인터페이스 (out 포트)
+│   ├── port/out/external/                      엔티티 저장소가 아닌 out 포트·조회 결과 타입 (필요할 때만)
 │   ├── exception/FeedErrorCode.java            도메인 에러 코드
-│   └── dto/FeedResponse.java                   응답 DTO
+│   ├── dto/FeedsResponse.java                  응답 DTO (이름은 엔드포인트 URL 기준)
+│   ├── dto/command/                            서비스에 넘기는 입력값 Command·Query (필요할 때만)
+│   └── event/                                  도메인 이벤트 (필요할 때만)
 └── adapter
     ├── in/web/FeedController.java              REST 컨트롤러
     ├── in/web/dto/FeedRequest.java             요청 DTO
@@ -55,9 +59,25 @@ com.trendizm.backend.feed
 - 이 구조는 "최소 변경" 같은 다른 규칙보다 우선한다. 비어 있거나 구현체가 하나뿐인 포트 인터페이스도 불필요한 추상화로 보고 생략하지 않는다.
 - 컨트롤러는 `XxxService` 인터페이스에만, 서비스는 `port/out/XxxRepository`에만 의존한다. `XxxServiceImpl`과 `JpaXxxRepository`를 직접 참조하지 않는다.
 - `JpaXxxRepository`는 `JpaRepository`와 out 포트를 함께 상속하는 인터페이스다. 새 조회는 out 포트에 Spring Data 메서드 이름(`findByXxx`)으로 추가한다.
-- 요청 DTO는 `adapter/in/web/dto`, 응답 DTO는 `application/dto`에 record로 둔다. 응답은 `XxxResponse.from(entity)`로 만든다. 같은 도메인 `domain`(하위 `domain/entity` 포함)에 `@Entity`가 없으면(예: `auth`) 이 규칙은 적용하지 않는다.
+- 요청 DTO는 `adapter/in/web/dto`, 응답 DTO는 `application/dto`에 record로 둔다. `application/dto` 바로 아래 파일은 `XxxResponse`만 둔다(`ArchitectureTest`).
+  - 웹 요청 DTO(`adapter/in/web/dto`)의 이름은 URL 규칙을 따르지 않는다. 예: `SignupRequest`
+- 컨트롤러가 돌려주는 응답의 이름은 엔드포인트 URL로 짓는다. `/api`와 경로 변수(`{xxxId}`)를 빼고, 경로 변수 바로 앞 조각은 단수로 바꾸고, 조각마다 첫 글자를 대문자로 이어 붙인 뒤 `Response`를 붙인다. HTTP 메서드(Get·Put·Delete 등)는 이름에 넣지 않는다.
+  - 예: `GET /api/feeds` → `FeedsResponse`, `GET /api/items/{itemId}` → `ItemResponse`, `PUT /api/admin/feeds/{feedId}/visibility` → `AdminFeedVisibilityResponse`, `GET /api/activity/popular-searches` → `ActivityPopularSearchesResponse`
+  - 한 URL의 여러 메서드가 같은 모양을 돌려주면 응답 하나를 같이 쓴다. 예: `GET`·`PATCH /api/members/me` → `MembersMeResponse`
+  - 한 URL에서 메서드마다 모양이 다르면, 주 동작(보통 `GET`)은 URL 이름의 record를 쓰고 나머지는 그 파일 안의 중첩 record로 둔다. 예: `GET /api/items` → `ItemsResponse`, `POST /api/items` → `ItemsResponse.Create`
+  - 여러 URL이 같은 값을 돌려줘도 URL마다 응답 파일을 따로 둔다. 서비스는 공통 메서드로 만든 값을 URL 응답의 정적 메서드 `of(...)`로 옮기거나, 변환 함수를 받는 공통 메서드로 만든다. 예: `PATCH /api/admin/memes/{memeId}` → `AdminMemeResponse`, `DELETE /api/admin/memes/{memeId}/thumbnail` → `AdminMemeThumbnailResponse`
+    - 같은 도메인 `application/dto`의 record 하나를 받는 `of(X)`는 X를 옮기는 사본으로 보고, 필드 이름·타입·순서를 X와 똑같이 둔다(`ArchitectureTest`). X에 필드를 추가하면 사본에도 추가한다. 다른 도메인의 값을 일부만 담거나 바꿔 담는 `of`는 해당하지 않는다. 예: `ItemsResponse.Create.of(ItemResponse)`는 사본, `AdminMemeResponse.AiFlag.of(AiAnalysisResponse)`는 사본이 아니다
+  - 관리자 URL(`/api/admin/**`)의 응답도 그 응답을 만드는 도메인에 둔다. 예: feed의 `GET /api/admin/feeds/clusters` → `feed/application/dto/AdminFeedsClustersResponse`
+  - 엔드포인트가 직접 돌려주지 않고 다른 응답 안에만 들어가는 값과, in 포트가 다른 도메인에 돌려주는 값은 URL이 없으므로 내용에 맞는 `XxxResponse`로 짓고 파일을 따로 둔다. 예: `FeedResponse`(`FeedsResponse` 안의 한 줄), `MemberContactResponse`
+- 같은 도메인 엔티티를 참조하는 응답은 `XxxResponse.from(entity)`로 만든다. 응답 안에 넣은 중첩 record(예: `ItemsResponse.Create`)도 같다.
+  - 엔티티를 참조하지 않는 묶음 응답(다른 응답과 값을 묶은 응답, 처리 결과 개수 등. 예: `RankingsResponse`)과 엔티티가 없는 도메인(예: `auth`)의 응답은 `from` 없이 생성자로 만든다.
+  - 엔티티 하나로 만들 수 없는 응답(엔티티 여러 개를 합치거나 다른 값이 더 필요한 응답)은 엔티티를 참조하지 않는 record로 두고, 변환은 `XxxServiceImpl`이나 `port/in/lib`에서 한다. 예: `AdminMemberSanctionsResponse`는 `member/application/port/in/lib/SanctionHistoryRules`가 만든다.
+- 서비스에 넘기는 입력값(`XxxCommand`, `XxxQuery` 등)은 `application/dto/command`에, 도메인 이벤트(`XxxEvent`)는 `application/event`에 둔다. `application/dto`의 하위 패키지는 `command` 하나뿐이다(`ArchitectureTest`).
+  - 다른 도메인은 `application/dto`, `application/dto/command`, `application/event` 바로 아래 타입만 import할 수 있다(`ArchitectureTest`). 예: notification이 받는 이벤트, item·lookup·rating이 accuse에 넘기는 `CreateAccuseCommand`
 - 엔티티는 `protected` 기본 생성자와 정적 팩토리 `create(...)`로 만들고, 수정은 엔티티 메서드를 호출해 변경 감지로 저장한다.
 - 엔티티는 `domain/entity`, enum은 `domain/enums`에 둔다.
+- `port/out` 바로 아래에는 엔티티 저장소(테이블 하나를 다루고 `JpaXxxRepository`가 상속하는 `XxxRepository`)만 둔다. 그 밖의 out 포트(외부 웹 접속, 파일 저장, Redis, 토큰, 실시간 전송 등)와, 저장소 조회가 돌려주는 엔티티가 아닌 타입(예: 집계 record `CountByKey`, 프로젝션 `ItemPreviewRow`)은 `port/out/external`에 둔다.
+- ServiceImpl만 쓰는 보조 규칙(DB를 쓰지 않는 검사·계산 등)은 `port/in/lib`에 둔다. 이 패키지도 `port/in` 아래라서 컨트롤러·어댑터는 참조할 수 없다(`ArchitectureTest`).
 - 값이 정해진 칼럼(상태·종류 등)은 DB enum 타입을 쓰지 않는다. ERD와 DB는 `varchar(30)`, 엔티티는 `@Enumerated(EnumType.STRING)`과 `@Column(length = 30)`으로 둔다. 허용 값은 Java enum이 기준이고, ERD 칼럼 note에는 enum 위치만 적는다.
   - 이유: PostgreSQL enum 타입 칼럼에는 `@Enumerated(STRING)`이 보내는 문자열이 들어가지 않아 저장할 때 오류가 난다(42804). 로컬(`ddl-auto: update`)과 테스트(H2)에서는 드러나지 않는다.
   - 화면에 한글 이름이 필요하면 enum에 `label` 필드로 둔다. 예: `CHARGE("충전")`
@@ -72,7 +92,7 @@ com.trendizm.backend.feed
 - 컨트롤러에서 로그인 사용자가 필요하면 `@AuthenticationPrincipal(expression = "id") Long userId`로 id만 받는다. `CustomUserDetails`는 auth의 Spring Security 어댑터 구현이므로 다른 도메인에서 참조하지 않는다.
 - 인증은 BFF 방식이다. 브라우저는 Next 서버(`frontend/app/api`)만 부르고, Next 서버가 쿠키의 토큰을 `Authorization: Bearer` 헤더로 바꿔 백엔드에 보낸다. 백엔드는 쿠키를 읽거나 내려 주지 않고, 로그인·가입·재발급 응답 본문으로 토큰을 준다.
 - `TODO(<도메인>)` 주석에 구현 순서가 적혀 있으면 그 순서를 따른다.
-- 위 규칙 중 변경 감지로 저장, `findByXxx` 메서드 이름, `TODO` 순서를 뺀 나머지는 테스트로 검사한다. 규칙을 어기면 `./gradlew test`가 실패한다.
+- 위 규칙 중 변경 감지로 저장, `findByXxx` 메서드 이름, `TODO` 순서, `port/out/external`·`port/in/lib`·`dto/command`·`event`에 둘 파일, 응답 이름을 URL에 맞추는 것, 변환 위치(`of`·`port/in/lib`)를 뺀 나머지는 테스트로 검사한다. 규칙을 어기면 `./gradlew test`가 실패한다.
   - 구조·의존 규칙: `src/test/.../ArchitectureTest` (ArchUnit)
   - 공개 경로 규칙: `src/test/.../auth/adapter/out/security/SecurityConfigTest`
 

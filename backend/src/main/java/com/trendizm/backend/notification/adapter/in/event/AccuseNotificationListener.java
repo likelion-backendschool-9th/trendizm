@@ -1,7 +1,7 @@
 package com.trendizm.backend.notification.adapter.in.event;
 
-import com.trendizm.backend.accuse.application.dto.AccuseThresholdReachedEvent;
-import com.trendizm.backend.notification.application.dto.CreateNotificationCommand;
+import com.trendizm.backend.accuse.application.event.AccuseThresholdReachedEvent;
+import com.trendizm.backend.notification.application.dto.command.CreateNotificationCommand;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

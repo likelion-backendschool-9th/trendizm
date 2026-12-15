@@ -4,9 +4,9 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.web.ClientIp;
 import com.trendizm.backend.global.validation.TextPattern;
-import com.trendizm.backend.lookup.application.dto.MemeListQuery;
-import com.trendizm.backend.lookup.application.dto.MemeResponse;
-import com.trendizm.backend.lookup.application.dto.MemeSummaryResponse;
+import com.trendizm.backend.lookup.application.dto.command.MemeListQuery;
+import com.trendizm.backend.lookup.application.dto.LookupMemeResponse;
+import com.trendizm.backend.lookup.application.dto.LookupMemesResponse;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeService;
 import com.trendizm.backend.lookup.application.port.MemeSite;
@@ -47,7 +47,7 @@ public class MemeController {
      * sort는 latest(기본, 최근 등록순)·opinions(의견 많은 순), 없는 값이면 MEME_INVALID_SORT
      */
     @GetMapping(params = "!q")
-    public PageResponse<MemeSummaryResponse> getMemes(
+    public PageResponse<LookupMemesResponse> getMemes(
             @RequestParam(required = false)
             @Pattern(regexp = TextPattern.NO_CONTROL, message = "검색어에 쓸 수 없는 문자가 들어 있습니다.") String keyword,
             @RequestParam(defaultValue = "all") String site,
@@ -74,7 +74,7 @@ public class MemeController {
      * 비로그인 방문자는 사용자 IP(X-Real-IP, global.web.ClientIp)로 구별해 같은 사람의 검색을 한 번만 센다
      */
     @GetMapping(params = "q")
-    public PageResponse<MemeResponse> getMemesByWord(
+    public PageResponse<LookupMemesResponse.Search> getMemesByWord(
             @RequestParam
             @NotBlank(message = "단어를 입력해 주세요.")
             @Size(max = 100, message = "단어는 100자 이하여야 합니다.")
@@ -92,7 +92,7 @@ public class MemeController {
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size,
             @RequestParam(required = false) String from,
             @RequestHeader(value = ClientIp.HEADER, required = false) String clientIp) {
-        PageResponse<MemeResponse> memes = memeService.getMemesByWord(q, sourceUrl, viewerId, page, size);
+        PageResponse<LookupMemesResponse.Search> memes = memeService.getMemesByWord(q, sourceUrl, viewerId, page, size);
         if ("search".equals(from) && (sourceUrl == null || sourceUrl.isBlank()) && page == 0 && !memes.content().isEmpty()) {
             memeService.recordSearch(q, viewerId, clientIp);
         }
@@ -101,7 +101,7 @@ public class MemeController {
 
     /** 문서 하나. 목록에서 고른 문서를 조회한다 */
     @GetMapping("/{memeId}")
-    public MemeResponse getMeme(
+    public LookupMemeResponse getMeme(
             @PathVariable Long memeId,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId) {
         return memeService.getMeme(memeId, viewerId);

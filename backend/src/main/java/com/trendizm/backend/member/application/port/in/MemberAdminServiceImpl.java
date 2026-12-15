@@ -3,12 +3,13 @@ package com.trendizm.backend.member.application.port.in;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
-import com.trendizm.backend.member.application.dto.MemberAdminStats;
-import com.trendizm.backend.member.application.dto.MemberAdminSummary;
-import com.trendizm.backend.member.application.dto.MemberSanctionHistory;
-import com.trendizm.backend.member.application.dto.SanctionMemberCommand;
+import com.trendizm.backend.member.application.dto.AdminMemberSanctionsResponse;
+import com.trendizm.backend.member.application.dto.AdminMembersStatsResponse;
+import com.trendizm.backend.member.application.dto.MemberAdminSummaryResponse;
+import com.trendizm.backend.member.application.dto.command.SanctionMemberCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberAdminService;
+import com.trendizm.backend.member.application.port.in.lib.SanctionHistoryRules;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
 import com.trendizm.backend.member.domain.entity.Member;
@@ -49,7 +50,7 @@ public class MemberAdminServiceImpl implements MemberAdminService {
     private final Clock clock;
 
     @Override
-    public PageResponse<MemberAdminSummary> getMembers(String status, String keyword, int page, int size) {
+    public PageResponse<MemberAdminSummaryResponse> getMembers(String status, String keyword, int page, int size) {
         String filter = parseStatus(status);
         LocalDateTime now = now();
         Page<Member> members = memberRepository.searchNotWithdrawn(!filter.equals("suspended"),
@@ -57,20 +58,25 @@ public class MemberAdminServiceImpl implements MemberAdminService {
         List<Long> ids = members.getContent().stream().map(Member::getId).toList();
         Map<Long, Long> sanctionIds = ids.isEmpty() ? Map.of() : sanctionRepository.findActive(ids, now).stream()
                 .collect(Collectors.toMap(MemberSanction::getUserId, MemberSanction::getId, Math::max));
-        return PageResponse.from(members, member -> MemberAdminSummary.from(member, sanctionIds.get(member.getId())));
+        return PageResponse.from(members, member -> toSummary(member, sanctionIds.get(member.getId())));
+    }
+
+    private static MemberAdminSummaryResponse toSummary(Member member, Long sanctionId) {
+        return new MemberAdminSummaryResponse(member.getId(), member.getNickname(), member.getEmail(), member.isAdmin(),
+                sanctionId, member.getCreatedAt());
     }
 
     @Override
-    public MemberAdminStats getStats() {
+    public AdminMembersStatsResponse getStats() {
         long total = memberRepository.countByDeletedAtIsNull();
         long suspended = memberRepository.countSuspended(now());
-        return new MemberAdminStats(total, total - suspended, suspended);
+        return new AdminMembersStatsResponse(total, total - suspended, suspended);
     }
 
     @Override
-    public MemberSanctionHistory getSanctions(Long memberId) {
+    public AdminMemberSanctionsResponse getSanctions(Long memberId) {
         requireNotWithdrawn(memberRepository.findById(memberId));
-        return MemberSanctionHistory.from(sanctionRepository.findByUserIdOrderByStartedAtDescIdDesc(memberId), now());
+        return SanctionHistoryRules.toResponse(sanctionRepository.findByUserIdOrderByStartedAtDescIdDesc(memberId), now());
     }
 
     /** 회원을 잠가서, 두 관리자가 동시에 제한해도 하나만 저장되게 한다 */

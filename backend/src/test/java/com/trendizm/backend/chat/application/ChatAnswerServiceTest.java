@@ -15,29 +15,29 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.trendizm.backend.chat.application.dto.AskQuestionCommand;
-import com.trendizm.backend.chat.application.dto.ChatAnswerResult;
-import com.trendizm.backend.chat.application.dto.ChatAnswerSource;
+import com.trendizm.backend.chat.application.dto.ChatAnswerResponse;
+import com.trendizm.backend.chat.application.dto.ChatAnswerSourceResponse;
 import com.trendizm.backend.chat.application.dto.ChatMessageResponse;
-import com.trendizm.backend.chat.application.dto.ChatQuotaResult;
-import com.trendizm.backend.chat.application.dto.ChatTurn;
+import com.trendizm.backend.chat.application.dto.ChatQuotaResponse;
+import com.trendizm.backend.chat.application.dto.command.AskQuestionCommand;
 import com.trendizm.backend.chat.application.exception.ChatErrorCode;
 import com.trendizm.backend.chat.application.port.ChatAnswerListener;
 import com.trendizm.backend.chat.application.port.ChatAnswerService;
 import com.trendizm.backend.chat.application.port.ChatService;
 import com.trendizm.backend.chat.application.port.in.ChatAnswerServiceImpl;
-import com.trendizm.backend.chat.application.port.out.AnswerGenerator;
-import com.trendizm.backend.chat.application.port.out.ChatCancelStore;
-import com.trendizm.backend.chat.application.port.out.ChatQuotaStore;
+import com.trendizm.backend.chat.application.port.out.external.AnswerGenerator;
+import com.trendizm.backend.chat.application.port.out.external.ChatCancelStore;
+import com.trendizm.backend.chat.application.port.out.external.ChatQuotaStore;
+import com.trendizm.backend.chat.application.port.out.external.ChatTurn;
 import com.trendizm.backend.chat.support.InMemoryChatCancelStore;
 import com.trendizm.backend.chat.support.InMemoryChatQuotaStore;
-import com.trendizm.backend.embedding.application.dto.EmbeddingMatch;
+import com.trendizm.backend.embedding.application.dto.EmbeddingMatchResponse;
 import com.trendizm.backend.embedding.application.exception.EmbeddingErrorCode;
 import com.trendizm.backend.embedding.application.port.EmbeddingService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
-import com.trendizm.backend.lookup.application.dto.MemeSource;
-import com.trendizm.backend.lookup.application.dto.MemeSourceLink;
+import com.trendizm.backend.lookup.application.dto.MemeSourceLinkResponse;
+import com.trendizm.backend.lookup.application.dto.MemeSourceResponse;
 import com.trendizm.backend.lookup.application.port.MemeSourceService;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -77,8 +77,8 @@ class ChatAnswerServiceTest {
     private static final Long OTHER = 2L;
     /** 질문마다 새로 만드는 값. 한 테스트에서 여러 번 질문하면 ask가 새로 만든다 */
     private String requestId;
-    private static final MemeSource LUCKY = new MemeSource(10L, "럭키비키", "원영적 사고", "https://youtu.be/1", false,
-            List.of(new MemeSource.Opinion("긍정", "좋게 보는 말", 9, 1)));
+    private static final MemeSourceResponse LUCKY = new MemeSourceResponse(10L, "럭키비키", "원영적 사고", "https://youtu.be/1", false,
+            List.of(new MemeSourceResponse.Opinion("긍정", "좋게 보는 말", 9, 1)));
 
     @TestConfiguration
     static class Config {
@@ -123,13 +123,13 @@ class ChatAnswerServiceTest {
     private static class Screen implements ChatAnswerListener {
         private final List<String> parts = new ArrayList<>();
         private final CountDownLatch finished = new CountDownLatch(1);
-        private volatile List<ChatAnswerSource> sources;
-        private volatile ChatAnswerResult result;
+        private volatile List<ChatAnswerSourceResponse> sources;
+        private volatile ChatAnswerResponse result;
         private volatile ErrorCode error;
         private volatile boolean connected = true;
 
         @Override
-        public void onSources(List<ChatAnswerSource> sources) {
+        public void onSources(List<ChatAnswerSourceResponse> sources) {
             this.sources = sources;
         }
 
@@ -140,7 +140,7 @@ class ChatAnswerServiceTest {
         }
 
         @Override
-        public void onDone(ChatAnswerResult result) {
+        public void onDone(ChatAnswerResponse result) {
             this.result = result;
             finished.countDown();
         }
@@ -158,11 +158,11 @@ class ChatAnswerServiceTest {
         cancels().fail(false);
         when(embeddingService.isEnabled()).thenReturn(true);
         when(embeddingService.search(eq("memes"), anyString(), anyInt()))
-                .thenReturn(List.of(new EmbeddingMatch(10L, 0.83), new EmbeddingMatch(11L, 0.41)));
+                .thenReturn(List.of(new EmbeddingMatchResponse(10L, 0.83), new EmbeddingMatchResponse(11L, 0.41)));
         when(memeSourceService.getSources(anyList())).thenAnswer(invocation ->
                 invocation.<List<Long>>getArgument(0).contains(10L) ? List.of(LUCKY) : List.of());
         when(memeSourceService.getLinks(anyCollection())).thenReturn(
-                List.of(new MemeSourceLink(10L, "럭키비키", "원영적 사고", "https://youtu.be/1", false)));
+                List.of(new MemeSourceLinkResponse(10L, "럭키비키", "원영적 사고", "https://youtu.be/1", false)));
         answers("긍정적으로 ", "생각하는 말이에요.");
     }
 
@@ -191,7 +191,7 @@ class ChatAnswerServiceTest {
     /** 넘겨받은 문서를 모두 쓴 답변 */
     private void answers(String... parts) {
         generates(invocation -> {
-            invocation.<Consumer<List<MemeSource>>>getArgument(3).accept(invocation.getArgument(2));
+            invocation.<Consumer<List<MemeSourceResponse>>>getArgument(3).accept(invocation.getArgument(2));
             Predicate<String> onDelta = invocation.getArgument(4);
             for (String part : parts) {
                 if (!onDelta.test(part)) {
@@ -247,7 +247,7 @@ class ChatAnswerServiceTest {
 
         assertThat(screen.error).isNull();
         assertThat(screen.sources).containsExactly(
-                new ChatAnswerSource("memes", 10L, 0.83, "럭키비키", "원영적 사고", "https://youtu.be/1", false));
+                new ChatAnswerSourceResponse("memes", 10L, 0.83, "럭키비키", "원영적 사고", "https://youtu.be/1", false));
         assertThat(String.join("", screen.parts)).isEqualTo("긍정적으로 생각하는 말이에요.");
         assertThat(screen.result.title()).isEqualTo("럭키비키 뜻이 뭐야?");
         assertThat(screen.result.grounded()).isTrue();
@@ -268,7 +268,7 @@ class ChatAnswerServiceTest {
     @DisplayName("기준 유사도를 넘는 문서가 없으면 근거 없이 답하고 grounded는 false다. NULL 문자는 지운다")
     void 근거_없음() throws Exception {
         when(embeddingService.search(anyString(), anyString(), anyInt()))
-                .thenReturn(List.of(new EmbeddingMatch(11L, 0.649)));
+                .thenReturn(List.of(new EmbeddingMatchResponse(11L, 0.649)));
         answers("잘 모르\u0000겠어요.");
 
         Screen screen = await(ask(ME, null, "없는 말"));
@@ -282,24 +282,24 @@ class ChatAnswerServiceTest {
     @Test
     @DisplayName("기준 유사도를 넘었어도 답변에 쓰지 않은 문서는 근거로 보내지도 저장하지도 않는다")
     void 쓴_문서만_근거() throws Exception {
-        MemeSource unrelated = new MemeSource(11L, "상관없는 말", null, "https://youtu.be/2", false, List.of());
+        MemeSourceResponse unrelated = new MemeSourceResponse(11L, "상관없는 말", null, "https://youtu.be/2", false, List.of());
         when(embeddingService.search(anyString(), anyString(), anyInt()))
-                .thenReturn(List.of(new EmbeddingMatch(11L, 0.9), new EmbeddingMatch(10L, 0.7)));
+                .thenReturn(List.of(new EmbeddingMatchResponse(11L, 0.9), new EmbeddingMatchResponse(10L, 0.7)));
         when(memeSourceService.getSources(List.of(11L, 10L))).thenReturn(List.of(unrelated, LUCKY));
         generates(invocation -> {
-            invocation.<Consumer<List<MemeSource>>>getArgument(3).accept(List.of(LUCKY));
+            invocation.<Consumer<List<MemeSourceResponse>>>getArgument(3).accept(List.of(LUCKY));
             return invocation.<Predicate<String>>getArgument(4).test("답");
         });
 
         Screen one = await(ask(ME, null, "럭키비키 뜻"));
 
-        assertThat(one.sources).extracting(ChatAnswerSource::targetId).containsExactly(10L);
+        assertThat(one.sources).extracting(ChatAnswerSourceResponse::targetId).containsExactly(10L);
         assertThat(one.sources.getFirst().similarity()).isEqualTo(0.7);
         assertThat(one.result.grounded()).isTrue();
         assertThat(count("chat_message_sources")).isEqualTo(1);
 
         generates(invocation -> {
-            invocation.<Consumer<List<MemeSource>>>getArgument(3).accept(List.of());
+            invocation.<Consumer<List<MemeSourceResponse>>>getArgument(3).accept(List.of());
             return invocation.<Predicate<String>>getArgument(4).test("아는 내용으로 답");
         });
 
@@ -410,8 +410,8 @@ class ChatAnswerServiceTest {
         assertRejected(ME, null, ChatErrorCode.CHAT_DAILY_LIMIT_EXCEEDED);
         assertThat(usedToday(ME)).isEqualTo(2);
         assertThat(quota().isLocked(ME)).isFalse();
-        assertThat(chatAnswerService.getQuota(ME)).isEqualTo(new ChatQuotaResult(true, 2, 0));
-        assertThat(chatAnswerService.getQuota(OTHER)).isEqualTo(new ChatQuotaResult(true, 2, 2));
+        assertThat(chatAnswerService.getQuota(ME)).isEqualTo(new ChatQuotaResponse(true, 2, 0));
+        assertThat(chatAnswerService.getQuota(OTHER)).isEqualTo(new ChatQuotaResponse(true, 2, 2));
     }
 
     @Test
@@ -652,7 +652,7 @@ class ChatAnswerServiceTest {
         assertRejected(OTHER, -1L, ChatErrorCode.CHAT_CONVERSATION_NOT_FOUND);
         when(embeddingService.isEnabled()).thenReturn(false);
         assertRejected(OTHER, null, ChatErrorCode.CHAT_DISABLED);
-        assertThat(chatAnswerService.getQuota(OTHER)).isEqualTo(new ChatQuotaResult(false, 2, 2));
+        assertThat(chatAnswerService.getQuota(OTHER)).isEqualTo(new ChatQuotaResponse(false, 2, 2));
 
         assertThat(usedToday(OTHER)).isZero();
         assertThat(quota().isLocked(OTHER)).isFalse();

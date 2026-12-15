@@ -1,9 +1,9 @@
 package com.trendizm.backend.notification.adapter.in.event;
 
-import com.trendizm.backend.item.application.dto.ItemCommentAddedEvent;
-import com.trendizm.backend.item.application.dto.ItemRecommendationAddedEvent;
-import com.trendizm.backend.item.application.dto.ItemUnlockedEvent;
-import com.trendizm.backend.notification.application.dto.CreateNotificationCommand;
+import com.trendizm.backend.item.application.event.ItemCommentAddedEvent;
+import com.trendizm.backend.item.application.event.ItemRecommendationAddedEvent;
+import com.trendizm.backend.item.application.event.ItemUnlockedEvent;
+import com.trendizm.backend.notification.application.dto.command.CreateNotificationCommand;
 import com.trendizm.backend.notification.domain.enums.NotificationType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

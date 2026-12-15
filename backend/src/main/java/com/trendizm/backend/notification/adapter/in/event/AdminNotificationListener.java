@@ -1,8 +1,8 @@
 package com.trendizm.backend.notification.adapter.in.event;
 
-import com.trendizm.backend.admin.application.dto.AdminAutoHiddenEvent;
-import com.trendizm.backend.admin.application.dto.AdminContentModeratedEvent;
-import com.trendizm.backend.notification.application.dto.CreateNotificationCommand;
+import com.trendizm.backend.admin.application.event.AdminAutoHiddenEvent;
+import com.trendizm.backend.admin.application.event.AdminContentModeratedEvent;
+import com.trendizm.backend.notification.application.dto.command.CreateNotificationCommand;
 import com.trendizm.backend.notification.domain.enums.NotificationType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

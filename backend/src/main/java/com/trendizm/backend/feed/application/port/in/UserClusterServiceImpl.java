@@ -1,7 +1,8 @@
 package com.trendizm.backend.feed.application.port.in;
 
-import com.trendizm.backend.feed.application.dto.ClusterResponse;
-import com.trendizm.backend.feed.application.dto.UserClusterSummary;
+import com.trendizm.backend.feed.application.dto.FeedsClustersMeResponse;
+import com.trendizm.backend.feed.application.dto.FeedsClustersPreviewResponse;
+import com.trendizm.backend.feed.application.dto.FeedsClustersResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.UserClusterService;
 import com.trendizm.backend.feed.application.port.in.lib.PreferenceQuestions;
@@ -42,20 +43,20 @@ public class UserClusterServiceImpl implements UserClusterService {
     private final MemberService memberService;
 
     @Override
-    public PageResponse<ClusterResponse> searchClusters(String query, int page) {
+    public PageResponse<FeedsClustersResponse> searchClusters(String query, int page) {
         String name = query == null ? "" : query.strip();
         return PageResponse.from(clusterRepository.findByIsPublicAndNameContainingIgnoreCaseOrderByIdDesc(true, name,
-                PageRequest.of(page, PAGE_SIZE)), ClusterResponse::from);
+                PageRequest.of(page, PAGE_SIZE)), FeedsClustersResponse::from);
     }
 
     @Override
-    public List<ClusterResponse> getPreviewClusters(Long viewerId) {
-        List<ClusterResponse> mine = viewerId == null ? List.of() : myPreviewClusters(viewerId);
+    public List<FeedsClustersPreviewResponse> getPreviewClusters(Long viewerId) {
+        List<FeedsClustersPreviewResponse> mine = viewerId == null ? List.of() : myPreviewClusters(viewerId);
         if (!mine.isEmpty()) {
             return mine;
         }
         return clusterRepository.findPublicOrderByFeedCount(FeedStatus.PUBLIC, PageRequest.of(0, PREVIEW_SIZE)).stream()
-                .map(ClusterResponse::from)
+                .map(FeedsClustersPreviewResponse::from)
                 .toList();
     }
 
@@ -65,7 +66,7 @@ public class UserClusterServiceImpl implements UserClusterService {
      * 공개 클러스터이거나 회원 취향(PreferenceQuestions)에서 고른 값과 이름이 같은 클러스터.
      * 클릭으로 들어온 비공개 클러스터(수집 때 새로 생겼거나 관리자가 닫은 것)는 눌러도 영상이 없어서 뺀다
      */
-    private List<ClusterResponse> myPreviewClusters(Long userId) {
+    private List<FeedsClustersPreviewResponse> myPreviewClusters(Long userId) {
         List<UserCluster> rows = userClusterRepository.findByUserIdOrderByRelevanceDescClusterIdAsc(userId);
         if (rows.isEmpty()) {
             return List.of();
@@ -79,12 +80,12 @@ public class UserClusterServiceImpl implements UserClusterService {
                 .filter(Objects::nonNull)
                 .filter(cluster -> cluster.isPublic() || preferences.contains(cluster.getName()))
                 .limit(PREVIEW_SIZE)
-                .map(ClusterResponse::from)
+                .map(FeedsClustersPreviewResponse::from)
                 .toList();
     }
 
     @Override
-    public List<UserClusterSummary> getMyClusters(Long userId) {
+    public List<FeedsClustersMeResponse> getMyClusters(Long userId) {
         List<UserCluster> rows = userClusterRepository.findByUserIdOrderByRelevanceDescClusterIdAsc(userId);
         if (rows.isEmpty()) {
             return List.of();
@@ -95,7 +96,7 @@ public class UserClusterServiceImpl implements UserClusterService {
         // 클러스터는 지우지 않지만, 없는 클러스터를 가리키는 줄이 있으면 뺀다
         return rows.stream()
                 .filter(row -> names.containsKey(row.getClusterId()))
-                .map(row -> new UserClusterSummary(row.getClusterId(), names.get(row.getClusterId()),
+                .map(row -> new FeedsClustersMeResponse(row.getClusterId(), names.get(row.getClusterId()),
                         row.getRelevance()))
                 .toList();
     }
@@ -103,7 +104,7 @@ public class UserClusterServiceImpl implements UserClusterService {
     /** 바꿀 내용을 모두 확인한 뒤에 지우고 넣는다. 확인에 실패하면 아무것도 바꾸지 않는다 */
     @Override
     @Transactional
-    public List<UserClusterSummary> replaceMyClusters(Long userId, Collection<Long> clusterIds) {
+    public List<FeedsClustersMeResponse> replaceMyClusters(Long userId, Collection<Long> clusterIds) {
         Set<Long> wanted = new LinkedHashSet<>(clusterIds);
         if (wanted.size() > UserCluster.MAX_PER_USER) {
             throw new IllegalArgumentException("회원 클러스터는 " + UserCluster.MAX_PER_USER + "개까지입니다: " + wanted.size());

@@ -2,10 +2,10 @@ package com.trendizm.backend.lookup.application.port.in;
 
 import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.MemeAccuseTarget;
-import com.trendizm.backend.lookup.application.dto.MemeContentModeratedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeOpinionsChangedEvent;
-import com.trendizm.backend.lookup.application.dto.MemeVisibilityChangedEvent;
+import com.trendizm.backend.lookup.application.dto.MemeAccuseTargetResponse;
+import com.trendizm.backend.lookup.application.event.MemeContentModeratedEvent;
+import com.trendizm.backend.lookup.application.event.MemeOpinionsChangedEvent;
+import com.trendizm.backend.lookup.application.event.MemeVisibilityChangedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentLikeRepository;
@@ -153,18 +153,18 @@ public class MemeModerationServiceImpl implements MemeModerationService {
     }
 
     @Override
-    public List<MemeAccuseTarget> getMemeTargets(Collection<Long> memeIds) {
+    public List<MemeAccuseTargetResponse> getMemeTargets(Collection<Long> memeIds) {
         if (memeIds.isEmpty()) {
             return List.of();
         }
         return memeRepository.findByIdIn(memeIds).stream()
-                .map(meme -> new MemeAccuseTarget(meme.getId(), meme.getUserId(), meme.getTitle(),
+                .map(meme -> new MemeAccuseTargetResponse(meme.getId(), meme.getUserId(), meme.getTitle(),
                         lower(meme.getStatus().name()), meme.getId(), meme.getWord(), meme.getSourceUrl(), null))
                 .toList();
     }
 
     @Override
-    public List<MemeAccuseTarget> getInterpretationTargets(Collection<Long> interpretationIds) {
+    public List<MemeAccuseTargetResponse> getInterpretationTargets(Collection<Long> interpretationIds) {
         if (interpretationIds.isEmpty()) {
             return List.of();
         }
@@ -173,7 +173,7 @@ public class MemeModerationServiceImpl implements MemeModerationService {
         return interpretations.stream()
                 .map(interpretation -> {
                     Meme meme = memes.get(interpretation.getMemeId());
-                    return new MemeAccuseTarget(interpretation.getId(), interpretation.getUserId(),
+                    return new MemeAccuseTargetResponse(interpretation.getId(), interpretation.getUserId(),
                             interpretation.getText(), interpretation.isHidden() ? "hidden" : "public",
                             interpretation.getMemeId(), meme == null ? null : meme.getWord(),
                             meme == null ? null : meme.getSourceUrl(),
@@ -184,7 +184,7 @@ public class MemeModerationServiceImpl implements MemeModerationService {
 
     /** 댓글 → 의견 → 문서 순으로 묶음 조회한다(쿼리 3번) */
     @Override
-    public List<MemeAccuseTarget> getCommentTargets(Collection<Long> commentIds) {
+    public List<MemeAccuseTargetResponse> getCommentTargets(Collection<Long> commentIds) {
         if (commentIds.isEmpty()) {
             return List.of();
         }
@@ -198,7 +198,7 @@ public class MemeModerationServiceImpl implements MemeModerationService {
                 .map(comment -> {
                     MemeInterpretation interpretation = interpretations.get(comment.getInterpretationId());
                     Meme meme = interpretation == null ? null : memes.get(interpretation.getMemeId());
-                    return new MemeAccuseTarget(comment.getId(), comment.getUserId(), comment.getContent(),
+                    return new MemeAccuseTargetResponse(comment.getId(), comment.getUserId(), comment.getContent(),
                             comment.isDeleted() ? "deleted" : "public", meme == null ? null : meme.getId(),
                             meme == null ? null : meme.getWord(), meme == null ? null : meme.getSourceUrl(),
                             comment.isDeleted() ? null : comment.getUpdatedAt());

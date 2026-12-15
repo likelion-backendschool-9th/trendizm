@@ -3,10 +3,10 @@ package com.trendizm.backend.lookup.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.trendizm.backend.accuse.application.dto.AccuseResponse;
+import com.trendizm.backend.accuse.application.dto.LookupMemeAccusesResponse;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.global.error.BusinessException;
-import com.trendizm.backend.lookup.application.dto.CreateMemeAccuseCommand;
+import com.trendizm.backend.lookup.application.dto.command.CreateMemeAccuseCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
@@ -49,7 +49,7 @@ class MemeAccuseServiceTest {
     @Test
     @DisplayName("공개 문서를 신고하면 대상은 memes 테이블(Meme.TABLE_NAME), 대상 id는 문서 id, 신고받은 회원은 문서를 처음 만든 회원으로 저장된다")
     void 문서_신고() {
-        AccuseResponse saved =
+        LookupMemeAccusesResponse saved =
                 memeAccuseService.accuseMeme(new CreateMemeAccuseCommand(tmi.getId(), USER, "hate", "비하 표현"));
 
         assertThat(Meme.TABLE_NAME).isEqualTo("memes");

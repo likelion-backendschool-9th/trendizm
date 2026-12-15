@@ -2,8 +2,8 @@ package com.trendizm.backend.item.adapter.in.web.dto;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.validation.TextPattern;
-import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
-import com.trendizm.backend.item.application.dto.ItemQuestionConditions;
+import com.trendizm.backend.item.application.dto.ItemQuestionConditionsResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import jakarta.validation.constraints.NotBlank;
@@ -53,6 +53,6 @@ public record CreateItemQuestionRequest(
         ItemSubcategory parsed = ItemSubcategory.fromSlug(subcategory.strip())
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_INVALID_CATEGORY));
         return new CreateItemQuestionCommand(userId, parsed, title.strip(), content.strip(),
-                new ItemQuestionConditions(wantedStyle, wantedColor, wantedFeel, wantedMaterial));
+                new ItemQuestionConditionsResponse(wantedStyle, wantedColor, wantedFeel, wantedMaterial));
     }
 }

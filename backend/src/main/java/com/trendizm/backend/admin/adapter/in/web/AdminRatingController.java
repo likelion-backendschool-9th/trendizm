@@ -1,8 +1,9 @@
 package com.trendizm.backend.admin.adapter.in.web;
 
 import com.trendizm.backend.admin.adapter.in.web.dto.ChangeContentVisibilityRequest;
-import com.trendizm.backend.admin.application.dto.AdminRatingContentSummary;
-import com.trendizm.backend.admin.application.dto.AdminRatingTraits;
+import com.trendizm.backend.admin.application.dto.AdminRatingsContentTraitsResponse;
+import com.trendizm.backend.admin.application.dto.AdminRatingsContentsResponse;
+import com.trendizm.backend.admin.application.dto.AdminRatingsRankingResponse;
 import com.trendizm.backend.admin.application.port.AdminRatingService;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
@@ -37,7 +38,7 @@ public class AdminRatingController {
      * 예: GET /api/admin/ratings/contents?visibility=hidden&amp;category=media&amp;q=영화&amp;page=0&amp;size=20
      */
     @GetMapping("/contents")
-    public PageResponse<AdminRatingContentSummary> getContents(
+    public PageResponse<AdminRatingsContentsResponse> getContents(
             @RequestParam(defaultValue = "all") String visibility,
             @RequestParam(required = false)
             @Size(max = 30, message = "카테고리는 30자 이하여야 합니다.") String category,
@@ -56,13 +57,13 @@ public class AdminRatingController {
 
     /** 참여자(좋아요 + 싫어요) 많은 공개 콘텐츠 상위 10개. 참여자가 없는 콘텐츠는 넣지 않는다 */
     @GetMapping("/ranking")
-    public List<AdminRatingContentSummary> getRanking() {
+    public List<AdminRatingsRankingResponse> getRanking() {
         return ratingService.getRanking();
     }
 
     /** 콘텐츠에 좋아요·싫어요한 회원의 특성(연령대, 성별, MBTI, 직업, 취미마다 가장 많은 값). 숨긴 콘텐츠도 된다 */
     @GetMapping("/contents/{contentId}/traits")
-    public AdminRatingTraits getTraits(@PathVariable Long contentId) {
+    public AdminRatingsContentTraitsResponse getTraits(@PathVariable Long contentId) {
         return ratingService.getTraits(contentId);
     }
 

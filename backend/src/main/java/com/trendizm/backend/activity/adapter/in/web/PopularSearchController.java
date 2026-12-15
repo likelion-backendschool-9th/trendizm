@@ -1,6 +1,6 @@
 package com.trendizm.backend.activity.adapter.in.web;
 
-import com.trendizm.backend.activity.application.dto.PopularSearch;
+import com.trendizm.backend.activity.application.dto.ActivityPopularSearchesResponse;
 import com.trendizm.backend.activity.application.port.ActivityService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +18,7 @@ public class PopularSearchController {
 
     /** 최근 24시간 인기 검색어 최대 5개와 순위 변화. 예: GET /api/activity/popular-searches */
     @GetMapping
-    public List<PopularSearch> getPopularSearches() {
+    public List<ActivityPopularSearchesResponse> getPopularSearches() {
         return activityService.getPopularSearches();
     }
 }

@@ -11,9 +11,9 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.ranking.application.dto.RankingCategoryResponse;
 import com.trendizm.backend.ranking.application.dto.RankingLinkResponse;
 import com.trendizm.backend.ranking.application.dto.RankingResponse;
-import com.trendizm.backend.ranking.application.dto.RankingSnapshot;
-import com.trendizm.backend.ranking.application.dto.RankingTabs;
-import com.trendizm.backend.ranking.application.dto.RankingTabs.PlatformTab;
+import com.trendizm.backend.ranking.application.dto.RankingsResponse;
+import com.trendizm.backend.ranking.application.dto.RankingsTabsResponse;
+import com.trendizm.backend.ranking.application.dto.RankingsTabsResponse.PlatformTab;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.RankingService;
 import java.time.LocalDateTime;
@@ -42,7 +42,7 @@ class RankingControllerTest {
         RankingLinkResponse link = new RankingLinkResponse(501L, "두쫀쿠 만들기", "https://youtu.be/abc", null, "설명",
                 LocalDateTime.of(2026, 11, 20, 18, 0));
         RankingResponse ranking = new RankingResponse(101L, 1, "두쫀쿠", List.of(link));
-        given(rankingService.getLatestSnapshot("youtube", "food")).willReturn(new RankingSnapshot("youtube", 2L,
+        given(rankingService.getLatestSnapshot("youtube", "food")).willReturn(new RankingsResponse("youtube", 2L,
                 LocalDateTime.of(2026, 11, 17, 9, 0), LocalDateTime.of(2026, 11, 24, 9, 0), List.of(ranking)));
 
         mockMvc.perform(get("/api/rankings").param("platform", "youtube").param("category", "food"))
@@ -95,7 +95,7 @@ class RankingControllerTest {
     @Test
     @DisplayName("로그인 없이 플랫폼을 주고 그 플랫폼의 카테고리 탭을 조회한다")
     void 탭_목록() throws Exception {
-        given(rankingService.getTabs("youtube")).willReturn(new RankingTabs(
+        given(rankingService.getTabs("youtube")).willReturn(new RankingsTabsResponse(
                 List.of(new PlatformTab("youtube", "YouTube"), new PlatformTab("instagram", "Instagram")),
                 List.of(new RankingCategoryResponse(1L, "sports", "운동/스포츠"),
                         new RankingCategoryResponse(2L, "food", "맛집/음식"))));
@@ -113,7 +113,7 @@ class RankingControllerTest {
     @Test
     @DisplayName("platform 없이 탭을 조회하면 플랫폼만 주고 카테고리는 빈 목록이다. 없는 platform이면 404")
     void 플랫폼_없는_탭() throws Exception {
-        given(rankingService.getTabs(null)).willReturn(new RankingTabs(
+        given(rankingService.getTabs(null)).willReturn(new RankingsTabsResponse(
                 List.of(new PlatformTab("youtube", "YouTube")), List.of()));
         given(rankingService.getTabs("naver"))
                 .willThrow(new BusinessException(RankingErrorCode.RANKING_PLATFORM_NOT_FOUND));

@@ -10,8 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
-import com.trendizm.backend.feed.application.dto.ClusterResponse;
-import com.trendizm.backend.feed.application.dto.UserClusterSummary;
+import com.trendizm.backend.feed.application.dto.FeedsClustersMeResponse;
+import com.trendizm.backend.feed.application.dto.FeedsClustersPreviewResponse;
+import com.trendizm.backend.feed.application.dto.FeedsClustersResponse;
 import com.trendizm.backend.feed.application.port.UserClusterService;
 import com.trendizm.backend.global.response.PageResponse;
 import java.util.List;
@@ -44,7 +45,7 @@ class UserClusterControllerTest {
     @DisplayName("검색은 q와 page를 넘기고 PageResponse를 그대로 준다")
     void 검색() throws Exception {
         given(userClusterService.searchClusters("캠핑", 1)).willReturn(
-                new PageResponse<>(List.of(new ClusterResponse(3L, "캠핑", true)), 1, 50, 51, 2, false));
+                new PageResponse<>(List.of(new FeedsClustersResponse(3L, "캠핑", true)), 1, 50, 51, 2, false));
 
         mockMvc.perform(get("/api/feeds/clusters").param("q", "캠핑").param("page", "1").with(user(LOGIN_USER)))
                 .andExpect(status().isOk())
@@ -70,8 +71,8 @@ class UserClusterControllerTest {
     @Test
     @DisplayName("키워드 목록은 로그인 없이도 부르고, 비로그인이면 null, 로그인 회원이면 그 id를 넘긴다")
     void 키워드_목록() throws Exception {
-        given(userClusterService.getPreviewClusters(null)).willReturn(List.of(new ClusterResponse(3L, "캠핑", true)));
-        given(userClusterService.getPreviewClusters(7L)).willReturn(List.of(new ClusterResponse(1L, "축구", false)));
+        given(userClusterService.getPreviewClusters(null)).willReturn(List.of(new FeedsClustersPreviewResponse(3L, "캠핑", true)));
+        given(userClusterService.getPreviewClusters(7L)).willReturn(List.of(new FeedsClustersPreviewResponse(1L, "축구", false)));
 
         mockMvc.perform(get("/api/feeds/clusters/preview"))
                 .andExpect(status().isOk())
@@ -86,9 +87,9 @@ class UserClusterControllerTest {
     @Test
     @DisplayName("내 클러스터 조회와 설정은 로그인 회원 id로 부르고, 설정은 보낸 id 목록을 그대로 넘긴다")
     void 조회와_설정() throws Exception {
-        given(userClusterService.getMyClusters(7L)).willReturn(List.of(new UserClusterSummary(1L, "축구", 80)));
+        given(userClusterService.getMyClusters(7L)).willReturn(List.of(new FeedsClustersMeResponse(1L, "축구", 80)));
         given(userClusterService.replaceMyClusters(7L, List.of(3L, 1L)))
-                .willReturn(List.of(new UserClusterSummary(3L, "캠핑", 100), new UserClusterSummary(1L, "축구", 80)));
+                .willReturn(List.of(new FeedsClustersMeResponse(3L, "캠핑", 100), new FeedsClustersMeResponse(1L, "축구", 80)));
 
         mockMvc.perform(get("/api/feeds/clusters/me").with(user(LOGIN_USER)))
                 .andExpect(status().isOk())

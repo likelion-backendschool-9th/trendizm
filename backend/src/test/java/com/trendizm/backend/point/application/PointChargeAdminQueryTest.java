@@ -7,18 +7,18 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 
-import com.trendizm.backend.admin.application.dto.AdminPointChargePage;
+import com.trendizm.backend.admin.application.dto.AdminPointsChargesResponse;
 import com.trendizm.backend.admin.application.port.AdminPointService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
-import com.trendizm.backend.point.application.dto.PointChargeAdminDetail;
-import com.trendizm.backend.point.application.dto.PointChargeAdminItem;
-import com.trendizm.backend.point.application.dto.PointChargeAdminStats;
+import com.trendizm.backend.point.application.dto.PointChargeAdminDetailResponse;
+import com.trendizm.backend.point.application.dto.PointChargeAdminItemResponse;
+import com.trendizm.backend.point.application.dto.AdminPointsStatsResponse;
 import com.trendizm.backend.point.application.port.PointChargeQueryService;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
-import com.trendizm.backend.point.application.port.out.PaymentGateway;
-import com.trendizm.backend.point.application.port.out.PgPayment;
+import com.trendizm.backend.point.application.port.out.external.PaymentGateway;
+import com.trendizm.backend.point.application.port.out.external.PgPayment;
 import com.trendizm.backend.point.application.port.out.PointChargeRepository;
 import com.trendizm.backend.point.application.port.out.PointLotRepository;
 import com.trendizm.backend.point.domain.entity.PointCharge;
@@ -163,7 +163,7 @@ class PointChargeAdminQueryTest {
         voiding(NOBODY, "p220-stat-voiding", 1_000, 400);
         chargeRepository.save(PointCharge.create(NOBODY, "p220-stat-ready", 1_000));
 
-        PointChargeAdminStats stats = queryService.getStats();
+        AdminPointsStatsResponse stats = queryService.getStats();
 
         assertThat(stats.monthlyChargeAmount()).isEqualTo(5_000);
         assertThat(stats.monthlyRefundAmount()).isEqualTo(3_000);
@@ -200,7 +200,7 @@ class PointChargeAdminQueryTest {
         // PG에 연결하지 못해도 상세는 주고, 환불할 수 있는 금액만 비운다
         given(paymentGateway.findPayment("p220-paid-real"))
                 .willThrow(new BusinessException(PointErrorCode.POINT_PG_UNAVAILABLE));
-        PointChargeAdminDetail unknown = queryService.getCharge(mismatched.getId());
+        PointChargeAdminDetailResponse unknown = queryService.getCharge(mismatched.getId());
         assertThat(unknown.orderId()).isEqualTo("p220-paid-real");
         assertThat(unknown.refundableAmount()).isNull();
     }
@@ -236,7 +236,7 @@ class PointChargeAdminQueryTest {
         Long newestCharge = paid(saved.getLast().getId(), "p220-many-newest", 1_000, monthStart).getId();
         Long oldestCharge = paid(saved.getFirst().getId(), "p220-many-oldest", 1_000, monthStart).getId();
 
-        AdminPointChargePage found = adminPointService.getCharges("all", "p220많은", 0, 20);
+        AdminPointsChargesResponse found = adminPointService.getCharges("all", "p220많은", 0, 20);
 
         assertThat(found.memberSearchTruncated()).isTrue();
         assertThat(found.charges().content()).extracting(row -> row.id()).contains(newestCharge).doesNotContain(oldestCharge);
@@ -248,9 +248,9 @@ class PointChargeAdminQueryTest {
     }
 
     private Set<Long> ids(String filter) {
-        List<PointChargeAdminItem> rows = queryService.search(filter, null, List.of(), 0, 20).content();
+        List<PointChargeAdminItemResponse> rows = queryService.search(filter, null, List.of(), 0, 20).content();
         assertThat(rows).hasSizeLessThanOrEqualTo(20);
-        return rows.stream().map(PointChargeAdminItem::id).collect(Collectors.toSet());
+        return rows.stream().map(PointChargeAdminItemResponse::id).collect(Collectors.toSet());
     }
 
     private PointCharge paid(long userId, String orderId, int amount, LocalDateTime approvedAt) {

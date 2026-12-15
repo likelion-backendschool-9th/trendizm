@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /**
  * 알림 종류 (11.1). 종류를 늘릴 때는 여기에 한 줄 추가하고, 이벤트를 받는 리스너(adapter/in/event)와
- * 화면 문구(NotificationResponse.message)를 함께 고친다.
+ * 화면 문구(NotificationsResponse.message)를 함께 고친다.
  */
 public enum NotificationType {
 

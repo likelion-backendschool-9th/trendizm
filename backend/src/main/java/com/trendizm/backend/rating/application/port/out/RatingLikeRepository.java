@@ -1,5 +1,6 @@
 package com.trendizm.backend.rating.application.port.out;
 
+import com.trendizm.backend.rating.application.port.out.external.ReviewLikeCount;
 import com.trendizm.backend.rating.domain.entity.RatingLike;
 import java.util.Collection;
 import java.util.List;
