@@ -22,7 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 트렌드 순위 테이블 4개의 칼럼 매핑과 스냅샷 순위 유니크 제약을 실제 DB로 확인한다 */
+/** 트렌드 순위 테이블 4개의 칼럼 매핑과 스냅샷 순위·카테고리(플랫폼 안에서 slug·title) 유니크 제약을 실제 DB로 확인한다 */
 @SpringBootTest
 @Transactional
 class RankingPersistenceTest {
@@ -45,7 +45,7 @@ class RankingPersistenceTest {
 
     @BeforeEach
     void setUp() {
-        categoryId = tabRepository.save(TrendRankingCategory.create("food", "맛집/음식")).getId();
+        categoryId = tabRepository.save(TrendRankingCategory.create(Platform.youtube, "food", "맛집/음식")).getId();
     }
 
     @Test
@@ -70,8 +70,49 @@ class RankingPersistenceTest {
             assertThat(link.getSortOrder()).isZero();
         });
 
-        assertThat(tabRepository.findAllByOrderByIdAsc()).extracting(TrendRankingCategory::getTitle)
+        assertThat(tabRepository.findByPlatformOrderByIdAsc(Platform.youtube)).extracting(TrendRankingCategory::getTitle)
                 .containsExactly("맛집/음식");
+        assertThat(tabRepository.findByPlatformOrderByIdAsc(Platform.instagram)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("카테고리의 플랫폼은 DB에 소문자 slug 그대로 저장되고, 플랫폼과 slug·title로 찾는다")
+    void 카테고리_플랫폼() {
+        entityManager.flush();
+
+        Object stored = entityManager.createNativeQuery("select platform from trend_ranking_categories where id = :id")
+                .setParameter("id", categoryId)
+                .getSingleResult();
+
+        assertThat(stored).isEqualTo("youtube");
+        assertThat(tabRepository.findByPlatformAndSlug(Platform.youtube, "food")).isPresent();
+        assertThat(tabRepository.findByPlatformAndSlug(Platform.x, "food")).isEmpty();
+        assertThat(tabRepository.findByPlatformInAndTitleIn(List.of(Platform.youtube, Platform.x), List.of("맛집/음식")))
+                .extracting(TrendRankingCategory::getId)
+                .containsExactly(categoryId);
+    }
+
+    @Test
+    @DisplayName("카테고리 slug·title은 플랫폼이 다르면 같아도 되고, 같은 플랫폼 안에서는 겹칠 수 없다")
+    void 카테고리_고유_제약() {
+        // 다른 플랫폼이면 같은 slug·title이어도 된다
+        tabRepository.save(TrendRankingCategory.create(Platform.x, "food", "맛집/음식"));
+        entityManager.flush();
+
+        // 같은 플랫폼에 같은 slug(title은 다름)
+        assertThatThrownBy(() -> {
+            tabRepository.save(TrendRankingCategory.create(Platform.youtube, "food", "다른 이름"));
+            entityManager.flush();
+        }).isInstanceOfAny(DataIntegrityViolationException.class, org.hibernate.exception.ConstraintViolationException.class);
+    }
+
+    @Test
+    @DisplayName("같은 플랫폼 안에서는 title도 겹칠 수 없다(CSV 업로드가 플랫폼과 title로 카테고리를 찾는다)")
+    void 카테고리_title_고유_제약() {
+        assertThatThrownBy(() -> {
+            tabRepository.save(TrendRankingCategory.create(Platform.youtube, "other", "맛집/음식"));
+            entityManager.flush();
+        }).isInstanceOfAny(DataIntegrityViolationException.class, org.hibernate.exception.ConstraintViolationException.class);
     }
 
     @Test

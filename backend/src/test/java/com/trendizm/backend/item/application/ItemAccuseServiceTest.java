@@ -10,12 +10,14 @@ import com.trendizm.backend.item.application.dto.CreateItemAccuseCommand;
 import com.trendizm.backend.item.application.dto.CreateItemCommand;
 import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
+import com.trendizm.backend.item.application.dto.UpdateItemCommentCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.entity.Item;
 import com.trendizm.backend.item.domain.entity.ItemComment;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -65,7 +67,7 @@ class ItemAccuseServiceTest {
         questionId = itemService.createQuestion(
                 new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING, "양말 추천해주세요", "따뜻한 양말")).id();
         itemId = itemService.createRecommendation(new CreateItemCommand(questionId, recommender, "울 양말", null, null,
-                List.of(), "설명", null, null)).id();
+                List.of(), "설명", null, null, List.of(ItemAdDisclosure.NONE))).id();
         commentId = itemService.createComment(new CreateItemCommentCommand(questionId, null, recommender, "댓글")).id();
         pointService.rewardForReview(reporter, 1L, 1000);
     }
@@ -78,6 +80,13 @@ class ItemAccuseServiceTest {
         return jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM accuses WHERE target = ? AND target_id = ? AND user_id = ? AND target_user_id = ?",
                 Long.class, target, targetId, userId, targetUserId);
+    }
+
+    /** 신고 당시 글(accuses.target_content). 남기지 않았으면 null */
+    private String targetContent(String target, Long targetId, Long userId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT target_content FROM accuses WHERE target = ? AND target_id = ? AND user_id = ?",
+                String.class, target, targetId, userId);
     }
 
     private long allAccuses() {
@@ -96,6 +105,8 @@ class ItemAccuseServiceTest {
 
         assertThat(ItemQuestion.TABLE_NAME).isEqualTo("item_questions");
         assertThat(accuses(ItemQuestion.TABLE_NAME, questionId, reporter, asker)).isEqualTo(1);
+        // 질문 글은 수정 기능이 없어 당시 글을 남기지 않는다
+        assertThat(targetContent(ItemQuestion.TABLE_NAME, questionId, reporter)).isNull();
     }
 
     @Test
@@ -107,6 +118,7 @@ class ItemAccuseServiceTest {
 
         assertThat(Item.TABLE_NAME).isEqualTo("items");
         assertThat(accuses(Item.TABLE_NAME, itemId, reporter, recommender)).isEqualTo(1);
+        assertThat(targetContent(Item.TABLE_NAME, itemId, reporter)).isNull();
     }
 
     @Test
@@ -137,6 +149,15 @@ class ItemAccuseServiceTest {
         assertThat(ItemComment.TABLE_NAME).isEqualTo("item_comments");
         assertThat(accuses(ItemComment.TABLE_NAME, commentId, reporter, recommender)).isEqualTo(1);
         assertThat(accuses(ItemComment.TABLE_NAME, replyId, reporter, asker)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("댓글 신고는 신고 당시 댓글 내용을 남기고, 작성자가 그 뒤에 고쳐도 남긴 글은 바뀌지 않는다")
+    void 댓글_신고_당시_글() {
+        itemAccuseService.accuseComment(command(commentId, reporter));
+        itemService.updateComment(new UpdateItemCommentCommand(commentId, recommender, "고친 댓글"));
+
+        assertThat(targetContent(ItemComment.TABLE_NAME, commentId, reporter)).isEqualTo("댓글");
     }
 
     @Test
@@ -180,5 +201,32 @@ class ItemAccuseServiceTest {
 
         assertError(() -> itemAccuseService.accuseQuestion(new CreateItemAccuseCommand(questionId, reporter, "ad", null)),
                 AccuseErrorCode.ACCUSE_ALREADY_EXISTS);
+    }
+
+    @Test
+    @DisplayName("신고한 질문 글·추천 아이템·댓글은 신고한 회원에게만 accusedByMe가 true로 보인다. 댓글에는 내 댓글인지(mine)도 담긴다")
+    void 내가_신고했는지() {
+        itemService.unlockRecommendation(itemId, reporter);
+        itemAccuseService.accuseQuestion(command(questionId, reporter));
+        itemAccuseService.accuseRecommendation(command(itemId, reporter));
+        itemAccuseService.accuseComment(command(commentId, reporter));
+
+        assertThat(itemService.getQuestion(questionId, reporter).accusedByMe()).isTrue();
+        assertThat(itemService.getQuestion(questionId, asker).accusedByMe()).isFalse();
+        assertThat(itemService.getQuestion(questionId, null).accusedByMe()).isFalse();
+        assertThat(itemService.getRecommendations(questionId, reporter)).singleElement()
+                .satisfies(item -> assertThat(item.accusedByMe()).isTrue());
+        assertThat(itemService.getRecommendations(questionId, asker)).singleElement()
+                .satisfies(item -> assertThat(item.accusedByMe()).isFalse());
+        assertThat(itemService.getComments(questionId, reporter, 0, 10).content()).singleElement()
+                .satisfies(comment -> {
+                    assertThat(comment.accusedByMe()).isTrue();
+                    assertThat(comment.mine()).isFalse();
+                });
+        assertThat(itemService.getComments(questionId, recommender, 0, 10).content()).singleElement()
+                .satisfies(comment -> {
+                    assertThat(comment.accusedByMe()).isFalse();
+                    assertThat(comment.mine()).isTrue();
+                });
     }
 }

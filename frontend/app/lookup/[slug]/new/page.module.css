@@ -1,0 +1,32 @@
+/* 밈 검색 - 의견 쓰기. 단어 제목과 두 칸 배치는 결과 화면(../page.module.css)과 같이 쓴다 */
+
+/* 새 출처로 쓸 때 콘텐츠 정보 카드 자리에 놓는 입력칸 */
+.newSource {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-8);
+}
+
+.content {
+  min-height: 200px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  .form {
+    padding: var(--space-5);
+  }
+}

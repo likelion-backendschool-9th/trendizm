@@ -2,7 +2,7 @@ package com.trendizm.backend.ranking.adapter.in.web;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorResponse;
-import com.trendizm.backend.ranking.application.dto.RankingImportRow;
+import com.trendizm.backend.ranking.application.dto.internal.RankingImportRow;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -23,7 +23,8 @@ import tools.jackson.dataformat.csv.CsvReadFeature;
 /**
  * 순위 CSV 본문을 줄마다 RankingImportRow로 바꾼다(CSV → JSON과 같은 구조). 값이 맞는지는 서비스가 검사한다.
  * - 본문은 UTF-8로만 읽고 맨 앞의 BOM은 지운다.
- * - 헤더는 열 이름으로 찾으므로 열 순서는 상관없고, 없는 열이 있으면 거부한다. count 같은 다른 열은 쓰지 않는다.
+ * - 헤더는 열 이름으로 찾으므로 열 순서는 상관없고, COLUMNS 중 없는 열이 있으면 거부한다.
+ *   OPTIONAL_COLUMNS(관련 게시물의 설명·게시일)는 없어도 되고, 없으면 빈 목록으로 둔다. count 같은 다른 열은 쓰지 않는다.
  * - 빈 줄과 쉼표만 있는 줄(엑셀에서 저장하면 끝에 붙기도 한다)은 건너뛴다.
  * - 따옴표가 닫히지 않는 등 CSV 문법이 틀리면 그 줄에서 읽기를 멈추고 줄 번호를 알린다.
  * - 열 개수가 헤더와 다르거나 JSON 배열 칸이 틀린 줄은 끝까지 읽어 모두 함께 알린다.
@@ -35,6 +36,9 @@ final class RankingCsvReader {
 
     static final List<String> COLUMNS = List.of("platform", "category", "ranking", "keyword", "related_posts",
             "related_posts_author", "related_posts_title", "collected_at", "started_at");
+
+    /** 없어도 되는 열. 이 열을 넣기 전에 만든 CSV도 올릴 수 있게 한다 */
+    static final List<String> OPTIONAL_COLUMNS = List.of("related_posts_description", "related_posts_published_at");
 
     // 빈 줄도 한 행으로 읽어야 행의 시작 줄 번호가 맞는다. 빈 줄은 아래에서 직접 건너뛴다
     private static final CsvMapper CSV = CsvMapper.builder().enable(CsvReadFeature.WRAP_AS_ARRAY).build();
@@ -83,6 +87,8 @@ final class RankingCsvReader {
                         jsonArray(cells[columns.get("related_posts")], "related_posts", line, errors),
                         jsonArray(cells[columns.get("related_posts_author")], "related_posts_author", line, errors),
                         jsonArray(cells[columns.get("related_posts_title")], "related_posts_title", line, errors),
+                        optionalJsonArray(cells, columns, "related_posts_description", line, errors),
+                        optionalJsonArray(cells, columns, "related_posts_published_at", line, errors),
                         cells[columns.get("collected_at")],
                         cells[columns.get("started_at")]));
             }
@@ -126,6 +132,13 @@ final class RankingCsvReader {
             throw invalid(List.of(error(line, "헤더에 없는 열이 있습니다: " + String.join(", ", missing))));
         }
         return columns;
+    }
+
+    /** 없어도 되는 열(OPTIONAL_COLUMNS)의 JSON 문자열 배열 칸. 헤더에 그 열이 없으면 빈 목록이다 */
+    private static List<String> optionalJsonArray(String[] cells, Map<String, Integer> columns, String column, int line,
+                                                  List<ErrorResponse.FieldError> errors) {
+        Integer index = columns.get(column);
+        return index == null ? List.of() : jsonArray(cells[index], column, line, errors);
     }
 
     /** JSON 문자열 배열 칸. 비어 있으면 빈 목록이고, 배열이 아니면 오류로 모은다 */

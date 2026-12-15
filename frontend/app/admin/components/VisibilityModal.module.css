@@ -1,0 +1,4 @@
+/* 숨김 확인 팝업의 설명과 사유 사이 */
+.reason {
+  margin-top: var(--space-4);
+}

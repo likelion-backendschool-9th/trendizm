@@ -15,9 +15,12 @@ import {
 } from "@/app/rating/_lib/types";
 import { useBToast } from "@/components/BToast";
 import Icon from "@/components/Icon";
-import ReportModal, { type ReportTarget } from "@/components/ReportModal";
+import LoginPrompt from "@/components/LoginPrompt";
+import ReportModal from "@/components/ReportModal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError, type PageResponse } from "@/lib/api/types";
+import { REVIEW_REWARD_POINT } from "@/lib/points";
+import { useScrollToHash } from "@/lib/useScrollToHash";
 
 type ReviewAreaProps = {
   contentId: number;
@@ -28,6 +31,10 @@ type ReviewAreaProps = {
   initialMyReview: RatingReviewItem | null;
   /** "몇 화까지 봤는지"를 물어볼지 (회차가 있는 소분류) */
   askProgress: boolean;
+  /** 서버가 로그인 없이 그렸는지(renderedAsGuest). 그렇다면 폼 대신 로그인 안내를 보인다 */
+  asGuest: boolean;
+  /** 공개된 콘텐츠인지. 출시 예정 콘텐츠는 후기를 받지 않아 폼 대신 안내를 보인다(백엔드 saveReview, RATING_CONTENT_NOT_RELEASED) */
+  released: boolean;
 };
 
 const PAGE_SIZE = 10;
@@ -51,8 +58,12 @@ export default function ReviewArea({
   initialPage,
   initialMyReview,
   askProgress,
+  asGuest,
+  released,
 }: ReviewAreaProps) {
   const router = useRouter();
+  // 로그인 뒤 "#review-form"으로 돌아오면 후기 폼으로 옮긴다(LoginPrompt anchor)
+  useScrollToHash("review-form");
   const [sort, setSort] = useState<ReviewSort>("latest");
   const [reviews, setReviews] = useState(initialPage.content);
   const [page, setPage] = useState(initialPage.page);
@@ -122,9 +133,18 @@ export default function ReviewArea({
   // 저장 후 안내. 폼은 저장하면 새 내용으로 다시 그려지므로 안내는 여기 둔다.
   // invalid는 저장 전에 막은 것(별점·경고문 누락)이라 오류 색으로 보인다
   const [notice, setNotice] = useState<{ text: string; moved?: Sentiment; invalid?: boolean } | null>(null);
-  /** 신고 모달에 넘길 대상. null이면 닫혀 있다 */
-  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  /** 신고 모달을 연 후기. null이면 닫혀 있다. 모달에 넘길 대상도 여기서 만든다 */
+  const [reporting, setReporting] = useState<RatingReviewItem | null>(null);
+  /** 이 화면에서 신고를 접수한(또는 이미 신고했다고 들은) 후기 id. 서버의 accusedByMe와 함께 "신고함"으로 보인다 */
+  const [reportedIds, setReportedIds] = useState<ReadonlySet<number>>(() => new Set());
   const [toast, showToast] = useBToast();
+
+  function markReported(message: string) {
+    if (reporting) {
+      setReportedIds((current) => new Set(current).add(reporting.id));
+    }
+    showToast(message);
+  }
 
   async function afterSave(text: string, moved?: Sentiment) {
     setNotice({ text, moved });
@@ -162,7 +182,11 @@ export default function ReviewArea({
             <span className="b-empty-em" aria-hidden>
               <Icon name="comment" />
             </span>
-            <p>아직 {SENTIMENT_NAME[sentiment]} 후기가 없어요. 첫 후기를 남겨 보세요.</p>
+            {/* 내 후기가 숨겨졌으면 새로 쓸 수 없으므로 작성을 권하지 않는다 */}
+            <p>
+              아직 {SENTIMENT_NAME[sentiment]} 후기가 없어요.
+              {released && !myReview?.hiddenByAdmin && " 첫 후기를 남겨 보세요."}
+            </p>
           </div>
         ) : (
           <ul>
@@ -208,17 +232,21 @@ export default function ReviewArea({
                     {review.updatedAt !== review.createdAt && " (수정됨)"}
                   </span>
                   <div className={styles.actions}>
-                    {/* 내 후기는 신고할 수 없다 */}
-                    {!review.mine && (
-                      <button
-                        type="button"
-                        className="b-btn b-btn-ghost b-btn-sm"
-                        // TODO(rating): 후기 신고 API가 생기면 path를 같이 넘긴다. 지금은 모달이 준비 중이라고 알린다
-                        onClick={() => setReportTarget({ label: `${review.authorNickname} 님의 후기` })}
-                      >
-                        신고
-                      </button>
-                    )}
+                    {/* 내 후기는 신고할 수 없다. 이미 신고한 후기는 누를 수 없는 "신고함"이다 */}
+                    {!review.mine &&
+                      (review.accusedByMe || reportedIds.has(review.id) ? (
+                        <button type="button" className="b-btn b-btn-ghost b-btn-sm" disabled>
+                          신고함
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="b-btn b-btn-ghost b-btn-sm"
+                          onClick={() => setReporting(review)}
+                        >
+                          신고
+                        </button>
+                      ))}
                     <button
                       type="button"
                       className="b-vote"
@@ -276,24 +304,78 @@ export default function ReviewArea({
         </p>
       )}
 
-      <ReviewForm
-        // 내 후기를 찾으면 그 내용으로 폼을 다시 채운다
-        key={myReview ? `mine-${myReview.id}-${myReview.updatedAt}` : "new"}
-        contentId={contentId}
-        sentiment={sentiment}
-        myReview={myReview}
-        askProgress={askProgress}
-        onSaved={afterSave}
-        onInvalid={(text) => setNotice({ text, invalid: true })}
-      />
+      {!released ? (
+        // 출시 예정 콘텐츠는 아직 보지 않은 것이라 후기를 받지 않는다(#272). 로그인해도 쓸 수 없으므로 로그인 안내보다 먼저 본다
+        <section id="review-form" aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
+          <h2 className="b-h-sec">후기 남기기</h2>
+          <p className={styles.notReleased}>아직 공개되지 않은 콘텐츠입니다. 나중에 다시 찾아주세요.</p>
+        </section>
+      ) : asGuest ? (
+        // 로그인하지 않았으면 폼을 다 채운 뒤 로그인 화면으로 넘어가며 쓴 내용이 사라지므로, 먼저 로그인을 권한다
+        <section id="review-form" aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
+          <h2 className="b-h-sec">후기 남기기</h2>
+          <LoginPrompt
+            message={`로그인하면 후기를 남길 수 있어요. 처음 쓰면 ${REVIEW_REWARD_POINT}P를 드려요.`}
+            anchor="review-form"
+          />
+        </section>
+      ) : myReview?.hiddenByAdmin ? (
+        <HiddenReview review={myReview} />
+      ) : (
+        <ReviewForm
+          // 내 후기를 찾으면 그 내용으로 폼을 다시 채운다
+          key={myReview ? `mine-${myReview.id}-${myReview.updatedAt}` : "new"}
+          contentId={contentId}
+          sentiment={sentiment}
+          myReview={myReview}
+          askProgress={askProgress}
+          onSaved={afterSave}
+          onInvalid={(text) => setNotice({ text, invalid: true })}
+        />
+      )}
 
       <ReportModal
-        target={reportTarget}
-        onClose={() => setReportTarget(null)}
-        onDone={() => showToast("신고를 접수했어요")}
+        target={
+          reporting && {
+            label: `${reporting.authorNickname} 님의 후기`,
+            path: `/api/ratings/reviews/${reporting.id}/accuses`,
+          }
+        }
+        onClose={() => setReporting(null)}
+        onDone={() => markReported("신고를 접수했어요")}
+        onAlreadyReported={() => markReported("이미 신고한 글이에요")}
       />
       {toast}
     </>
+  );
+}
+
+/** 관리자가 숨긴 내 후기. 저장하면 RATING_REVIEW_HIDDEN(403)이라 수정 폼 대신 안내와 내가 쓴 내용을 보인다 */
+function HiddenReview({ review }: { review: RatingReviewItem }) {
+  return (
+    <section aria-label="내 후기" className={`b-formcol ${styles.form}`}>
+      <h2 className="b-h-sec">내 후기</h2>
+      <p className="b-note">
+        <Icon name="alert" size={16} />
+        <span>관리자가 숨긴 후기예요. 다른 사람에게 보이지 않고, 수정하거나 새로 쓸 수 없어요.</span>
+      </p>
+      <div className={styles.rv}>
+        <p className={styles.score}>
+          <span className="b-tag">{SENTIMENT_NAME[review.sentiment.slug as Sentiment]}</span>
+          <Stars score={review.score} />
+          <span className="num b-fs-meta">{review.score.toFixed(1)}</span>
+          {review.progress !== null && <span className="b-tag">{review.progress}화까지 시청</span>}
+        </p>
+        <strong className={styles.title}>{review.title}</strong>
+        {review.warning && (
+          <p className={styles.warning}>
+            <Icon name="alert" size={14} strokeWidth={2} />
+            {review.warning}
+          </p>
+        )}
+        <p className={styles.body}>{review.body}</p>
+      </div>
+    </section>
   );
 }
 
@@ -371,7 +453,7 @@ function ReviewForm({
   const invalid = (name: string) => (error?.fieldMessage(name) ? true : undefined);
 
   return (
-    <section aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
+    <section id="review-form" aria-label="후기 남기기" className={`b-formcol ${styles.form}`}>
       <div>
         <h2 className="b-h-sec">{myReview ? "내 후기 수정" : "후기 남기기"}</h2>
         <p className="b-mut b-fs-small">콘텐츠마다 후기는 하나예요. 이미 쓴 후기가 있으면 수정돼요.</p>
@@ -506,8 +588,9 @@ function ReviewForm({
         </fieldset>
 
         <div className="b-toolbar">
-          <span className="b-mut b-fs-small">처음 쓰면 10P를 드려요</span>
-          <button type="submit" className="b-btn b-btn-pri" disabled={submitting}>
+          {/* 보상은 처음 쓸 때 한 번만 준다. 이미 쓴 후기를 고치는 중에는 안내하지 않는다 */}
+          {!myReview && <span className="b-mut b-fs-small">처음 쓰면 {REVIEW_REWARD_POINT}P를 드려요</span>}
+          <button type="submit" className={`b-btn b-btn-pri ${styles.submit}`} disabled={submitting}>
             {submitting ? "저장 중..." : myReview ? "수정하기" : "등록하기"}
           </button>
         </div>

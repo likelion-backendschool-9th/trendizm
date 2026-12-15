@@ -14,12 +14,12 @@ public interface ItemAccuseService {
     AccuseResponse accuseQuestion(CreateItemAccuseCommand command);
 
     /**
-     * 추천 아이템을 신고한다. 없거나 숨긴 질문 글의 아이템이면 ITEM_RECOMMENDATION_NOT_FOUND.
+     * 추천 아이템을 신고한다. 없거나 숨겼거나, 숨긴 질문 글의 아이템이면 ITEM_RECOMMENDATION_NOT_FOUND.
      * 잠금 해제한 회원만 신고할 수 있고(내용을 보지 않고 신고하지 못하게), 아니면 ITEM_ACCUSE_NOT_UNLOCKED.
      * 등록한 회원은 신고할 수 없다(ACCUSE_OWN_TARGET)
      */
     AccuseResponse accuseRecommendation(CreateItemAccuseCommand command);
 
-    /** 댓글·대댓글을 신고한다. 없거나 숨긴 질문 글의 댓글이면 ITEM_COMMENT_NOT_FOUND. 댓글 작성자는 신고할 수 없다 */
+    /** 댓글·대댓글을 신고한다. 없거나 삭제됐거나 숨긴 질문 글의 댓글이면 ITEM_COMMENT_NOT_FOUND. 댓글 작성자는 신고할 수 없다 */
     AccuseResponse accuseComment(CreateItemAccuseCommand command);
 }

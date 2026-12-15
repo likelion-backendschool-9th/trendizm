@@ -1,0 +1,25 @@
+package com.trendizm.backend.activity.adapter.in.event;
+
+import com.trendizm.backend.activity.application.port.ActivityService;
+import com.trendizm.backend.member.application.dto.MemberAnonymizedEvent;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+
+/**
+ * 탈퇴 30일이 지나 익명화된 회원의 활동 기록을 지운다(#194). 본인만 쓰는 기록이라 익명화되면 남길 이유가 없다.
+ * 익명화와 같은 트랜잭션에서 지운다(@EventListener, chat의 MemberAnonymizedListener와 같은 방식).
+ * 실패하면 익명화도 취소되고 다음 실행에서 함께 다시 시도된다.
+ * 이름은 chat의 리스너와 빈 이름이 겹치지 않게 다르게 둔다
+ */
+@Component
+@RequiredArgsConstructor
+public class MemberActivityCleanupListener {
+
+    private final ActivityService activityService;
+
+    @EventListener
+    public void onAnonymized(MemberAnonymizedEvent event) {
+        activityService.deleteRecordsOf(event.memberId());
+    }
+}

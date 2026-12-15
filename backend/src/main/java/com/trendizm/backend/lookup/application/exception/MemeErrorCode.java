@@ -15,8 +15,26 @@ public enum MemeErrorCode implements ErrorCode {
     /** 의견이 없거나 그 의견의 문서가 숨김 상태 */
     MEME_INTERPRETATION_NOT_FOUND(HttpStatus.NOT_FOUND, "의견을 찾을 수 없습니다."),
 
+    /** 다른 사람의 의견을 수정·삭제하려고 한 경우 */
+    MEME_INTERPRETATION_FORBIDDEN(HttpStatus.FORBIDDEN, "내가 쓴 의견만 수정·삭제할 수 있습니다."),
+
+    /** 다른 사람의 투표·댓글이나 신고가 있는 의견, 신고된 문서의 마지막 의견 */
+    MEME_INTERPRETATION_NOT_DELETABLE(HttpStatus.CONFLICT, "다른 사람이 반응한 의견은 삭제할 수 없습니다. 수정은 할 수 있습니다."),
+
+    /** 다른 사람이 만든 문서를 삭제하려고 한 경우 */
+    MEME_FORBIDDEN(HttpStatus.FORBIDDEN, "내가 만든 문서만 삭제할 수 있습니다."),
+
+    /** 다른 사람의 의견이나 반응, 신고가 있는 문서 */
+    MEME_NOT_DELETABLE(HttpStatus.CONFLICT, "다른 사람이 의견을 쓰거나 반응한 문서는 삭제할 수 없습니다."),
+
     /** 투표 종류가 agree, disagree가 아님 */
     MEME_INVALID_VOTE_TYPE(HttpStatus.BAD_REQUEST, "투표 종류는 agree 또는 disagree여야 합니다."),
+
+    /** 정렬이 정해진 값이 아님. 의견 목록은 trust·latest, 문서 목록은 latest·opinions */
+    MEME_INVALID_SORT(HttpStatus.BAD_REQUEST, "지원하지 않는 정렬입니다."),
+
+    /** 문서 목록: site가 all, youtube, instagram, tiktok, threads, x, other가 아님 */
+    MEME_INVALID_SITE(HttpStatus.BAD_REQUEST, "지원하지 않는 사이트입니다."),
 
     /** 댓글이 없거나, 삭제됐거나, 그 댓글의 문서가 숨김 상태 */
     MEME_COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
@@ -39,14 +57,17 @@ public enum MemeErrorCode implements ErrorCode {
     /** 관리자 단어 경고: status가 public·warned가 아님 */
     MEME_INVALID_WORD_STATUS(HttpStatus.BAD_REQUEST, "단어 상태는 public, warned 중 하나여야 합니다."),
 
-    /** 관리자 신고 목록·기각: type이 memes, interpretations, comments가 아님 */
-    MEME_INVALID_ACCUSE_TYPE(HttpStatus.BAD_REQUEST, "신고 대상 종류는 memes, interpretations, comments 중 하나여야 합니다."),
-
-    /** 관리자 신고 기각: 그 대상에 처리 대기 중인 신고가 없음 (이미 처리됐거나 신고가 없는 대상) */
-    MEME_ACCUSE_NOT_FOUND(HttpStatus.NOT_FOUND, "처리 대기 중인 신고가 없습니다."),
+    /** 관리자 문서 목록: status가 all·visible·hidden이 아님 */
+    MEME_INVALID_STATUS_FILTER(HttpStatus.BAD_REQUEST, "문서 상태는 all, visible, hidden 중 하나여야 합니다."),
 
     /** 관리자 숨김·삭제: 사유가 없거나 sexual, hate, ad, false_info, etc가 아님 */
-    MEME_INVALID_MODERATION_REASON(HttpStatus.BAD_REQUEST, "처리 사유는 sexual, hate, ad, false_info, etc 중 하나여야 합니다.");
+    MEME_INVALID_MODERATION_REASON(HttpStatus.BAD_REQUEST, "처리 사유는 sexual, hate, ad, false_info, etc 중 하나여야 합니다."),
+
+    /** 관리자 임베딩 채우기: AI 기능이 꺼져 있음(TRENDIZM_AI_ENABLED가 false이거나 Gemini API 키가 없음) */
+    MEME_EMBEDDING_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "AI 기능이 꺼져 있어 임베딩을 채울 수 없습니다."),
+
+    /** 관리자 임베딩 채우기: 임베딩 작업 대기열이 가득 찼거나 서버가 꺼지는 중이라 작업이 취소됨 */
+    MEME_EMBEDDING_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "임베딩 작업이 밀려 있습니다. 잠시 후 다시 시도해 주세요.");
 
     private final HttpStatus status;
     private final String message;

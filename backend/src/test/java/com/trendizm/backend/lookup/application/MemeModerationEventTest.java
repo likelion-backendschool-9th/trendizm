@@ -3,6 +3,9 @@ package com.trendizm.backend.lookup.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
+import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.port.AccuseService;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.lookup.application.dto.MemeContentModeratedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
@@ -36,6 +39,9 @@ class MemeModerationEventTest {
 
     @Autowired
     private MemeModerationService moderationService;
+
+    @Autowired
+    private AccuseService accuseService;
 
     @Autowired
     private MemeRepository memeRepository;
@@ -102,6 +108,21 @@ class MemeModerationEventTest {
 
         assertThat(moderated()).containsExactly(new MemeContentModeratedEvent(
                 MemeComment.TABLE_NAME, reply.getId(), COMMENTER, tmi.getId(), "deleted", "sexual", "선정적"));
+    }
+
+    @Test
+    @DisplayName("작성자가 먼저 지운 댓글을 관리자가 지우면 남은 대기 신고만 닫고, 작성자 알림은 발행하지 않는다")
+    void 작성자가_지운_댓글() {
+        accuseService.accuse(new CreateAccuseCommand(MemeComment.TABLE_NAME, reply.getId(), COMMENTER, 999L, "hate", null));
+        reply.markDeleted();
+
+        moderationService.deleteComment(reply.getId(), "hate");
+
+        assertThat(moderated()).isEmpty();
+        assertThat(accuseService.getOpenAccuses(MemeComment.TABLE_NAME, reply.getId())).isEmpty();
+        assertThat(accuseService.getClosedAccuses(MemeComment.TABLE_NAME, reply.getId()))
+                .extracting(AccuseDetailResponse::closeAction).containsExactly("deleted");
+        assertError(() -> moderationService.deleteComment(reply.getId(), "hate"), MemeErrorCode.MEME_COMMENT_NOT_FOUND);
     }
 
     @Test

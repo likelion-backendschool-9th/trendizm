@@ -1,5 +1,7 @@
 // 백엔드 공통 응답 형식. 노션 WBS 1.7 "API 명세 작성"과 같다.
 
+import { unstable_rethrow } from "next/navigation";
+
 /** 필드별 입력값 오류. 400 INVALID_INPUT일 때만 온다 */
 export type FieldError = {
   field: string;
@@ -72,11 +74,17 @@ export function networkError(): ApiError {
   });
 }
 
-/** fetch를 실행하고, 네트워크 오류(TypeError)는 ApiError(NETWORK_ERROR)로 바꾼다. 요청 취소(AbortError)는 그대로 던진다 */
+/**
+ * fetch를 실행하고, 네트워크 오류(TypeError)는 ApiError(NETWORK_ERROR)로 바꾼다. 요청 취소(AbortError)는 그대로 던진다.
+ * Next 내부 오류는 바꾸지 않고 그대로 던진다(unstable_rethrow). 요청 때 Next가 먼저 미리 그려 보는 단계에서는
+ * fetch(no-store)가 멈춰 있다가 내부 오류로 거절되는데, 이것을 네트워크 오류로 바꾸면 오류를 칸마다 따로 처리하는 화면이
+ * 진짜 실패로 보고 요청마다 실패 로그를 남긴다(#176). 브라우저에서는 브라우저용 구현이 라우터 오류만 다시 던진다
+ */
 export async function fetchOrNetworkError(input: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(input, init);
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof DOMException && error.name === "AbortError") {
       throw error;
     }

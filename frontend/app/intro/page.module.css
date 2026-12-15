@@ -1,0 +1,51 @@
+/* 서비스 소개 화면 틀. 공통 헤더·사이드바·푸터와 따로 된 머리글 없이 화면 전체를 쓰고, 소개를 가운데에 놓는다 */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--b-bg);
+}
+
+/* 사이드바가 없으니 b-page의 왼쪽 여백(사이드바 옆 간격)을 좌우 같게 맞추고, 가운데에 놓는다 */
+.page {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  padding-inline: var(--gutter);
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1080px;
+  gap: 28px;
+}
+
+/* 왼쪽에 제목 묶음, 오른쪽 위에 "건너뛰기"(홈으로) */
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.headText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.skip {
+  flex: none;
+}
+
+@media (max-width: 767px) {
+  .page {
+    align-items: flex-start;
+  }
+
+  .wrap {
+    gap: 20px;
+  }
+}

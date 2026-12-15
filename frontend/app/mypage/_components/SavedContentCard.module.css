@@ -51,7 +51,7 @@
   font-size: var(--text-sm);
 }
 
-/* ── 추천받은 상품 ── */
+/* ── 추천 아이템(잠긴 상태라 개수만) ── */
 
 .product {
   display: flex;
@@ -79,26 +79,10 @@
   font-size: var(--text-xs);
 }
 
-.productSpec {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px var(--space-2);
-  align-items: baseline;
-  margin-top: var(--space-2);
-  font-size: var(--text-md);
-}
-
-.productSpec dt {
-  color: var(--color-text-tertiary);
-  font-size: var(--text-xs);
-}
-
-.productSpec dd {
-  font-weight: var(--weight-semibold);
-}
-
-.productSpec .price {
-  font-weight: var(--weight-bold);
+.productNote {
+  margin-top: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
 }
 
 /* ── 호·불호 평점 ── */
@@ -135,6 +119,33 @@
   font-weight: var(--weight-bold);
 }
 
+/* ── 밈 ── */
+
+.row .memeThumb {
+  display: flex;
+  flex: 0 0 120px;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 경고 문서의 썸네일은 흐리게 한다(최근 본 밈과 같다) */
+.blurred {
+  filter: blur(5px);
+  transform: scale(1.1);
+}
+
+/* ── 볼 수 없는 글 ── */
+
+.unavailable {
+  color: var(--color-text-tertiary);
+}
+
+/* 저장 해제 버튼. 줄 오른쪽 끝에 둔다 */
+.action {
+  flex: none;
+  align-self: flex-start;
+}
+
 @media (max-width: 767px) {
   .row {
     flex-wrap: wrap;
@@ -149,6 +160,11 @@
 
   .row .poster {
     flex-basis: 72px;
+    align-self: flex-start;
+  }
+
+  .row .memeThumb {
+    flex-basis: 96px;
     align-self: flex-start;
   }
 }

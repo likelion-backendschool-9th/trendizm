@@ -75,7 +75,8 @@ export default function RankingLinks({ links }: RankingLinksProps) {
   );
 }
 
-// 관련 링크 썸네일. 플랫폼 CDN의 외부 이미지라 next/image의 허용 도메인 설정을 쓸 수 없어서 <img>를 쓴다.
+// 관련 링크 썸네일. 백엔드가 받아 저장한 파일(/images/thumbs/...)이고, 예전 데이터에는 플랫폼 CDN 주소가 섞여 있어
+// next/image 대신 <img>를 쓴다.
 // 썸네일 주소가 없거나(null), 만료되거나 지워져 불러오지 못하면 깨진 그림 대신 회색 면(.thumb)에 그림 아이콘을 보여 준다.
 // 제목이 바로 옆에 있어 alt는 비운다.
 function RankingThumbnail({ src }: { src: string | null }) {

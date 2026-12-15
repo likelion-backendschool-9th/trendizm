@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import styles from "@/app/item/[id]/_components/RecommendForm.module.css";
+import { AD_DISCLOSURES, paidDisclosures, toggleAdDisclosure } from "@/app/item/_lib/adDisclosure";
+import type { ItemAdDisclosure } from "@/app/item/_lib/types";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
@@ -24,11 +26,17 @@ const FIELDS = [
 
 // 추천 아이템 등록 폼. POST /api/items/{id}/recommendations
 // 입력값 오류(400 INVALID_INPUT)는 칸 아래에, 그 밖의 오류는 폼 위에 보여 준다.
-// TODO(item): 광고 표시 고르기(유료 광고, 내돈내산 등)와 확인 문구는 백엔드에 칸이 생기면 넣는다.
+// 광고 표시는 하나 이상 골라야 한다. 대가는 여러 개 고를 수 있고, 해당 없음은 혼자만 고를 수 있다.
+// 고른 값은 잠긴 카드에도 태그와 안내 문장으로 보인다(AdDisclosureTags.tsx, AdDisclosureNote.tsx).
+// 확인 문구에 체크해야 등록된다. 광고 표시를 바꾸면 확인할 내용이 달라지므로 체크를 푼다.
 export default function RecommendForm({ questionId, onDone, onCancel }: RecommendFormProps) {
   const [error, setError] = useState<ApiError | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
+  const [adDisclosures, setAdDisclosures] = useState<ItemAdDisclosure[]>([]);
+  const [adError, setAdError] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const [confirmError, setConfirmError] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,6 +50,17 @@ export default function RecommendForm({ questionId, onDone, onCancel }: Recommen
     }
 
     setPriceError(null);
+    // 둘 다 빠뜨렸으면 한 번에 알린다. 하나씩 고치고 다시 누르지 않게
+    if (adDisclosures.length === 0) {
+      setAdError("해당하는 항목을 하나 이상 골라 주세요. 대가를 받지 않았다면 ‘해당 없음’을 골라 주세요.");
+    }
+    if (!confirmed) {
+      setConfirmError(true);
+    }
+    if (adDisclosures.length === 0 || !confirmed) {
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
     try {
@@ -58,6 +77,7 @@ export default function RecommendForm({ questionId, onDone, onCancel }: Recommen
           description: text("description"),
           imageUrl: text("imageUrl") || null,
           linkUrl: text("linkUrl") || null,
+          adDisclosures,
         },
       });
       onDone();
@@ -111,6 +131,57 @@ export default function RecommendForm({ questionId, onDone, onCancel }: Recommen
           </span>
         )}
       </label>
+      <fieldset className="b-field">
+        <legend className={`b-lab ${styles.legend}`}>
+          이 추천과 관련해 해당하는 것을 모두 골라 주세요 <span className="b-req">*</span>
+        </legend>
+        <div className="b-optg">
+          {AD_DISCLOSURES.map((option) => (
+            <label key={option.slug} className={`b-opt ${styles.opt}`}>
+              <input
+                type="checkbox"
+                checked={adDisclosures.includes(option.slug)}
+                onChange={() => {
+                  setAdDisclosures((selected) => toggleAdDisclosure(selected, option.slug));
+                  setAdError(null);
+                  setConfirmed(false);
+                }}
+              />
+              {option.label}
+            </label>
+          ))}
+        </div>
+        {(adError ?? error?.fieldMessage("adDisclosures")) && (
+          <span role="alert" className="b-err">
+            {adError ?? error?.fieldMessage("adDisclosures")}
+          </span>
+        )}
+        <span className="b-hint">
+          고른 내용은 추천 아이템 카드에 표시돼요(해당 없음은 표시하지 않아요). 대가를 받지 않았다면 해당 없음을 골라 주세요.
+          해당 없음은 다른 항목과 함께 고를 수 없어요. 사실과 다르면 운영자가 추천을 숨길 수 있어요.
+        </span>
+      </fieldset>
+      <div className="b-field">
+        <label className="b-check">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(event) => {
+              setConfirmed(event.target.checked);
+              setConfirmError(false);
+            }}
+            aria-invalid={confirmError ? true : undefined}
+          />
+          {paidDisclosures(adDisclosures).length > 0
+            ? "선택한 광고 표시 외에 이 제품과 관련해 받은 금전·물품·할인은 없습니다."
+            : "이 제품과 관련해 금전·물품·할인을 받은 적이 없습니다."}
+        </label>
+        {confirmError && (
+          <span role="alert" className="b-err">
+            확인 문구에 체크해 주세요.
+          </span>
+        )}
+      </div>
       <div className={styles.actions}>
         <button type="button" onClick={onCancel} className="b-btn b-btn-sec">
           취소

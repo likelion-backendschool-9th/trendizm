@@ -7,9 +7,9 @@ import Icon from "@/components/Icon";
 
 // 와이어프레임: 밈 검색 - 입력
 // 검색 방식은 두 가지다.
-// - AI 검색(새로 추가): 단어만 넣으면 AI가 몇 가지를 묻고, 가장 맞는 사이트 주소 후보와 그 주소에 등록된 단어를 보여 준다.
+// - AI에게 묻기: 문장으로 물으면 챗봇(/chat)이 등록된 문서를 근거로 답한다.
 // - 직접 검색(와이어프레임의 기존 방식): 사이트 주소와 단어를 함께 넣어 검색한다.
-// 주소로 방식을 고를 수 있다: /lookup?mode=manual. 헤더 검색창은 /lookup?q=단어로 보내고, 그러면 AI 검색을 바로 시작한다.
+// 주소로 방식을 고를 수 있다: /lookup?mode=manual.
 
 export const metadata: Metadata = {
   title: "밈 검색",

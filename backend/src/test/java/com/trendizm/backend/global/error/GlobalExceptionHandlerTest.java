@@ -12,6 +12,7 @@ import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
@@ -145,6 +146,14 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName("쿼리를 UTF-8로 풀지 못하면 400 INVALID_INPUT이다. IllegalStateException 전체는 500으로 남는다")
+    void 깨진_쿼리_문자() throws Exception {
+        mockMvc.perform(get("/test/bad-query"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+
+    @Test
     @DisplayName("예상하지 못한 예외는 500 INTERNAL_ERROR로 응답하고 내부 메시지를 노출하지 않는다")
     void 예상하지_못한_예외() throws Exception {
         mockMvc.perform(get("/test/unexpected"))
@@ -229,6 +238,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/unexpected")
         void unexpected() {
             throw new IllegalStateException("DB 비밀번호가 틀렸습니다");
+        }
+
+        @GetMapping("/test/bad-query")
+        void badQuery() {
+            throw new InvalidParameterException("Character decoding failed. Parameter [q]");
         }
     }
 }

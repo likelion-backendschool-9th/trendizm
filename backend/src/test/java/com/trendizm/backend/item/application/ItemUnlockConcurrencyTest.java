@@ -8,6 +8,7 @@ import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemResponse;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.application.port.out.ItemUnlockRepository;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.point.application.exception.PointErrorCode;
 import com.trendizm.backend.point.application.port.PointHistoryFilter;
@@ -34,7 +35,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 요청마다 트랜잭션이 커밋되어야 해서 @Transactional을 붙이지 않고, 테스트가 끝나면 테이블을 비운다.
  */
 @SpringBootTest
-@Sql(statements = {"DELETE FROM point_histories", "DELETE FROM point_wallets", "DELETE FROM item_unlocks",
+@Sql(statements = {"DELETE FROM point_lots", "DELETE FROM point_histories", "DELETE FROM point_wallets", "DELETE FROM item_unlocks",
         "DELETE FROM items", "DELETE FROM item_questions"}, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class ItemUnlockConcurrencyTest {
 
@@ -62,7 +63,7 @@ class ItemUnlockConcurrencyTest {
         questionId = itemService.createQuestion(
                 new CreateItemQuestionCommand(ASKER, ItemSubcategory.CLOTHING, "양말 추천해주세요", "따뜻한 양말")).id();
         itemId = itemService.createRecommendation(new CreateItemCommand(questionId, RECOMMENDER, "포근 양말", null,
-                null, null, "정말 따뜻해요", null, null)).id();
+                null, null, "정말 따뜻해요", null, null, List.of(ItemAdDisclosure.NONE))).id();
     }
 
     @Test

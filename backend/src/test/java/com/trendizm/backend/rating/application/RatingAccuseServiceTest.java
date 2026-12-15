@@ -1,5 +1,6 @@
 package com.trendizm.backend.rating.application;
 
+import com.trendizm.backend.rating.application.dto.RatingReviewQuery;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -84,6 +85,18 @@ class RatingAccuseServiceTest {
     }
 
     @Test
+    @DisplayName("후기 신고는 신고 당시 본문을 남기고, 작성자가 그 뒤에 다시 저장해 고쳐도 남긴 글은 바뀌지 않는다")
+    void 후기_신고_당시_글() {
+        ratingAccuseService.accuseReview(command(reviewId, reporter));
+        ratingService.saveReview(new SaveRatingReviewCommand(contentId, writer, Sentiment.LIKE, 5,
+                "고친 제목", "고친 본문", null, null));
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT target_content FROM accuses WHERE target = 'ratings' AND target_id = ? AND user_id = ?",
+                String.class, reviewId, reporter)).isEqualTo("본문");
+    }
+
+    @Test
     @DisplayName("내용을 가린 후기(경고문)도 신고할 수 있다")
     void 가린_후기_신고() {
         ratingService.saveReview(new SaveRatingReviewCommand(contentId, writer, Sentiment.DISLIKE, 1,
@@ -120,5 +133,18 @@ class RatingAccuseServiceTest {
 
         assertError(() -> ratingAccuseService.accuseReview(new CreateRatingAccuseCommand(reviewId, reporter, "ad", null)),
                 AccuseErrorCode.ACCUSE_ALREADY_EXISTS);
+    }
+
+    @Test
+    @DisplayName("신고한 후기는 신고한 회원에게만 accusedByMe가 true로 보인다")
+    void 내가_신고했는지() {
+        ratingAccuseService.accuseReview(command(reviewId, reporter));
+
+        assertThat(ratingService.getReviews(new RatingReviewQuery(contentId, null, null, reporter, 0, 20)).content())
+                .singleElement().satisfies(review -> assertThat(review.accusedByMe()).isTrue());
+        assertThat(ratingService.getReviews(new RatingReviewQuery(contentId, null, null, writer, 0, 20)).content())
+                .singleElement().satisfies(review -> assertThat(review.accusedByMe()).isFalse());
+        assertThat(ratingService.getReviews(new RatingReviewQuery(contentId, null, null, null, 0, 20)).content())
+                .singleElement().satisfies(review -> assertThat(review.accusedByMe()).isFalse());
     }
 }

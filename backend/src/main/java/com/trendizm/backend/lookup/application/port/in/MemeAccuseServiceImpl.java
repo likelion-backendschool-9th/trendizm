@@ -34,7 +34,7 @@ public class MemeAccuseServiceImpl implements MemeAccuseService {
         Meme meme = memeRepository.findById(command.targetId())
                 .filter(found -> !found.isHidden())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
-        return accuse(Meme.TABLE_NAME, meme.getId(), meme.getUserId(), command);
+        return accuse(Meme.TABLE_NAME, meme.getId(), meme.getUserId(), null, command);
     }
 
     @Override
@@ -43,7 +43,8 @@ public class MemeAccuseServiceImpl implements MemeAccuseService {
         MemeInterpretation interpretation = interpretationRepository.findById(command.targetId())
                 .filter(this::isVisible)
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND));
-        return accuse(MemeInterpretation.TABLE_NAME, interpretation.getId(), interpretation.getUserId(), command);
+        return accuse(MemeInterpretation.TABLE_NAME, interpretation.getId(), interpretation.getUserId(),
+                interpretation.getText(), command);
     }
 
     @Override
@@ -55,7 +56,7 @@ public class MemeAccuseServiceImpl implements MemeAccuseService {
                         .filter(this::isVisible)
                         .isPresent())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_COMMENT_NOT_FOUND));
-        return accuse(MemeComment.TABLE_NAME, comment.getId(), comment.getUserId(), command);
+        return accuse(MemeComment.TABLE_NAME, comment.getId(), comment.getUserId(), comment.getContent(), command);
     }
 
     /** 의견이 공개이고, 그 의견이 달린 문서도 공개인지 */
@@ -64,9 +65,13 @@ public class MemeAccuseServiceImpl implements MemeAccuseService {
                 && memeRepository.findById(interpretation.getMemeId()).filter(meme -> !meme.isHidden()).isPresent();
     }
 
-    /** 대상의 작성자를 신고받은 회원(targetUserId)으로 함께 넘긴다. 자기 글 신고 검사도 accuse가 이 값으로 한다 */
-    private AccuseResponse accuse(String target, Long targetId, Long targetUserId, CreateMemeAccuseCommand command) {
+    /**
+     * 대상의 작성자를 신고받은 회원(targetUserId)으로 함께 넘긴다. 자기 글 신고 검사도 accuse가 이 값으로 한다.
+     * content는 신고 당시의 글이다. 문서는 작성자가 고칠 수 없어 null로 넘긴다
+     */
+    private AccuseResponse accuse(String target, Long targetId, Long targetUserId, String content,
+                                  CreateMemeAccuseCommand command) {
         return accuseService.accuse(new CreateAccuseCommand(target, targetId, targetUserId,
-                command.userId(), command.reason(), command.description()));
+                command.userId(), command.reason(), command.description(), content));
     }
 }

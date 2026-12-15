@@ -20,6 +20,9 @@ public interface MemeInterpretationVoteRepository {
     /** 지금 투표가 type일 때만 지운다 */
     int deleteByInterpretationIdAndUserIdAndType(Long interpretationId, Long userId, MemeVoteType type);
 
+    /** 이 회원이 아닌 사람의 투표가 있는지 */
+    boolean existsByInterpretationIdAndUserIdNot(Long interpretationId, Long userId);
+
     /** 이 회원의 이 의견 투표. 엔티티를 거치지 않아 항상 DB 값이 나온다 */
     Optional<MyVote> findMyVote(Long interpretationId, Long userId);
 

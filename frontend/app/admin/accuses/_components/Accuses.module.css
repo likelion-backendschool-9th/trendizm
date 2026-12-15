@@ -1,0 +1,255 @@
+/* 관리자 신고 내역의 배치. 버튼·배지·탭·알약 모양은 공용 클래스(styles/components.css)가 정한다. */
+
+/* 자동 숨김 켜기·기준 수. 목록 필터와 따로 둔다 */
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-muted);
+}
+
+.settingMain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.thresholdLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.setting .threshold {
+  width: 5rem;
+  height: 32px;
+  padding: 0 var(--space-2);
+}
+
+/* 종류 필터는 왼쪽, 처리 대기·처리됨은 오른쪽. 좁으면 줄을 바꾼다 */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-block: var(--space-5);
+}
+
+/* 처리됨 보기에서만 나오는 기간 줄. 종류 필터 바로 아래에 붙인다 */
+.periods {
+  margin-top: calc(var(--space-2) * -1);
+  margin-bottom: var(--space-5);
+}
+
+/* 방금 한 처리. 읽어 주는 영역이라 비어 있어도 남겨 둔다 */
+.notice:not(:empty) {
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg-muted);
+}
+
+.total {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* 처리한 카드가 있을 때 페이지 번호 자리에 놓는다 */
+.reload {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-6);
+}
+
+/* ── 신고 카드 ── */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block: var(--space-5);
+}
+
+.card + .card {
+  border-top: 1px solid var(--color-border);
+}
+
+.head,
+.reasons,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.title {
+  min-width: 0;
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
+}
+
+/* 긴 본문은 여섯 줄 높이에서 시작해 스크롤한다. 오른쪽 아래 모서리를 끌어 크기를 바꿀 수 있다 */
+.text {
+  overflow: auto;
+  resize: both;
+  min-width: min(240px, 100%);
+  max-width: 100%;
+  min-height: calc(1lh + var(--space-3) * 2);
+  max-height: calc(6lh + var(--space-3) * 2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-bg-subtle);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* 크기를 끌어 바꾸면 브라우저가 style에 height를 적는다. 그때부터는 여섯 줄보다 크게 늘릴 수 있다 */
+.text[style*="height"] {
+  max-height: none;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 추천 아이템: 왼쪽에 이미지, 오른쪽에 이름표와 값 */
+.recommendation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.image {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--color-border);
+  object-fit: cover;
+}
+
+.facts {
+  display: grid;
+  flex: 1 1 240px;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.facts dt {
+  color: var(--color-text-tertiary);
+}
+
+.facts dd {
+  overflow-wrap: anywhere;
+}
+
+.time {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.toggle {
+  margin-left: auto;
+}
+
+/* ── 펼친 신고 내용 ── 사유 | 내용 | 신고한 사람·시각 */
+
+/* 지금 글과 다른 신고 당시 글. 신고 목록 위에 둔다 */
+.before {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.beforeTitle {
+  font-size: var(--text-sm);
+}
+
+.beforeTitle span {
+  color: var(--color-text-tertiary);
+  font-weight: normal;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  padding-inline: var(--space-4);
+  background: var(--color-bg-subtle);
+}
+
+.details > li {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+
+.details > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.details > li > :first-child {
+  justify-self: start;
+}
+
+.description {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.reporter {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+/* ── 확인 팝업 ── */
+
+.reasonField {
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 767px) {
+  .details > li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+}

@@ -57,7 +57,7 @@ class AccuseThresholdTest {
         for (long user = 1; user <= 3; user++) {
             accuse(TARGET, 10L, user);
         }
-        accuseService.closeOpenAccuses(TARGET, 10L);
+        accuseService.closeOpenAccuses(TARGET, 10L, "hidden");
 
         accuse(TARGET, 10L, 4L);
         accuse(TARGET, 10L, 5L);

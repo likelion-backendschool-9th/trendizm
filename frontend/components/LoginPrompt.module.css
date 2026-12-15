@@ -1,0 +1,13 @@
+/* 글쓰기 입력칸 대신 보이는 로그인 안내. 왼쪽 글, 오른쪽 [로그인] */
+.prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 14px 16px;
+  border-radius: var(--b-r-2);
+  background: var(--b-bg-2);
+  color: var(--b-ink-2);
+  font-size: var(--b-fs-small);
+}

@@ -21,6 +21,8 @@ type ModalProps = {
   open: boolean;
   /** 닫기 버튼, Esc, 배경 클릭 때 불린다 */
   onClose: () => void;
+  /** 요청을 보내는 중처럼 닫으면 안 될 때 true. 닫기 버튼, Esc, 배경 클릭을 막는다. actions의 버튼은 부르는 쪽에서 막는다 */
+  busy?: boolean;
   title: string;
   /** 핵심 설명 */
   children?: ReactNode;
@@ -28,7 +30,7 @@ type ModalProps = {
   actions?: ReactNode;
 };
 
-export default function Modal({ open, onClose, title, children, actions }: ModalProps) {
+export default function Modal({ open, onClose, busy = false, title, children, actions }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -47,11 +49,21 @@ export default function Modal({ open, onClose, title, children, actions }: Modal
       ref={dialogRef}
       className="modal"
       aria-labelledby={titleId}
-      // Esc로 닫히면 브라우저가 close 이벤트를 보낸다. 부모의 open 상태를 맞춘다
-      onClose={onClose}
+      onCancel={(event) => {
+        if (busy) event.preventDefault();
+      }}
+      // Esc로 닫히면 브라우저가 close 이벤트를 보낸다. 부모의 open 상태를 맞춘다.
+      // 브라우저는 Esc를 연달아 누르면 onCancel에서 막아도 닫으므로, 그때는 다시 연다
+      onClose={() => {
+        if (busy && open) {
+          dialogRef.current?.showModal();
+        } else {
+          onClose();
+        }
+      }}
       // dialog 자신을 눌렀다면 내용 바깥(배경)을 누른 것이다
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
+        if (event.target === event.currentTarget && !busy) {
           onClose();
         }
       }}
@@ -60,7 +72,13 @@ export default function Modal({ open, onClose, title, children, actions }: Modal
         <h2 id={titleId} className="modal-title">
           {title}
         </h2>
-        <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="닫기" onClick={onClose}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-icon btn-sm"
+          aria-label="닫기"
+          disabled={busy}
+          onClick={onClose}
+        >
           <Icon name="close" size={18} />
         </button>
       </div>

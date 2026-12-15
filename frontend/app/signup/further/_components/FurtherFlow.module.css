@@ -52,6 +52,13 @@
   transition: width var(--duration) var(--ease);
 }
 
+/* 진행 막대 아래, 사용자화 정보가 쓰이는 곳 안내 */
+.notice {
+  margin-top: var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
 /* ── 가운데: 질문 ── */
 
 /* 질문·조건 안내·알약을 모두 가운데에 놓는다 */
@@ -126,6 +133,13 @@
   min-width: 96px;
 }
 
+/* 하단 고정 내비(1023px 이하) 바로 위에 붙인다 */
+@media (max-width: 1023px) {
+  .bar {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 767px) {
   .top {
     padding-top: var(--space-5);
@@ -148,11 +162,6 @@
     margin-top: var(--space-8);
   }
 
-  /* 하단 고정 내비 바로 위에 붙인다 */
-  .bar {
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
-  }
-
   .barInner {
     flex-wrap: wrap;
     padding-block: var(--space-3);
@@ -168,4 +177,12 @@
   .barActions {
     margin-left: auto;
   }
+}
+
+/* 질문을 불러오는 중이거나 불러오지 못했을 때 */
+.state {
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-secondary);
 }

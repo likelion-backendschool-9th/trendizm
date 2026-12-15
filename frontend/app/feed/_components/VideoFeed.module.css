@@ -1,4 +1,4 @@
-/* 트렌드 피드(전체·숏폼·롱폼). 위에 알고리즘 키워드, 아래에 영상 격자를 둔다. */
+/* 트렌드 피드(전체·숏폼·롱폼). 위에 알고리즘 클러스터, 아래에 영상 격자를 둔다. */
 
 /* ── 제목 줄 ── */
 
@@ -14,27 +14,37 @@ header.head {
   gap: var(--space-1);
 }
 
-/* ── 키워드 ── */
-
-/* 아래 줄로 갈수록 흐려진다. 첫 줄은 그대로 두고 그 아래부터 옅어진다 */
-.keywords {
-  -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0) 0%, rgb(0 0 0) 32%, rgb(0 0 0 / 0.3) 100%);
-  mask-image: linear-gradient(to bottom, rgb(0 0 0) 0%, rgb(0 0 0) 32%, rgb(0 0 0 / 0.3) 100%);
+/* 비로그인의 클러스터 설정 버튼. 공용 .btn:disabled(0.4)보다 덜 흐리게 둔다 */
+.titleRow > .settingsDisabled:disabled {
+  opacity: 0.5;
 }
 
+/* ── 키워드(클러스터 칩) ── */
+
+/* 제목 옆의 "· 상위 10개" */
+.keywordCount {
+  margin-right: var(--space-1);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* 제목 줄의 선택 초기화. 설정 아이콘에 5px 더 붙인다 */
+.titleReset {
+  margin-left: -5px;
+}
+
+/* 칩은 화면 폭에 맞춰 줄을 바꾼다. 칩이 10개까지라 폭 구간마다 배치를 바꾸지 않고 하나로 둔다(창 폭을 바꿔도 칩이 자연스럽게 따라온다) */
 .keywordList {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-/* 누르는 것이 아니라서 알약의 손가락 커서와 올림 효과를 끈다 */
-.keywordList .keyword {
-  cursor: default;
-}
-
-.keywordList .keyword:hover {
-  background: var(--color-bg-muted);
+/* 키워드를 불러오는 동안의 알약 자리. 높이는 .chip과 같다 */
+.keywordSkeleton {
+  height: 36px;
+  border-radius: var(--radius-full);
 }
 
 /* ── 영상 격자 ── */
@@ -61,6 +71,11 @@ header.head {
 
 .card {
   min-width: 0;
+}
+
+/* 칸 전체가 원래 게시물로 가는 링크다(FeedLink) */
+.link {
+  display: block;
 }
 
 /* ── 전체 탭 ── 숏폼과 롱폼을 위아래로 쌓는다. 구역 사이는 36px이다 */
@@ -257,33 +272,39 @@ header.head {
   margin-top: var(--space-1);
 }
 
+/* 영상을 불러오는 동안의 제목·정보 줄 자리 */
+.titleSkeleton,
+.metaSkeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+}
+
+.titleSkeleton {
+  width: 85%;
+  height: 18px;
+  margin-top: var(--space-3);
+}
+
+.metaSkeleton {
+  width: 50%;
+  height: 14px;
+  margin-top: var(--space-2);
+}
+
 /* ── 더보기 ── */
 
 .more {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
   margin-top: var(--space-12);
 }
 
-/* 태블릿 이하: 키워드를 3줄로 두고 좌우로 민다. 화면 양 끝까지 밀리도록 여백만큼 바깥으로 뺀다 */
-@media (max-width: 1023px) {
-  .keywords {
-    margin-inline: calc(var(--gutter) * -1);
-    padding-inline: var(--gutter);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .keywords::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* 한 줄에 놓을 개수(--keywords-per-row)는 VideoFeed.tsx가 키워드 수로 계산해 넘긴다 */
-  .keywordList {
-    display: grid;
-    grid-template-columns: repeat(var(--keywords-per-row), max-content);
-    width: max-content;
-  }
+.moreError {
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  text-align: center;
 }
 
 @media (max-width: 767px) {
@@ -316,5 +337,121 @@ header.head {
 
   .more {
     margin-top: var(--space-10);
+  }
+}
+
+/* ── 오른쪽 아래 클러스터 버튼(ClusterFloatingButton) ── */
+
+.fabWrap {
+  position: fixed;
+  right: max(var(--space-6), env(safe-area-inset-right));
+  bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.fab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+  cursor: pointer;
+}
+
+.fab:hover {
+  background: var(--color-bg-subtle);
+}
+
+.fab:focus-visible {
+  outline: 2px solid var(--gray-900);
+  outline-offset: 2px;
+}
+
+/* 고른 칩 수 */
+.fabCount {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--gray-900);
+  color: var(--color-text-inverse);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  line-height: 20px;
+  text-align: center;
+}
+
+/* 버튼 위의 작은 창 */
+.fabPanel {
+  width: min(360px, calc(100vw - var(--space-6) * 2));
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+}
+
+.fabPanelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  margin-bottom: var(--space-3);
+}
+
+.fabPanelTitle {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+/* 창 제목 옆의 "(인기 10개)"는 제목 줄과 같은 작은 글씨로 둔다 */
+.fabPanelTitle .keywordCount {
+  font-weight: var(--weight-regular);
+}
+
+/* 창 머리 오른쪽: 선택 초기화, 닫기 */
+.fabPanelActions {
+  display: flex;
+  align-items: center;
+}
+
+.fabChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* 하단 고정 내비가 있는 폭(1023px 이하): 버튼은 내비 위에 두고, 창은 아래에서 올라오는 시트로 연다 */
+@media (max-width: 1023px) {
+  .fabWrap {
+    right: max(var(--space-4), env(safe-area-inset-right));
+    bottom: calc(var(--bottom-nav-height) + var(--space-4) + env(safe-area-inset-bottom));
+  }
+
+  .fabPanel {
+    position: fixed;
+    right: 0;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+    left: 0;
+    width: auto;
+    max-height: 60vh;
+    padding: var(--space-5) var(--gutter);
+    border-width: 1px 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
 }

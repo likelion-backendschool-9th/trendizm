@@ -1,4 +1,4 @@
-/* 저장한 콘텐츠: 요약 → 저장 목록(제목·정렬 → 걸러 보기 → 목록) → 페이지 번호 */
+/* 저장한 콘텐츠: 안내 → 저장 목록(제목·개수 → 걸러 보기 → 목록) → 페이지 번호 */
 
 /* ── 요약 ── */
 
@@ -37,18 +37,11 @@
   margin-top: var(--space-10);
 }
 
-/* 제목과 개수는 왼쪽, 정렬은 오른쪽 끝 */
+/* 제목 옆에 개수 */
 .listHead {
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-}
-
-/* 공용 .select의 폭(100%)을 덮어쓰므로 선택자를 한 단계 더 구체적으로 적는다 */
-.listHead .sort {
-  flex: none;
-  width: auto;
-  margin-left: auto;
 }
 
 .filters {
@@ -63,6 +56,22 @@
 
 .list {
   padding-inline: var(--space-6);
+}
+
+/* 해제 실패 안내. 목록 바로 위에 둔다 */
+.removeError {
+  margin-bottom: var(--space-3);
+}
+
+/* 비었을 때 안내 */
+.state {
+  padding: var(--space-6);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+}
+
+.state :global(.icon) {
+  vertical-align: -2px;
 }
 
 /* 지금 보는 범위. 바로 아래 페이지 번호와 한 묶음으로 보이게 붙인다 */

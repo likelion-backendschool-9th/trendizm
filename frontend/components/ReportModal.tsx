@@ -19,7 +19,7 @@ export type ReportTarget = {
   label: string;
   /**
    * 신고를 보낼 API 주소. 예: /api/lookup/comments/3/accuses
-   * 신고 API가 아직 없는 대상(평점 후기, 아이템 질문·댓글)은 비워 둔다. 그러면 보내지 않고 준비 중이라고 알린다.
+   * 아직 신고 API와 연결하지 않은 대상은 비워 둔다. 그러면 보내지 않고 준비 중이라고 알린다.
    */
   path?: string;
 };
@@ -42,16 +42,27 @@ type ReportModalProps = {
   onClose: () => void;
   /** 신고가 접수된 뒤에 불린다(모달은 스스로 닫힌다) */
   onDone?: () => void;
+  /**
+   * 이미 신고한 대상(ACCUSE_ALREADY_EXISTS)이면 불린다(모달은 스스로 닫힌다). 화면이 버튼을 "신고함"으로 바꿀 때 쓴다.
+   * 넘기지 않으면 서버 문구를 모달 안에 보인다
+   */
+  onAlreadyReported?: () => void;
 };
 
-export default function ReportModal({ target, onClose, onDone }: ReportModalProps) {
+export default function ReportModal({ target, onClose, onDone, onAlreadyReported }: ReportModalProps) {
   return (
     // 대상이 바뀌면 고른 사유와 내용을 비우도록 대상마다 새로 그린다
-    <ReportForm key={target ? `${target.path ?? ""}|${target.label}` : "closed"} target={target} onClose={onClose} onDone={onDone} />
+    <ReportForm
+      key={target ? `${target.path ?? ""}|${target.label}` : "closed"}
+      target={target}
+      onClose={onClose}
+      onDone={onDone}
+      onAlreadyReported={onAlreadyReported}
+    />
   );
 }
 
-function ReportForm({ target, onClose, onDone }: ReportModalProps) {
+function ReportForm({ target, onClose, onDone, onAlreadyReported }: ReportModalProps) {
   const descriptionId = useId();
   const errorId = useId();
   const [reason, setReason] = useState<ReasonSlug | null>(null);
@@ -73,7 +84,7 @@ function ReportForm({ target, onClose, onDone }: ReportModalProps) {
       return;
     }
     if (!target.path) {
-      // TODO(accuse): 평점 후기, 아이템 질문·댓글 신고 API가 생기면 그 화면에서 path를 넘긴다
+      // 신고 API와 연결하지 않은 대상(path 없음)은 보내지 않는다. 연결할 때 그 화면에서 path를 넘긴다
       setError("이 글의 신고 접수는 아직 준비 중이에요.");
       return;
     }
@@ -85,6 +96,11 @@ function ReportForm({ target, onClose, onDone }: ReportModalProps) {
       onClose();
       onDone?.();
     } catch (caught) {
+      if (onAlreadyReported && caught instanceof ApiError && caught.code === "ACCUSE_ALREADY_EXISTS") {
+        onClose();
+        onAlreadyReported();
+        return;
+      }
       // 이미 신고한 대상, 내가 쓴 글 등은 서버가 보낸 문구를 그대로 보인다
       setError(caught instanceof ApiError ? caught.message : "신고를 접수하지 못했어요. 잠시 후 다시 시도해 주세요.");
     } finally {

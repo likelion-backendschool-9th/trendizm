@@ -68,6 +68,9 @@ class PointControllerTest {
         mockMvc.perform(get("/api/points").param("size", "101").with(user(LOGIN_USER)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        mockMvc.perform(get("/api/points").param("page", "2147483647").with(user(LOGIN_USER)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         verifyNoInteractions(pointService);
     }
 

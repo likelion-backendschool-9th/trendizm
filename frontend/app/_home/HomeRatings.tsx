@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import styles from "@/app/page.module.css";
 import type { RatingContentSummary } from "@/app/rating/_lib/types";
 import Icon from "@/components/Icon";
@@ -15,7 +16,9 @@ export default async function HomeRatings() {
   try {
     const page = await serverFetch<PageResponse<RatingContentSummary>>(`/api/ratings?page=0&size=${SIZE}&sort=reviews`);
     contents = page.content;
-  } catch {
+  } catch (error) {
+    // Next 내부 오류(미리 그리기 중단, notFound·redirect 등)는 삼키지 않고 다시 던진다(#176)
+    unstable_rethrow(error);
     // 메인페이지는 한 구역이 실패해도 나머지를 보여 준다
     return <p className={`b-empty ${styles.blockEmpty}`}>평점을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>;
   }

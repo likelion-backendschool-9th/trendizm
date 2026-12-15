@@ -10,7 +10,9 @@ import com.trendizm.backend.item.application.dto.CreateItemCommand;
 import com.trendizm.backend.item.application.dto.CreateItemCommentCommand;
 import com.trendizm.backend.item.application.dto.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.ItemAdjacentQuestions;
+import com.trendizm.backend.item.application.dto.ItemBlockResponse;
 import com.trendizm.backend.item.application.dto.ItemCommentResponse;
+import com.trendizm.backend.item.application.dto.ItemQuestionConditions;
 import com.trendizm.backend.item.application.dto.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionResponse;
 import com.trendizm.backend.item.application.dto.ItemQuestionSummaryResponse;
@@ -18,10 +20,12 @@ import com.trendizm.backend.item.application.dto.ItemResponse;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
 import com.trendizm.backend.item.application.port.ItemService;
+import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemCategory;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
+import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,6 +48,9 @@ class ItemServiceTest {
     @Autowired
     private MemberService memberService;
 
+    @Autowired
+    private EntityManager entityManager;
+
     private Long asker;
     private Long recommender;
 
@@ -65,7 +72,8 @@ class ItemServiceTest {
     private ItemResponse recommend(Long questionId, Long userId) {
         return itemService.createRecommendation(new CreateItemCommand(questionId, userId, "포근 양말", "무신사",
                 12000, List.of("화이트", "폭신한 재질"), "정말 따뜻해요", "https://img.test/a.jpg",
-                "https://shop.test/a"));
+                "https://shop.test/a",
+                List.of(ItemAdDisclosure.NONE)));
     }
 
     private static void assertError(ThrowingCallable call, ErrorCode expected) {
@@ -243,6 +251,147 @@ class ItemServiceTest {
     }
 
     @Test
+    @DisplayName("작성자를 차단하면 그 회원의 질문 글이 목록에서 빠지고, 상세는 authorBlocked = true, 차단하지 않은 사람·비로그인에게는 그대로다")
+    void 차단_질문_목록() {
+        Long askerQuestion = question(ItemSubcategory.CLOTHING);
+        Long third = memberService.register(new RegisterMemberCommand("third@test.com", "encoded", "세번째", false));
+
+        itemService.blockQuestionAuthor(askerQuestion, recommender);
+        itemService.blockQuestionAuthor(askerQuestion, recommender);
+
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20, recommender)).content())
+                .extracting(ItemQuestionSummaryResponse::id).doesNotContain(askerQuestion);
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(ItemCategory.FASHION, ItemSubcategory.CLOTHING, 0, 20,
+                recommender)).content()).extracting(ItemQuestionSummaryResponse::id).doesNotContain(askerQuestion);
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20, third)).content())
+                .extracting(ItemQuestionSummaryResponse::id).contains(askerQuestion);
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content())
+                .extracting(ItemQuestionSummaryResponse::id).contains(askerQuestion);
+
+        assertThat(itemService.getQuestion(askerQuestion, recommender).authorBlocked()).isTrue();
+        assertThat(itemService.getQuestion(askerQuestion, third).authorBlocked()).isFalse();
+        assertThat(itemService.getBlocks(recommender)).extracting(ItemBlockResponse::nickname).containsExactly("질문자");
+    }
+
+    @Test
+    @DisplayName("차단한 회원의 댓글은 자리만 남고 내용·닉네임이 가려지며, 추천 아이템은 목록에서 빠진다")
+    void 차단_댓글_추천() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        Long commentId = comment(questionId, null, recommender);
+        recommend(questionId, recommender);
+
+        itemService.blockCommentAuthor(commentId, asker);
+
+        ItemCommentResponse hidden = itemService.getComments(questionId, asker, 0, 20).content().get(0);
+        assertThat(hidden.blocked()).isTrue();
+        assertThat(hidden.content()).isNull();
+        assertThat(hidden.authorNickname()).isNull();
+        assertThat(itemService.getComments(questionId, null, 0, 20).content().get(0).blocked()).isFalse();
+
+        assertThat(itemService.getRecommendations(questionId, asker)).isEmpty();
+        assertThat(itemService.getRecommendations(questionId, null)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("내 글의 작성자를 차단하면 ITEM_BLOCK_SELF. 차단을 풀면 다시 보이고, 남의 차단은 풀 수 없다(ITEM_BLOCK_NOT_FOUND)")
+    void 차단_거절과_해제() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        Long itemId = recommend(questionId, recommender).id();
+        assertError(() -> itemService.blockQuestionAuthor(questionId, asker), ItemErrorCode.ITEM_BLOCK_SELF);
+
+        itemService.blockRecommendationAuthor(itemId, asker);
+        Long blockId = itemService.getBlocks(asker).get(0).id();
+        assertError(() -> itemService.unblock(blockId, recommender), ItemErrorCode.ITEM_BLOCK_NOT_FOUND);
+
+        itemService.unblock(blockId, asker);
+        assertThat(itemService.getBlocks(asker)).isEmpty();
+        assertThat(itemService.getRecommendations(questionId, asker)).hasSize(1);
+        assertError(() -> itemService.unblock(blockId, asker), ItemErrorCode.ITEM_BLOCK_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("질문자가 해결 표시를 하면 상세와 목록에 solved = true로 보이고, 다시 풀 수 있다. 같은 요청을 두 번 해도 오류가 없다")
+    void 해결_표시() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        assertThat(itemService.getQuestion(questionId, null).solved()).isFalse();
+
+        itemService.changeSolved(questionId, asker, true);
+        itemService.changeSolved(questionId, asker, true);
+        assertThat(itemService.getQuestion(questionId, null).solved()).isTrue();
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content())
+                .filteredOn(summary -> summary.id().equals(questionId))
+                .singleElement()
+                .extracting(ItemQuestionSummaryResponse::solved)
+                .isEqualTo(true);
+
+        itemService.changeSolved(questionId, asker, false);
+        itemService.changeSolved(questionId, asker, false);
+        assertThat(itemService.getQuestion(questionId, null).solved()).isFalse();
+    }
+
+    @Test
+    @DisplayName("질문자가 아니면 ITEM_SOLVE_FORBIDDEN, 없거나 숨긴 글이면 ITEM_QUESTION_NOT_FOUND")
+    void 해결_표시_거절() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+
+        assertError(() -> itemService.changeSolved(questionId, recommender, true), ItemErrorCode.ITEM_SOLVE_FORBIDDEN);
+        assertError(() -> itemService.changeSolved(UNKNOWN_MEMBER, asker, true), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
+
+        itemService.changeQuestionVisibility(questionId, false);
+        assertError(() -> itemService.changeSolved(questionId, asker, true), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("질문자가 찾는 조건은 적은 칸만 앞뒤 공백을 지워 저장하고, 보이는 글자가 없는 칸(NBSP·폭 없는 공백 포함)은 null이다. 조건 없이 쓴 글은 모두 null이다")
+    void 찾는_조건() {
+        Long withConditions = itemService.createQuestion(new CreateItemQuestionCommand(asker, ItemSubcategory.CLOTHING,
+                "양말 추천해주세요", "따뜻한 양말을 찾아요",
+                new ItemQuestionConditions(" 세련된 ", "화이트", "\u200B", "\u00A0 "))).id();
+
+        ItemQuestionConditions saved = itemService.getQuestion(withConditions, null).conditions();
+        assertThat(saved).isEqualTo(new ItemQuestionConditions("세련된", "화이트", null, null));
+        assertThat(itemService.getQuestion(question(ItemSubcategory.CLOTHING), null).conditions())
+                .isEqualTo(ItemQuestionConditions.EMPTY);
+    }
+
+    @Test
+    @DisplayName("나도 궁금해요는 한 사람당 한 번이고, 상세에 수와 내가 눌렀는지를 보여 준다. 취소하면 줄고, 안 누른 글을 취소해도 오류가 없다")
+    void 나도_궁금해요() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        Long third = memberService.register(new RegisterMemberCommand("third@test.com", "encoded", "세번째", false));
+
+        itemService.markCurious(questionId, recommender);
+        itemService.markCurious(questionId, recommender);
+        itemService.markCurious(questionId, third);
+
+        ItemQuestionResponse seenByRecommender = itemService.getQuestion(questionId, recommender);
+        assertThat(seenByRecommender.curiousCount()).isEqualTo(2);
+        assertThat(seenByRecommender.curiousByMe()).isTrue();
+        assertThat(itemService.getQuestion(questionId, asker).curiousByMe()).isFalse();
+        assertThat(itemService.getQuestion(questionId, null).curiousByMe()).isFalse();
+
+        itemService.unmarkCurious(questionId, recommender);
+        itemService.unmarkCurious(questionId, recommender);
+        itemService.unmarkCurious(questionId, asker);
+
+        ItemQuestionResponse afterCancel = itemService.getQuestion(questionId, recommender);
+        assertThat(afterCancel.curiousCount()).isEqualTo(1);
+        assertThat(afterCancel.curiousByMe()).isFalse();
+    }
+
+    @Test
+    @DisplayName("내 글에 나도 궁금해요를 누르면 ITEM_CURIOUS_OWN_QUESTION, 없거나 숨긴 글이면 ITEM_QUESTION_NOT_FOUND")
+    void 나도_궁금해요_거절() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+
+        assertError(() -> itemService.markCurious(questionId, asker), ItemErrorCode.ITEM_CURIOUS_OWN_QUESTION);
+        assertError(() -> itemService.markCurious(UNKNOWN_MEMBER, recommender), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
+
+        itemService.changeQuestionVisibility(questionId, false);
+        assertError(() -> itemService.markCurious(questionId, recommender), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
+    }
+
+    @Test
     @DisplayName("추천 아이템은 등록자에게는 열린 상태, 다른 사람과 비로그인에게는 잠긴 상태(아이템 정보 null)로 보인다")
     void 추천_아이템_잠금() {
         Long questionId = question(ItemSubcategory.CLOTHING);
@@ -282,14 +431,19 @@ class ItemServiceTest {
     }
 
     @Test
-    @DisplayName("상세를 볼 때마다 조회수가 1씩 오르고, 목록에도 같은 조회수가 보인다")
+    @DisplayName("조회수는 회원마다 글 하나에 한 번만, 비로그인은 볼 때마다 오르고, 목록에도 같은 조회수가 보인다")
     void 조회수() {
         Long questionId = question(ItemSubcategory.CLOTHING);
 
         assertThat(itemService.getQuestion(questionId, null).viewCount()).isEqualTo(1);
-        assertThat(itemService.getQuestion(questionId, asker).viewCount()).isEqualTo(2);
+        assertThat(itemService.getQuestion(questionId, null).viewCount()).isEqualTo(2);
+        assertThat(itemService.getQuestion(questionId, asker).viewCount()).isEqualTo(3);
+        assertThat(itemService.getQuestion(questionId, asker).viewCount()).isEqualTo(3);
+        assertThat(itemService.getQuestion(questionId, recommender).viewCount()).isEqualTo(4);
         assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content().get(0).viewCount())
-                .isEqualTo(2);
+                .isEqualTo(4);
+        // 다른 글은 따로 센다
+        assertThat(itemService.getQuestion(question(ItemSubcategory.SHOES), asker).viewCount()).isEqualTo(1);
     }
 
     @Test
@@ -333,5 +487,87 @@ class ItemServiceTest {
                 .extracting(ItemCommentResponse::id).containsExactly(newer, popular, older);
         assertThat(itemService.getComments(questionId, null, ItemCommentSort.LIKES, 0, 2).totalElements())
                 .as("페이지 개수는 대댓글을 빼고 센다").isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("추천한 사람이 고른 광고 표시는 잠긴 아이템과 목록 미리보기에도 보인다")
+    void 광고_표시() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        Long itemId = itemService.createRecommendation(new CreateItemCommand(questionId, recommender, "협찬 양말", null,
+                null, List.of(), "설명", null, null, List.of(ItemAdDisclosure.PAID_AD))).id();
+
+        assertThat(itemService.getRecommendations(questionId, null)).singleElement().satisfies(item -> {
+            assertThat(item.locked()).isTrue();
+            assertThat(item.adDisclosures()).containsExactly("paid-ad");
+        });
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content())
+                .filteredOn(question -> question.id().equals(questionId))
+                .singleElement().satisfies(question -> assertThat(question.topRecommendations())
+                        .singleElement().satisfies(preview -> {
+                            assertThat(preview.id()).isEqualTo(itemId);
+                            assertThat(preview.adDisclosures()).containsExactly("paid-ad");
+                        }));
+    }
+
+    @Test
+    @DisplayName("대가는 여러 개 고를 수 있고(중복은 하나로, enum 순서로 저장), 해당 없음을 섞으면 ITEM_AD_DISCLOSURE_CONFLICT")
+    void 광고_표시_조합() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+
+        assertThat(recommendWith(questionId, ItemAdDisclosure.AFFILIATE, ItemAdDisclosure.FREE_PRODUCT,
+                ItemAdDisclosure.AFFILIATE).adDisclosures()).containsExactly("free-product", "affiliate");
+        assertError(() -> recommendWith(questionId, ItemAdDisclosure.NONE, ItemAdDisclosure.PAID_AD),
+                ItemErrorCode.ITEM_AD_DISCLOSURE_CONFLICT);
+    }
+
+    @Test
+    @DisplayName("광고 표시 칸이 생기기 전에 등록한 아이템(null)은 상세와 목록 미리보기에서 해당 없음이다")
+    void 예전_아이템_광고_표시() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        Long itemId = recommendWith(questionId, ItemAdDisclosure.PAID_AD).id();
+        entityManager.flush();
+        entityManager.createNativeQuery("UPDATE items SET ad_disclosures = NULL WHERE id = " + itemId).executeUpdate();
+        entityManager.clear();
+
+        assertThat(itemService.getRecommendations(questionId, null)).singleElement()
+                .satisfies(item -> assertThat(item.adDisclosures()).containsExactly("none"));
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content())
+                .filteredOn(question -> question.id().equals(questionId))
+                .singleElement().satisfies(question -> assertThat(question.topRecommendations())
+                        .singleElement().satisfies(preview ->
+                                assertThat(preview.adDisclosures()).containsExactly("none")));
+    }
+
+    @Test
+    @DisplayName("없앤 항목인 직접 구매(SELF_PAID)로 저장된 아이템은 상세와 목록 미리보기에서 해당 없음이고, 관리자 광고 표시는 그대로 읽는다")
+    void 직접_구매로_저장된_아이템() {
+        Long questionId = question(ItemSubcategory.CLOTHING);
+        Long itemId = recommendWith(questionId, ItemAdDisclosure.PAID_AD).id();
+        storeAdDisclosures(itemId, "[\"SELF_PAID\"]");
+
+        assertThat(itemService.getRecommendations(questionId, null)).singleElement()
+                .satisfies(item -> assertThat(item.adDisclosures()).containsExactly("none"));
+        assertThat(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)).content())
+                .filteredOn(question -> question.id().equals(questionId))
+                .singleElement().satisfies(question -> assertThat(question.topRecommendations())
+                        .singleElement().satisfies(preview ->
+                                assertThat(preview.adDisclosures()).containsExactly("none")));
+
+        storeAdDisclosures(itemId, "[\"SELF_PAID\", \"ADMIN_MARKED\"]");
+        assertThat(itemService.getRecommendations(questionId, null)).singleElement()
+                .satisfies(item -> assertThat(item.adDisclosures()).containsExactly("none", "admin-marked"));
+    }
+
+    /** 엔티티로는 만들 수 없는 예전 값을 DB에 직접 넣는다 */
+    private void storeAdDisclosures(Long itemId, String json) {
+        entityManager.flush();
+        entityManager.createNativeQuery("UPDATE items SET ad_disclosures = '" + json + "' FORMAT JSON WHERE id = " + itemId)
+                .executeUpdate();
+        entityManager.clear();
+    }
+
+    private ItemResponse recommendWith(Long questionId, ItemAdDisclosure... adDisclosures) {
+        return itemService.createRecommendation(new CreateItemCommand(questionId, recommender, "양말", null, null,
+                List.of(), "설명", null, null, List.of(adDisclosures)));
     }
 }

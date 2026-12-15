@@ -1,5 +1,6 @@
 package com.trendizm.backend.lookup.domain.entity;
 
+import com.trendizm.backend.global.validation.TextPattern;
 import com.trendizm.backend.global.entity.BaseCreatedEntity;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
@@ -14,6 +15,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.text.Normalizer;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -81,6 +83,12 @@ public class Meme extends BaseCreatedEntity {
     @Column(nullable = false, length = 30)
     private MemeStatus status;
 
+    /**
+     * 만든 사람이 지운 시각. 지우지 않았으면 null(논리 삭제). 지운 문서는 숨김 상태이기도 해서 공개 조회에서 저절로 빠진다.
+     * 같은 단어·출처로 다시 쓰면 되살린다(MemeRepository.revive)
+     */
+    private LocalDateTime deletedAt;
+
     /** 문서를 처음 만든 회원 id (users.id) */
     @Column(nullable = false)
     private Long userId;
@@ -105,6 +113,19 @@ public class Meme extends BaseCreatedEntity {
     /** 저장한 썸네일 이미지 파일명을 기록한다 */
     public void changeThumbnail(String filename) {
         this.thumbnail = Objects.requireNonNull(filename, "filename");
+    }
+
+    /** 저장한 썸네일 파일명을 비운다. 파일은 호출하는 쪽이 커밋된 뒤에 지운다 */
+    public void clearThumbnail() {
+        this.thumbnail = null;
+    }
+
+    /**
+     * 출처 제목. 앞뒤 공백은 지우고, 눈에 보이는 글자가 없으면(공백·NBSP·폭 없는 공백 등만) null(제목 없음).
+     * 길이와 제어 문자는 요청에서 막는다(등록 때와 같이 최대 255자).
+     */
+    public void changeTitle(String title) {
+        this.title = title == null || !title.matches(TextPattern.HAS_VISIBLE) ? null : title.strip();
     }
 
     /**
@@ -154,6 +175,17 @@ public class Meme extends BaseCreatedEntity {
         if (status == MemeStatus.WARNED) {
             this.status = MemeStatus.PUBLIC;
         }
+    }
+
+    /** 만든 사람이 지운다. 썸네일 파일은 실제로 지우므로 파일명도 비운다(MemeThumbnailServiceImpl) */
+    public void markDeleted(LocalDateTime now) {
+        this.deletedAt = Objects.requireNonNull(now, "now");
+        this.status = MemeStatus.HIDDEN;
+        this.thumbnail = null;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
     }
 
     public boolean isHidden() {

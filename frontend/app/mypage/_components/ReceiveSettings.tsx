@@ -6,7 +6,6 @@ import { useState } from "react";
 import { ApiError } from "@/lib/api/types";
 import { updateProfile, useMyProfile, type MemberProfile } from "@/app/mypage/_components/useMyProfile";
 import styles from "@/app/mypage/privacy/page.module.css";
-import Icon from "@/components/Icon";
 
 type SettingKey = "notificationEnabled" | "marketingAgreed";
 
@@ -74,11 +73,6 @@ export default function ReceiveSettings() {
           );
         })}
       </ul>
-      {/* TODO: 개인정보 처리방침 화면이 생기면 링크 연결 */}
-      <p className={styles.policy}>
-        개인정보 처리방침 보기
-        <Icon name="arrow-right" size={14} strokeWidth={2} />
-      </p>
     </div>
   );
 }

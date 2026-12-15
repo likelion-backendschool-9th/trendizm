@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { answerLabel } from "@/app/item/_lib/format";
 import type { ItemQuestionSummary } from "@/app/item/_lib/types";
 import styles from "@/app/page.module.css";
@@ -18,7 +19,9 @@ export default async function HomeItems() {
   try {
     const page = await serverFetch<PageResponse<ItemQuestionSummary>>(`/api/items?page=0&size=${SIZE}`);
     questions = page.content;
-  } catch {
+  } catch (error) {
+    // Next 내부 오류(미리 그리기 중단, notFound·redirect 등)는 삼키지 않고 다시 던진다(#176)
+    unstable_rethrow(error);
     // 메인페이지는 한 구역이 실패해도 나머지를 보여 준다
     return <p className={`b-empty ${styles.blockEmpty}`}>질문을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>;
   }
@@ -39,7 +42,7 @@ export default async function HomeItems() {
               <div className={`b-meta ${styles.qaMeta}`}>
                 <span>{question.subcategory.label}</span>
                 <span className="b-dot" />
-                <span className="num">{answerLabel(question.recommendationCount)}</span>
+                <span className="num">{answerLabel(question.recommendationCount, question.solved)}</span>
                 <span className="b-dot" />
                 <span className="num">댓글 {question.commentCount}</span>
               </div>
@@ -50,7 +53,7 @@ export default async function HomeItems() {
                     잠금 · 100P로 보기
                   </span>
                 ) : (
-                  <span className="b-mut">첫 추천을 기다리고 있어요</span>
+                  <span className="b-mut">{question.solved ? "해결된 질문이에요" : "첫 추천을 기다리고 있어요"}</span>
                 )}
               </p>
             </div>

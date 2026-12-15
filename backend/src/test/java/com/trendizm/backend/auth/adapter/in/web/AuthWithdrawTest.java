@@ -11,10 +11,14 @@ import com.jayway.jsonpath.JsonPath;
 import com.trendizm.backend.auth.application.port.out.TokenProvider;
 import com.trendizm.backend.auth.support.MutableClock;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
+import com.trendizm.backend.member.application.port.out.MemberSanctionRepository;
 import com.trendizm.backend.member.domain.entity.Member;
+import com.trendizm.backend.member.domain.entity.MemberSanction;
 import com.trendizm.backend.member.domain.enums.Role;
+import com.trendizm.backend.member.domain.enums.SanctionReason;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,6 +42,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class AuthWithdrawTest {
 
+    /** 관리자가 영구 제한한 것과 같게 만든다 */
+    private void suspend(Long memberId) {
+        sanctionRepository.save(MemberSanction.create(
+                memberId, SanctionReason.ABUSE, null, LocalDateTime.now(), null, 1L));
+    }
+
     @TestConfiguration
     static class ClockTestConfig {
 
@@ -54,6 +64,7 @@ class AuthWithdrawTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private MemberRepository memberRepository;
+    @Autowired private MemberSanctionRepository sanctionRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private TokenProvider tokenProvider;
     @Autowired private MutableClock clock;
@@ -175,7 +186,7 @@ class AuthWithdrawTest {
     @DisplayName("이용 제한 회원이 탈퇴했으면 로그인은 복구 안내 대신 403 MEMBER_SUSPENDED이고, 복구를 불러도 탈퇴가 풀리지 않는다")
     void 이용_제한_회원_복구() throws Exception {
         withdraw(memberId, PASSWORD).andExpect(status().isNoContent());
-        member().suspend();
+        suspend(memberId);
 
         login("/api/auth/login", PASSWORD).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("MEMBER_SUSPENDED"));
@@ -202,7 +213,7 @@ class AuthWithdrawTest {
                 .andExpect(jsonPath("$.code").value("ADMIN_CANNOT_WITHDRAW"));
 
         ReflectionTestUtils.setField(member(), "role", Role.USER);
-        member().suspend();
+        suspend(memberId);
         withdraw(memberId, PASSWORD).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("MEMBER_SUSPENDED"));
 

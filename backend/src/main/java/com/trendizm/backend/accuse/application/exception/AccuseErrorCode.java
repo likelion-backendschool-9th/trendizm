@@ -22,7 +22,10 @@ public enum AccuseErrorCode implements ErrorCode {
     ACCUSE_DESCRIPTION_TOO_LONG(HttpStatus.BAD_REQUEST, "신고 내용은 500자 이하여야 합니다."),
 
     /** 같은 사람이 같은 대상을 이미 신고함. 처리된 뒤에도 다시 신고할 수 없다 */
-    ACCUSE_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 신고한 대상입니다.");
+    ACCUSE_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 신고한 대상입니다."),
+
+    /** 신고 누적 자동 숨김 기준 수가 허용 범위(3~100) 밖 */
+    ACCUSE_INVALID_AUTO_HIDE_THRESHOLD(HttpStatus.BAD_REQUEST, "자동 숨김 기준은 3에서 100 사이여야 합니다.");
 
     private final HttpStatus status;
     private final String message;

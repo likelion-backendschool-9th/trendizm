@@ -91,6 +91,23 @@ class RatingReviewServiceTest {
     }
 
     @Test
+    @DisplayName("출시 예정 콘텐츠에는 후기를 쓸 수 없다(RATING_CONTENT_NOT_RELEASED). 저장도 보상도 없다")
+    void 출시_예정_후기는_거절() {
+        Long upcoming = ratingService.registerContent(new RegisterRatingContentCommand("drama",
+                "upcoming", "방영 예정 드라마", null, null, null, null, null)).id();
+
+        assertThatThrownBy(() -> ratingService.saveReview(new SaveRatingReviewCommand(upcoming, alice,
+                Sentiment.LIKE, 5, "기대돼요", "예고편이 좋아요", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(error -> ((BusinessException) error).getErrorCode())
+                .isEqualTo(RatingErrorCode.RATING_CONTENT_NOT_RELEASED);
+
+        assertThat(ratingService.getMyReview(upcoming, alice)).isEmpty();
+        assertThat(pointService.getBalance(alice).balance()).isZero();
+        assertThat(pointService.getHistories(alice, PointHistoryFilter.EARN, 0, 20).content()).isEmpty();
+    }
+
+    @Test
     @DisplayName("이미 후기가 있으면 수정하고, 보상은 다시 주지 않는다")
     void 후기_수정() {
         Long reviewId = save(alice, Sentiment.LIKE, 5).review().id();

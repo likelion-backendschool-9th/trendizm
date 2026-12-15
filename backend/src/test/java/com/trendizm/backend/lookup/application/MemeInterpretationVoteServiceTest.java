@@ -9,6 +9,7 @@ import com.trendizm.backend.lookup.application.dto.MemeVoteResult;
 import com.trendizm.backend.lookup.application.dto.VoteMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
+import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationVoteRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
@@ -139,11 +140,11 @@ class MemeInterpretationVoteServiceTest {
     void 목록_내_투표() {
         vote(VOTER, MemeVoteType.AGREE);
 
-        assertThat(interpretationService.getInterpretations(memeId, VOTER, 0, 20).content())
+        assertThat(interpretationService.getInterpretations(memeId, VOTER, MemeInterpretationSort.TRUST, 0, 20).content())
                 .extracting(MemeInterpretationResponse::myVote).containsExactly("agree");
-        assertThat(interpretationService.getInterpretations(memeId, OTHER_VOTER, 0, 20).content())
+        assertThat(interpretationService.getInterpretations(memeId, OTHER_VOTER, MemeInterpretationSort.TRUST, 0, 20).content())
                 .extracting(MemeInterpretationResponse::myVote).containsExactly((String) null);
-        assertThat(interpretationService.getInterpretations(memeId, null, 0, 20).content())
+        assertThat(interpretationService.getInterpretations(memeId, null, MemeInterpretationSort.TRUST, 0, 20).content())
                 .extracting(MemeInterpretationResponse::myVote).containsExactly((String) null);
     }
 

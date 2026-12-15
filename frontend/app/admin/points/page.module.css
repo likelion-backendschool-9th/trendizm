@@ -1,0 +1,7 @@
+/* 포인트 관리 화면의 배치 */
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}

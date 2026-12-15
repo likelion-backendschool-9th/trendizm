@@ -8,7 +8,7 @@ export default function RankingHead({ children }: { children?: ReactNode }) {
   return (
     <header className={`page-head ${styles.head}`}>
       <div>
-        <h1 className="page-title">플랫폼 트렌드</h1>
+        <h1 className="page-title">플랫폼별 트렌드 순위</h1>
       </div>
       {/* 수집 시각 자리. 내용이 없어도(수집 전, 불러오는 중) 한 줄 높이를 남겨 아래 탭 위치가 바뀌지 않게 한다. */}
       <p className={`num ${styles.collected}`}>{children}</p>

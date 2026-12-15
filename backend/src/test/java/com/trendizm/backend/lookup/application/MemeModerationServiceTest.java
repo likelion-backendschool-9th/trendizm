@@ -14,6 +14,7 @@ import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeAccuseService;
 import com.trendizm.backend.lookup.application.port.MemeCommentService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
+import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
 import com.trendizm.backend.lookup.application.port.MemeModerationService;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
 import com.trendizm.backend.lookup.application.port.out.MemeInterpretationRepository;
@@ -146,7 +147,7 @@ class MemeModerationServiceTest {
 
         assertThat(openAccuses(MemeInterpretation.TABLE_NAME, opinion.getId())).isZero();
         assertThat(openAccuses(MemeInterpretation.TABLE_NAME, other.getId())).isEqualTo(1);
-        assertThat(interpretationService.getInterpretations(tmi.getId(), null, 0, 10).content())
+        assertThat(interpretationService.getInterpretations(tmi.getId(), null, MemeInterpretationSort.TRUST, 0, 10).content())
                 .extracting(MemeInterpretationResponse::id).containsExactly(other.getId());
         assertError(() -> interpretationService.getInterpretation(opinion.getId(), null),
                 MemeErrorCode.MEME_INTERPRETATION_NOT_FOUND);

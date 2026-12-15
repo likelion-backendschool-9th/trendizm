@@ -3,30 +3,47 @@ package com.trendizm.backend.accuse.application.port.in;
 import com.trendizm.backend.accuse.application.dto.AccuseDetailResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseTargetSummary;
+import com.trendizm.backend.accuse.application.dto.AccuseAutoHideReachedEvent;
+import com.trendizm.backend.accuse.application.dto.AccuseSettingResponse;
 import com.trendizm.backend.accuse.application.dto.AccuseThresholdReachedEvent;
+import com.trendizm.backend.accuse.application.dto.ClosedAccuseSummary;
 import com.trendizm.backend.accuse.application.dto.CreateAccuseCommand;
+import com.trendizm.backend.accuse.application.dto.ReceivedAccuseResponse;
+import com.trendizm.backend.accuse.application.dto.ReceivedAccuseStats;
 import com.trendizm.backend.accuse.application.exception.AccuseErrorCode;
 import com.trendizm.backend.accuse.application.port.AccuseService;
+import com.trendizm.backend.accuse.application.port.out.AccuseReasonCount;
 import com.trendizm.backend.accuse.application.port.out.AccuseRepository;
+import com.trendizm.backend.accuse.application.port.out.AccuseSettingRepository;
+import com.trendizm.backend.accuse.application.port.out.ClosedAccuseAction;
+import com.trendizm.backend.accuse.application.port.out.ClosedAccuseTarget;
 import com.trendizm.backend.accuse.application.port.out.OpenAccuseCount;
-import com.trendizm.backend.accuse.application.port.out.OpenReasonCount;
+import com.trendizm.backend.accuse.application.port.out.TargetAccuseCount;
 import com.trendizm.backend.accuse.domain.entity.Accuse;
+import com.trendizm.backend.accuse.domain.entity.AccuseSetting;
+import com.trendizm.backend.accuse.domain.enums.AccuseCloseAction;
 import com.trendizm.backend.accuse.domain.enums.AccuseReason;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.global.validation.TextPattern;
+import java.util.function.BinaryOperator;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,7 +53,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AccuseServiceImpl implements AccuseService {
 
+    /** 받은 신고 중 관리자가 글에 조치하며 닫은 처리. 어느 처리를 넣을지는 enum의 actioned가 정한다 */
+    private static final List<AccuseCloseAction> ACTIONED = Arrays.stream(AccuseCloseAction.values())
+            .filter(AccuseCloseAction::isActioned).toList();
+
     private final AccuseRepository accuseRepository;
+    private final AccuseSettingRepository settingRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     /** 처리 대기 신고가 이 수에 처음 닿으면 AccuseThresholdReachedEvent를 발행한다. 모든 대상이 같은 값을 쓴다 */
@@ -74,7 +96,7 @@ public class AccuseServiceImpl implements AccuseService {
         try {
             saved = accuseRepository.saveAndFlush(
                     Accuse.create(command.target(), command.targetId(), command.targetUserId(), command.userId(),
-                            reason, description));
+                            reason, description, command.targetContent()));
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(AccuseErrorCode.ACCUSE_ALREADY_EXISTS);
         }
@@ -83,9 +105,11 @@ public class AccuseServiceImpl implements AccuseService {
     }
 
     /**
-     * 방금 저장한 신고까지 세어 기준 수와 정확히 같을 때만 발행한다(그 뒤 신고로는 다시 발행하지 않는다).
-     * 같은 대상에 신고가 거의 동시에 들어오면 서로의 신고가 아직 커밋 전이라 둘 다 기준 수를 볼 수 있다(두 번 발행, 허용).
-     * 둘 다 못 보는 경우는 없다. 늦게 센 쪽은 먼저 커밋된 신고까지 본다
+     * 방금 저장한 신고까지 센다. 센 수는 커밋된 신고와 이 신고뿐이라, 같은 대상에 신고가 거의 동시에 들어오면
+     * 서로의 신고를 못 보고 둘 다 기준보다 적게 셀 수 있다.
+     * - 관리자 알림: 기준 수와 정확히 같을 때만 발행한다(신고마다 알림이 가지 않게). 동시 신고로 건너뛰면 그 대상의 알림은 가지 않는다(허용)
+     * - 자동 숨김: 기준 수 이상이면 발행한다. 동시 신고로 건너뛰었거나, 켜기 전·기준을 낮추기 전에 이미 넘었거나, 숨기다 실패했어도
+     *   다음 신고 때 다시 발행된다. 숨기면 대기 신고가 모두 닫혀 다시 0부터 세므로 같은 대상에 계속 발행되지 않는다
      */
     private void publishIfThresholdReached(Accuse saved) {
         long open = accuseRepository.countByTargetAndTargetIdAndClosedAtIsNull(saved.getTarget(), saved.getTargetId());
@@ -93,43 +117,225 @@ public class AccuseServiceImpl implements AccuseService {
             eventPublisher.publishEvent(new AccuseThresholdReachedEvent(
                     saved.getTarget(), saved.getTargetId(), saved.getTargetUserId(), open));
         }
+        // 신고 누적 자동 숨김(#210): 켜져 있고 자동 숨김 기준 수 이상일 때. 관리자 알림 기준(3)과 따로 센다
+        AccuseSetting setting = currentSetting();
+        if (setting.isAutoHideEnabled() && open >= setting.getAutoHideThreshold()) {
+            eventPublisher.publishEvent(new AccuseAutoHideReachedEvent(saved.getTarget(), saved.getTargetId(), open));
+        }
     }
 
-    /** 변경 감지로 저장한다. 같은 처리에서 닫은 신고는 모두 같은 처리 시각을 갖는다 */
+    @Override
+    public AccuseSettingResponse getAutoHideSetting() {
+        return AccuseSettingResponse.from(currentSetting());
+    }
+
+    /** 행이 없으면 만들고, 있으면 변경 감지로 저장한다 */
     @Override
     @Transactional
-    public int closeOpenAccuses(String target, Long targetId) {
-        List<Accuse> open = accuseRepository.findByTargetAndTargetIdAndClosedAtIsNull(target, targetId);
+    public AccuseSettingResponse changeAutoHideSetting(boolean enabled, int threshold) {
+        if (threshold < AccuseSetting.MIN_AUTO_HIDE_THRESHOLD || threshold > AccuseSetting.MAX_AUTO_HIDE_THRESHOLD) {
+            throw new BusinessException(AccuseErrorCode.ACCUSE_INVALID_AUTO_HIDE_THRESHOLD);
+        }
         LocalDateTime now = LocalDateTime.now();
-        open.forEach(accuse -> accuse.close(now));
+        AccuseSetting setting = settingRepository.findById(AccuseSetting.SINGLE_ID)
+                .map(found -> {
+                    found.changeAutoHide(enabled, threshold, now);
+                    return found;
+                })
+                .orElseGet(() -> settingRepository.save(AccuseSetting.create(enabled, threshold, now)));
+        return AccuseSettingResponse.from(setting);
+    }
+
+    /** 변경 감지로 저장한다. 자동 숨김으로 닫힌 신고만 처리 값이 바뀐다 */
+    @Override
+    @Transactional
+    public int confirmAutoHide(String target, Long targetId) {
+        // 가장 최근에 닫힌 묶음이 자동 숨김일 때만 그 묶음을 바꾼다. 한 번의 처리는 같은 처리 시각으로 닫힌다(closeOpenAccuses).
+        // - 앞선 자동 숨김을 관리자가 문제없다고 보고 숨김을 풀었다면, 그 신고까지 위반 확정으로 남기지 않는다
+        // - 이미 확정했으면 가장 최근 묶음이 숨김이라 0이다(두 관리자가 겹쳐 눌러도 앞선 묶음을 확정하지 않는다)
+        List<Accuse> closed = accuseRepository.findByTargetAndTargetIdAndClosedAtIsNotNull(target, targetId);
+        List<Accuse> latest = closed.stream()
+                .map(Accuse::getClosedAt)
+                .max(Comparator.naturalOrder())
+                .map(last -> closed.stream().filter(accuse -> last.equals(accuse.getClosedAt())).toList())
+                .orElse(List.of());
+        List<Accuse> autoHidden = latest.stream()
+                .filter(accuse -> accuse.getCloseAction() == AccuseCloseAction.AUTO_HIDDEN)
+                .toList();
+        autoHidden.forEach(Accuse::confirmAutoHide);
+        return autoHidden.size();
+    }
+
+    private AccuseSetting currentSetting() {
+        return settingRepository.findById(AccuseSetting.SINGLE_ID).orElseGet(AccuseSetting::defaults);
+    }
+
+    /** 변경 감지로 저장한다. 같은 처리에서 닫은 신고는 모두 같은 처리 시각과 처리를 갖는다 */
+    @Override
+    @Transactional
+    public int closeOpenAccuses(String target, Long targetId, String action) {
+        AccuseCloseAction closeAction = AccuseCloseAction.fromSlug(action)
+                .orElseThrow(() -> new IllegalArgumentException("신고 처리 값이 잘못됐습니다: " + action));
+        // 잠가서 읽는다. 다른 처리(관리자 숨김, 신고 누적 자동 숨김 등)가 먼저 닫았으면 기다린 뒤 빠져 0건이 된다(#218)
+        List<Accuse> open = accuseRepository.findOpenForUpdate(target, targetId);
+        LocalDateTime now = LocalDateTime.now();
+        open.forEach(accuse -> accuse.close(now, closeAction));
         return open.size();
     }
 
-    /** 대상 묶음을 먼저 페이지로 가져오고, 그 대상들의 사유별 건수를 한 번에 센다(쿼리 2번) */
     @Override
-    public PageResponse<AccuseTargetSummary> getOpenAccuseSummaries(String target, int page, int size) {
-        Page<OpenAccuseCount> counts = accuseRepository.findOpenAccuseCounts(target, PageRequest.of(page, size));
-        List<Long> targetIds = counts.getContent().stream().map(OpenAccuseCount::targetId).toList();
-        Map<Long, Map<AccuseReason, Long>> reasonsByTarget = new HashMap<>();
-        if (!targetIds.isEmpty()) {
-            for (OpenReasonCount row : accuseRepository.findOpenReasonCounts(target, targetIds)) {
-                reasonsByTarget.computeIfAbsent(row.targetId(), id -> new EnumMap<>(AccuseReason.class))
-                        .put(row.reason(), row.count());
-            }
+    public Map<Long, Long> countOpenAccuses(String target, Collection<Long> targetIds) {
+        if (targetIds.isEmpty()) {
+            return Map.of();
         }
-        return PageResponse.from(counts, count -> new AccuseTargetSummary(
-                count.targetId(),
-                count.count(),
-                toSlugMap(reasonsByTarget.getOrDefault(count.targetId(), Map.of())),
-                count.lastAccusedAt()));
+        return accuseRepository.countOpenGroupByTargetId(target, targetIds).stream()
+                .collect(Collectors.toMap(TargetAccuseCount::targetId, TargetAccuseCount::count));
+    }
+
+    @Override
+    public PageResponse<ReceivedAccuseResponse> getReceivedAccuses(Long memberId, int page, int size) {
+        return PageResponse.from(accuseRepository.findByTargetUserId(memberId,
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"))), ReceivedAccuseResponse::from);
+    }
+
+    @Override
+    public ReceivedAccuseStats getReceivedAccuseStats(Long memberId) {
+        return new ReceivedAccuseStats(
+                accuseRepository.countByTargetUserIdAndClosedAtIsNull(memberId),
+                countClosedTargets(memberId, ACTIONED),
+                countClosedTargets(memberId, List.of(AccuseCloseAction.AD_MARKED)));
+    }
+
+    /** 글 하나를 숨기면 그 글의 처리 대기 신고가 모두 닫히므로, 신고 건수가 아니라 글 수로 센다 */
+    private long countClosedTargets(Long memberId, List<AccuseCloseAction> closeActions) {
+        return accuseRepository.countClosedTargetsOfUserGroupByTarget(memberId, closeActions).stream()
+                .mapToLong(Long::longValue).sum();
+    }
+
+    @Override
+    public Map<Long, Long> countAllOpenAccuses(String target) {
+        return accuseRepository.countOpenGroupByTargetIdOf(target).stream()
+                .collect(Collectors.toMap(TargetAccuseCount::targetId, TargetAccuseCount::count));
+    }
+
+    @Override
+    public long countOpenTargets(String target) {
+        return sum(accuseRepository.countOpenTargetsGroupByTarget(List.of(target)));
+    }
+
+    @Override
+    public boolean hasAccuses(String target, Collection<Long> targetIds) {
+        return !targetIds.isEmpty() && accuseRepository.existsByTargetAndTargetIdIn(target, targetIds);
+    }
+
+    @Override
+    public Set<Long> getAccusedTargetIds(String target, Collection<Long> targetIds, Long userId) {
+        if (userId == null || targetIds.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(accuseRepository.findAccusedTargetIds(target, targetIds, userId));
+    }
+
+    /** 대상 묶음을 먼저 페이지로 가져오고, 그 대상들의 사유별 건수를 한 번에 센다(쿼리 3번: 묶음, 전체 수, 사유) */
+    @Override
+    public PageResponse<AccuseTargetSummary> getOpenAccuseSummaries(Collection<String> targets, int page, int size) {
+        if (targets.isEmpty()) {
+            return toPage(List.of(), page, size, 0);
+        }
+        List<OpenAccuseCount> counts = accuseRepository.findOpenAccuseCounts(targets, PageRequest.of(page, size));
+        long total = sum(accuseRepository.countOpenTargetsGroupByTarget(targets));
+        List<Long> targetIds = counts.stream().map(OpenAccuseCount::targetId).distinct().toList();
+        Map<TargetKey, Map<AccuseReason, Long>> reasonsByTarget = targetIds.isEmpty()
+                ? Map.of()
+                : groupReasons(accuseRepository.findOpenReasonCounts(targets, targetIds));
+        List<AccuseTargetSummary> content = counts.stream()
+                .map(count -> new AccuseTargetSummary(
+                        count.target(),
+                        count.targetId(),
+                        count.count(),
+                        toSlugMap(reasonsByTarget.getOrDefault(new TargetKey(count.target(), count.targetId()), Map.of())),
+                        count.firstAccusedAt(),
+                        count.lastAccusedAt()))
+                .toList();
+        return toPage(content, page, size, total);
+    }
+
+    /** 대상 묶음을 먼저 페이지로 가져오고, 그 대상들의 사유별 건수와 마지막 처리를 구한다(쿼리 4번). 신고 내용은 읽지 않는다 */
+    @Override
+    public PageResponse<ClosedAccuseSummary> getClosedAccuseSummaries(Collection<String> targets, LocalDateTime since,
+                                                                      int page, int size) {
+        if (targets.isEmpty()) {
+            return toPage(List.of(), page, size, 0);
+        }
+        List<ClosedAccuseTarget> closed = accuseRepository.findClosedAccuseTargets(
+                targets, since, PageRequest.of(page, size));
+        long total = sum(accuseRepository.countClosedTargetsGroupByTarget(targets, since));
+        if (closed.isEmpty()) {
+            return toPage(List.of(), page, size, total);
+        }
+        List<Long> targetIds = closed.stream().map(ClosedAccuseTarget::targetId).distinct().toList();
+        Map<TargetKey, Map<AccuseReason, Long>> reasonsByTarget =
+                groupReasons(accuseRepository.findClosedReasonCounts(targets, targetIds));
+        Map<TargetKey, ClosedAccuseAction> lastActions = accuseRepository.findClosedActions(targets, targetIds).stream()
+                .collect(Collectors.toMap(row -> new TargetKey(row.target(), row.targetId()), Function.identity(),
+                        BinaryOperator.maxBy(Comparator.comparing(ClosedAccuseAction::closedAt))));
+        List<ClosedAccuseSummary> content = closed.stream()
+                .map(row -> {
+                    TargetKey key = new TargetKey(row.target(), row.targetId());
+                    return toClosedSummary(row, reasonsByTarget.getOrDefault(key, Map.of()), lastActions.get(key));
+                })
+                .toList();
+        return toPage(content, page, size, total);
     }
 
     @Override
     public List<AccuseDetailResponse> getOpenAccuses(String target, Long targetId) {
-        return accuseRepository.findByTargetAndTargetIdAndClosedAtIsNull(target, targetId).stream()
+        return toDetails(accuseRepository.findByTargetAndTargetIdAndClosedAtIsNull(target, targetId));
+    }
+
+    @Override
+    public List<AccuseDetailResponse> getClosedAccuses(String target, Long targetId) {
+        return toDetails(accuseRepository.findByTargetAndTargetIdAndClosedAtIsNotNull(target, targetId));
+    }
+
+    /** 목록의 한 대상. 테이블이 다르면 id가 같아도 다른 대상이다 */
+    private record TargetKey(String target, Long targetId) {
+    }
+
+    private static List<AccuseDetailResponse> toDetails(List<Accuse> accuses) {
+        return accuses.stream()
                 .sorted(Comparator.comparing(Accuse::getId))
                 .map(AccuseDetailResponse::from)
                 .toList();
+    }
+
+    private static Map<TargetKey, Map<AccuseReason, Long>> groupReasons(List<AccuseReasonCount> rows) {
+        Map<TargetKey, Map<AccuseReason, Long>> result = new HashMap<>();
+        for (AccuseReasonCount row : rows) {
+            result.computeIfAbsent(new TargetKey(row.target(), row.targetId()), key -> new EnumMap<>(AccuseReason.class))
+                    .put(row.reason(), row.count());
+        }
+        return result;
+    }
+
+    private static ClosedAccuseSummary toClosedSummary(ClosedAccuseTarget closed, Map<AccuseReason, Long> reasons,
+                                                       ClosedAccuseAction lastAction) {
+        return new ClosedAccuseSummary(
+                closed.target(),
+                closed.targetId(),
+                sum(reasons.values()),
+                toSlugMap(reasons),
+                lastAction == null || lastAction.closeAction() == null ? null : lastAction.closeAction().slug(),
+                closed.lastClosedAt());
+    }
+
+    private static long sum(Collection<Long> counts) {
+        return counts.stream().mapToLong(Long::longValue).sum();
+    }
+
+    private static <T> PageResponse<T> toPage(List<T> content, int page, int size, long total) {
+        int totalPages = (int) ((total + size - 1) / size);
+        return new PageResponse<>(content, page, size, total, totalPages, page + 1 < totalPages);
     }
 
     /** 사유 enum 순서를 지키며 slug로 바꾼다 */

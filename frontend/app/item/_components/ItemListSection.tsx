@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import ItemList from "@/app/item/_components/ItemList";
 import type { ItemQuestionSummary } from "@/app/item/_lib/types";
-import { serverFetch } from "@/lib/api/server";
+import RefreshAfterReissue from "@/components/RefreshAfterReissue";
+import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 import { ApiError, toApiPage, type PageResponse } from "@/lib/api/types";
 
 const PAGE_SIZE = 10;
@@ -31,9 +32,12 @@ export default async function ItemListSection({
     query.set("subcategory", subcate);
   }
 
+  // 액세스 토큰만 만료된 회원은 비로그인으로 그려지므로(차단한 회원의 글이 보임), 브라우저가 재발급한 뒤 다시 그리게 한다
+  const asGuest = await renderedAsGuest();
   let questions: PageResponse<ItemQuestionSummary>;
   try {
-    questions = await serverFetch<PageResponse<ItemQuestionSummary>>(`/api/items?${query}`);
+    // 로그인했으면 내가 차단한 회원의 글이 빠지도록 보는 사람 기준으로 부른다
+    questions = await fetchAsViewer<PageResponse<ItemQuestionSummary>>(`/api/items?${query}`);
   } catch (error) {
     if (error instanceof ApiError && error.code === "ITEM_INVALID_CATEGORY") {
       notFound();
@@ -41,5 +45,10 @@ export default async function ItemListSection({
     throw error;
   }
 
-  return <ItemList cate={cate} subcate={subcate} questions={questions} />;
+  return (
+    <>
+      {asGuest && <RefreshAfterReissue />}
+      <ItemList cate={cate} subcate={subcate} questions={questions} />
+    </>
+  );
 }

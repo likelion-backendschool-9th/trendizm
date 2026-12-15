@@ -1,4 +1,9 @@
+import type { Metadata } from "next";
 import WithdrawForm from "@/app/mypage/_components/WithdrawForm";
+
+export const metadata: Metadata = {
+  title: "회원 탈퇴",
+};
 
 // 회원 탈퇴 (mypage/withdrawal). 개인정보 설정의 "회원 탈퇴"에서 들어온다.
 // 안내를 읽고 비밀번호로 본인임을 확인한 뒤 탈퇴한다. 탈퇴에 성공하면 탈퇴 완료 화면(/withdrawn)으로 간다.

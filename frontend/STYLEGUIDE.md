@@ -24,7 +24,7 @@
 | 토큰 | 앞머리 없음 (`--color-*`, `--gray-*`, `--accent-*`, `--text-*`, `--space-*`) | `--b-*` |
 | 공용 클래스 | `styles/components.css` (`.btn`, `.chip`, `.card` …) | `styles/components-b.css` (`.b-btn`, `.b-chip`, `.b-tag` …) |
 | 본문 글자 | 15px, 줄 간격 1.5 | 14px, 줄 간격 1.55 |
-| 쓰는 화면 | 헤더, 푸터, 밈 검색, 플랫폼 트렌드, 트렌드 피드, 마이페이지, 관리자, 비밀번호 찾기, 404 | 사이드바, 메인, 호·불호 평점, 트렌드 아이템, 로그인·회원가입, 신고 모달 |
+| 쓰는 화면 | 헤더, 푸터, 밈 검색, 플랫폼별 트렌드 순위, 트렌드 피드, 마이페이지, 관리자, 비밀번호 찾기, 404 | 사이드바, 메인, AI 챗봇, 호·불호 평점, 트렌드 아이템, 로그인·회원가입, 신고 모달 |
 
 - 어느 화면이 어느 묶음인지는 [14. 화면 목록](#14-화면-목록)에 있다. 새 화면은 같은 메뉴의 기존 화면과 같은 묶음으로 만든다.
 - 포인트 내역(`/mypage/points`)만 세 번째 토큰 묶음 `--c-*`(보라색 면, 큰 둥근 모서리 12~20px)를 쓴다. 공용 클래스는 없고 그 화면의 CSS Module에만 쓴다. 다른 화면으로 넓히지 않는다.
@@ -54,9 +54,10 @@
 | `components/Logo.tsx` | 로고 |
 | `components/Modal.tsx`, `components/BModal.tsx` | 모달(기본 묶음 화면 / b 묶음 화면) |
 | `components/ReportButton.tsx`, `components/ReportModal.tsx` | 신고 버튼과 신고 모달 |
+| `components/SaveButton.tsx` | 상세 화면의 저장 버튼(b 묶음 화면) |
 | `components/BToast.tsx` | 짧은 알림(토스트) |
 | `components/Pagination.tsx` | 페이지 번호 |
-| `public/brand/mark.svg` | 로고 마크 |
+| `public/assets/logo/mark.svg` | 로고 마크 |
 
 스타일을 쓰는 규칙:
 
@@ -90,11 +91,11 @@
 | 폭 | 바뀌는 것 |
 | --- | --- |
 | 1024px 이상 | 사이드바가 보인다. 본문 + 보조 단 2단. |
-| 768~1023px | 사이드바를 숨긴다. 이 구간에는 메뉴가 아직 없다(정해지지 않음). 보조 단은 본문 아래로 내린다. |
+| 768~1023px | 사이드바를 숨기고 하단 고정 내비 5개를 보인다. 헤더는 데스크톱 헤더 그대로다. 보조 단은 본문 아래로 내린다. |
 | 767px 이하 | 모바일 헤더(왼쪽 홈 버튼, 오른쪽 로그인/로그아웃) + 하단 고정 내비 5개. 여러 단은 한 단으로 쌓는다. |
 
 - 모바일 헤더는 아래로 내리면 화면 밖으로 숨고, 위로 올리면 다시 나온다. 키보드 초점이 헤더 안에 있으면 숨기지 않는다.
-- 하단 내비 높이(`--bottom-nav-height` 60px)만큼은 푸터가 비워 준다. 화면 아래에 고정하는 요소를 새로 만들면 이 높이를 더해 띄운다.
+- 하단 내비 높이(`--bottom-nav-height` 60px)만큼은 푸터가 비워 준다. 화면 아래에 고정하는 요소를 새로 만들면 1023px 이하에서 이 높이를 더해 띄운다.
 - 화면 옆에 붙어 따라오는 단은 `top: calc(var(--header-height) + …)`로 헤더 아래에 붙인다.
 - 미디어 쿼리는 큰 화면 기준으로 쓰고 좁은 화면에서 덮어쓴다. 기본 묶음 화면은 `767px`·`1023px`, b 묶음 화면은 본문과 보조 단을 쌓는 `900px`을 주로 쓴다(메인은 `1080px`·`600px`도 쓴다). 칸 수가 본문 폭에 달린 격자는 컨테이너 쿼리를 쓴다(트렌드 피드 전체 탭).
 
@@ -106,7 +107,7 @@
 | --- | --- | --- | --- |
 | 기본 | `<main className="page container">` | 1440px | 기본 묶음의 모든 화면 |
 | 기본 | `.container-medium` / `.container-narrow` | 1040px / 760px | 한 줄이 길면 안 되는 고르기·읽기 화면, 입력 폼 |
-| b | `<main className="b-page b-page-wide"><div className="b-wrap">` | 1440px | 메인, 호·불호 평점, 트렌드 아이템 |
+| b | `<main className="b-page b-page-wide"><div className="b-wrap">` | 1440px | 메인, AI 챗봇, 호·불호 평점, 트렌드 아이템 |
 | b | `<main className="b-page b-page-auth"><div className="b-authw">` | 440px, 가운데 | 로그인, 회원가입 |
 
 - `.b-wrap`은 구역을 세로로 쌓는 상자다(구역 사이 36px. 목록·상세 화면은 모듈에서 18~20px로 줄인다).
@@ -149,7 +150,7 @@ b 묶음 화면의 뼈대:
 </main>
 ```
 
-주요 기능 화면(밈 검색, 플랫폼 트렌드, 트렌드 피드, 호·불호 평점, 트렌드 아이템)의 제목 아래에는 서비스를 소개하는 문구를 두지 않는다. 밈 검색의 검색 방식 안내처럼 쓰는 법을 알리는 문장은 둘 수 있다.
+주요 기능 화면(밈 검색, 플랫폼별 트렌드 순위, 트렌드 피드, 호·불호 평점, 트렌드 아이템)의 제목 아래에는 서비스를 소개하는 문구를 두지 않는다. 밈 검색의 검색 방식 안내처럼 쓰는 법을 알리는 문장은 둘 수 있다.
 
 ## 4. 색
 
@@ -207,7 +208,7 @@ b 묶음 화면의 뼈대:
 
 ### 포인트 내역 (`--c-*`)
 
-보라색 면(`--c-purple`) 위의 흰 글자, 옅은 회색 면(`--c-bg-soft`), 거래 종류별 알약 색(충전 `--c-purple`, 사용 `--c-blue`, 적립 `--c-orange`와 각각의 `-50`)을 쓴다. 값은 `tokens.css`에 있다.
+보라색 면(`--c-purple`) 위의 흰 글자, 옅은 회색 면(`--c-bg-soft`), 거래 종류별 알약 색(충전 `--c-purple`, 사용 `--c-blue`, 적립 `--c-orange`와 각각의 `-50`), 입력 오류(`--c-red`)를 쓴다. 값은 `tokens.css`에 있다.
 
 ## 5. 글자
 
@@ -253,11 +254,12 @@ b 묶음 화면의 뼈대:
 
 | 묶음 | 규칙 |
 | --- | --- |
-| 기본 | 상자는 기본이 각지다(`border-radius`를 적지 않는다). 둥글리기로 정한 상자에만 토큰을 쓴다: `--radius-sm` 4px(등급 표시), `--radius-md` 12px(영상 썸네일, 평점 대분류 칸, 구간 선택), `--radius-lg` 16px(순위 카드, 직접 검색 상자), `--radius-xl` 24px(AI 검색 입력창), `--radius-full`(알약 버튼·알약, 원, 스위치). |
+| 기본 | 상자는 기본이 각지다(`border-radius`를 적지 않는다). 둥글리기로 정한 상자에만 토큰을 쓴다: `--radius-sm` 4px(등급 표시), `--radius-md` 12px(영상 썸네일, 평점 대분류 칸, 구간 선택), `--radius-lg` 16px(순위 카드, 직접 검색 상자), `--radius-xl` 24px(밈 검색의 AI 입력창), `--radius-full`(알약 버튼·알약, 원, 스위치). |
 | b | `--b-r-1` 6px(버튼, 입력칸), `--b-r-2` 10px(썸네일, 목록 상자, 패널), `--b-r-3` 14px(검색 상자, 팝업, 폼 상자), `--b-r-pill`(칩). |
 
 - 그림자: 기본 묶음 `--shadow-sm`(고른 구간 버튼) / `--shadow-md`(메뉴) / `--shadow-lg`(모달), b 묶음 `--b-shadow-seg` / `--b-shadow-menu` / `--b-shadow-pop`. 카드에는 쓰지 않는다.
 - 움직임은 상태가 바뀐 것을 알리는 짧은 것만 쓴다. 꾸미려는 움직임은 넣지 않는다.
+  - 예외: 서비스 소개(`/intro`)의 미니 화면은 기능을 쓰는 순서를 보여 주는 설명용 애니메이션이다. 움직임 줄이기 설정이면 끄고 마지막 장면만 보인다.
   - 색·테두리 전환: 120ms(`--duration-fast`) / 0.15s(`--b-t-fast`)
   - 접고 펴기처럼 높이가 바뀌는 전환: 320ms(`--duration-slow`)
   - b 묶음의 버튼·공감 버튼은 누를 때 `scale(0.96)`
@@ -275,7 +277,7 @@ b 묶음 화면의 뼈대:
 | 알약 | `.chip` (`-sm` 30px / 기본 36px / `-lg` 46px), `.chip-static`, `.chip-outline` | 고르는 것: 필터, 소분류, 키워드. 묶음은 `.chip-group`(줄바꿈), `.chip-scroll`(한 줄, 좌우로 밀기) |
 | 배지 | `.badge`, `.badge-ink`, `.badge-outline`, `.badge-danger`, `.badge-ai` | 누르지 않는 짧은 글자(상태, 분류). 알약과 구분되게 각지다 |
 | 탭 | `.tabs` > `.tab` | 화면 안의 큰 갈래(순위 플랫폼) |
-| 구간 선택 | `.segmented` > `.segment` | 둘·셋 중 하나를 고르는 작은 전환(전체/숏폼/롱폼, AI 검색/직접 검색) |
+| 구간 선택 | `.segmented` > `.segment` | 둘·셋 중 하나를 고르는 작은 전환(전체/숏폼/롱폼, AI에게 묻기/직접 검색) |
 | 입력 | `.field` > `.field-label` + `.input` / `.select` / `.textarea` + `.field-hint` / `.field-error`, `.check`, `.search-field` | `.input`·`.select`는 48px(`-sm` 40px). 오류는 `aria-invalid="true"` + `.field-error` |
 | 면 | `.card`(+ `.card-pad`, `.card-link`), `.panel`, `.notice`(+ `.notice-danger`), `.quote`, `.stat`, `.list-divided` | 카드 안에 카드를 넣지 않는다. 한 번 더 묶어야 하면 `.panel`이나 가로선을 쓴다 |
 | 그림 | `.thumb` + `.ratio-16x9` / `-9x16` / `-3x4` / `-1x1` / `-4x3`, `.thumb-label`, `.avatar`(`-sm` 28 / 기본 36 / `-lg` 56 / `-xl` 96) | 그림이 없으면 `.thumb` 안에 `<Icon name="image" />`. 프로필 사진이 없으면 닉네임 첫 글자 |
@@ -381,7 +383,7 @@ b 묶음 화면의 뼈대:
 <Logo size={24} flow />           {/* 감싼 링크에 올리면 마크 색이 흐른다. 헤더만 쓴다 */}
 ```
 
-- 마크는 `public/brand/mark.svg`(가로:세로 30:20), 워드마크는 `Logo.tsx` 안의 도형이다. 워드마크 색은 글자색(`currentColor`)을 따른다.
+- 마크는 `public/assets/logo/mark.svg`(가로:세로 30:20), 워드마크는 `Logo.tsx` 안의 도형이다. 워드마크 색은 글자색(`currentColor`)을 따른다.
 - 가로형에서 워드마크 높이는 마크 높이의 0.78배, 사이 간격은 0.23배다(`Logo.tsx`가 계산한다).
 - 쓰는 크기(마크 높이): 헤더·푸터 24px.
 - 로고 둘레에는 마크 높이의 절반만큼 빈 공간을 둔다.
@@ -427,7 +429,7 @@ b 묶음 화면의 뼈대:
 
 - 로그인·회원가입: 가운데 좁은 폼(`.b-authw` 440px) 안에 테두리 상자(`.b-authbox`). 경로 → 제목 → 폼 상자 → 다른 화면 안내.
 - 질문 작성: 한 줄 폼(`.b-formcol`, 최대 640px).
-- 가입 후 추가정보: 한 화면에 질문 하나씩 묻는다(`.container-medium`). 진행 막대 → 질문 → 조건 안내 → 알약(`.chip-lg`) → 아래에 이전 / 건너뛰기 / 다음. 질문 목록은 `app/signup/further/questions.ts`에 있다.
+- 가입 후 추가정보: 한 화면에 질문 하나씩 묻는다(`.container-medium`). 진행 막대 → 질문 → 조건 안내 → 알약(`.chip-lg`) → 아래에 이전 / 건너뛰기 / 다음. 질문과 선택지는 백엔드 테이블에 있고(`GET /api/members/me/further`), 처음 넣는 목록은 `backend/src/main/resources/db/further-questions.sql`에 있다.
 - 마이페이지 설정: 카드 위쪽에 입력칸, 아래 띠에 안내와 저장 버튼.
 - 되돌리기 어려운 일(회원 탈퇴)은 설정 화면 안에서 펼치지 않고 따로 둔 화면에서 한다. 설정 화면에는 그 화면으로 가는 링크만 두고, 끝나면 완료 화면을 보인다. 메뉴에 없는 하위 화면은 `app/mypage/layout.tsx`의 `subpages`에 적어 경로와 고른 메뉴가 맞게 보이게 한다.
 - 완료·안내 화면(메일 발송, 탈퇴 완료)은 가운데 좁은 폭에 아이콘 → 제목 → 한 줄 설명 → 안내 상자 → 다음 행동 순서로 놓는다(`app/_components/auth.module.css`).
@@ -439,7 +441,13 @@ b 묶음 화면의 뼈대:
 
 ### AI가 만든 내용
 
-AI 검색 결과에는 `.badge-ai`를 붙이고, AI 입력창에는 `--accent-violet` 색 `sparkle` 아이콘을 둔다. 사람이 쓴 내용과 섞이지 않게 한다.
+기본 묶음에서 AI가 만든 내용에는 `.badge-ai`를 붙이고, AI 입력창에는 `--accent-violet` 색 `sparkle` 아이콘을 둔다. 사람이 쓴 내용과 섞이지 않게 한다.
+
+챗봇(`/chat`)은 대화창 하나만 둔다(대화 목록·제목 없음). 위에 남은 질문 수와 "대화 비우기", 가운데 대화(읽는 폭 720px), 아래 입력창을 놓고, 화면 높이에 맞춘 상자 안에서 메시지만 스크롤한다.
+
+- 내 질문은 오른쪽 말풍선, AI 답변은 로고 마크 + 글 + 근거 문서 링크다. 근거 문서가 없으면 답변 위에 노랑 태그(`.b-tag-y`)로 알린다.
+- 만드는 중에는 글 끝에 보라색 커서가 깜빡이고, 보내기 버튼이 정지로 바뀐다.
+- 질문을 쓰는 곳(메인, 밈 검색, 챗봇)에는 질문이 Google Gemini로 전송된다는 안내를 둔다.
 
 ## 11. 상태
 
@@ -482,8 +490,9 @@ AI 검색 결과에는 `.badge-ai`를 붙이고, AI 입력창에는 `--accent-vi
 | 주소 | 화면 | 묶음 |
 | --- | --- | --- |
 | `/` | 메인페이지 | b |
-| `/lookup` | 밈 검색(AI 검색 / 직접 검색) | 기본 |
-| `/lookup/[slug]`, `/lookup/[slug]/[id]` | 밈 검색 결과, 의견 상세 | 기본 |
+| `/lookup` | 밈 검색(AI에게 묻기 / 직접 검색) | 기본 |
+| `/chat` | AI 챗봇(로그인 필요) | b |
+| `/lookup/[slug]`, `/lookup/[slug]/[id]`, `/lookup/[slug]/new` | 밈 검색 결과, 의견 상세, 의견 쓰기 | 기본 |
 | `/lookup/recents` | 최근 등록된 문서 | 기본 |
 | `/ranking/[platform]/[category]` | 플랫폼별 트렌드 순위 | 기본 |
 | `/feed`, `/feed/short`, `/feed/long` | 트렌드 피드(전체, 숏폼, 롱폼) | 기본 |
@@ -494,7 +503,11 @@ AI 검색 결과에는 `.badge-ai`를 붙이고, AI 입력창에는 `--accent-vi
 | `/forgot-password`, `/forgot-password/sent` | 비밀번호 찾기 | 기본 |
 | `/mypage`, `/mypage/saved`, `/mypage/privacy`, `/mypage/clusters` | 마이페이지 | 기본 |
 | `/mypage/withdrawal` | 회원 탈퇴(개인정보 설정에서 들어온다) | 기본 |
+| `/mypage/further` | 사용자화 정보(개인정보 설정에서 들어온다) | 기본 |
+| `/mypage/recent` | 최근 본 밈(내 활동에서 들어온다) | 기본 |
 | `/withdrawn` | 회원 탈퇴 완료(로그아웃된 뒤라 `/mypage` 밖에 둔다) | 기본 |
+| `/terms`, `/privacy-policy`, `/policy` | 이용약관, 개인정보 처리방침, 운영정책(내용은 `lib/policies.ts`, 회원가입 "보기" 팝업과 같음) | 기본 |
+| `/intro` | 서비스 소개(사용법 슬라이드). 공통 헤더·사이드바·푸터 없이 따로 선 화면(`siteMenu.ts`의 `isStandalonePath`) | b |
 | `/mypage/points` | 포인트 내역 | `--c-*` (마이페이지 틀은 기본) |
 | `/admin/…` | 관리자(공통 헤더·사이드바·푸터 없음) | 기본 |
 | 없는 주소 | 404(`app/not-found.tsx`) | 기본 |

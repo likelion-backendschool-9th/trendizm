@@ -6,6 +6,8 @@ import com.trendizm.backend.rating.domain.enums.RatingContentStatus;
 import com.trendizm.backend.rating.domain.enums.RatingContentSubcategory;
 import com.trendizm.backend.rating.domain.enums.RatingContentVisibility;
 import com.trendizm.backend.rating.domain.enums.Sentiment;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +22,12 @@ public interface RatingContentRepository {
     RatingContent save(RatingContent content);
 
     Optional<RatingContent> findById(Long id);
+
+    /** 관리자 신고 목록에 붙일 콘텐츠. 숨긴 콘텐츠도 준다 */
+    List<RatingContent> findByIdIn(Collection<Long> ids);
+
+    /** 저장한 콘텐츠 목록에 붙일 콘텐츠. 주어진 공개 상태인 콘텐츠만 준다 */
+    List<RatingContent> findByIdInAndVisibility(Collection<Long> ids, RatingContentVisibility visibility);
 
     Page<RatingContent> findByVisibility(RatingContentVisibility visibility, Pageable pageable);
 
@@ -39,6 +47,20 @@ public interface RatingContentRepository {
     Page<RatingContent> findByVisibilityAndSubcategoryAndStatus(RatingContentVisibility visibility,
                                                                 RatingContentSubcategory subcategory,
                                                                 RatingContentStatus status, Pageable pageable);
+
+    // 관리자 목록(숨긴 콘텐츠 포함). 필터 조합마다 메서드를 둔다
+
+    Page<RatingContent> findByVisibilityIn(Collection<RatingContentVisibility> visibilities, Pageable pageable);
+
+    Page<RatingContent> findByVisibilityInAndTitleContainingIgnoreCase(
+            Collection<RatingContentVisibility> visibilities, String title, Pageable pageable);
+
+    Page<RatingContent> findByVisibilityInAndCategory(Collection<RatingContentVisibility> visibilities,
+                                                      RatingContentCategory category, Pageable pageable);
+
+    Page<RatingContent> findByVisibilityInAndCategoryAndTitleContainingIgnoreCase(
+            Collection<RatingContentVisibility> visibilities, RatingContentCategory category, String title,
+            Pageable pageable);
 
     // 아래 집계 정렬 조회는 category·subcategory·status가 null이면 그 조건을 뺀다. 같으면 최신 등록순이고 pageable의 정렬은 쓰지 않는다
 

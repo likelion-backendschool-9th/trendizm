@@ -1,0 +1,36 @@
+/* 밈 검색 - 결과의 "다른 출처의 문서" */
+
+.card {
+  padding: var(--space-5);
+}
+
+.title {
+  font-size: var(--text-base);
+}
+
+/* 출처가 많아도 왼쪽 칸이 화면보다 길어지지 않게 목록 안에서 스크롤한다 */
+.list {
+  max-height: 240px;
+  margin-top: var(--space-2);
+  overflow-y: auto;
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-block: var(--space-3);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.site {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}

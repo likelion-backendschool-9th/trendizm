@@ -1,0 +1,528 @@
+/* 순위 편집판(RankingBoardEditor.tsx)의 배치. */
+/* 모양은 공용 클래스(.btn, .input, .badge, .notice, .thumb, .rank, .panel)가 정하고, 여기서는 줄·칸 배치와 끌어 옮길 때의 표시만 잡는다. */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* ── 도구 줄 ── 왼쪽에 수집 시각 · 새 컬렉션 일자 추가, 오른쪽에 모두 접기 · 다시 불러오기 · 되돌리기 · 적용 */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.barStart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.collectedAt {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.barActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ── 안내 ── 아이콘은 첫 줄 글자 높이에 맞춘다 */
+
+.noticeIcon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.noticeList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* ── 순위 줄 ── 테두리 상자 열 개를 선 하나로 이어 붙인다 */
+
+.slots {
+  border: 1px solid var(--color-border);
+}
+
+.slot {
+  position: relative;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-bg);
+}
+
+.slot + .slot {
+  border-top: 1px solid var(--color-border);
+}
+
+/* 방금 옮긴 줄(순위 줄, 링크 줄). 새 자리로 미끄러져 가는 동안(RankingBoardEditor.tsx의 move, moveLink) 다른 줄 위로 */
+/* 지나가게 올리고, 짙은 면 + 그림자로 떠 보이다가 제 모습으로 돌아온다. 끝나면 컴포넌트가 data-moved를 지운다 */
+.slot[data-moved],
+.linkItem[data-moved] {
+  z-index: 2;
+  animation: row-moved 900ms var(--ease);
+}
+
+@keyframes row-moved {
+  from {
+    background: var(--color-bg-muted);
+    box-shadow: var(--shadow-md);
+  }
+
+  to {
+    background: var(--color-bg);
+    box-shadow: none;
+  }
+}
+
+/* 끌고 있는 줄은 흐리게 */
+.slot[data-dragging],
+.linkItem[data-dragging] {
+  opacity: 0.4;
+}
+
+/* 놓으면 끼워질 자리를 잉크색 선으로 보인다. 위로 옮기면 줄의 위쪽, 아래로 옮기면 줄의 아래쪽 */
+.slot[data-drop]::after,
+.linkItem[data-drop]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 3px;
+  background: var(--gray-900);
+  pointer-events: none;
+}
+
+.slot[data-drop="before"]::after,
+.linkItem[data-drop="before"]::after {
+  top: -2px;
+}
+
+.slot[data-drop="after"]::after,
+.linkItem[data-drop="after"]::after {
+  bottom: -2px;
+}
+
+/* 10위 밖 순위를 빈 줄에 바로 놓을 때: 선 대신 줄 전체를 잉크색 테두리로 감싼다 */
+.slot[data-drop="into"]::after {
+  inset: 0;
+  height: auto;
+  border: 3px solid var(--gray-900);
+  background: none;
+}
+
+/* 줄 머리: 손잡이 · 순위 · 키워드 입력칸 · (배지 · 링크 수) · 오른쪽 끝에 버튼(▲ ▼ 빼기 접고 펴기). */
+/* 빈 곳을 누르면 접고 펴지므로 손 모양 커서를 보인다. 입력칸·버튼은 자기 커서를 쓴다 */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.grip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 32px;
+  margin-left: calc(var(--space-2) * -1);
+  color: var(--gray-400);
+  cursor: grab;
+}
+
+.grip:hover {
+  color: var(--color-text);
+}
+
+.grip:active {
+  cursor: grabbing;
+}
+
+/* 링크가 하나뿐인 순위의 링크 줄 손잡이. 옮길 곳이 없어 감추되 자리는 남겨 썸네일 위치를 다른 줄과 맞춘다 */
+.grip[data-hidden] {
+  visibility: hidden;
+}
+
+.head .rank {
+  width: 28px;
+  text-align: center;
+}
+
+/* 1~3위 숫자는 포인트 색(순위 화면과 같다) */
+.head .rank[data-top] {
+  color: var(--accent-peach);
+}
+
+/* 키워드 입력칸. 링크의 제목·주소 입력칸보다 크고 굵게 해서 그 줄의 제목으로 읽히게 한다 */
+.head .keywordInput {
+  flex: 0 1 280px;
+  min-width: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+
+.count {
+  flex: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.headActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+/* ── 수집돼 있던 것 ── 새 수집 일자를 쓰는 동안 편집판 아래에 한 줄로 보인다: '현재 컬렉션' 표시 · 수집 시각 · 순위 수 */
+
+.previous {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4);
+  font-weight: var(--weight-semibold);
+}
+
+/* '현재 컬렉션' 표시 + 수집 시각 */
+.previousStart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.previousMeta {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+/* ── 10위 밖 키워드 ── 순위와 키워드만 여러 칸으로 늘어놓는다. 길면 이 상자 안에서 위아래로 민다 */
+
+.outside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.outsideHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.outsideTitle {
+  color: var(--color-text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+
+.outsideMeta,
+.outsideDesc {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.outsideList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-1) var(--space-4);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.outsideItem {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+/* 1~10위에 빈 줄이 있어 끌 수 있을 때 */
+.outsideItem[draggable="true"] {
+  cursor: grab;
+}
+
+/* 목록 상자(.panel)가 옅은 회색이라 그보다 한 단계 짙게 */
+.outsideItem[draggable="true"]:hover {
+  background: var(--color-bg-muted);
+}
+
+.outsideItem[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+.outsideItem[data-dragging] {
+  opacity: 0.4;
+}
+
+.outsideGrip {
+  flex: none;
+  color: var(--gray-400);
+}
+
+.outsideRank {
+  flex: none;
+  min-width: 2.5em;
+  color: var(--color-text-tertiary);
+  text-align: right;
+}
+
+.outsideKeyword {
+  overflow: hidden;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 접고 펴기 ── 줄 높이를 0fr ↔ 1fr로 바꿔 내용 높이만큼 부드럽게 접고 편다(순위 화면의 카드와 같다). */
+/* 접힌 동안에는 visibility로 감춰 안의 입력칸·버튼이 Tab으로 잡히지 않게 한다 */
+
+.body {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--duration-slow) var(--ease),
+    visibility var(--duration-slow);
+}
+
+.slot[data-open] .body {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+/* 넘치는 것을 자르는 상자라 입력칸·버튼의 초점 테두리가 가장자리에서 잘린다. 그만큼 안쪽 여백을 두고 바깥 여백으로 되돌린다 */
+.bodyInner {
+  min-height: 0;
+  margin-inline: calc(var(--space-1) * -1);
+  padding-inline: var(--space-1);
+  padding-bottom: var(--space-1);
+  overflow: hidden;
+}
+
+/* ── 관련 링크 ── 한 줄에 하나씩 세로로 놓는다: 썸네일 · 제목과 주소 입력칸(남는 폭) · 버튼 묶음 */
+
+.links {
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+/* 링크 줄. 옮길 때 다른 줄 위로 지나가고 놓을 자리 선을 그리는 기준이라 자리를 잡고 면을 칠한다 */
+.linkItem {
+  position: relative;
+  background: var(--color-bg);
+}
+
+/* 손잡이(순위 줄의 손잡이와 같은 세로줄) · 썸네일 · 입력칸 · 버튼 묶음. */
+/* 썸네일 높이(160px의 16:9 = 90px)가 입력칸 두 개(40px × 2 + 간격)와 거의 같아 줄 높이가 맞는다 */
+.link {
+  display: grid;
+  grid-template-columns: auto 160px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* 썸네일 + 왼쪽 위의 ▲·▼. 링크가 둘 이상이면 썸네일 전체가 끌어서 순서를 바꾸는 손잡이다 */
+.linkThumb {
+  position: relative;
+}
+
+.linkThumb[data-movable] {
+  cursor: grab;
+}
+
+.linkThumb[data-movable]:active {
+  cursor: grabbing;
+}
+
+/* 그림이 없을 때의 아이콘을 회색 면 가운데에 둔다 */
+.thumbIcon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+/* 썸네일 위의 순서 버튼. 흰 테두리 + 반쯤 비치는 흰 면이라 그림을 덜 가리고, 아이콘은 잉크색이라 밝은 그림 위에서도 읽힌다 */
+.linkMove {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  display: flex;
+  gap: 2px;
+}
+
+.linkMoveButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-bg);
+  background: rgb(255 255 255 / 0.5);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.linkMoveButton:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.85);
+}
+
+.linkMoveButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 초점 테두리는 그림 위에서 묻히지 않게 버튼 안쪽(흰 면 위)에 그린다 */
+.linkMoveButton:focus-visible {
+  outline-offset: -4px;
+}
+
+/* 제목 입력칸 + 주소 입력칸(+ 오류 문구) */
+.linkFields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* 주소는 제목보다 한 단계 옅고 작게 보인다 */
+.linkFields .linkUrl {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* 적용 · 썸네일 바꾸기 · 원본 열기 · 삭제 */
+.linkActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* 링크 추가. 목록 끝에 한 줄 폭의 점선 상자로 둔다 */
+.addRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 40px;
+  margin-top: var(--space-2);
+  border: 1px dashed var(--color-border-strong);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.addRow:hover,
+.addRow[aria-expanded="true"] {
+  border-color: var(--gray-900);
+  background: var(--color-bg-subtle);
+  color: var(--color-text);
+}
+
+/* ── 링크 추가 입력 ── 주소(넓게) · 제목 · 버튼을 한 줄에 놓고, 좁으면 줄을 바꾼다 */
+
+.linkForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+}
+
+.linkFormUrl {
+  flex: 2 1 280px;
+  min-width: 0;
+}
+
+.linkFormTitle {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/* 이름표 높이만큼 내려 입력칸과 같은 줄에 맞춘다(이름표 한 줄 + .field의 간격) */
+.linkFormActions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: calc(var(--text-md) * var(--leading-normal) + var(--space-2));
+}
+
+@media (max-width: 767px) {
+  .slot {
+    padding-inline: var(--space-3);
+  }
+
+  /* 키워드가 한 줄을 차지하고 버튼은 아래 줄로 내려간다 */
+  .head {
+    flex-wrap: wrap;
+  }
+
+  .head .keywordInput {
+    flex: 1 1 0;
+  }
+
+  .linkFormActions {
+    flex: 1 1 100%;
+    margin-top: 0;
+  }
+
+  .linkFormActions > * {
+    flex: 1;
+  }
+
+  /* 좁은 화면에서는 썸네일을 줄이고, 버튼 묶음을 아래 줄 오른쪽 끝으로 내려 입력칸 자리를 남긴다 */
+  .link {
+    grid-template-columns: auto 112px minmax(0, 1fr);
+  }
+
+  .linkActions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+
+  /* 작은 썸네일에서는 가운데의 '그림 없음' 아이콘이 ▲·▼에 가려서, 순서 버튼이 있으면 오른쪽 아래 구석으로 옮긴다 */
+  .linkThumb[data-movable] .thumbIcon {
+    inset: auto var(--space-2) var(--space-2) auto;
+    margin: 0;
+  }
+}
+
+/* 손가락으로 누르는 화면에서는 손잡이와 썸네일 위의 순서 버튼을 36px로 키운다(.btn-sm은 공용 CSS가 키운다). */
+/* 좁은 화면의 썸네일(112px, 높이 63px)에도 두 버튼이 한 줄로 들어간다 */
+@media (pointer: coarse) {
+  .grip,
+  .linkMoveButton {
+    width: 36px;
+    height: 36px;
+  }
+}

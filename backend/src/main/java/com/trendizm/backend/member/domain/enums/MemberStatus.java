@@ -1,12 +1,12 @@
 package com.trendizm.backend.member.domain.enums;
 
 /**
- * 회원 이용 상태. users.status에 이름 그대로 저장한다.
- * 정지·해제 처리와 정지 회원 로그인 차단은 관리자 기능(12.x)에서 추가한다.
+ * users.status의 값. 이용 제한 판단에는 쓰지 않는다(항상 ACTIVE). 기간이 끝나도 저절로 풀리지 않아 member_sanctions와 어긋나기 때문이다.
+ * 이용 제한은 MemberSanction을 본다.
  */
 public enum MemberStatus {
     /** 활성 */
     ACTIVE,
-    /** 이용 제한 */
+    /** 쓰지 않는다 */
     SUSPENDED
 }

@@ -140,7 +140,7 @@ class NotificationFlowTest {
         assertThat(notification.memeId()).isEqualTo(memeId);
         assertThat(notification.interpretationId()).isEqualTo(interpretationId);
         assertThat(notification.count()).isEqualTo(1);
-        assertThat(notification.message()).isEqualTo("‘tmi’에 쓴 해석에 동의 1개가 달렸어요.");
+        assertThat(notification.message()).isEqualTo("‘tmi’에 쓴 의견에 동의 1개가 달렸어요.");
         assertThat(notification.read()).isFalse();
         assertThat(notificationService.getUnreadCount(writer)).isEqualTo(1);
         verify(sseEmitters).pushUnreadCount(eq(writer), any());
@@ -219,7 +219,7 @@ class NotificationFlowTest {
         assertThat(notifications).hasSize(1);
         assertThat(notifications.getFirst().type()).isEqualTo("meme-interpretation");
         assertThat(notifications.getFirst().interpretationId()).isEqualTo(added.id());
-        assertThat(notifications.getFirst().message()).isEqualTo("‘tmi’에 새 해석이 달렸어요.");
+        assertThat(notifications.getFirst().message()).isEqualTo("‘tmi’에 새 의견이 달렸어요.");
     }
 
     @Test

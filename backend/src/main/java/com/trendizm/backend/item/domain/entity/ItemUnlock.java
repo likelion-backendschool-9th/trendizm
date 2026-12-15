@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.util.Objects;
@@ -19,7 +20,11 @@ import lombok.NoArgsConstructor;
  * 서비스에서는 동시에 열람해도 한 줄만 생기도록 ItemUnlockRepository.insertIfAbsent로 만든다 (create는 테스트·직접 생성용).
  */
 @Entity
-@Table(name = "item_unlocks", uniqueConstraints = @UniqueConstraint(columnNames = {"item_id", "user_id"}))
+@Table(
+        name = "item_unlocks",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"item_id", "user_id"}),
+        // 마이페이지 열어본 아이템: 회원별 최근 연 순 조회(findByUserId, createdAt 내림차순)
+        indexes = @Index(name = "idx_item_unlocks_user_created", columnList = "user_id, created_at"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ItemUnlock extends BaseCreatedEntity {

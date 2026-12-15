@@ -10,6 +10,6 @@ import com.trendizm.backend.rating.application.dto.CreateRatingAccuseCommand;
  */
 public interface RatingAccuseService {
 
-    /** 후기를 신고한다. 없거나 숨긴 콘텐츠의 후기면 RATING_REVIEW_NOT_FOUND. 후기 작성자는 신고할 수 없다 */
+    /** 후기를 신고한다. 없거나 관리자가 숨긴 후기, 숨긴 콘텐츠의 후기면 RATING_REVIEW_NOT_FOUND. 후기 작성자는 신고할 수 없다 */
     AccuseResponse accuseReview(CreateRatingAccuseCommand command);
 }

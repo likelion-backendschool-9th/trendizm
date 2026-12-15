@@ -21,7 +21,7 @@ export const SITE_MENU: SiteMenuItem[] = [
     description: "검색해도 안 나오는 밈의 뜻과 출처",
   },
   {
-    label: "플랫폼 트렌드",
+    label: "트렌드 순위",
     short: "트렌드",
     href: "/ranking",
     icon: "trend",
@@ -58,6 +58,11 @@ export function isUnder(pathname: string, href: string) {
 // 관리자 화면에서는 공통 헤더와 푸터를 보이지 않는다.
 export function isAdminPath(pathname: string) {
   return isUnder(pathname, "/admin");
+}
+
+// 서비스 소개(/intro)는 사이트 안내 없이 소개만 보이는 따로 선 화면이다. 관리자 화면처럼 헤더·사이드바·푸터를 모두 숨긴다.
+export function isStandalonePath(pathname: string) {
+  return isAdminPath(pathname) || isUnder(pathname, "/intro");
 }
 
 // 로그인·회원가입·비밀번호 찾기·탈퇴 완료 화면에서는 사이드바를 보이지 않는다(가운데 폼이나 안내 하나만 두는 화면이다).

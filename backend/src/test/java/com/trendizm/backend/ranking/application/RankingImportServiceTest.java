@@ -9,14 +9,15 @@ import com.trendizm.backend.global.error.ErrorResponse;
 import com.trendizm.backend.ranking.application.dto.RankingImportResult;
 import com.trendizm.backend.ranking.application.dto.RankingImportResult.MergedKeyword;
 import com.trendizm.backend.ranking.application.dto.RankingImportResult.SkippedRow;
-import com.trendizm.backend.ranking.application.dto.RankingImportRow;
 import com.trendizm.backend.ranking.application.dto.RankingLinkResponse;
 import com.trendizm.backend.ranking.application.dto.RankingResponse;
 import com.trendizm.backend.ranking.application.dto.RankingSnapshot;
+import com.trendizm.backend.ranking.application.dto.internal.RankingImportRow;
 import com.trendizm.backend.ranking.application.exception.RankingErrorCode;
 import com.trendizm.backend.ranking.application.port.RankingService;
 import com.trendizm.backend.ranking.application.port.out.RankingTabRepository;
 import com.trendizm.backend.ranking.domain.entity.TrendRankingCategory;
+import com.trendizm.backend.ranking.domain.enums.Platform;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -44,9 +45,9 @@ class RankingImportServiceTest {
     /** 카테고리 챌린지(challenge), 밈(meme), 미분류(uncategorized). 테스트가 끝나면 롤백된다 */
     @BeforeEach
     void setUp() {
-        tabRepository.save(TrendRankingCategory.create("challenge", "챌린지"));
-        tabRepository.save(TrendRankingCategory.create("meme", "밈"));
-        tabRepository.save(TrendRankingCategory.create("uncategorized", "미분류"));
+        tabRepository.save(TrendRankingCategory.create(Platform.instagram, "challenge", "챌린지"));
+        tabRepository.save(TrendRankingCategory.create(Platform.instagram, "meme", "밈"));
+        tabRepository.save(TrendRankingCategory.create(Platform.instagram, "uncategorized", "미분류"));
     }
 
     @Test
@@ -165,11 +166,13 @@ class RankingImportServiceTest {
     @DisplayName("틀린 줄은 모두 모아 줄 번호와 이유를 알리고, 아무것도 저장하지 않는다")
     void 틀린_줄() {
         assertThatThrownBy(() -> rankingService.importRankings(List.of(
-                new RankingImportRow(2, "naver", "챌린지", "1", "곶감", List.of(), List.of(), List.of(), COLLECTED_AT, ""),
+                new RankingImportRow(2, "naver", "챌린지", "1", "곶감", List.of(), List.of(), List.of(), List.of(), List.of(),
+                        COLLECTED_AT, ""),
                 row(3, "챌린지", "0", "박스먹방", List.of(), List.of(), List.of()),
                 row(4, "챌린지", "2", "바보털", List.of("bad/id"), List.of(), List.of()),
                 row(5, "챌린지", "3", "고양이챌린지", List.of("Df2WcyeMtUc"), List.of("a", "b"), List.of()),
-                new RankingImportRow(6, "instagram", "챌린지", "4", "", List.of(), List.of(), List.of(), "어제", ""))))
+                new RankingImportRow(6, "instagram", "챌린지", "4", "", List.of(), List.of(), List.of(), List.of(), List.of(),
+                        "어제", ""))))
                 .isInstanceOfSatisfying(BusinessException.class, e -> {
                     assertThat(e.getErrorCode()).isEqualTo(RankingErrorCode.RANKING_CSV_INVALID);
                     assertThat(e.getErrors()).extracting(ErrorResponse.FieldError::field)
@@ -240,12 +243,49 @@ class RankingImportServiceTest {
     }
 
     @Test
+    @DisplayName("관련 게시물의 설명·게시일(한국 시각)도 저장한다. 설명은 제어 문자를 지우고 500자까지, 배열 안의 null은 모르는 값이다")
+    void 설명과_게시일() {
+        String longDescription = "설".repeat(501);
+        rankingService.importRankings(List.of(new RankingImportRow(2, "instagram", "챌린지", "1", "곶감",
+                List.of("Da0E9_oBZM-", "DZrXQRiSv6q", "Dd9DDsuiq7u"), List.of(), List.of(),
+                Arrays.asList("542 likes\u0000 - 곶감 챌린지", longDescription, null),
+                Arrays.asList("2026-11-20 09:15:30", null, "2026-11-21"), COLLECTED_AT, STARTED_AT)));
+
+        assertThat(rankingService.getLatestSnapshot("instagram", "challenge").rankings().getFirst().links())
+                .extracting(RankingLinkResponse::description, RankingLinkResponse::publishedAt)
+                .containsExactly(
+                        tuple("542 likes - 곶감 챌린지", LocalDateTime.of(2026, 11, 20, 9, 15, 30)),
+                        tuple("설".repeat(500), null),
+                        tuple(null, LocalDateTime.of(2026, 11, 21, 0, 0)));
+    }
+
+    @Test
+    @DisplayName("설명·게시일 배열의 개수가 related_posts와 다르거나 게시일 형식이 틀리면 줄 번호와 함께 알리고 저장하지 않는다")
+    void 틀린_설명과_게시일() {
+        assertThatThrownBy(() -> rankingService.importRankings(List.of(
+                new RankingImportRow(2, "instagram", "챌린지", "1", "곶감", List.of("Da0E9_oBZM-"), List.of(), List.of(),
+                        List.of("하나", "둘"), List.of(), COLLECTED_AT, STARTED_AT),
+                new RankingImportRow(3, "instagram", "챌린지", "2", "박스먹방", List.of("DZrXQRiSv6q"), List.of(),
+                        List.of(), List.of(), List.of("어제"), COLLECTED_AT, STARTED_AT))))
+                .isInstanceOfSatisfying(BusinessException.class, e -> {
+                    assertThat(e.getErrorCode()).isEqualTo(RankingErrorCode.RANKING_CSV_INVALID);
+                    assertThat(e.getErrors()).extracting(ErrorResponse.FieldError::field)
+                            .containsExactly("2번째 줄", "3번째 줄");
+                    assertThat(e.getErrors().get(0).message()).isEqualTo("related_posts_description: related_posts와 "
+                            + "개수가 다릅니다 (related_posts 1개, related_posts_description 2개).");
+                    assertThat(e.getErrors().get(1).message())
+                            .startsWith("related_posts_published_at 1번째: 날짜·시각 형식이 아닙니다.");
+                });
+        assertThat(rankingService.getLatestSnapshot("instagram", "challenge").rankings()).isEmpty();
+    }
+
+    @Test
     @DisplayName("한 파일의 collected_at·started_at은 모든 줄이 같아야 한다")
     void 수집_시각이_다른_줄() {
         assertThatThrownBy(() -> rankingService.importRankings(List.of(
                 row(2, "챌린지", "1", "곶감", List.of(), List.of(), List.of()),
                 new RankingImportRow(3, "instagram", "밈", "1", "밈 키워드", List.of(), List.of(), List.of(),
-                        "2026-11-23 12:17", STARTED_AT))))
+                        List.of(), List.of(), "2026-11-23 12:17", STARTED_AT))))
                 .isInstanceOfSatisfying(BusinessException.class, e -> {
                     assertThat(e.getErrors()).extracting(ErrorResponse.FieldError::field).containsExactly("3번째 줄");
                     assertThat(e.getErrors().getFirst().message()).startsWith("collected_at이 2번째 줄");
@@ -255,23 +295,43 @@ class RankingImportServiceTest {
     @Test
     @DisplayName("threads·tiktok은 작성자가 있어야 주소를 만들 수 있다")
     void 작성자가_필요한_플랫폼() {
+        // 카테고리는 플랫폼마다 따로 있다. setUp의 챌린지는 instagram 것이라 tiktok 것을 따로 만든다
+        tabRepository.save(TrendRankingCategory.create(Platform.tiktok, "challenge", "챌린지"));
         assertThatThrownBy(() -> rankingService.importRankings(List.of(new RankingImportRow(2, "tiktok", "챌린지", "1",
-                "곶감", List.of("7312345678901234567"), List.of(), List.of(), COLLECTED_AT, STARTED_AT))))
+                "곶감", List.of("7312345678901234567"), List.of(), List.of(), List.of(), List.of(), COLLECTED_AT, STARTED_AT))))
                 .isInstanceOfSatisfying(BusinessException.class, e ->
                         assertThat(e.getErrors()).extracting(ErrorResponse.FieldError::message)
                                 .singleElement().asString().startsWith("related_posts_author 1번째:"));
 
         rankingService.importRankings(List.of(new RankingImportRow(2, "tiktok", "챌린지", "1", "곶감",
-                List.of("7312345678901234567"), List.of("dancer.kim"), List.of(), COLLECTED_AT, STARTED_AT)));
+                List.of("7312345678901234567"), List.of("dancer.kim"), List.of(), List.of(), List.of(), COLLECTED_AT,
+                STARTED_AT)));
 
         assertThat(rankingService.getLatestSnapshot("tiktok", "challenge").rankings().getFirst().links())
                 .extracting(RankingLinkResponse::url)
                 .containsExactly("https://www.tiktok.com/@dancer.kim/video/7312345678901234567");
     }
 
+    @Test
+    @DisplayName("카테고리는 CSV 줄의 플랫폼으로 찾는다. 다른 플랫폼에만 있는 같은 이름의 카테고리는 쓰지 않고 그 줄을 건너뛴다")
+    void 플랫폼별_카테고리() {
+        // 챌린지는 setUp에서 instagram에만 만들었다
+        RankingImportResult result = rankingService.importRankings(List.of(
+                new RankingImportRow(2, "x", "챌린지", "1", "엑스 키워드", List.of(), List.of(), List.of(),
+                        List.of(), List.of(), COLLECTED_AT, STARTED_AT),
+                row(3, "챌린지", "1", "인스타 키워드", List.of(), List.of(), List.of())));
+
+        assertThat(result.savedRankingCount()).isEqualTo(1);
+        assertThat(result.skipped()).extracting(SkippedRow::line, SkippedRow::reason)
+                .containsExactly(tuple(2, "카테고리가 없습니다."));
+        assertThat(rankingService.getLatestSnapshot("instagram", "challenge").rankings())
+                .extracting(RankingResponse::keyword)
+                .containsExactly("인스타 키워드");
+    }
+
     private static RankingImportRow row(int line, String category, String ranking, String keyword,
                                         List<String> ids, List<String> authors, List<String> titles) {
         return new RankingImportRow(line, "instagram", category, ranking, keyword, ids, authors, titles,
-                COLLECTED_AT, STARTED_AT);
+                List.of(), List.of(), COLLECTED_AT, STARTED_AT);
     }
 }

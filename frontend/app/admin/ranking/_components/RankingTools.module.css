@@ -1,0 +1,151 @@
+/* 순위 관리 화면 위쪽의 두 카드(RankingCsvUpload.tsx, RankingThumbnailRefresh.tsx)가 같이 쓰는 배치. */
+/* 모양은 공용 클래스(.card, .btn, .notice, .panel, .badge, .meter)가 정한다. */
+
+.tool {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--text-base);
+}
+
+.desc {
+  margin-top: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* 버튼 줄. CSV 카드는 윗줄에 가져올 곳(.sources), 아랫줄에 파일 이름(남는 폭) · 업로드 */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* CSV를 가져올 곳: 파일 고르기 · 서버에서 최신 스냅샷 가져오기. 늘 한 줄을 다 차지하고, */
+/* 두 버튼이 남는 폭을 나눠 가져 오른쪽 끝이 아랫줄의 업로드 버튼과 맞는다 */
+.sources {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sources > * {
+  flex: 1 1 auto;
+}
+
+.fileName {
+  flex: 1 1 120px;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* 썸네일 파이프라인이 없는 플랫폼에서 버튼을 끈 이유 */
+.unsupported {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+/* ── 결과·오류 안내 ── 아이콘은 첫 줄 글자 높이에 맞춘다 */
+
+.message {
+  min-width: 0;
+}
+
+.messageIcon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.messageBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.messageSub {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* 줄별 안내. 길어지면 이 상자 안에서 위아래로 민다 */
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 200px;
+  overflow-y: auto;
+  font-size: var(--text-sm);
+}
+
+/*
+ * 줄이 많아도 줄마다 제 높이를 지킨다. 한 줄로 자르는 줄(.truncate, overflow: hidden)은 내용 높이만큼 버티지 않아서,
+ * 그대로 두면 상자 높이(200px)에 맞춰 눌린다(썸네일을 찾지 못한 링크 21줄이 5px씩 되어 점처럼 보였다)
+ */
+.lines > li {
+  flex-shrink: 0;
+}
+
+/* ── 썸네일 갱신 상태 ── */
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+}
+
+.statusHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.statusMessage {
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.counts {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* 진행률을 모르는 막대(파이프라인이 이미지 주소를 찾는 중). 짧은 막대가 왼쪽에서 오른쪽으로 계속 지나간다. */
+/* .meter가 overflow: hidden이라 양 끝에서 잘린다. 폭이 30%라 translateX(100%)가 막대 하나만큼이고, */
+/* -100%에서 시작해 334%까지 가야 상자를 다 지나간다 */
+.meterSearching {
+  width: 30%;
+  animation: meter-searching 1.4s ease-in-out infinite;
+}
+
+@keyframes meter-searching {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(334%);
+  }
+}
+
+/* 움직임을 줄인 사용자: base.css가 애니메이션을 끄므로, 움직이지 않는 옅은 막대로 '진행 중'만 보인다. */
+/* 색은 공용 .meter-fill이 정하므로(우선순위가 같아 불러오는 순서에 따라 갈린다) 투명도로 옅게 한다 */
+@media (prefers-reduced-motion: reduce) {
+  .meterSearching {
+    width: 100%;
+    animation: none;
+    opacity: 0.3;
+  }
+}

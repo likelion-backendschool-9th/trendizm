@@ -25,9 +25,13 @@ public interface JpaRatingContentRepository extends JpaRepository<RatingContent,
               and (:status is null or c.status = :status)
             """;
 
+    /** 콘텐츠 하나의 공개 후기. 관리자가 숨긴 후기는 정렬 집계에서 뺀다 */
+    String PUBLIC_REVIEWS = "from Rating r where r.contentId = c.id"
+            + " and r.status = com.trendizm.backend.rating.domain.enums.RatingStatus.PUBLIC ";
+
     @Override
     @Query(value = "select c " + PUBLIC_FILTER
-            + " order by (select count(r) from Rating r where r.contentId = c.id) desc, c.id desc",
+            + " order by (select count(r) " + PUBLIC_REVIEWS + ") desc, c.id desc",
             countQuery = "select count(c) " + PUBLIC_FILTER)
     Page<RatingContent> findByVisibilityOrderByReviewCount(@Param("visibility") RatingContentVisibility visibility,
             @Param("category") RatingContentCategory category, @Param("subcategory") RatingContentSubcategory subcategory,
@@ -35,7 +39,7 @@ public interface JpaRatingContentRepository extends JpaRepository<RatingContent,
 
     @Override
     @Query(value = "select c " + PUBLIC_FILTER
-            + " order by (select count(r) from Rating r where r.contentId = c.id and r.sentiment = :sentiment) desc,"
+            + " order by (select count(r) " + PUBLIC_REVIEWS + "and r.sentiment = :sentiment) desc,"
             + " c.id desc",
             countQuery = "select count(c) " + PUBLIC_FILTER)
     Page<RatingContent> findByVisibilityOrderBySentimentCount(@Param("visibility") RatingContentVisibility visibility,
@@ -45,7 +49,7 @@ public interface JpaRatingContentRepository extends JpaRepository<RatingContent,
     @Override
     @Query(value = "select c " + PUBLIC_FILTER
             // 후기가 없으면 평균이 null이라 0으로 본다(별점은 1~5). DB마다 null 정렬 위치가 달라서 nulls last 대신 쓴다
-            + " order by coalesce((select avg(r.score) from Rating r where r.contentId = c.id), 0) desc, c.id desc",
+            + " order by coalesce((select avg(r.score) " + PUBLIC_REVIEWS + "), 0) desc, c.id desc",
             countQuery = "select count(c) " + PUBLIC_FILTER)
     Page<RatingContent> findByVisibilityOrderByAverageScore(@Param("visibility") RatingContentVisibility visibility,
             @Param("category") RatingContentCategory category, @Param("subcategory") RatingContentSubcategory subcategory,

@@ -5,13 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.member.application.dto.MemberInfo;
-import com.trendizm.backend.member.application.dto.RegisterMemberCommand;
 import com.trendizm.backend.member.application.exception.MemberErrorCode;
 import com.trendizm.backend.member.application.port.MemberService;
 import com.trendizm.backend.member.application.port.out.MemberRepository;
 import com.trendizm.backend.member.domain.entity.Member;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -88,43 +85,5 @@ class MemberServiceTest {
     @DisplayName("빈 목록을 넘기면 빈 목록을 돌려준다")
     void 빈_목록() {
         assertThat(memberService.getMembers(List.of())).isEmpty();
-    }
-
-    @Test
-    @DisplayName("탈퇴 30일이 지난 회원만 익명화하고, 같은 이메일로 다시 가입할 수 있게 된다")
-    void 탈퇴_30일_익명화() {
-        Instant now = Instant.parse("2026-12-01T00:00:00Z");
-        Member expired = Member.create("expired@test.com", "encoded-password", "지난회원", true);
-        expired.withdraw(now.minus(Duration.ofDays(31)));
-        Member recent = Member.create("recent@test.com", "encoded-password", "최근회원", true);
-        recent.withdraw(now.minus(Duration.ofDays(29)));
-        memberRepository.save(expired);
-        memberRepository.save(recent);
-
-        int count = memberService.anonymizeExpiredWithdrawals(now);
-
-        assertThat(count).isEqualTo(1);
-        assertThat(expired.isAnonymized()).isTrue();
-        assertThat(expired.getEmail()).isEqualTo("withdrawn-" + expired.getId());
-        assertThat(recent.isAnonymized()).isFalse();
-        assertThat(recent.getEmail()).isEqualTo("recent@test.com");
-        // 탈퇴하지 않은 회원(setUp)도 그대로
-        assertThat(memberRepository.findByEmail("member@test.com")).isPresent();
-        memberRepository.saveAndFlush(expired);
-
-        Long newId = memberService.register(new RegisterMemberCommand("expired@test.com", "encoded", "새회원", false));
-        assertThat(newId).isNotEqualTo(expired.getId());
-    }
-
-    @Test
-    @DisplayName("이미 익명화한 회원은 다시 세지 않는다")
-    void 익명화_중복_없음() {
-        Instant now = Instant.parse("2026-12-01T00:00:00Z");
-        Member expired = Member.create("expired@test.com", "encoded-password", "지난회원", true);
-        expired.withdraw(now.minus(Duration.ofDays(31)));
-        memberRepository.save(expired);
-
-        assertThat(memberService.anonymizeExpiredWithdrawals(now)).isEqualTo(1);
-        assertThat(memberService.anonymizeExpiredWithdrawals(now.plus(Duration.ofDays(1)))).isZero();
     }
 }

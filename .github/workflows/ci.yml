@@ -40,14 +40,15 @@ jobs:
         with:
           persist-credentials: false
 
-      # deploy.yml의 백엔드 테스트와 같은 이미지·명령. LANG은 한글 테스트 이름으로 리포트 파일을 만들 때 깨지지 않게 둔다
+      # deploy.yml의 백엔드 테스트와 같은 이미지·스크립트. LANG은 한글 테스트 이름으로 리포트 파일을 만들 때 깨지지 않게 둔다
+      # 의존성 다운로드가 일시적으로 실패하면 다시 시도한다(.github/scripts/backend-test.sh)
       - name: 백엔드 테스트
         run: |
-          docker run --rm -v "$PWD/backend:/app" -w /app \
+          docker run --rm -v "$PWD/backend:/app" -v "$PWD/.github/scripts:/ci:ro" -w /app \
             -e JAVA_TOOL_OPTIONS=-XX:-UseBASE64Intrinsics \
             -e LANG=C.UTF-8 -e LC_ALL=C.UTF-8 \
             eclipse-temurin:21.0.13_9-jdk-alpine@sha256:82801f9dcdcbad5a05082aba8c86d1da5b72ccb498e71318b1f91b5a477887b3 \
-            ./gradlew --no-daemon -Dorg.gradle.java.installations.auto-detect=false test
+            sh /ci/backend-test.sh
 
       # 실패하면 어떤 테스트가 왜 실패했는지 로그 끝과 실행 요약(Summary)에 모아 보여 준다
       - name: 실패한 테스트 목록

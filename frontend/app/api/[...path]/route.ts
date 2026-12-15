@@ -8,8 +8,12 @@
 import type { NextRequest } from "next/server";
 import { ACCESS_TOKEN_COOKIE, BACKEND_URL, backendUnavailable, crossSiteForbidden, isCrossSiteWrite } from "@/lib/api/bff";
 
-/** 브라우저 요청에서 백엔드로 넘길 헤더. 쿠키·Authorization 등 나머지는 넘기지 않는다 */
-const FORWARD_REQUEST_HEADERS = ["accept", "accept-language", "content-type"];
+/**
+ * 브라우저 요청에서 백엔드로 넘길 헤더. 쿠키·Authorization 등 나머지는 넘기지 않는다.
+ * x-real-ip: 사용자 IP. 운영에서는 proxy(nginx/frontend-proxy.inc)가 덮어쓴 값이라 믿을 수 있다.
+ * 백엔드는 메일 요청(가입 인증번호·비밀번호 찾기)의 IP별 하루 제한에만 쓴다(#163)
+ */
+const FORWARD_REQUEST_HEADERS = ["accept", "accept-language", "content-type", "x-real-ip"];
 /**
  * 백엔드 응답에서 브라우저로 넘길 헤더.
  * x-accel-buffering: SSE 응답에 백엔드가 붙인 "no"를 서버 nginx까지 전달해 nginx가 응답을 모아 두지 않게 한다

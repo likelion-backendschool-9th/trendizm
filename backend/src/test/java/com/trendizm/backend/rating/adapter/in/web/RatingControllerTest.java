@@ -15,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
 import com.trendizm.backend.global.response.PageResponse;
+import com.trendizm.backend.rating.application.dto.RatingAudience;
+import com.trendizm.backend.rating.application.dto.RatingAudienceQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentQuery;
 import com.trendizm.backend.rating.application.dto.RatingContentResponse;
 import com.trendizm.backend.rating.application.dto.RatingReviewQuery;
@@ -75,6 +77,27 @@ class RatingControllerTest {
     }
 
     @Test
+    @DisplayName("로그인하지 않아도 공통 특성을 볼 수 있고, sentiment가 없거나 틀리면 400")
+    void 공통_특성() throws Exception {
+        given(ratingService.getAudience(new RatingAudienceQuery(1L, Sentiment.DISLIKE))).willReturn(new RatingAudience(6, 5, true,
+                List.of(new RatingAudience.Trait("ageGroup", "연령대", "20대 초반"),
+                        new RatingAudience.Trait("gender", "성별", null))));
+
+        mockMvc.perform(get("/api/ratings/1/audience").param("sentiment", "dislike"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.participants").value(6))
+                .andExpect(jsonPath("$.enough").value(true))
+                .andExpect(jsonPath("$.traits[0].value").value("20대 초반"))
+                .andExpect(jsonPath("$.traits[1].value").doesNotExist());
+        mockMvc.perform(get("/api/ratings/1/audience"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RATING_INVALID_SENTIMENT"));
+        mockMvc.perform(get("/api/ratings/1/audience").param("sentiment", "love"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RATING_INVALID_SENTIMENT"));
+    }
+
+    @Test
     @DisplayName("목록 필터는 slug 값으로 받는다")
     void 목록_필터() throws Exception {
         given(ratingService.getContents(new RatingContentQuery(RatingContentCategory.MEDIA,
@@ -100,6 +123,12 @@ class RatingControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("RATING_INVALID_STATUS"));
         mockMvc.perform(get("/api/ratings").param("size", "101")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/ratings").param("page", "2147483647"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        mockMvc.perform(get("/api/ratings/1/reviews").param("page", "2147483647"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         verifyNoInteractions(ratingService);
     }
 
@@ -186,7 +215,8 @@ class RatingControllerTest {
         given(ratingService.getMyReview(1L, 7L)).willReturn(java.util.Optional.of(review()));
         mockMvc.perform(get("/api/ratings/1/reviews/me").with(user(LOGIN_USER)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title").value("최고"));
+                .andExpect(jsonPath("$.title").value("최고"))
+                .andExpect(jsonPath("$.hiddenByAdmin").value(false));
 
         given(ratingService.getMyReview(2L, 7L)).willReturn(java.util.Optional.empty());
         mockMvc.perform(get("/api/ratings/2/reviews/me").with(user(LOGIN_USER)))

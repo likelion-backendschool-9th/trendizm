@@ -19,14 +19,18 @@ import java.util.Locale;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * users 테이블. 스프링 시큐리티의 User 클래스와 헷갈리지 않게 클래스 이름은 Member로 한다.
  * 탈퇴는 소프트 삭제다: deletedAt이 비어 있으면 활동 중, 값이 있으면 탈퇴 시각.
  * 탈퇴 후 RESTORE_PERIOD(30일) 안에는 로그인해서 복구할 수 있다. 30일이 지나면 스케줄러가 이메일·닉네임·비밀번호를
  * 익명값으로 바꾼다(anonymize). 행은 남겨서 작성한 글·포인트 내역의 user_id가 그대로 이어진다.
+ * 바뀐 칼럼만 저장한다(@DynamicUpdate). 모든 칼럼을 저장하면, 닉네임을 바꾸는 사이 다른 기기에서 비밀번호를 바꿨을 때
+ * 방금 바꾼 비밀번호가 옛것으로 돌아간다.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "users")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -72,7 +76,7 @@ public class Member extends BaseTimeEntity {
     @Column(nullable = false)
     private boolean marketingAgreed;
 
-    /** 관리자 이용 제한 상태. 탈퇴는 deletedAt으로 따로 관리한다 */
+    /** 쓰지 않는 칼럼(항상 ACTIVE). 이용 제한은 member_sanctions로 판단하고(MemberSanction), 탈퇴는 deletedAt으로 관리한다 */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private MemberStatus status;
@@ -116,7 +120,8 @@ public class Member extends BaseTimeEntity {
 
     /**
      * 비밀번호 변경. encodedPassword는 PasswordEncoder로 암호화한 값이어야 한다.
-     * changedAt 이전에 로그인한 기기는 재발급이 막혀 다시 로그인해야 한다
+     * changedAt 이전에 로그인한 기기는 재발급이 막혀 다시 로그인해야 한다.
+     * 비밀번호 찾기의 재설정만 이 메서드를 쓴다. 현재 비밀번호를 확인하는 변경은 MemberRepository.changePasswordIfUnchanged가 저장한다. 바꾸면 함께 바꾼다
      */
     public void changePassword(String encodedPassword, Instant changedAt) {
         this.password = encodedPassword;
@@ -130,7 +135,8 @@ public class Member extends BaseTimeEntity {
 
     /**
      * 탈퇴. 탈퇴 시각을 비밀번호 바꾼 시각처럼 기록해서, 복구하더라도 탈퇴 전에 로그인해 둔 기기는 다시 로그인해야 한다.
-     * 이미 탈퇴했으면 아무것도 바꾸지 않는다(처음 탈퇴 시각 유지)
+     * 이미 탈퇴했으면 아무것도 바꾸지 않는다(처음 탈퇴 시각 유지).
+     * 회원이 직접 하는 탈퇴는 이 메서드가 아니라 MemberRepository.withdrawIfUnchanged(조건부 UPDATE)가 저장한다. 바꾸면 함께 바꾼다
      */
     public void withdraw(Instant withdrawnAt) {
         if (deletedAt == null) {
@@ -152,11 +158,6 @@ public class Member extends BaseTimeEntity {
         if (marketingAgreed != null) {
             this.marketingAgreed = marketingAgreed;
         }
-    }
-
-    /** 탈퇴 취소(복구). 탈퇴하지 않았으면 아무것도 바꾸지 않는다 */
-    public void restore() {
-        deletedAt = null;
     }
 
     /** 복구할 수 있는 마지막 시각(탈퇴 시각 + 30일). 탈퇴하지 않았으면 null */
@@ -192,12 +193,7 @@ public class Member extends BaseTimeEntity {
         return anonymizedAt != null;
     }
 
-    /** 관리자 이용 제한. 제한을 거는 API와 해제는 관리자 기능(12.x)에서 만든다 */
-    public void suspend() {
-        this.status = MemberStatus.SUSPENDED;
-    }
-
-    public boolean isSuspended() {
-        return status == MemberStatus.SUSPENDED;
+    public boolean isAdmin() {
+        return role == Role.ADMIN;
     }
 }

@@ -49,7 +49,7 @@ export type RatingContentDetail = RatingContentSummary & {
   createdAt: string;
 };
 
-/** 후기 하나. mine·likedByMe는 로그인하지 않았으면 false */
+/** 후기 하나. mine·likedByMe·accusedByMe는 로그인하지 않았으면 false */
 export type RatingReviewItem = {
   id: number;
   contentId: number;
@@ -64,6 +64,10 @@ export type RatingReviewItem = {
   mine: boolean;
   likeCount: number;
   likedByMe: boolean;
+  /** 보는 사람이 이 후기를 이미 신고했는지 (처리된 신고 포함) */
+  accusedByMe: boolean;
+  /** 관리자가 숨긴 후기인지. 목록에는 없고 내 후기 조회로만 온다. 수정할 수 없다 */
+  hiddenByAdmin: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -76,6 +80,18 @@ export type RatingReviewSaveResult = {
 };
 
 export type Sentiment = "like" | "dislike";
+
+/**
+ * GET /api/ratings/{id}/audience?sentiment= 좋아한(싫어한) 사람들의 공통 특성 TOP5.
+ * participants가 minParticipants보다 적으면 enough: false이고 value가 모두 null이다.
+ * traits는 항상 다섯 줄(연령대·성별·MBTI·직업·취미). 두 명 이상 고른 값이 없으면 그 줄의 value는 null
+ */
+export type RatingAudience = {
+  participants: number;
+  minParticipants: number;
+  enough: boolean;
+  traits: { code: string; label: string; value: string | null }[];
+};
 
 /** 후기 정렬 (백엔드 ReviewSort slug) */
 export const REVIEW_SORTS = [

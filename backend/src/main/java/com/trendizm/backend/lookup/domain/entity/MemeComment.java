@@ -23,7 +23,9 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = MemeComment.TABLE_NAME, indexes = {
         @Index(name = "idx_meme_comments_interpretation_parent", columnList = "interpretation_id, parent_id"),
-        @Index(name = "idx_meme_comments_parent", columnList = "parent_id")
+        @Index(name = "idx_meme_comments_parent", columnList = "parent_id"),
+        // 회원별 댓글 수(관리자 회원 관리)
+        @Index(name = "idx_meme_comments_user_id", columnList = "user_id")
 })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
