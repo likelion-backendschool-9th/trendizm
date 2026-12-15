@@ -1,10 +1,10 @@
-# 배포 서버(뉴렉처 cloud.newlecture.com)용 설정. 서버의 ~/trendizm에 .env와 함께 둔다.
+# 배포 서버(AWS EC2, trendizm.net)용 설정. 서버의 ~/trendizm에 .env와 함께 둔다.
 # 배포는 .github/workflows/deploy.yml이 자동으로 한다. 직접 실행할 때:
 #   docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d
 #
-# 접속 경로: https://trendizm.newlecture.com → 서버 nginx(443, certbot 인증서) → 127.0.0.1:3013 → proxy(nginx)
+# 접속 경로: https://trendizm.net → 서버 nginx(443, certbot 인증서) → 127.0.0.1:3013 → proxy(nginx)
 #   proxy는 /images/, /files/를 서버 업로드 폴더에서 직접 내보내고, 나머지는 frontend로 넘긴다 (nginx/proxy.conf).
-#   서버 nginx 설정은 서버 운영 정책상 고칠 수 없어서, 경로 나누기는 compose 안의 proxy가 맡는다.
+#   서버 nginx는 https와 127.0.0.1:3013 전달만 하고, 경로 나누기는 compose 안의 proxy가 맡는다(설정을 저장소에서 관리하려고).
 # proxy는 서버 안(127.0.0.1)에만 연다. 0.0.0.0으로 열면 https를 거치지 않는 입구가 생기고,
 # Docker는 방화벽(ufw) 규칙을 우회하므로 방화벽으로 막을 수 없다.
 # 브라우저는 Next 서버(BFF)만 부르고, backend·postgres·redis는 compose 내부 네트워크에서만 접근한다.
@@ -101,7 +101,7 @@ services:
       TRENDIZM_MAIL_USERNAME: ${MAIL_USERNAME:-}
       TRENDIZM_MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       # 비밀번호 재설정 메일에 넣는 링크의 사이트 주소. 요청의 Host 헤더로 만들지 않으려고 설정으로 둔다(.env에 없으면 운영 주소)
-      TRENDIZM_MAIL_SITE_URL: ${SITE_URL:-https://trendizm.newlecture.com}
+      TRENDIZM_MAIL_SITE_URL: ${SITE_URL:-https://trendizm.net}
       # Python 폴더(저장소 루트의 python/과 같은 구조). 서버 폴더를 아래 볼륨으로 연결한다(docs/deploy.md)
       # - ranking/{플랫폼}/: 순위 썸네일 파이프라인(.py). 저장소에 없다
       # - feed/feed_pipeline.py: 피드 수집 파이프라인. 저장소의 python/feed/feed_pipeline.py를 복사해 둔다

@@ -1,4 +1,4 @@
-# develop에 push되면 이미지를 빌드해 GHCR에 올리고, 뉴렉처 서버에 SSH로 접속해 새 이미지로 다시 띄운다.
+# develop에 push되면 이미지를 빌드해 GHCR에 올리고, 배포 서버(AWS EC2, trendizm.net)에 SSH로 접속해 새 이미지로 다시 띄운다.
 #
 # 쓰는 Action은 checkout 하나뿐이다. 빌드·push는 docker 명령, 서버 접속은 ssh 명령으로 직접 한다.
 # 서버의 GHCR 로그인은 이 실행에서만 유효한 GITHUB_TOKEN으로 하고, pull 후 바로 로그아웃한다(서버에 토큰을 남기지 않는다).
@@ -29,7 +29,7 @@ permissions:
 
 env:
   IMAGE_PREFIX: ghcr.io/likelion-backendschool-9th/trendizm
-  DEPLOY_HOST: cloud.newlecture.com
+  DEPLOY_HOST: trendizm.net
   DEPLOY_USER: trendizm
   DEPLOY_DIR: trendizm
 
@@ -103,7 +103,7 @@ jobs:
             # 설정이 틀리면 여기서 배포가 실패한다(돌고 있는 nginx는 예전 설정을 그대로 쓴다)
             docker compose -f compose.prod.yaml exec -T proxy nginx -t
             docker compose -f compose.prod.yaml exec -T proxy nginx -s reload
-            # 공용 서버라 docker image prune(전체 삭제)은 쓰지 않는다. 우리 이미지 중 이번 버전이 아닌 것만 지운다
+            # docker image prune(전체 삭제) 대신 우리 이미지 중 이번 버전이 아닌 것만 지운다
             docker image ls --filter 'reference=$IMAGE_PREFIX-*' --format '{{.Repository}}:{{.Tag}}' \\
               | grep -v -e ':$GITHUB_SHA\$' -e ':develop\$' | xargs -r docker rmi || true
           "
