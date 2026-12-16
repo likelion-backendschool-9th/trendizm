@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import styles from "@/app/lookup/[slug]/new/page.module.css";
 import resultStyles from "@/app/lookup/[slug]/page.module.css";
+import ExampleFields, { examplesToSend } from "@/app/lookup/_components/ExampleFields";
 import SourceCard from "@/app/lookup/_components/SourceCard";
 import type { Meme, MemeOpinion } from "@/app/lookup/_lib/types";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { lookupHref, withHttps } from "@/lib/lookupLinks";
 
-type OpinionFormProps = {
+type OpinionWriteFormProps = {
   word: string;
   /** 있는 문서에 쓰면 그 문서. null이면 출처를 함께 받는다 */
   meme: Meme | null;
@@ -24,7 +25,7 @@ type OpinionFormProps = {
 // - 있는 문서: POST /api/lookup/memes/{id}/interpretations
 // - 새 출처: POST /api/lookup/interpretations (같은 단어·출처의 문서가 이미 있으면 거기에 붙는다)
 // 쓰다가 로그인이 풀려 내용을 잃지 않게, 처음 열 때 로그인 여부를 먼저 확인한다.
-export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: OpinionFormProps) {
+export default function OpinionWriteForm({ word, meme, initialSourceUrl, backHref }: OpinionWriteFormProps) {
   const router = useRouter();
   const formId = useId();
   const [error, setError] = useState<ApiError | null>(null);
@@ -64,7 +65,7 @@ export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: 
     const opinion = {
       meaning: text("meaning"),
       content: text("content"),
-      examples: examples.map((example) => example.trim()).filter((example) => example.length > 0),
+      examples: examplesToSend(examples),
     };
     try {
       const created = meme
@@ -171,15 +172,7 @@ export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: 
           />
           {error?.fieldMessage("content") && <span className="field-error">{error.fieldMessage("content")}</span>}
         </label>
-        <ExampleFields
-          examples={examples}
-          error={error?.fieldMessage("examples")}
-          onChange={(index, value) =>
-            setExamples((current) => current.map((example, i) => (i === index ? value : example)))
-          }
-          onAdd={() => setExamples((current) => (current.length >= 3 ? current : [...current, ""]))}
-          onRemove={(index) => setExamples((current) => current.filter((_, i) => i !== index))}
-        />
+        <ExampleFields examples={examples} error={error?.fieldMessage("examples")} onChange={setExamples} />
 
         <div className={styles.actions}>
           <Link href={backHref} className="btn btn-secondary">
@@ -205,53 +198,6 @@ function messageOf(error: ApiError, existingMeme: boolean): string | null {
     error.fieldMessage(field),
   );
   return shownInField ? null : (error.fieldMessage("word") ?? error.message);
-}
-
-function ExampleFields({
-  examples,
-  error,
-  onChange,
-  onAdd,
-  onRemove,
-}: {
-  examples: string[];
-  error?: string;
-  onChange: (index: number, value: string) => void;
-  onAdd: () => void;
-  onRemove: (index: number) => void;
-}) {
-  return (
-    <div className="field">
-      <span className="field-label">예문 (선택)</span>
-      <span className="field-hint">최대 3개, 각 50자</span>
-      {examples.map((example, index) => (
-        <div key={index} className={styles.exampleRow}>
-          <input
-            className="input"
-            value={example}
-            maxLength={50}
-            placeholder="이 뜻이 쓰인 문장을 적어 주세요"
-            aria-label={`예문 ${index + 1}`}
-            aria-invalid={error ? true : undefined}
-            onChange={(event) => onChange(index, event.target.value)}
-          />
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onRemove(index)}>
-            삭제
-          </button>
-        </div>
-      ))}
-      {examples.length < 3 && (
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onAdd}>
-          예문 추가
-        </button>
-      )}
-      {error && (
-        <span role="alert" className="field-error">
-          {error}
-        </span>
-      )}
-    </div>
-  );
 }
 
 /** 접속할 수 있는 모양의 주소인지(점이 있는 도메인). 예: "유튜브 링크" → false */

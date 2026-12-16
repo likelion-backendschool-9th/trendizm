@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
+import ExampleFields, { examplesToSend } from "@/app/lookup/_components/ExampleFields";
 import styles from "@/app/lookup/_components/OpinionCard.module.css";
 import type { MemeOpinion } from "@/app/lookup/_lib/types";
 import { apiFetch } from "@/lib/api/client";
@@ -19,7 +20,11 @@ export default function OpinionEditForm({ opinion, onClose }: OpinionEditFormPro
   const [saving, setSaving] = useState(false);
   const [refreshing, startTransition] = useTransition();
   const [error, setError] = useState<ApiError | null>(null);
-  const [examples, setExamples] = useState<string[]>(opinion.examples.length > 0 ? opinion.examples : [""]);
+  const [examples, setExamples] = useState<string[]>(() => {
+    // 배포 중 옛 백엔드 응답에는 examples가 없을 수 있다(OpinionCard와 같은 대비)
+    const saved = opinion.examples ?? [];
+    return saved.length > 0 ? saved : [""];
+  });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,7 +37,7 @@ export default function OpinionEditForm({ opinion, onClose }: OpinionEditFormPro
         body: {
           meaning: String(form.get("meaning") ?? "").trim(),
           content: String(form.get("content") ?? "").trim(),
-          examples: examples.map((example) => example.trim()).filter((example) => example.length > 0),
+          examples: examplesToSend(examples),
         },
       });
       // 고친 내용을 받을 때까지 폼을 두어 옛 내용이 잠깐 보이지 않게 한다
@@ -73,46 +78,7 @@ export default function OpinionEditForm({ opinion, onClose }: OpinionEditFormPro
         />
         {error?.fieldMessage("content") && <span className="field-error">{error.fieldMessage("content")}</span>}
       </label>
-      <div className="field">
-        <span className="field-label">예문 (선택)</span>
-        <span className="field-hint">최대 3개, 각 50자</span>
-        {examples.map((example, index) => (
-          <div key={index} className={styles.exampleRow}>
-            <input
-              className="input"
-              value={example}
-              maxLength={50}
-              placeholder="이 뜻이 쓰인 문장을 적어 주세요"
-              aria-label={`예문 ${index + 1}`}
-              aria-invalid={error?.fieldMessage("examples") ? true : undefined}
-              onChange={(event) =>
-                setExamples((current) => current.map((item, i) => (i === index ? event.target.value : item)))
-              }
-            />
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setExamples((current) => current.filter((_, i) => i !== index))}
-            >
-              삭제
-            </button>
-          </div>
-        ))}
-        {examples.length < 3 && (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setExamples((current) => (current.length >= 3 ? current : [...current, ""]))}
-          >
-            예문 추가
-          </button>
-        )}
-        {error?.fieldMessage("examples") && (
-          <span role="alert" className="field-error">
-            {error.fieldMessage("examples")}
-          </span>
-        )}
-      </div>
+      <ExampleFields examples={examples} error={error?.fieldMessage("examples")} onChange={setExamples} />
       <div className={styles.editActions}>
         <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={onClose}>
           취소

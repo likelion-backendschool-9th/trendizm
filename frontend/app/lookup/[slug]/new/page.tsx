@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import OpinionForm from "@/app/lookup/[slug]/new/_components/OpinionForm";
+import OpinionWriteForm from "@/app/lookup/[slug]/new/_components/OpinionWriteForm";
 import styles from "@/app/lookup/[slug]/page.module.css";
 import { wordFromSlug } from "@/app/lookup/_lib/metadata";
 import { first } from "@/app/lookup/_lib/searchParams";
@@ -47,7 +47,7 @@ async function NewOpinion({ params, searchParams }: PageProps<"/lookup/[slug]/ne
         <span aria-current="page">의견 쓰기</span>
       </nav>
       <h1 className={styles.word}>{word}</h1>
-      <OpinionForm
+      <OpinionWriteForm
         // 다른 단어나 출처로 다시 들어오면 새 폼으로 시작한다
         key={`${word} ${meme?.id ?? ""} ${sourceUrl}`}
         word={word}

@@ -54,12 +54,12 @@ class MemeInterpretationExampleServiceTest {
     }
 
     @Test
-    @DisplayName("예문 0개와 빈 예문만 보내면 저장하지 않고 응답은 빈 배열이다")
+    @DisplayName("예문 0개와 보이는 글자가 없는 예문(공백·한글 채움·폭 없는 공백·NBSP·점자 빈칸)만 보내면 저장하지 않고 응답은 빈 배열이다")
     void 예문_없음() {
         LookupInterpretationsResponse omitted = interpretationService.createInterpretation(create("없는예문", null));
         LookupInterpretationsResponse empty = interpretationService.createInterpretation(create("빈배열", List.of()));
         LookupInterpretationsResponse blanks = interpretationService.createInterpretation(
-                create("공백예문", List.of("", "  ", "\n", "\t")));
+                create("공백예문", List.of("", "  ", "\n", "\t", "\u3164", "\u200B", "\u00A0", "\u2800")));
 
         for (LookupInterpretationsResponse created : List.of(omitted, empty, blanks)) {
             assertThat(created.examples()).isEmpty();
@@ -142,5 +142,15 @@ class MemeInterpretationExampleServiceTest {
                     assertThat(business.getErrors()).extracting(ErrorResponse.FieldError::message)
                             .allMatch(message -> message.contains(messagePart));
                 });
+    }
+
+    @Test
+    @DisplayName("신고에 쓰는 글(getText)은 예문이 있으면 끝에 예문 줄을 붙이고, 없으면 예전과 같다")
+    void 신고_글에_예문() {
+        MemeInterpretation withExamples = MemeInterpretation.create(1L, writer, "뜻", "내용", List.of("하나", "둘"));
+        MemeInterpretation without = MemeInterpretation.create(1L, writer, "뜻", "내용");
+
+        assertThat(withExamples.getText()).isEqualTo("뜻\n\n내용\n\n예문:\n- 하나\n- 둘");
+        assertThat(without.getText()).isEqualTo("뜻\n\n내용");
     }
 }

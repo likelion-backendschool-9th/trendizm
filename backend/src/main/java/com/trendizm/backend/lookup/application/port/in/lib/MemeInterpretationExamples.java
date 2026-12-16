@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 밈 의견 예문. 최대 3개, 하나당 50자 이하. 앞뒤 공백을 지운 뒤 빈 예문은 버린다.
+ * 밈 의견 예문. 최대 3개, 하나당 50자 이하. 앞뒤 공백을 지운 뒤 보이는 글자가 없는 예문은 버린다(TextPattern.HAS_VISIBLE).
  * 예문 안 줄바꿈은 저장 구분자와 겹치므로 받지 않고, 제어 문자는 TextPattern.NO_CONTROL로 막는다.
  * 없으면 빈 목록이다(저장할 때는 null).
  */
@@ -21,7 +21,7 @@ public final class MemeInterpretationExamples {
     private MemeInterpretationExamples() {
     }
 
-    /** null·빈 목록·공백만 있는 예문은 빈 목록. 규칙을 어기면 INVALID_INPUT(field examples) */
+    /** null·빈 목록·보이는 글자가 없는 예문만 있으면 빈 목록. 규칙을 어기면 INVALID_INPUT(field examples) */
     public static List<String> normalize(List<String> raw) {
         if (raw == null || raw.isEmpty()) {
             return List.of();
@@ -32,7 +32,8 @@ public final class MemeInterpretationExamples {
                 continue;
             }
             String stripped = example.strip();
-            if (stripped.isEmpty()) {
+            // 뜻·내용과 같은 기준으로, 보이는 글자가 없는 예문(공백, 폭 없는 공백, 한글 채움 문자 등)은 버린다
+            if (!stripped.matches(TextPattern.HAS_VISIBLE)) {
                 continue;
             }
             if (example.indexOf('\n') >= 0 || example.indexOf('\r') >= 0) {
@@ -45,9 +46,10 @@ public final class MemeInterpretationExamples {
                 reject("예문은 50자 이하여야 합니다.");
             }
             cleaned.add(stripped);
-        }
-        if (cleaned.size() > MAX_COUNT) {
-            reject("예문은 3개까지 적을 수 있습니다.");
+            // 넘치는 순간 거절한다. 목록이 길어도 끝까지 검사하지 않는다
+            if (cleaned.size() > MAX_COUNT) {
+                reject("예문은 3개까지 적을 수 있습니다.");
+            }
         }
         return List.copyOf(cleaned);
     }

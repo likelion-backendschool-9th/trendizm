@@ -1,0 +1,15 @@
+/* 의견 예문 입력칸 한 줄: 입력칸이 남는 폭을 쓰고, 삭제 버튼은 줄이지 않는다 */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.row :global(.input) {
+  flex: 1;
+  min-width: 0;
+}
+
+.row > button {
+  flex: none;
+}

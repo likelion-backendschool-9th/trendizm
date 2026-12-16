@@ -149,8 +149,13 @@ public class MemeInterpretation extends BaseTimeEntity {
         return status == MemeInterpretationStatus.HIDDEN;
     }
 
-    /** 뜻과 설명을 빈 줄로 이은 글. 관리자 신고 내역의 지금 글과 신고 당시 글이 같은 모양이 되게 여기서 만든다 */
+    /**
+     * 뜻·설명·예문을 빈 줄로 이은 글. 관리자 신고 내역의 지금 글과 신고 당시 글이 같은 모양이 되게 여기서 만든다.
+     * 예문이 있으면 끝에 "예문:"과 글머리표 줄을 붙인다. 예문이 없으면 예문 기능 전과 같은 글이다(기존 신고에 바뀐 글이 잘못 뜨지 않게)
+     */
     public String getText() {
-        return content.isBlank() ? meaning : meaning + "\n\n" + content;
+        String text = content.isBlank() ? meaning : meaning + "\n\n" + content;
+        List<String> lines = exampleLines();
+        return lines.isEmpty() ? text : text + "\n\n예문:\n- " + String.join("\n- ", lines);
     }
 }
