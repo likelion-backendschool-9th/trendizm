@@ -339,6 +339,33 @@ class MemeInterpretationControllerTest {
     }
 
     @Test
+    @DisplayName("예문은 작성·추가 요청에서 그대로 넘기고, 수정의 빈 배열도 그대로 넘긴다")
+    void 예문_전달() throws Exception {
+        List<String> examples = List.of(" 예문 ", "둘");
+        given(interpretationService.createInterpretation(new CreateMemeInterpretationCommand(
+                "TMI", 7L, "뜻", "내용", "https://example.com/1", null, examples)))
+                .willReturn(LookupInterpretationsResponse.of(INTERPRETATION));
+        given(interpretationService.addInterpretation(new AddMemeInterpretationCommand(3L, 7L, "뜻", "내용", examples)))
+                .willReturn(LookupMemeInterpretationsResponse.of(INTERPRETATION));
+        given(interpretationService.updateInterpretation(
+                new UpdateMemeInterpretationCommand(1L, 7L, "뜻", "내용", List.of())))
+                .willReturn(INTERPRETATION);
+
+        mockMvc.perform(post(CREATE).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"word":"TMI","meaning":"뜻","content":"내용","sourceUrl":"https://example.com/1",
+                                 "examples":[" 예문 ","둘"]}
+                                """))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post(LIST, 3L).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"meaning\":\"뜻\",\"content\":\"내용\",\"examples\":[\" 예문 \",\"둘\"]}"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(patch(DETAIL, 1L).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"meaning\":\"뜻\",\"content\":\"내용\",\"examples\":[]}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     @DisplayName("로그인하지 않으면 투표·취소할 수 없다 (401)")
     void 비로그인_투표() throws Exception {
         mockMvc.perform(put(VOTE, 1L).contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"agree\"}"))

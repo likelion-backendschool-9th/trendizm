@@ -12,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -20,7 +21,8 @@ import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.DynamicUpdate;
 
 /**
- * meme_interpretations 테이블. 회원이 직접 쓰는 밈 의견(뜻 한 줄 + 본문)이다. 사용 예시는 본문(content)에 함께 쓴다.
+ * meme_interpretations 테이블. 회원이 직접 쓰는 밈 의견(뜻 한 줄 + 본문)이다.
+ * 사용 예문은 examples에 줄바꿈으로 이어 저장하고, 없으면 null이다.
  * 찬성·반대 수는 목록을 신뢰도순(찬성 - 반대)으로 정렬하려고 여기에 모아 둔다. 투표 기능에서 늘리고 줄인다.
  * 작성자는 다른 도메인(member) 엔티티를 참조하지 않고 id만 저장한다.
  * DynamicUpdate: 수정할 때 바뀐 칼럼만 UPDATE한다. 수정하는 사이 들어온 투표 수를 읽어 둔 옛 값으로 덮어쓰지 않게 한다.
@@ -60,6 +62,10 @@ public class MemeInterpretation extends BaseTimeEntity {
     @Column(nullable = false, columnDefinition = "text")
     private String content;
 
+    /** 사용 예문. 줄바꿈으로 이어 한 칸에 저장하고, 없으면 null */
+    @Column(columnDefinition = "text")
+    private String examples;
+
     @Column(nullable = false)
     private int agreeCount;
 
@@ -78,22 +84,46 @@ public class MemeInterpretation extends BaseTimeEntity {
     /** 작성자가 지운 시각. 지우지 않았으면 null(논리 삭제). 지운 의견은 숨김 상태이기도 해서 공개 조회에서 저절로 빠진다 */
     private LocalDateTime deletedAt;
 
-    private MemeInterpretation(Long memeId, Long userId, String meaning, String content) {
+    private MemeInterpretation(Long memeId, Long userId, String meaning, String content, List<String> examples) {
         this.memeId = memeId;
         this.userId = userId;
         this.meaning = meaning;
         this.content = content;
+        this.examples = joinExamples(examples);
         this.status = MemeInterpretationStatus.PUBLIC;
     }
 
-    /** 찬성·반대 수는 0에서 시작한다 */
+    /** 찬성·반대 수는 0에서 시작한다. 예문이 없으면 null */
     public static MemeInterpretation create(Long memeId, Long userId, String meaning, String content) {
-        return new MemeInterpretation(memeId, userId, meaning, content);
+        return create(memeId, userId, meaning, content, List.of());
     }
 
-    public void edit(String meaning, String content) {
+    /** 찬성·반대 수는 0에서 시작한다. examples가 비어 있으면 null로 저장한다 */
+    public static MemeInterpretation create(
+            Long memeId, Long userId, String meaning, String content, List<String> examples) {
+        return new MemeInterpretation(memeId, userId, meaning, content, examples);
+    }
+
+    public void edit(String meaning, String content, List<String> examples) {
         this.meaning = Objects.requireNonNull(meaning, "meaning");
         this.content = Objects.requireNonNull(content, "content");
+        this.examples = joinExamples(examples);
+    }
+
+    /** 저장된 예문. 없으면 빈 목록. 예문 안 줄바꿈은 저장 전에 막으므로 줄마다 예문 하나다 */
+    public List<String> exampleLines() {
+        if (examples == null || examples.isEmpty()) {
+            return List.of();
+        }
+        return List.of(examples.split("\n", -1));
+    }
+
+    /** 예문을 줄바꿈으로 잇는다. 없거나 비어 있으면 null */
+    private static String joinExamples(List<String> examples) {
+        if (examples == null || examples.isEmpty()) {
+            return null;
+        }
+        return String.join("\n", examples);
     }
 
     /** 작성자가 지운다(행은 남긴다) */

@@ -30,6 +30,7 @@ export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: 
   const [error, setError] = useState<ApiError | null>(null);
   const [sourceError, setSourceError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [examples, setExamples] = useState<string[]>([""]);
   /** 이 화면을 보고 있는지. 다른 화면으로 옮기면 Next가 이 화면을 숨기면서 effect를 정리한다 */
   const visibleRef = useRef(false);
 
@@ -60,7 +61,11 @@ export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: 
     }
 
     setSubmitting(true);
-    const opinion = { meaning: text("meaning"), content: text("content") };
+    const opinion = {
+      meaning: text("meaning"),
+      content: text("content"),
+      examples: examples.map((example) => example.trim()).filter((example) => example.length > 0),
+    };
     try {
       const created = meme
         ? await apiFetch<MemeOpinion>(`/api/lookup/memes/${meme.id}/interpretations`, { method: "POST", body: opinion })
@@ -70,6 +75,7 @@ export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: 
           });
       // Next가 이 페이지 상태를 기억해 두므로, 다시 들어왔을 때 빈 폼이 보이도록 초기화한다
       formElement.reset();
+      setExamples([""]);
       setSubmitting(false);
       // 등록되는 사이 다른 화면으로 옮겼으면 끌고 오지 않는다
       if (visibleRef.current) {
@@ -165,6 +171,15 @@ export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: 
           />
           {error?.fieldMessage("content") && <span className="field-error">{error.fieldMessage("content")}</span>}
         </label>
+        <ExampleFields
+          examples={examples}
+          error={error?.fieldMessage("examples")}
+          onChange={(index, value) =>
+            setExamples((current) => current.map((example, i) => (i === index ? value : example)))
+          }
+          onAdd={() => setExamples((current) => (current.length >= 3 ? current : [...current, ""]))}
+          onRemove={(index) => setExamples((current) => current.filter((_, i) => i !== index))}
+        />
 
         <div className={styles.actions}>
           <Link href={backHref} className="btn btn-secondary">
@@ -186,8 +201,57 @@ function messageOf(error: ApiError, existingMeme: boolean): string | null {
       ? "지금은 볼 수 없는 문서라 의견을 쓸 수 없어요."
       : "이 사이트 주소로는 의견을 쓸 수 없어요. 다른 주소로 써 주세요.";
   }
-  const shownInField = ["sourceUrl", "title", "meaning", "content"].some((field) => error.fieldMessage(field));
+  const shownInField = ["sourceUrl", "title", "meaning", "content", "examples"].some((field) =>
+    error.fieldMessage(field),
+  );
   return shownInField ? null : (error.fieldMessage("word") ?? error.message);
+}
+
+function ExampleFields({
+  examples,
+  error,
+  onChange,
+  onAdd,
+  onRemove,
+}: {
+  examples: string[];
+  error?: string;
+  onChange: (index: number, value: string) => void;
+  onAdd: () => void;
+  onRemove: (index: number) => void;
+}) {
+  return (
+    <div className="field">
+      <span className="field-label">예문 (선택)</span>
+      <span className="field-hint">최대 3개, 각 50자</span>
+      {examples.map((example, index) => (
+        <div key={index} className={styles.exampleRow}>
+          <input
+            className="input"
+            value={example}
+            maxLength={50}
+            placeholder="이 뜻이 쓰인 문장을 적어 주세요"
+            aria-label={`예문 ${index + 1}`}
+            aria-invalid={error ? true : undefined}
+            onChange={(event) => onChange(index, event.target.value)}
+          />
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onRemove(index)}>
+            삭제
+          </button>
+        </div>
+      ))}
+      {examples.length < 3 && (
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onAdd}>
+          예문 추가
+        </button>
+      )}
+      {error && (
+        <span role="alert" className="field-error">
+          {error}
+        </span>
+      )}
+    </div>
+  );
 }
 
 /** 접속할 수 있는 모양의 주소인지(점이 있는 도메인). 예: "유튜브 링크" → false */
