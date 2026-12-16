@@ -54,13 +54,13 @@ public interface JpaItemQuestionRepository extends JpaRepository<ItemQuestion, L
 
     /** 공개 추천 아이템 수 내림차순, 같으면 id 내림차순. 숨긴 아이템은 세지 않는다 */
     String ORDER_BY_RECOMMENDATIONS = """
-            order by (select count(i) from Item i
+            order by (select count(*) from Item i
                 where i.questionId = q.id
                   and i.status = com.trendizm.backend.item.domain.enums.ItemStatus.PUBLIC) desc, q.id desc""";
 
     /** 좋아요 수 내림차순, 같으면 id 내림차순 */
     String ORDER_BY_LIKES = """
-            order by (select count(l) from ItemQuestionLike l where l.questionId = q.id) desc, q.id desc""";
+            order by (select count(*) from ItemQuestionLike l where l.questionId = q.id) desc, q.id desc""";
 
     @Override
     @Query(value = "select q from ItemQuestion q where " + PUBLIC + " " + ORDER_BY_RECOMMENDATIONS,

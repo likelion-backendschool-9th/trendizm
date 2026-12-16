@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import styles from "@/app/item/_components/ItemList.module.css";
 import { ITEM_QUESTION_SORTS, type ItemQuestionSort } from "@/app/item/_lib/types";
+import Icon from "@/components/Icon";
 
 type SortSelectProps = {
   /** 지금 목록 주소. 예: /item/cate/fashion */
@@ -22,19 +24,27 @@ export default function SortSelect({ basePath, sort }: SortSelectProps) {
     router.push(search ? `${basePath}?${search}` : basePath);
   }
 
+  const current = ITEM_QUESTION_SORTS.find((option) => option.slug === sort) ?? ITEM_QUESTION_SORTS[0];
+
   return (
-    // 정렬 상자 옆에 글자를 두지 않는다. 이름은 스크린 리더에만 알린다
-    <select
-      aria-label="정렬"
-      className="b-select b-select-sm"
-      value={sort}
-      onChange={(event) => change(event.target.value as ItemQuestionSort)}
-    >
-      {ITEM_QUESTION_SORTS.map((option) => (
-        <option key={option.slug} value={option.slug}>
-          {option.name}
-        </option>
-      ))}
-    </select>
+    // 보이는 것은 예전 정렬 글자(아이콘 + 이름 + 아래 화살표)이고, 그 위에 투명한 select를 겹쳐 누르면 목록이 열린다.
+    // 키보드 초점은 select가 받고, 테두리는 감싼 칸(:has(:focus-visible))에 그린다. 이름은 스크린 리더에만 알린다
+    <span className={styles.sort}>
+      <Icon name="sort" size={16} />
+      {current.name}
+      <Icon name="chevron-down" size={14} />
+      <select
+        aria-label="정렬"
+        className={styles.sortSelect}
+        value={sort}
+        onChange={(event) => change(event.target.value as ItemQuestionSort)}
+      >
+        {ITEM_QUESTION_SORTS.map((option) => (
+          <option key={option.slug} value={option.slug}>
+            {option.name}
+          </option>
+        ))}
+      </select>
+    </span>
   );
 }

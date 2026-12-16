@@ -409,6 +409,7 @@ class ItemServiceTest {
         itemService.changeQuestionVisibility(hiddenQuestion, false);
 
         itemService.likeQuestion(older, third);
+        recommend(older, recommender);
 
         itemService.changeRecommendationVisibility(recommend(hiddenItems, recommender).id(), false);
         itemService.changeRecommendationVisibility(recommend(hiddenItems, recommender).id(), false);
@@ -437,12 +438,12 @@ class ItemServiceTest {
         assertThat(ids(new ItemQuestionQuery(null, null, 0, 20, null, ItemQuestionSort.OLDEST)))
                 .containsExactly(older, hiddenItems, tiedRec, popular, beauty, blocked);
         assertThat(ids(new ItemQuestionQuery(null, null, 0, 20, null, ItemQuestionSort.RECOMMENDATIONS)))
-                .containsExactly(blocked, beauty, popular, tiedRec, hiddenItems, older);
+                .containsExactly(blocked, beauty, popular, tiedRec, older, hiddenItems);
         assertThat(ids(new ItemQuestionQuery(null, null, 0, 20, null, ItemQuestionSort.LIKES)))
                 .containsExactly(popular, tiedRec, older, blocked, beauty, hiddenItems);
         assertThat(ids(new ItemQuestionQuery(ItemCategory.FASHION, ItemSubcategory.CLOTHING, 0, 20, third,
                 ItemQuestionSort.RECOMMENDATIONS)))
-                .containsExactly(popular, tiedRec, hiddenItems, older);
+                .containsExactly(popular, tiedRec, older, hiddenItems);
         assertThat(ids(new ItemQuestionQuery(ItemCategory.FASHION, null, 0, 20, null, ItemQuestionSort.LIKES)))
                 .containsExactly(popular, tiedRec, older, blocked, hiddenItems);
     }

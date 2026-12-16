@@ -34,10 +34,10 @@ export default async function ItemListSection({
   if (subcate) {
     query.set("subcategory", subcate);
   }
-  // 주소에 sort가 있으면 그대로 넘긴다. 없는 값(빈 값·대문자·NBSP)은 백엔드가 400으로 거절한다.
-  // 고르지 않았거나 최신순이면 주소에 없으므로 요청에도 넣지 않는다.
-  if (sortParam !== undefined) {
-    query.set("sort", sortParam);
+  // 정해진 값만 보내고, 아니면(빈 값·대문자·공백 섞인 값) 최신순으로 본다(평점 목록과 같다).
+  // 최신순은 주소에도 요청에도 넣지 않는다. 화면의 정렬과 받은 목록 순서가 항상 같다.
+  if (sort !== "latest") {
+    query.set("sort", sort);
   }
 
   // 액세스 토큰만 만료된 회원은 비로그인으로 그려지므로(차단한 회원의 글이 보임), 브라우저가 재발급한 뒤 다시 그리게 한다
