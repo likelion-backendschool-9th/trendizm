@@ -60,6 +60,12 @@
   font-size: var(--text-base);
 }
 
+.examples li {
+  display: list-item;
+  margin-left: 1.2em;
+  list-style: disc;
+}
+
 .votes {
   display: flex;
   flex-wrap: wrap;

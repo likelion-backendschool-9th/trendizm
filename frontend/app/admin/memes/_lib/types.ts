@@ -29,6 +29,8 @@ export type AdminMemeInterpretation = {
   id: number;
   meaning: string;
   content: string;
+  /** 사용 예문. 없으면 빈 배열 */
+  examples: string[];
   authorNickname: string;
   agreeCount: number;
   disagreeCount: number;

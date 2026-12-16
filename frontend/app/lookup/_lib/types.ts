@@ -19,13 +19,15 @@ export type Meme = {
   createdAt: string;
 };
 
-/** 의견(뜻 한 줄 + 본문) */
+/** 의견(뜻 한 줄 + 본문 + 예문) */
 export type MemeOpinion = {
   id: number;
   memeId: number;
   authorNickname: string;
   meaning: string;
   content: string;
+  /** 사용 예문. 없으면 빈 배열 */
+  examples: string[];
   agreeCount: number;
   createdAt: string;
   /** createdAt과 다르면 고친 의견이다 */

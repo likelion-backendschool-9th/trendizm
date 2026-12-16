@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import styles from "@/app/lookup/[slug]/new/page.module.css";
 import resultStyles from "@/app/lookup/[slug]/page.module.css";
+import ExampleFields, { examplesToSend } from "@/app/lookup/_components/ExampleFields";
 import SourceCard from "@/app/lookup/_components/SourceCard";
 import type { Meme, MemeOpinion } from "@/app/lookup/_lib/types";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { lookupHref, withHttps } from "@/lib/lookupLinks";
 
-type OpinionFormProps = {
+type OpinionWriteFormProps = {
   word: string;
   /** 있는 문서에 쓰면 그 문서. null이면 출처를 함께 받는다 */
   meme: Meme | null;
@@ -24,12 +25,13 @@ type OpinionFormProps = {
 // - 있는 문서: POST /api/lookup/memes/{id}/interpretations
 // - 새 출처: POST /api/lookup/interpretations (같은 단어·출처의 문서가 이미 있으면 거기에 붙는다)
 // 쓰다가 로그인이 풀려 내용을 잃지 않게, 처음 열 때 로그인 여부를 먼저 확인한다.
-export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: OpinionFormProps) {
+export default function OpinionWriteForm({ word, meme, initialSourceUrl, backHref }: OpinionWriteFormProps) {
   const router = useRouter();
   const formId = useId();
   const [error, setError] = useState<ApiError | null>(null);
   const [sourceError, setSourceError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [examples, setExamples] = useState<string[]>([""]);
   /** 이 화면을 보고 있는지. 다른 화면으로 옮기면 Next가 이 화면을 숨기면서 effect를 정리한다 */
   const visibleRef = useRef(false);
 
@@ -60,7 +62,11 @@ export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: 
     }
 
     setSubmitting(true);
-    const opinion = { meaning: text("meaning"), content: text("content") };
+    const opinion = {
+      meaning: text("meaning"),
+      content: text("content"),
+      examples: examplesToSend(examples),
+    };
     try {
       const created = meme
         ? await apiFetch<MemeOpinion>(`/api/lookup/memes/${meme.id}/interpretations`, { method: "POST", body: opinion })
@@ -70,6 +76,7 @@ export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: 
           });
       // Next가 이 페이지 상태를 기억해 두므로, 다시 들어왔을 때 빈 폼이 보이도록 초기화한다
       formElement.reset();
+      setExamples([""]);
       setSubmitting(false);
       // 등록되는 사이 다른 화면으로 옮겼으면 끌고 오지 않는다
       if (visibleRef.current) {
@@ -165,6 +172,7 @@ export default function OpinionForm({ word, meme, initialSourceUrl, backHref }: 
           />
           {error?.fieldMessage("content") && <span className="field-error">{error.fieldMessage("content")}</span>}
         </label>
+        <ExampleFields examples={examples} error={error?.fieldMessage("examples")} onChange={setExamples} />
 
         <div className={styles.actions}>
           <Link href={backHref} className="btn btn-secondary">
@@ -186,7 +194,9 @@ function messageOf(error: ApiError, existingMeme: boolean): string | null {
       ? "지금은 볼 수 없는 문서라 의견을 쓸 수 없어요."
       : "이 사이트 주소로는 의견을 쓸 수 없어요. 다른 주소로 써 주세요.";
   }
-  const shownInField = ["sourceUrl", "title", "meaning", "content"].some((field) => error.fieldMessage(field));
+  const shownInField = ["sourceUrl", "title", "meaning", "content", "examples"].some((field) =>
+    error.fieldMessage(field),
+  );
   return shownInField ? null : (error.fieldMessage("word") ?? error.message);
 }
 

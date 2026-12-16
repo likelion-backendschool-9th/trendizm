@@ -14,8 +14,6 @@ import { ApiError } from "@/lib/api/types";
 
 type OpinionCardProps = {
   opinion: MemeOpinion;
-  /** 작성자가 남긴 사용 예시. 아직 따로 저장하지 않아 넘기는 곳이 없고, 없으면 칸을 보이지 않는다 */
-  examples?: string[];
   // 주면 뜻 제목이 의견 상세로 가는 링크가 된다.
   detailHref?: string;
   /** 의견을 지운 뒤 갈 주소. 의견 상세에서만 준다(결과 화면은 그 자리에서 다시 그린다) */
@@ -32,7 +30,8 @@ const VOTES = [
 // 밈 검색 - 결과의 의견 카드. 결과 화면과 의견 상세 화면에서 함께 쓴다.
 // 뜻(제목) → 설명 → 사용 예시 → 동의/비동의 → 댓글 순서로 놓는다.
 // 댓글은 결과 화면에서는 눌러서 펼치고(의견이 여러 개라 화면이 길어진다), 의견 상세에서는 처음부터 펼쳐 둔다.
-export default function OpinionCard({ opinion, examples = [], detailHref, listHref, asGuest = false }: OpinionCardProps) {
+export default function OpinionCard({ opinion, detailHref, listHref, asGuest = false }: OpinionCardProps) {
+  const examples = opinion.examples ?? [];
   const router = useRouter();
   /**
    * 이 화면에서 투표한 결과. 서버에서 의견을 새로 받으면(opinion이 바뀌면) 버리고 새 값을 쓴다.
@@ -137,8 +136,8 @@ export default function OpinionCard({ opinion, examples = [], detailHref, listHr
 
       {examples.length > 0 && (
         <ul aria-label="사용 예시" className={`quote ${styles.examples}`}>
-          {examples.map((example) => (
-            <li key={example}>{example}</li>
+          {examples.map((example, index) => (
+            <li key={index}>{example}</li>
           ))}
         </ul>
       )}

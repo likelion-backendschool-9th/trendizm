@@ -321,4 +321,21 @@ class MemeAdminServiceTest {
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(MemeErrorCode.MEME_NOT_FOUND);
     }
+
+    @Test
+    @DisplayName("관리자 의견 응답에 예문을 담는다. 없으면 빈 배열")
+    void 관리자_의견_예문() {
+        interpretationRepository.save(
+                MemeInterpretation.create(open.getId(), WRITER, "예문 뜻", "내용", List.of("하나", "둘")));
+        interpretationRepository.save(MemeInterpretation.create(open.getId(), WRITER, "없는 뜻", "내용"));
+
+        List<AdminMemeInterpretationsResponse> rows = memeAdminService.getInterpretations(open.getId());
+
+        assertThat(rows).filteredOn(row -> row.meaning().equals("예문 뜻"))
+                .extracting(AdminMemeInterpretationsResponse::examples)
+                .containsExactly(List.of("하나", "둘"));
+        assertThat(rows).filteredOn(row -> row.meaning().equals("없는 뜻"))
+                .extracting(AdminMemeInterpretationsResponse::examples)
+                .containsExactly(List.of());
+    }
 }
