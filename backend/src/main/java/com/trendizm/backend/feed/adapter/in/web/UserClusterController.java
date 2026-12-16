@@ -53,7 +53,8 @@ public class UserClusterController {
 
     /**
      * 피드 화면의 키워드 목록(로그인 없이도 허용). 최대 30개.
-     * 로그인 회원은 내 클러스터(연관도 순), 비로그인이거나 클러스터가 없는 회원은 공개 피드가 많이 이어진 공개 클러스터다
+     * 로그인 회원은 내 클러스터(연관도 순, mine true)를 먼저 넣고, 남는 자리는 공개 피드가 많이 이어진 공개 클러스터로 채운다
+     * (mine false, 비로그인이면 null). 이은 공개 피드가 없는 클러스터는 어느 쪽에도 나오지 않는다
      */
     @GetMapping("/preview")
     public List<FeedsClustersPreviewResponse> getPreviewClusters(

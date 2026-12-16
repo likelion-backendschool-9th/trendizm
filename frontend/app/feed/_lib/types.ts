@@ -37,6 +37,12 @@ export type PlatformLabels = Record<string, string>;
 /** 알고리즘 클러스터 하나(FeedsClustersResponse) */
 export type Cluster = { id: number; name: string; isPublic: boolean };
 
+/**
+ * 피드 화면 위의 클러스터 칩 하나(FeedsClustersPreviewResponse).
+ * mine은 로그인 회원이면 true(내 클러스터)나 false(남는 자리를 채운 인기 클러스터)이고, 비로그인이면 null이다
+ */
+export type PreviewCluster = Cluster & { mine: boolean | null };
+
 /** 내 클러스터 하나(FeedsClustersMeResponse). relevance는 연관도(1~100, 클수록 우선) */
 export type UserCluster = { id: number; name: string; relevance: number };
 

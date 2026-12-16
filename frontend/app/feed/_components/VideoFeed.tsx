@@ -5,6 +5,7 @@ import {
   ClusterFloatingButton,
   ClusterReset,
   ClusterSelectionProvider,
+  clusterChipClass,
   FeedTabs,
   FeedTabsFallback,
 } from "@/app/feed/_components/ClusterFilter";
@@ -13,7 +14,7 @@ import styles from "@/app/feed/_components/VideoFeed.module.css";
 import { CLUSTER_PARAM, clusterCountLabel, parseClusterIds, withClusters } from "@/app/feed/_lib/clusterFilter";
 import { FEED_CLOSED_MESSAGE, toFeedVideo } from "@/app/feed/_lib/format";
 import { loadFeeds, loadKeywords, loadPlatformLabels, requestTime, type FeedLoad } from "@/app/feed/_lib/load";
-import type { FeedKind, PlatformLabels } from "@/app/feed/_lib/types";
+import type { FeedKind, PlatformLabels, PreviewCluster } from "@/app/feed/_lib/types";
 import Icon from "@/components/Icon";
 import RefreshAfterReissue from "@/components/RefreshAfterReissue";
 import { renderedAsGuest } from "@/lib/api/viewer";
@@ -129,7 +130,7 @@ function SettingsButton() {
   );
 }
 
-/** 제목 옆의 칩 기준과 개수. 로그인하면 "(상위 10개)", 비로그인이면 "(인기 10개)" */
+/** 제목 옆의 칩 기준과 개수. 로그인하면 "(상위 30개)", 비로그인이면 "(인기 30개)" */
 async function KeywordCount() {
   const [clusters, asGuest] = await Promise.all([loadKeywords(), renderedAsGuest()]);
   if (clusters.length === 0) {
@@ -161,12 +162,12 @@ async function Keywords() {
 }
 
 /** 주소를 읽기 전(서버에서 그릴 때)의 칩. 고른 상태 없이 그린다 */
-function ChipsFallback({ clusters }: { clusters: { id: number; name: string }[] }) {
+function ChipsFallback({ clusters }: { clusters: PreviewCluster[] }) {
   return (
     <ul className={styles.keywordList}>
       {clusters.map((cluster) => (
         <li key={cluster.id}>
-          <button type="button" className="chip" aria-pressed={false}>
+          <button type="button" className={clusterChipClass(cluster)} aria-pressed={false}>
             {cluster.name}
           </button>
         </li>
