@@ -4,6 +4,7 @@ import {
   ClusterChips,
   ClusterFloatingButton,
   ClusterReset,
+  ClusterChipsFallback,
   ClusterSelectionProvider,
   FeedTabs,
   FeedTabsFallback,
@@ -129,7 +130,7 @@ function SettingsButton() {
   );
 }
 
-/** 제목 옆의 칩 기준과 개수. 로그인하면 "(상위 10개)", 비로그인이면 "(인기 10개)" */
+/** 제목 옆의 칩 기준과 개수. 로그인하면 "(상위 30개)", 비로그인이면 "(인기 30개)" */
 async function KeywordCount() {
   const [clusters, asGuest] = await Promise.all([loadKeywords(), renderedAsGuest()]);
   if (clusters.length === 0) {
@@ -152,26 +153,11 @@ async function Keywords() {
   }
   return (
     <div>
-      <Suspense fallback={<ChipsFallback clusters={clusters} />}>
+      <Suspense fallback={<ClusterChipsFallback clusters={clusters} />}>
         <ClusterChips clusters={clusters} />
         <ClusterFloatingButton clusters={clusters} countLabel={clusterCountLabel(!asGuest, clusters.length)} />
       </Suspense>
     </div>
-  );
-}
-
-/** 주소를 읽기 전(서버에서 그릴 때)의 칩. 고른 상태 없이 그린다 */
-function ChipsFallback({ clusters }: { clusters: { id: number; name: string }[] }) {
-  return (
-    <ul className={styles.keywordList}>
-      {clusters.map((cluster) => (
-        <li key={cluster.id}>
-          <button type="button" className="chip" aria-pressed={false}>
-            {cluster.name}
-          </button>
-        </li>
-      ))}
-    </ul>
   );
 }
 

@@ -7,7 +7,9 @@ import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.UserClusterService;
 import com.trendizm.backend.feed.application.port.in.lib.PreferenceQuestions;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
+import com.trendizm.backend.feed.application.port.out.FeedClusterRepository;
 import com.trendizm.backend.feed.application.port.out.UserClusterRepository;
+import com.trendizm.backend.feed.application.port.out.external.ClusterFeedCount;
 import com.trendizm.backend.feed.domain.entity.Cluster;
 import com.trendizm.backend.feed.domain.entity.FeedCluster;
 import com.trendizm.backend.feed.domain.entity.UserCluster;
@@ -15,6 +17,7 @@ import com.trendizm.backend.feed.domain.enums.FeedStatus;
 import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.member.application.port.MemberService;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,6 +42,7 @@ public class UserClusterServiceImpl implements UserClusterService {
 
     private final ClusterRepository clusterRepository;
     private final UserClusterRepository userClusterRepository;
+    private final FeedClusterRepository feedClusterRepository;
     /** 다른 도메인(member)은 in 포트로만 부른다 */
     private final MemberService memberService;
 
@@ -51,22 +55,34 @@ public class UserClusterServiceImpl implements UserClusterService {
 
     @Override
     public List<FeedsClustersPreviewResponse> getPreviewClusters(Long viewerId) {
-        List<FeedsClustersPreviewResponse> mine = viewerId == null ? List.of() : myPreviewClusters(viewerId);
-        if (!mine.isEmpty()) {
-            return mine;
+        List<Cluster> mine = viewerId == null ? List.of() : myPreviewClusters(viewerId);
+        List<FeedsClustersPreviewResponse> result = new ArrayList<>(PREVIEW_SIZE);
+        mine.forEach(cluster -> result.add(toPreview(cluster, true)));
+        if (result.size() == PREVIEW_SIZE) {
+            return result;
         }
-        return clusterRepository.findPublicOrderByFeedCount(FeedStatus.PUBLIC, PageRequest.of(0, PREVIEW_SIZE)).stream()
-                .map(FeedsClustersPreviewResponse::from)
-                .toList();
+        // 인기 PREVIEW_SIZE개 중 내 클러스터와 겹치는 것은 내 클러스터 수 이하라서, 빼고도 남는 자리를 채울 만큼 남는다
+        Set<Long> mineIds = mine.stream().map(Cluster::getId).collect(Collectors.toSet());
+        Boolean popularMine = viewerId == null ? null : false;
+        clusterRepository.findPublicOrderByFeedCount(FeedStatus.PUBLIC, PageRequest.of(0, PREVIEW_SIZE)).stream()
+                .filter(cluster -> !mineIds.contains(cluster.getId()))
+                .limit(PREVIEW_SIZE - result.size())
+                .forEach(cluster -> result.add(toPreview(cluster, popularMine)));
+        return result;
+    }
+
+    private static FeedsClustersPreviewResponse toPreview(Cluster cluster, Boolean mine) {
+        return new FeedsClustersPreviewResponse(cluster.getId(), cluster.getName(), cluster.isPublic(), mine);
     }
 
     /**
      * 그 회원의 클러스터를 getMyClusters와 같은 순서로 PREVIEW_SIZE개. 없는 클러스터를 가리키는 줄은 뺀다.
-     * 칩을 누르면 그 클러스터로 피드를 거르므로(FeedService.getClusterFeeds), 피드 목록과 같은 열린 클러스터만 남긴다:
-     * 공개 클러스터이거나 회원 취향(PreferenceQuestions)에서 고른 값과 이름이 같은 클러스터.
-     * 클릭으로 들어온 비공개 클러스터(수집 때 새로 생겼거나 관리자가 닫은 것)는 눌러도 영상이 없어서 뺀다
+     * 칩을 누르면 그 클러스터로 피드를 거르므로(FeedService.getClusterFeeds), 눌렀을 때 영상이 나오는 클러스터만 남긴다:
+     * - 피드 목록과 같은 열린 클러스터: 공개 클러스터이거나 회원 취향(PreferenceQuestions)에서 고른 값과 이름이 같은 클러스터.
+     *   클릭으로 들어온 비공개 클러스터(수집 때 새로 생겼거나 관리자가 닫은 것)는 뺀다
+     * - 이은 공개 피드가 있는 클러스터. 피드가 없거나 숨긴 피드만 있는 클러스터는 뺀다
      */
-    private List<FeedsClustersPreviewResponse> myPreviewClusters(Long userId) {
+    private List<Cluster> myPreviewClusters(Long userId) {
         List<UserCluster> rows = userClusterRepository.findByUserIdOrderByRelevanceDescClusterIdAsc(userId);
         if (rows.isEmpty()) {
             return List.of();
@@ -75,12 +91,21 @@ public class UserClusterServiceImpl implements UserClusterService {
         Map<Long, Cluster> clusters = clusterRepository.findByIdIn(rows.stream().map(UserCluster::getClusterId).toList())
                 .stream()
                 .collect(Collectors.toMap(Cluster::getId, Function.identity()));
-        return rows.stream()
+        List<Cluster> open = rows.stream()
                 .map(row -> clusters.get(row.getClusterId()))
                 .filter(Objects::nonNull)
                 .filter(cluster -> cluster.isPublic() || preferences.contains(cluster.getName()))
+                .toList();
+        if (open.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> withFeeds = feedClusterRepository.countFeedsByClusterIdIn(
+                        open.stream().map(Cluster::getId).toList(), FeedStatus.PUBLIC).stream()
+                .map(ClusterFeedCount::clusterId)
+                .collect(Collectors.toSet());
+        return open.stream()
+                .filter(cluster -> withFeeds.contains(cluster.getId()))
                 .limit(PREVIEW_SIZE)
-                .map(FeedsClustersPreviewResponse::from)
                 .toList();
     }
 

@@ -6,12 +6,12 @@ import { connection } from "next/server";
 import { appendClusterParams } from "@/app/feed/_lib/clusterFilter";
 import { FEED_NOT_OPEN, toPlatformLabels } from "@/app/feed/_lib/format";
 import type {
-  Cluster,
   Feed,
   FeedCursorPage,
   FeedKind,
   FeedPlatformInfo,
   PlatformLabels,
+  PreviewCluster,
 } from "@/app/feed/_lib/types";
 import { serverFetch } from "@/lib/api/server";
 import { ApiError } from "@/lib/api/types";
@@ -54,16 +54,14 @@ export async function loadPlatformLabels(): Promise<PlatformLabels> {
   }
 }
 
-/** 피드 화면 위에 보이는 클러스터 칩 수 */
-export const KEYWORD_LIMIT = 10;
-
 /**
- * 피드 화면 위의 클러스터 칩. 로그인 회원은 내 클러스터(연관도 순), 비로그인이거나 내 클러스터가 없으면 공개 피드가 많은 공개 클러스터다.
+ * 피드 화면 위의 클러스터 칩. 로그인 회원은 내 클러스터(연관도 순, mine true)를 앞에 두고 남는 자리는 공개 피드가 많은
+ * 공개 클러스터(mine false)다. 비로그인이면 인기 클러스터만이고 mine은 null이다.
  * 불러오지 못하면 빈 목록이다. 제목 옆 개수와 칩이 같이 쓰므로 한 요청 안에서는 한 번만 부른다(cache)
  */
-export const loadKeywords = cache(async (): Promise<Cluster[]> => {
+export const loadKeywords = cache(async (): Promise<PreviewCluster[]> => {
   try {
-    return (await fetchAsViewer<Cluster[]>("/api/feeds/clusters/preview")).slice(0, KEYWORD_LIMIT);
+    return await fetchAsViewer<PreviewCluster[]>("/api/feeds/clusters/preview");
   } catch (error) {
     unstable_rethrow(error);
     return [];

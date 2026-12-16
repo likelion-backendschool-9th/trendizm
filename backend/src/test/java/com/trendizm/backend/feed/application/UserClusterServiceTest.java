@@ -25,6 +25,7 @@ import com.trendizm.backend.feed.application.port.in.lib.PreferenceQuestions;
 import com.trendizm.backend.global.response.PageResponse;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -144,7 +145,7 @@ class UserClusterServiceTest {
     }
 
     @Test
-    @DisplayName("키워드 목록: 비로그인이면 공개 클러스터를 이은 공개 피드가 많은 것부터(같으면 최근에 만든 것부터) 준다. 비공개 클러스터와 공개 피드가 없는 클러스터는 빠지고 숨긴 피드는 세지 않는다")
+    @DisplayName("키워드 목록: 비로그인이면 공개 클러스터를 이은 공개 피드가 많은 것부터(같으면 최근에 만든 것부터) 주고 mine은 null이다. 비공개 클러스터와 공개 피드가 없는 클러스터는 빠지고 숨긴 피드는 세지 않는다")
     void 키워드_목록_비로그인() {
         Long nba = cluster("NBA 하이라이트", true);
         // 캠핑 공개 피드 2개, 축구 공개 1개 + 숨김 1개, NBA 공개 1개(축구보다 나중에 만듦), 캠핑카 숨김만, 방어(비공개) 공개 3개
@@ -154,38 +155,100 @@ class UserClusterServiceTest {
         feed("d", false, nba, yellowtail);
 
         assertThat(userClusterService.getPreviewClusters(null))
-                .extracting(FeedsClustersPreviewResponse::id, FeedsClustersPreviewResponse::name, FeedsClustersPreviewResponse::isPublic)
-                .containsExactly(tuple(camping, "캠핑", true), tuple(nba, "NBA 하이라이트", true),
-                        tuple(soccer, "축구", true));
+                .extracting(FeedsClustersPreviewResponse::id, FeedsClustersPreviewResponse::name,
+                        FeedsClustersPreviewResponse::isPublic, FeedsClustersPreviewResponse::mine)
+                .containsExactly(tuple(camping, "캠핑", true, null), tuple(nba, "NBA 하이라이트", true, null),
+                        tuple(soccer, "축구", true, null));
     }
 
     @Test
-    @DisplayName("키워드 목록: 로그인 회원은 내 클러스터 중 열린 클러스터를 연관도 순으로 30개까지 주고, 클러스터가 없는 회원은 비로그인과 같다")
+    @DisplayName("키워드 목록: 로그인 회원은 내 클러스터 중 열린 클러스터를 연관도 순으로 먼저 주고(mine true) 남는 자리를 인기 클러스터로 채운다(mine false). 클러스터가 없는 회원은 인기 클러스터만이다")
     void 키워드_목록_회원() {
         feed("a", false, camping);
+        feed("s", false, soccer);
+        feed("y", false, yellowtail);
         userClusterRepository.save(UserCluster.create(USER, 9_999_999L, 90));
 
-        // 방어는 비공개라 빠진다(눌러도 영상이 없다)
+        // 방어는 비공개라 빠진다(눌러도 영상이 없다). 축구는 인기 클러스터이기도 하지만 내 클러스터로 한 번만 나온다
         assertThat(userClusterService.getPreviewClusters(USER))
-                .extracting(FeedsClustersPreviewResponse::id, FeedsClustersPreviewResponse::isPublic)
-                .containsExactly(tuple(soccer, true));
+                .extracting(FeedsClustersPreviewResponse::id, FeedsClustersPreviewResponse::isPublic, FeedsClustersPreviewResponse::mine)
+                .containsExactly(tuple(soccer, true, true), tuple(camping, true, false));
         // 취향에 방어가 있으면 열린 클러스터라 나온다
         given(memberService.findProfileValues(USER, PreferenceQuestions.CODES)).willReturn(List.of("방어"));
         assertThat(userClusterService.getPreviewClusters(USER))
-                .extracting(FeedsClustersPreviewResponse::id, FeedsClustersPreviewResponse::isPublic)
-                .containsExactly(tuple(soccer, true), tuple(yellowtail, false));
-        assertThat(userClusterService.getPreviewClusters(3L)).extracting(FeedsClustersPreviewResponse::id).containsExactly(camping);
-        // 열린 클러스터가 없는 회원(비공개 클러스터만 있음)도 비로그인과 같다
+                .extracting(FeedsClustersPreviewResponse::id, FeedsClustersPreviewResponse::isPublic, FeedsClustersPreviewResponse::mine)
+                .containsExactly(tuple(soccer, true, true), tuple(yellowtail, false, true), tuple(camping, true, false));
+        // 클러스터가 없는 회원은 인기 클러스터만이다(공개 피드 수가 같아 최근에 만든 캠핑이 앞)
+        assertThat(userClusterService.getPreviewClusters(3L))
+                .extracting(FeedsClustersPreviewResponse::id, FeedsClustersPreviewResponse::mine)
+                .containsExactly(tuple(camping, false), tuple(soccer, false));
+        // 열린 클러스터가 없는 회원(비공개 클러스터만 있음)도 인기 클러스터만이다
         userClusterRepository.save(UserCluster.create(5L, game, 90));
-        assertThat(userClusterService.getPreviewClusters(5L)).extracting(FeedsClustersPreviewResponse::id).containsExactly(camping);
+        assertThat(userClusterService.getPreviewClusters(5L))
+                .extracting(FeedsClustersPreviewResponse::id, FeedsClustersPreviewResponse::mine)
+                .containsExactly(tuple(camping, false), tuple(soccer, false));
 
+        // 내 클러스터만으로 다 차면 인기 클러스터는 들어가지 않는다
         for (int i = 0; i < UserClusterService.PREVIEW_SIZE + 5; i++) {
-            userClusterRepository.save(UserCluster.create(4L, cluster("키워드 " + i, true), 100 - i));
+            Long id = cluster("키워드 " + i, true);
+            feed("k" + i, false, id);
+            userClusterRepository.save(UserCluster.create(4L, id, 100 - i));
         }
         List<FeedsClustersPreviewResponse> many = userClusterService.getPreviewClusters(4L);
         assertThat(many).hasSize(UserClusterService.PREVIEW_SIZE);
+        assertThat(many).allMatch(cluster -> Boolean.TRUE.equals(cluster.mine()));
         assertThat(many.getFirst().name()).isEqualTo("키워드 0");
         assertThat(many.getLast().name()).isEqualTo("키워드 " + (UserClusterService.PREVIEW_SIZE - 1));
+    }
+
+    @Test
+    @DisplayName("키워드 목록: 내 클러스터가 3개면 인기 클러스터로 남은 자리를 채워 30개를 주고, 내 클러스터와 겹치는 인기 클러스터는 내 클러스터로 한 번만 나온다")
+    void 키워드_목록_인기로_채우기() {
+        // 인기 클러스터 PREVIEW_SIZE개. 공개 피드가 하나씩이라 최근에 만든 것이 앞이다
+        List<Long> popular = new ArrayList<>();
+        for (int i = 0; i < UserClusterService.PREVIEW_SIZE; i++) {
+            Long id = cluster("인기 " + i, true);
+            feed("p" + i, false, id);
+            popular.add(id);
+        }
+        // 내 클러스터 3개 중 하나(인기 0)는 인기 클러스터와 겹친다. 축구·캠핑카는 인기 0보다 먼저 만들어서 인기 순서로는 뒤다
+        feed("s", false, soccer);
+        feed("c", false, camper);
+        long member = 6L;
+        userClusterRepository.save(UserCluster.create(member, soccer, 90));
+        userClusterRepository.save(UserCluster.create(member, popular.getFirst(), 80));
+        userClusterRepository.save(UserCluster.create(member, camper, 70));
+
+        List<FeedsClustersPreviewResponse> result = userClusterService.getPreviewClusters(member);
+
+        assertThat(result).hasSize(UserClusterService.PREVIEW_SIZE);
+        assertThat(result.subList(0, 3))
+                .extracting(FeedsClustersPreviewResponse::id, FeedsClustersPreviewResponse::mine)
+                .containsExactly(tuple(soccer, true), tuple(popular.getFirst(), true), tuple(camper, true));
+        // 인기 순서(인기 29 → 인기 1)에서 겹치는 인기 0을 빼고 남은 27자리를 채운다
+        List<FeedsClustersPreviewResponse> filled = result.subList(3, UserClusterService.PREVIEW_SIZE);
+        assertThat(filled).extracting(FeedsClustersPreviewResponse::id)
+                .containsExactlyElementsOf(popular.reversed().subList(0, UserClusterService.PREVIEW_SIZE - 3));
+        assertThat(filled).allMatch(cluster -> Boolean.FALSE.equals(cluster.mine()));
+    }
+
+    @Test
+    @DisplayName("키워드 목록: 내 클러스터라도 이은 공개 피드가 없으면(숨긴 피드만 있어도) 공개·비공개 모두 빠진다")
+    void 키워드_목록_피드_없는_내_클러스터() {
+        feed("s", false, soccer);
+        feed("h", true, camper);
+        long member = 7L;
+        // 방어는 취향과 이름이 같아 열린 클러스터지만 피드가 없다
+        given(memberService.findProfileValues(member, PreferenceQuestions.CODES)).willReturn(List.of("방어"));
+        userClusterRepository.save(UserCluster.create(member, yellowtail, 95));
+        userClusterRepository.save(UserCluster.create(member, camping, 90));
+        userClusterRepository.save(UserCluster.create(member, camper, 80));
+        userClusterRepository.save(UserCluster.create(member, soccer, 70));
+
+        // 인기 클러스터도 축구 하나뿐이라(내 클러스터와 겹침) 채울 것이 없다
+        assertThat(userClusterService.getPreviewClusters(member))
+                .extracting(FeedsClustersPreviewResponse::id, FeedsClustersPreviewResponse::mine)
+                .containsExactly(tuple(soccer, true));
     }
 
     private void feed(String externalId, boolean hidden, Long... clusterIds) {

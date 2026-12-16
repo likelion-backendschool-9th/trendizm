@@ -1,5 +1,6 @@
 package com.trendizm.backend.feed.adapter.in.web;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -71,17 +72,21 @@ class UserClusterControllerTest {
     @Test
     @DisplayName("키워드 목록은 로그인 없이도 부르고, 비로그인이면 null, 로그인 회원이면 그 id를 넘긴다")
     void 키워드_목록() throws Exception {
-        given(userClusterService.getPreviewClusters(null)).willReturn(List.of(new FeedsClustersPreviewResponse(3L, "캠핑", true)));
-        given(userClusterService.getPreviewClusters(7L)).willReturn(List.of(new FeedsClustersPreviewResponse(1L, "축구", false)));
+        given(userClusterService.getPreviewClusters(null))
+                .willReturn(List.of(new FeedsClustersPreviewResponse(3L, "캠핑", true, null)));
+        given(userClusterService.getPreviewClusters(7L))
+                .willReturn(List.of(new FeedsClustersPreviewResponse(1L, "축구", false, true)));
 
         mockMvc.perform(get("/api/feeds/clusters/preview"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(3))
-                .andExpect(jsonPath("$[0].name").value("캠핑"));
+                .andExpect(jsonPath("$[0].name").value("캠핑"))
+                .andExpect(jsonPath("$[0].mine").value(nullValue()));
         mockMvc.perform(get("/api/feeds/clusters/preview").with(user(LOGIN_USER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].name").value("축구"));
+                .andExpect(jsonPath("$[0].name").value("축구"))
+                .andExpect(jsonPath("$[0].mine").value(true));
     }
 
     @Test

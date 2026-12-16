@@ -20,7 +20,7 @@ import {
   parseClusterIds,
   withClusters,
 } from "@/app/feed/_lib/clusterFilter";
-import type { Cluster } from "@/app/feed/_lib/types";
+import type { Cluster, PreviewCluster } from "@/app/feed/_lib/types";
 import Icon from "@/components/Icon";
 
 // 피드 화면의 클러스터 칩 거르기(#314). 고른 클러스터는 주소(?c=)에 두고, 바꾸면 주소만 바꾼다.
@@ -87,7 +87,7 @@ export function ClusterChips({
   clusters,
   className,
 }: {
-  clusters: Cluster[];
+  clusters: PreviewCluster[];
   className?: string;
 }) {
   const { selected, toggle } = useClusterSelection(clusters);
@@ -97,7 +97,7 @@ export function ClusterChips({
         <li key={cluster.id}>
           <button
             type="button"
-            className="chip"
+            className={clusterChipClass(cluster)}
             aria-pressed={selected.includes(cluster.id)}
             onClick={() => toggle(cluster.id)}
           >
@@ -107,6 +107,30 @@ export function ClusterChips({
       ))}
     </ul>
   );
+}
+
+/** 주소를 읽기 전(서버에서 그릴 때)의 칩. 고른 상태 없이 그린다 */
+export function ClusterChipsFallback({ clusters }: { clusters: PreviewCluster[] }) {
+  return (
+    <ul className={styles.keywordList}>
+      {clusters.map((cluster) => (
+        <li key={cluster.id}>
+          <button type="button" className={clusterChipClass(cluster)} aria-pressed={false}>
+            {cluster.name}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * 칩의 클래스. 로그인 회원에게 인기 클러스터로 채운 칩(mine false)은 투명한 면에 그라데이션 테두리다.
+ * 내 클러스터(true)와 비로그인(null)은 기본 칩이다.
+ * 이 파일("use client") 밖에서 부르지 않는다. 서버 컴포넌트는 클라이언트 모듈의 함수를 부를 수 없다(위의 ClusterChipsFallback을 그린다)
+ */
+function clusterChipClass(cluster: PreviewCluster): string {
+  return cluster.mine === false ? `chip ${styles.popularChip}` : "chip";
 }
 
 /** 선택 초기화. 고른 칩이 없으면 보이지 않는다 */
@@ -186,7 +210,7 @@ export function FeedTabsFallback({
  * 누르면 버튼 자리에 같은 칩 목록을 연다(데스크톱: 작은 창, 좁은 화면: 아래에서 올라오는 시트).
  * 창 머리에 제목·개수(countLabel), 선택 초기화, 닫기(X)가 있다. 닫기·바깥 누르기·Esc로 닫으면 다시 버튼이 된다
  */
-export function ClusterFloatingButton({ clusters, countLabel }: { clusters: Cluster[]; countLabel: string }) {
+export function ClusterFloatingButton({ clusters, countLabel }: { clusters: PreviewCluster[]; countLabel: string }) {
   const { selected, clear } = useClusterSelection(clusters);
   const [shown, setShown] = useState(false);
   const [open, setOpen] = useState(false);
