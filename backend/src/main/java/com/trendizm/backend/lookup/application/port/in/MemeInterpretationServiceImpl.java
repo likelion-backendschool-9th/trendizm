@@ -20,6 +20,7 @@ import com.trendizm.backend.lookup.application.dto.command.VoteMemeInterpretatio
 import com.trendizm.backend.lookup.application.event.MemeViewedEvent;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
+import com.trendizm.backend.lookup.application.port.in.lib.MemeInterpretationExamples;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
 import com.trendizm.backend.lookup.application.port.out.external.CountByKey;
 import com.trendizm.backend.lookup.application.port.out.MemeCommentRepository;
@@ -78,6 +79,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
     @Override
     @Transactional
     public LookupInterpretationsResponse createInterpretation(CreateMemeInterpretationCommand command) {
+        List<String> examples = MemeInterpretationExamples.normalize(command.examples());
         String word = Meme.normalizeWord(command.word());
         // 요청 검증(100자)은 바꾸기 전 길이라, 소문자로 바꾸며 길어진 단어는 여기서 막는다.
         // 막지 않으면 DB 길이 오류가 아래 중복 처리(MEME_ALREADY_EXISTS)로 잘못 바뀐다
@@ -100,26 +102,28 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
             throw new BusinessException(MemeErrorCode.MEME_NOT_FOUND);
         }
         return LookupInterpretationsResponse.of(
-                saveInterpretation(meme, command.userId(), command.meaning(), command.content()));
+                saveInterpretation(meme, command.userId(), command.meaning(), command.content(), examples));
     }
 
     @Override
     @Transactional
     public LookupMemeInterpretationsResponse addInterpretation(AddMemeInterpretationCommand command) {
+        List<String> examples = MemeInterpretationExamples.normalize(command.examples());
         Meme meme = memeRepository.findByIdForUpdate(command.memeId())
                 .filter(found -> !found.isHidden())
                 .orElseThrow(() -> new BusinessException(MemeErrorCode.MEME_NOT_FOUND));
         return LookupMemeInterpretationsResponse.of(
-                saveInterpretation(meme, command.userId(), command.meaning(), command.content()));
+                saveInterpretation(meme, command.userId(), command.meaning(), command.content(), examples));
     }
 
     /**
      * 문서 주인에게 새 해석 알림이 가도록 이벤트를 발행한다. 주인이 직접 쓴 해석이면 알림 쪽에서 거른다.
      * 의견이 바뀌었다는 이벤트(MemeOpinionsChangedEvent)도 발행한다.
      */
-    private LookupInterpretationResponse saveInterpretation(Meme meme, Long userId, String meaning, String content) {
-        MemeInterpretation interpretation =
-                interpretationRepository.save(MemeInterpretation.create(meme.getId(), userId, meaning, content));
+    private LookupInterpretationResponse saveInterpretation(
+            Meme meme, Long userId, String meaning, String content, List<String> examples) {
+        MemeInterpretation interpretation = interpretationRepository.save(
+                MemeInterpretation.create(meme.getId(), userId, meaning, content, examples));
         eventPublisher.publishEvent(new MemeInterpretationAddedEvent(
                 meme.getId(), interpretation.getId(), meme.getUserId(), userId, meme.getWord()));
         eventPublisher.publishEvent(new MemeOpinionsChangedEvent(meme.getId()));
@@ -163,8 +167,9 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
     @Override
     @Transactional
     public LookupInterpretationResponse updateInterpretation(UpdateMemeInterpretationCommand command) {
+        List<String> examples = MemeInterpretationExamples.normalize(command.examples());
         MemeInterpretation interpretation = getOwnInterpretation(command.interpretationId(), command.userId());
-        interpretation.edit(command.meaning(), command.content());
+        interpretation.edit(command.meaning(), command.content(), examples);
         // updated_at은 flush할 때 채워지므로, 응답에 새 수정 시각이 나가도록 먼저 반영한다 (댓글 수정과 같은 방식)
         interpretationRepository.flush();
         eventPublisher.publishEvent(new MemeOpinionsChangedEvent(interpretation.getMemeId()));

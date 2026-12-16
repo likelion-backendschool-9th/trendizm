@@ -19,6 +19,7 @@ import com.trendizm.backend.item.application.dto.ItemsUnlockedMeResponse;
 import com.trendizm.backend.item.application.dto.command.ItemQuestionQuery;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
+import com.trendizm.backend.item.application.port.ItemQuestionSort;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemCategory;
 import com.trendizm.backend.item.domain.enums.ItemSubcategory;
@@ -58,15 +59,18 @@ public class ItemController {
     private final ItemService itemService;
 
     /**
-     * 질문 글 목록 (최신순). 로그인했으면 내가 차단한 회원의 글은 빠진다.
+     * 질문 글 목록. 로그인했으면 내가 차단한 회원의 글은 빠진다.
      * category·subcategory는 slug 값(예: fashion, eyewear-accessories)이고
      * 보내지 않거나 빈 값(?category=)이면 전체다.
-     * 없는 slug면 ITEM_INVALID_CATEGORY
+     * 없는 slug면 ITEM_INVALID_CATEGORY.
+     * sort는 latest(기본, 최신순)·oldest·recommendations·likes.
+     * 파라미터를 빼면 최신순이고, 빈 값·없는 slug면 ITEM_INVALID_SORT
      */
     @GetMapping
     public PageResponse<ItemsResponse> getQuestions(
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String subcategory,
+            @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "0")
             @Min(value = 0, message = "page는 0 이상이어야 합니다.")
             @Max(value = 1_000_000, message = "page는 1000000 이하여야 합니다.") int page,
@@ -78,7 +82,12 @@ public class ItemController {
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_INVALID_CATEGORY));
         ItemSubcategory parsedSubcategory = isBlank(subcategory) ? null : ItemSubcategory.fromSlug(subcategory.strip())
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_INVALID_CATEGORY));
-        return itemService.getQuestions(new ItemQuestionQuery(parsedCategory, parsedSubcategory, page, size, viewerId));
+        ItemQuestionSort parsedSort = sort == null
+                ? ItemQuestionSort.LATEST
+                : ItemQuestionSort.fromSlug(sort.strip())
+                        .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_INVALID_SORT));
+        return itemService.getQuestions(
+                new ItemQuestionQuery(parsedCategory, parsedSubcategory, page, size, viewerId, parsedSort));
     }
 
     /**
@@ -167,17 +176,17 @@ public class ItemController {
         itemService.deleteComment(commentId, userId);
     }
 
-    /** 질문 글 "나도 궁금해요". 내 글은 누를 수 없다(400) */
-    @PostMapping("/{itemId}/curious")
+    /** 질문 글 "좋아요". 내 글은 누를 수 없다(400) */
+    @PostMapping("/{itemId}/likes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void markCurious(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
-        itemService.markCurious(itemId, userId);
+    public void likeQuestion(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.likeQuestion(itemId, userId);
     }
 
-    @DeleteMapping("/{itemId}/curious")
+    @DeleteMapping("/{itemId}/likes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void unmarkCurious(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
-        itemService.unmarkCurious(itemId, userId);
+    public void unlikeQuestion(@PathVariable Long itemId, @AuthenticationPrincipal(expression = "id") Long userId) {
+        itemService.unlikeQuestion(itemId, userId);
     }
 
     /** 질문 글 작성자를 차단한다(트렌드 아이템 안에서만). 내 글이면 400 */

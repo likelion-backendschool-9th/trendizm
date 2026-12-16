@@ -50,6 +50,43 @@ public interface ItemQuestionRepository {
     Page<ItemQuestion> findByStatusAndSubcategoryAndUserIdNotIn(ItemQuestionStatus status, ItemSubcategory subcategory,
                                                                 Collection<Long> userIds, Pageable pageable);
 
+    /**
+     * 공개 글을 추천 아이템 수(공개만) 또는 좋아요 수로 정렬한다. 같으면 id 내림차순.
+     * 정렬은 쿼리에 들어 있으므로 pageable에는 Sort를 넣지 않는다.
+     * 숨긴 추천 아이템은 추천 수에 넣지 않는다. userIds는 비우지 않는다.
+     */
+    Page<ItemQuestion> findPublicOrderByRecommendationCount(Pageable pageable);
+
+    Page<ItemQuestion> findPublicByCategoryOrderByRecommendationCount(ItemCategory category, Pageable pageable);
+
+    Page<ItemQuestion> findPublicBySubcategoryOrderByRecommendationCount(ItemSubcategory subcategory, Pageable pageable);
+
+    Page<ItemQuestion> findPublicByUserIdNotInOrderByRecommendationCount(Collection<Long> userIds, Pageable pageable);
+
+    Page<ItemQuestion> findPublicByCategoryAndUserIdNotInOrderByRecommendationCount(ItemCategory category,
+                                                                                    Collection<Long> userIds,
+                                                                                    Pageable pageable);
+
+    Page<ItemQuestion> findPublicBySubcategoryAndUserIdNotInOrderByRecommendationCount(ItemSubcategory subcategory,
+                                                                                       Collection<Long> userIds,
+                                                                                       Pageable pageable);
+
+    Page<ItemQuestion> findPublicOrderByLikeCount(Pageable pageable);
+
+    Page<ItemQuestion> findPublicByCategoryOrderByLikeCount(ItemCategory category, Pageable pageable);
+
+    Page<ItemQuestion> findPublicBySubcategoryOrderByLikeCount(ItemSubcategory subcategory, Pageable pageable);
+
+    Page<ItemQuestion> findPublicByUserIdNotInOrderByLikeCount(Collection<Long> userIds, Pageable pageable);
+
+    Page<ItemQuestion> findPublicByCategoryAndUserIdNotInOrderByLikeCount(ItemCategory category,
+                                                                          Collection<Long> userIds,
+                                                                          Pageable pageable);
+
+    Page<ItemQuestion> findPublicBySubcategoryAndUserIdNotInOrderByLikeCount(ItemSubcategory subcategory,
+                                                                             Collection<Long> userIds,
+                                                                             Pageable pageable);
+
     /** 이전 글: id가 더 작은 것 중 가장 큰 것 */
     Optional<ItemQuestion> findFirstByStatusAndIdLessThanOrderByIdDesc(ItemQuestionStatus status, Long id);
 

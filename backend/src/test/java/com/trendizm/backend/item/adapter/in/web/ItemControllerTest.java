@@ -27,6 +27,7 @@ import com.trendizm.backend.item.application.dto.command.ItemQuestionQuery;
 import com.trendizm.backend.item.application.dto.ItemQuestionConditionsResponse;
 import com.trendizm.backend.item.application.dto.command.UpdateItemCommentCommand;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
+import com.trendizm.backend.item.application.port.ItemQuestionSort;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemCategory;
@@ -178,9 +179,9 @@ class ItemControllerTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/items/comments/1/likes")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/items/comments/1/likes")).andExpect(status().isUnauthorized());
-        mockMvc.perform(post("/api/items/1/curious")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/items/1/likes")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/items/unlocked/me")).andExpect(status().isUnauthorized());
-        mockMvc.perform(delete("/api/items/1/curious")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/items/1/likes")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/items/1/solved")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/items/1/solved")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/items/1/block-author")).andExpect(status().isUnauthorized());
@@ -293,6 +294,46 @@ class ItemControllerTest {
                 null, null, List.of(ItemAdDisclosure.NONE)));
         verify(itemService).createRecommendation(new CreateItemCommand(1L, 7L, "양말", null, null, List.of(), "설명",
                 "Https://img.test/a.jpg", "HTTP://shop.test/a", List.of(ItemAdDisclosure.NONE)));
+    }
+
+    @Test
+    @DisplayName("질문 목록 정렬은 slug로 받고, 없으면 최신순이다. 없는 값(대문자·빈 값·NBSP)이면 400 ITEM_INVALID_SORT")
+    void 질문_목록_정렬() throws Exception {
+        given(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20, null, ItemQuestionSort.OLDEST)))
+                .willReturn(new PageResponse<>(List.of(), 0, 20, 0, 0, false));
+        given(itemService.getQuestions(new ItemQuestionQuery(null, null, 0, 20)))
+                .willReturn(new PageResponse<>(List.of(), 0, 20, 0, 0, false));
+
+        mockMvc.perform(get("/api/items").param("sort", "oldest"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/items"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/items").param("sort", "popular"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ITEM_INVALID_SORT"));
+        mockMvc.perform(get("/api/items").param("sort", "LATEST"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ITEM_INVALID_SORT"));
+        mockMvc.perform(get("/api/items").param("sort", ""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ITEM_INVALID_SORT"));
+        mockMvc.perform(get("/api/items").param("sort", "\u00A0likes"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ITEM_INVALID_SORT"));
+        verify(itemService).getQuestions(new ItemQuestionQuery(null, null, 0, 20, null, ItemQuestionSort.OLDEST));
+        verify(itemService).getQuestions(new ItemQuestionQuery(null, null, 0, 20, null, ItemQuestionSort.LATEST));
+    }
+
+    @Test
+    @DisplayName("질문 글 좋아요·취소는 204이고 로그인한 회원 id를 넘긴다")
+    void 질문_좋아요() throws Exception {
+        mockMvc.perform(post("/api/items/4/likes").with(user(LOGIN_USER)))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/items/4/likes").with(user(LOGIN_USER)))
+                .andExpect(status().isNoContent());
+
+        verify(itemService).likeQuestion(4L, 7L);
+        verify(itemService).unlikeQuestion(4L, 7L);
     }
 
     @Test

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
+import ExampleFields, { examplesToSend } from "@/app/lookup/_components/ExampleFields";
 import styles from "@/app/lookup/_components/OpinionCard.module.css";
 import type { MemeOpinion } from "@/app/lookup/_lib/types";
 import { apiFetch } from "@/lib/api/client";
@@ -19,6 +20,11 @@ export default function OpinionEditForm({ opinion, onClose }: OpinionEditFormPro
   const [saving, setSaving] = useState(false);
   const [refreshing, startTransition] = useTransition();
   const [error, setError] = useState<ApiError | null>(null);
+  const [examples, setExamples] = useState<string[]>(() => {
+    // 배포 중 옛 백엔드 응답에는 examples가 없을 수 있다(OpinionCard와 같은 대비)
+    const saved = opinion.examples ?? [];
+    return saved.length > 0 ? saved : [""];
+  });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -28,7 +34,11 @@ export default function OpinionEditForm({ opinion, onClose }: OpinionEditFormPro
     try {
       await apiFetch(`/api/lookup/interpretations/${opinion.id}`, {
         method: "PATCH",
-        body: { meaning: String(form.get("meaning") ?? "").trim(), content: String(form.get("content") ?? "").trim() },
+        body: {
+          meaning: String(form.get("meaning") ?? "").trim(),
+          content: String(form.get("content") ?? "").trim(),
+          examples: examplesToSend(examples),
+        },
       });
       // 고친 내용을 받을 때까지 폼을 두어 옛 내용이 잠깐 보이지 않게 한다
       startTransition(() => {
@@ -68,6 +78,7 @@ export default function OpinionEditForm({ opinion, onClose }: OpinionEditFormPro
         />
         {error?.fieldMessage("content") && <span className="field-error">{error.fieldMessage("content")}</span>}
       </label>
+      <ExampleFields examples={examples} error={error?.fieldMessage("examples")} onChange={setExamples} />
       <div className={styles.editActions}>
         <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={onClose}>
           취소

@@ -6,26 +6,35 @@ type CategoryNavProps = {
   // 없으면 '전체'(/item)가 선택된 것으로 보여 준다.
   cate?: string;
   subcate?: string;
+  /** 최신순이 아니면 카테고리를 바꿔도 ?sort=를 유지한다. 페이지는 첫 페이지로 돌아간다 */
+  sort?: string;
 };
 
 // 와이어프레임: 카테고리 상태 · 대분류별
 // 대분류 탭 한 줄(.b-utabs)과 선택한 대분류의 소분류 칩 한 줄(.b-chip). 고른 것은 aria-current로 알린다.
-export default function CategoryNav({ cate, subcate }: CategoryNavProps) {
+function withSort(href: string, sort?: string) {
+  if (!sort || sort === "latest") {
+    return href;
+  }
+  return `${href}?sort=${sort}`;
+}
+
+export default function CategoryNav({ cate, subcate, sort }: CategoryNavProps) {
   const current = ITEM_CATEGORIES.find((category) => category.slug === cate);
   const tabs = [
-    { slug: "", name: "전체", href: "/item" },
+    { slug: "", name: "전체", href: withSort("/item", sort) },
     ...ITEM_CATEGORIES.map((category) => ({
       slug: category.slug,
       name: category.name,
-      href: `/item/cate/${category.slug}`,
+      href: withSort(`/item/cate/${category.slug}`, sort),
     })),
   ];
   const subcategories = current
     ? [
-        { slug: "", name: "전체", href: `/item/cate/${current.slug}` },
+        { slug: "", name: "전체", href: withSort(`/item/cate/${current.slug}`, sort) },
         ...current.subcategories.map((subcategory) => ({
           ...subcategory,
-          href: `/item/cate/${current.slug}/${subcategory.slug}`,
+          href: withSort(`/item/cate/${current.slug}/${subcategory.slug}`, sort),
         })),
       ]
     : [];

@@ -231,11 +231,14 @@ public class MemeEmbeddingServiceImpl implements MemeEmbeddingService {
     /**
      * 의견은 신뢰도 상위 3개를 고른 뒤 id 순으로 적는다. 신뢰도 순으로 적으면 투표로 순위만 바뀌어도 글이 달라져
      * Gemini를 다시 부르게 된다. id 순이면 상위 3개가 바뀌거나 내용이 고쳐졌을 때만 부른다.
+     * 예문이 있을 때만 그 의견 줄 다음에 "예문: "을 붙인다. 예문이 없으면 아래 글과 한 글자도 다르지 않다.
      * 예:
      * 단어: 럭키비키
      * 제목: 원영적 사고 모음
      * 의견:
      * - 긍정적으로 생각하기: 안 좋은 일도 좋게 보는 말
+     * - 운이 좋다: 럭키에서 왔다
+     *   예문: 오늘 럭키비키하다
      */
     static String embeddingText(Meme meme, List<MemeInterpretation> opinions) {
         StringBuilder text = new StringBuilder("단어: ").append(meme.getWord());
@@ -248,6 +251,9 @@ public class MemeEmbeddingServiceImpl implements MemeEmbeddingService {
                 text.append("\n- ").append(opinion.getMeaning().strip());
                 if (opinion.getContent() != null && !opinion.getContent().isBlank()) {
                     text.append(": ").append(opinion.getContent().strip());
+                }
+                for (String example : opinion.exampleLines()) {
+                    text.append("\n  예문: ").append(example);
                 }
             }
         }

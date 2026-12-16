@@ -2,8 +2,9 @@ import Link from "next/link";
 import CategoryNav from "@/app/item/_components/CategoryNav";
 import styles from "@/app/item/_components/ItemList.module.css";
 import RecommendationCarousel from "@/app/item/_components/RecommendationCarousel";
+import SortSelect from "@/app/item/_components/SortSelect";
 import { answerLabel, answerTagClass, formatDate } from "@/app/item/_lib/format";
-import type { ItemQuestionSummary } from "@/app/item/_lib/types";
+import type { ItemQuestionSort, ItemQuestionSummary } from "@/app/item/_lib/types";
 import Icon from "@/components/Icon";
 import Pagination from "@/components/Pagination";
 import { toUiPage, type PageResponse } from "@/lib/api/types";
@@ -11,6 +12,7 @@ import { toUiPage, type PageResponse } from "@/lib/api/types";
 type ItemListProps = {
   cate?: string;
   subcate?: string;
+  sort: ItemQuestionSort;
   questions: PageResponse<ItemQuestionSummary>;
 };
 
@@ -19,8 +21,10 @@ type ItemListProps = {
 // /item, /item/cate/[cate], /item/cate/[cate]/[subcate]가 함께 쓴다.
 // 오른쪽 칸: 추천 아이템이 있으면 "추천해요" 많은 순 최대 5개를 캐러셀로(항상 잠긴 미리보기), 없으면 추천하러 가기 링크.
 // 아이템 내용은 상세에서 100P로 연다.
-// TODO(item): '답변 대기중만 보기'와 정렬 고르기는 목록 API에 조건이 생기면 넣는다(지금은 최신순뿐이다).
-export default function ItemList({ cate, subcate, questions }: ItemListProps) {
+// TODO(item): '답변 대기중만 보기'는 목록 API에 조건이 생기면 넣는다.
+export default function ItemList({ cate, subcate, sort, questions }: ItemListProps) {
+  const basePath = cate && subcate ? `/item/cate/${cate}/${subcate}` : cate ? `/item/cate/${cate}` : "/item";
+
   return (
     <main className="b-page b-page-wide">
       <div className={`b-wrap b-wrap-list ${styles.wrap}`}>
@@ -37,17 +41,14 @@ export default function ItemList({ cate, subcate, questions }: ItemListProps) {
           </Link>
         </header>
 
-        <CategoryNav cate={cate} subcate={subcate} />
+        <CategoryNav cate={cate} subcate={subcate} sort={sort} />
 
         {/* 목록 위 도구 줄: 왼쪽에 개수, 오른쪽 끝에 정렬 */}
         <div className={styles.toolbar}>
           <p className={styles.count}>
             질문 <b className="num">{questions.totalElements}</b>개
           </p>
-          {/* 정렬은 아직 최신순 하나뿐이라 고르는 칸 없이 글자로만 알린다 */}
-          <span className={styles.sort}>
-            <Icon name="sort" size={16} /> 최신순
-          </span>
+          <SortSelect basePath={basePath} sort={sort} />
         </div>
 
         {questions.content.length === 0 ? (
