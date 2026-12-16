@@ -109,11 +109,27 @@ export function ClusterChips({
   );
 }
 
+/** 주소를 읽기 전(서버에서 그릴 때)의 칩. 고른 상태 없이 그린다 */
+export function ClusterChipsFallback({ clusters }: { clusters: PreviewCluster[] }) {
+  return (
+    <ul className={styles.keywordList}>
+      {clusters.map((cluster) => (
+        <li key={cluster.id}>
+          <button type="button" className={clusterChipClass(cluster)} aria-pressed={false}>
+            {cluster.name}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * 칩의 클래스. 로그인 회원에게 인기 클러스터로 채운 칩(mine false)은 투명한 면에 그라데이션 테두리다.
- * 내 클러스터(true)와 비로그인(null)은 기본 칩이다
+ * 내 클러스터(true)와 비로그인(null)은 기본 칩이다.
+ * 이 파일("use client") 밖에서 부르지 않는다. 서버 컴포넌트는 클라이언트 모듈의 함수를 부를 수 없다(위의 ClusterChipsFallback을 그린다)
  */
-export function clusterChipClass(cluster: PreviewCluster): string {
+function clusterChipClass(cluster: PreviewCluster): string {
   return cluster.mine === false ? `chip ${styles.popularChip}` : "chip";
 }
 

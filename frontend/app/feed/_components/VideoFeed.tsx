@@ -4,8 +4,8 @@ import {
   ClusterChips,
   ClusterFloatingButton,
   ClusterReset,
+  ClusterChipsFallback,
   ClusterSelectionProvider,
-  clusterChipClass,
   FeedTabs,
   FeedTabsFallback,
 } from "@/app/feed/_components/ClusterFilter";
@@ -14,7 +14,7 @@ import styles from "@/app/feed/_components/VideoFeed.module.css";
 import { CLUSTER_PARAM, clusterCountLabel, parseClusterIds, withClusters } from "@/app/feed/_lib/clusterFilter";
 import { FEED_CLOSED_MESSAGE, toFeedVideo } from "@/app/feed/_lib/format";
 import { loadFeeds, loadKeywords, loadPlatformLabels, requestTime, type FeedLoad } from "@/app/feed/_lib/load";
-import type { FeedKind, PlatformLabels, PreviewCluster } from "@/app/feed/_lib/types";
+import type { FeedKind, PlatformLabels } from "@/app/feed/_lib/types";
 import Icon from "@/components/Icon";
 import RefreshAfterReissue from "@/components/RefreshAfterReissue";
 import { renderedAsGuest } from "@/lib/api/viewer";
@@ -153,26 +153,11 @@ async function Keywords() {
   }
   return (
     <div>
-      <Suspense fallback={<ChipsFallback clusters={clusters} />}>
+      <Suspense fallback={<ClusterChipsFallback clusters={clusters} />}>
         <ClusterChips clusters={clusters} />
         <ClusterFloatingButton clusters={clusters} countLabel={clusterCountLabel(!asGuest, clusters.length)} />
       </Suspense>
     </div>
-  );
-}
-
-/** 주소를 읽기 전(서버에서 그릴 때)의 칩. 고른 상태 없이 그린다 */
-function ChipsFallback({ clusters }: { clusters: PreviewCluster[] }) {
-  return (
-    <ul className={styles.keywordList}>
-      {clusters.map((cluster) => (
-        <li key={cluster.id}>
-          <button type="button" className={clusterChipClass(cluster)} aria-pressed={false}>
-            {cluster.name}
-          </button>
-        </li>
-      ))}
-    </ul>
   );
 }
 
