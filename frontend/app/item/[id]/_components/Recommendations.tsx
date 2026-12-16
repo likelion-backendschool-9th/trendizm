@@ -8,7 +8,12 @@ import styles from "@/app/item/[id]/_components/Recommendations.module.css";
 import AdDisclosureTags from "@/app/item/_components/AdDisclosureTags";
 import { hasAdLabel, isAdminMarked } from "@/app/item/_lib/adDisclosure";
 import { formatPrice } from "@/app/item/_lib/format";
-import type { ItemRecommendation } from "@/app/item/_lib/types";
+import {
+  ITEM_COMMENT_TARGET_EVENT,
+  ITEM_COMMENTS_REFRESH_EVENT,
+  type ItemCommentTarget,
+  type ItemRecommendation,
+} from "@/app/item/_lib/types";
 import BModal from "@/components/BModal";
 import { useBToast } from "@/components/BToast";
 import Icon from "@/components/Icon";
@@ -63,6 +68,7 @@ export default function Recommendations({
     setMessage(null);
     try {
       await apiFetch(`/api/items/recommendations/${item.id}/unlock`, { method: "POST" });
+      window.dispatchEvent(new Event(ITEM_COMMENTS_REFRESH_EVENT));
       router.refresh();
     } catch (error) {
       if (error instanceof ApiError && error.code === "INSUFFICIENT_POINT_BALANCE") {
@@ -179,6 +185,7 @@ export default function Recommendations({
                   liking={likingIds.has(item.id)}
                   onToggleLike={() => toggleLike(item)}
                   onBlocked={showToast}
+                  onComment={() => commentOnItem(item)}
                 />
               )}
             </li>
@@ -283,16 +290,29 @@ function LockedCard({
   );
 }
 
+/** 연 카드의 [댓글 달기]. 댓글 입력칸은 하나라 그 칸으로 옮겨 초점을 두고, 위에 대상 알약을 붙인다 */
+function commentOnItem(item: ItemRecommendation) {
+  if (!item.title) {
+    return;
+  }
+  const detail: ItemCommentTarget = { itemId: item.id, itemTitle: item.title };
+  window.dispatchEvent(new CustomEvent(ITEM_COMMENT_TARGET_EVENT, { detail }));
+  document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  document.getElementById("item-comment-input")?.focus();
+}
+
 function OpenCard({
   item,
   liking,
   onToggleLike,
   onBlocked,
+  onComment,
 }: {
   item: ItemRecommendation;
   liking: boolean;
   onToggleLike: () => void;
   onBlocked: (message: string) => void;
+  onComment: () => void;
 }) {
   return (
     <>
@@ -363,6 +383,10 @@ function OpenCard({
                 target={{ label: `${item.authorNickname} 님의 추천 아이템`, path: `/api/items/recommendations/${item.id}/accuses` }}
               />
             )}
+            <button type="button" className="b-btn b-btn-sec b-btn-sm" onClick={onComment}>
+              <Icon name="comment" size={14} />
+              댓글 달기
+            </button>
           </div>
         </div>
         <div className={styles.side}>

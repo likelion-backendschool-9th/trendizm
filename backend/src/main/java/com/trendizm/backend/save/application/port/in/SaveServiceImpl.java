@@ -127,7 +127,7 @@ public class SaveServiceImpl implements SaveService {
 
         List<Save> rows = saves.getContent();
         Map<Long, ItemQuestionSummaryResponse> items = byId(
-                itemService.getPublicQuestions(targetIds(rows, SaveTargetContent.ITEM_QUESTION)),
+                itemService.getPublicQuestions(targetIds(rows, SaveTargetContent.ITEM_QUESTION), query.userId()),
                 ItemQuestionSummaryResponse::id);
         Map<Long, RatingContentSummaryResponse> ratings = byId(
                 ratingService.getPublicContents(targetIds(rows, SaveTargetContent.RATING_CONTENT)),
@@ -161,7 +161,7 @@ public class SaveServiceImpl implements SaveService {
     private boolean isVisible(SaveTargetContent content, Long targetId) {
         List<Long> ids = List.of(targetId);
         return switch (content) {
-            case ITEM_QUESTION -> !itemService.getPublicQuestions(ids).isEmpty();
+            case ITEM_QUESTION -> !itemService.getPublicQuestions(ids, null).isEmpty();
             case RATING_CONTENT -> !ratingService.getPublicContents(ids).isEmpty();
             case MEME -> !memeService.getVisibleMemes(ids).isEmpty();
         };

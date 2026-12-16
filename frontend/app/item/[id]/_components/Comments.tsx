@@ -1,11 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import styles from "@/app/item/[id]/_components/Comments.module.css";
 import { formatDate } from "@/app/item/_lib/format";
-import type { ItemComment, ItemCommentSort } from "@/app/item/_lib/types";
+import {
+  ITEM_COMMENT_TARGET_EVENT,
+  ITEM_COMMENTS_REFRESH_EVENT,
+  type ItemComment,
+  type ItemCommentSort,
+  type ItemCommentTarget,
+} from "@/app/item/_lib/types";
 import { useBToast } from "@/components/BToast";
+import Icon from "@/components/Icon";
 import LoginPrompt from "@/components/LoginPrompt";
 import ReportModal from "@/components/ReportModal";
 import BlockConfirm from "@/app/item/_components/BlockConfirm";
@@ -51,6 +58,20 @@ export default function Comments({
   /** 이 화면에서 신고를 접수한(또는 이미 신고했다고 들은) 댓글 id */
   const [reportedIds, setReportedIds] = useState<ReadonlySet<number>>(() => new Set());
   const [toast, showToast] = useBToast();
+  /** 추천 아이템 카드에서 [댓글 달기]를 누르면 이 입력칸이 그 아이템 댓글이 된다. 없으면 질문 글 댓글 */
+  const [target, setTarget] = useState<ItemCommentTarget | null>(null);
+
+  useEffect(() => {
+    function onTarget(event: Event) {
+      const detail = (event as CustomEvent<ItemCommentTarget>).detail;
+      if (!detail || typeof detail.itemId !== "number" || typeof detail.itemTitle !== "string") {
+        return;
+      }
+      setTarget(detail);
+    }
+    window.addEventListener(ITEM_COMMENT_TARGET_EVENT, onTarget);
+    return () => window.removeEventListener(ITEM_COMMENT_TARGET_EVENT, onTarget);
+  }, []);
 
   function markReported(message: string) {
     if (reporting) {
@@ -63,21 +84,30 @@ export default function Comments({
     return comment.accusedByMe || reportedIds.has(comment.id);
   }
 
-  function fetchPage(nextSort: ItemCommentSort, nextPage: number) {
+  const fetchPage = useCallback((nextSort: ItemCommentSort, nextPage: number) => {
     return apiFetch<PageResponse<ItemComment>>(
       `/api/items/${questionId}/comments?sort=${nextSort}&page=${nextPage}&size=${pageSize}`,
       { redirectOnUnauthorized: false },
     );
-  }
+  }, [questionId, pageSize]);
 
   /** 정렬을 바꾸거나 새로 고칠 때 첫 페이지부터 다시 받는다 */
-  async function loadFirst(nextSort: ItemCommentSort) {
+  const loadFirst = useCallback(async (nextSort: ItemCommentSort) => {
     const first = await fetchPage(nextSort, 0);
     setSort(nextSort);
     setComments(first.content);
     setPage(first.page);
     setHasNext(first.hasNext);
-  }
+  }, [fetchPage]);
+
+  useEffect(() => {
+    function onRefresh() {
+      // 추천 아이템을 열면 새로 보이는 댓글을 다시 받는다. 실패해도 화면의 다른 동작은 남긴다
+      loadFirst(sort).catch(() => {});
+    }
+    window.addEventListener(ITEM_COMMENTS_REFRESH_EVENT, onRefresh);
+    return () => window.removeEventListener(ITEM_COMMENTS_REFRESH_EVENT, onRefresh);
+  }, [loadFirst, sort]);
 
   async function loadMore() {
     setLoadingMore(true);
@@ -166,7 +196,18 @@ export default function Comments({
       {asGuest ? (
         <LoginPrompt message="로그인하면 댓글을 남길 수 있어요." anchor="comments" />
       ) : (
-        <CommentForm questionId={questionId} placeholder="궁금한 점이나 의견을 남겨 주세요" onDone={reload} />
+        <CommentForm
+          questionId={questionId}
+          placeholder="궁금한 점이나 의견을 남겨 주세요"
+          itemId={target?.itemId}
+          inputId="item-comment-input"
+          target={target}
+          onClearTarget={() => setTarget(null)}
+          onDone={async () => {
+            setTarget(null);
+            await reload();
+          }}
+        />
       )}
 
       {comments.length === 0 ? (
@@ -406,7 +447,10 @@ function CommentBody({ comment }: { comment: ItemComment }) {
           {comment.updatedAt !== comment.createdAt && " (수정됨)"}
         </time>
       </p>
-      <p className="b-cm-body">{comment.content}</p>
+      <p className={`b-cm-body ${styles.body}`}>
+        {comment.itemTitle && <span className={`b-tag ${styles.itemTag}`}>{comment.itemTitle}</span>}
+        <span className={styles.bodyText}>{comment.content}</span>
+      </p>
     </>
   );
 }
@@ -492,11 +536,21 @@ function CommentForm({
   parentId,
   placeholder,
   onDone,
+  itemId,
+  inputId,
+  target,
+  onClearTarget,
 }: {
   questionId: number;
   parentId?: number;
   placeholder: string;
   onDone: () => Promise<void>;
+  /** 추천 아이템 댓글이면 그 아이템. 답글은 부모가 아이템을 정하므로 보내지 않는다 */
+  itemId?: number;
+  inputId?: string;
+  /** 입력칸 위에 붙는 대상 알약. 질문 글 댓글이면 없다 */
+  target?: ItemCommentTarget | null;
+  onClearTarget?: () => void;
 }) {
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -512,7 +566,7 @@ function CommentForm({
     try {
       await apiFetch(`/api/items/${questionId}/comments`, {
         method: "POST",
-        body: { parentId: parentId ?? null, content: content.trim() },
+        body: { parentId: parentId ?? null, itemId: itemId ?? null, content: content.trim() },
       });
       setContent("");
       await onDone();
@@ -527,9 +581,20 @@ function CommentForm({
 
   return (
     <form onSubmit={submit} className={styles.form}>
+      {target && (
+        <p className={styles.target}>
+          <span className={`b-tag ${styles.targetTag}`}>
+            {target.itemTitle}
+            <button type="button" className={styles.dismiss} onClick={onClearTarget} aria-label="댓글 대상 해제">
+              <Icon name="close" size={12} />
+            </button>
+          </span>
+        </p>
+      )}
       <div className="b-cbox">
         {/* 한 줄 입력이라 Enter로 바로 등록된다 */}
         <input
+          id={inputId}
           type="text"
           value={content}
           onChange={(event) => setContent(event.target.value)}

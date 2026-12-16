@@ -108,25 +108,41 @@ public class ItemServiceImpl implements ItemService {
     @Override
     public PageResponse<ItemsResponse> getQuestions(ItemQuestionQuery query) {
         Page<ItemQuestion> questions = findPublicQuestions(query);
-        return PageResponse.from(questions, summarizer(questions.getContent()).andThen(ItemsResponse::of));
+        return PageResponse.from(questions,
+                summarizer(questions.getContent(), query.viewerId()).andThen(ItemsResponse::of));
     }
 
     @Override
-    public List<ItemQuestionSummaryResponse> getPublicQuestions(List<Long> questionIds) {
+    public List<ItemQuestionSummaryResponse> getPublicQuestions(List<Long> questionIds, Long viewerId) {
         if (questionIds.isEmpty()) {
             return List.of();
         }
         Map<Long, ItemQuestion> found = questionRepository.findByIdInAndStatus(questionIds, ItemQuestionStatus.PUBLIC)
                 .stream().collect(Collectors.toMap(ItemQuestion::getId, Function.identity()));
         List<ItemQuestion> questions = questionIds.stream().distinct().map(found::get).filter(Objects::nonNull).toList();
-        return questions.stream().map(summarizer(questions)).toList();
+        return questions.stream().map(summarizer(questions, viewerId)).toList();
     }
 
-    /** 목록 한 줄을 만드는 함수. 작성자·댓글 수·추천 수·미리보기를 주어진 글들에 대해 한 번에 묶어 조회해 둔다 */
-    private Function<ItemQuestion, ItemQuestionSummaryResponse> summarizer(List<ItemQuestion> questions) {
+    /**
+     * 목록 한 줄을 만드는 함수. 작성자·댓글 수·추천 수·미리보기를 주어진 글들에 대해 한 번에 묶어 조회해 둔다.
+     * 댓글 수는 보는 사람 기준이다. 비로그인이면 아이템 댓글을 세지 않는다.
+     */
+    private Function<ItemQuestion, ItemQuestionSummaryResponse> summarizer(List<ItemQuestion> questions, Long viewerId) {
+        return summarizer(questions, commentCounts(questions, viewerId));
+    }
+
+    private Map<Long, Long> commentCounts(List<ItemQuestion> questions, Long viewerId) {
         List<Long> questionIds = questions.stream().map(ItemQuestion::getId).toList();
-        Map<Long, Long> commentCounts = questionIds.isEmpty()
-                ? Map.of() : toMap(commentRepository.countGroupByQuestionId(questionIds));
+        if (questionIds.isEmpty()) {
+            return Map.of();
+        }
+        return toMap(commentRepository.countVisibleGroupByQuestionId(questionIds, viewerKey(viewerId)));
+    }
+
+    /** 목록 한 줄의 나머지(작성자·추천 수·미리보기)를 한 번에 묶어 조회해 둔다 */
+    private Function<ItemQuestion, ItemQuestionSummaryResponse> summarizer(List<ItemQuestion> questions,
+                                                                           Map<Long, Long> commentCounts) {
+        List<Long> questionIds = questions.stream().map(ItemQuestion::getId).toList();
         Map<Long, Long> itemCounts = questionIds.isEmpty()
                 ? Map.of() : toMap(itemRepository.countGroupByQuestionId(questionIds));
         Map<Long, String> authors = nicknames(questions.stream().map(ItemQuestion::getUserId).toList());
@@ -206,15 +222,15 @@ public class ItemServiceImpl implements ItemService {
     public PageResponse<ItemCommentsResponse> getComments(Long questionId, Long viewerId, ItemCommentSort sort,
                                                           int page, int size) {
         getPublicQuestion(questionId);
+        long viewerKey = viewerKey(viewerId);
         Page<ItemComment> comments = sort == ItemCommentSort.LIKES
-                ? commentRepository.findVisibleCommentsOrderByLikes(questionId, PageRequest.of(page, size))
+                ? commentRepository.findVisibleCommentsOrderByLikes(questionId, viewerKey, PageRequest.of(page, size))
                 : commentRepository.findVisibleComments(
-                        questionId, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+                        questionId, viewerKey, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
 
         List<ItemComment> replies = comments.isEmpty()
                 ? List.of()
-                : commentRepository.findByParentIdInAndDeletedAtIsNullOrderByIdAsc(
-                        comments.map(ItemComment::getId).getContent());
+                : commentRepository.findVisibleReplies(comments.map(ItemComment::getId).getContent(), viewerKey);
 
         List<ItemComment> all = new ArrayList<>(comments.getContent());
         all.addAll(replies);
@@ -233,6 +249,8 @@ public class ItemServiceImpl implements ItemService {
     public ItemCommentsResponse createComment(CreateItemCommentCommand command) {
         ItemQuestion question = getPublicQuestion(command.questionId());
         Long parentAuthorId = null;
+        // 대댓글은 요청의 itemId를 쓰지 않고 부모 댓글의 아이템을 따른다
+        Long itemId = command.parentId() == null ? command.itemId() : null;
         if (command.parentId() != null) {
             // 부모를 잠가서, 부모 삭제와 답글 작성이 겹쳐 삭제된 댓글에 답글이 달리는 것을 막는다
             ItemComment parent = commentRepository.findByIdForUpdate(command.parentId())
@@ -241,18 +259,64 @@ public class ItemServiceImpl implements ItemService {
                     .filter(found -> !found.isDeleted())
                     .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_INVALID_PARENT_COMMENT));
             parentAuthorId = parent.getUserId();
+            itemId = parent.getItemId();
         }
+        Item item = itemId == null ? null : commentableItem(command.questionId(), itemId, command.userId());
         ItemComment comment = commentRepository.save(ItemComment.create(
-                command.questionId(), command.parentId(), command.userId(), command.content()));
-        // 받는 사람이 댓글 쓴 회원을 차단했으면 그 사람에게는 알리지 않는다(트렌드 아이템 차단)
-        Long questionAuthorToNotify = blocks(question.getUserId(), command.userId()) ? null : question.getUserId();
-        Long parentAuthorToNotify = parentAuthorId != null && blocks(parentAuthorId, command.userId())
-                ? null : parentAuthorId;
-        if (questionAuthorToNotify != null || parentAuthorToNotify != null) {
-            eventPublisher.publishEvent(new ItemCommentAddedEvent(question.getId(), question.getTitle(),
-                    questionAuthorToNotify, comment.getId(), command.userId(), parentAuthorToNotify));
-        }
+                command.questionId(), command.parentId(), itemId, command.userId(), command.content()));
+        publishCommentAdded(question, comment, command.userId(), parentAuthorId, item);
         return commentResponses(List.of(comment), command.userId()).apply(comment);
+    }
+
+    /**
+     * 이 질문 글의 공개 추천 아이템이고, 쓰는 회원이 열람했거나 등록한 경우만 댓글을 받는다.
+     * 없거나 다른 글의 아이템이거나 숨긴 아이템이면 ITEM_RECOMMENDATION_NOT_FOUND,
+     * 열람하지도 등록하지도 않았으면 ITEM_COMMENT_ITEM_LOCKED.
+     */
+    private Item commentableItem(Long questionId, Long itemId, Long userId) {
+        Item item = itemRepository.findById(itemId)
+                .filter(found -> found.getQuestionId().equals(questionId))
+                .filter(Item::isPublic)
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_RECOMMENDATION_NOT_FOUND));
+        if (!canSeeItem(item, userId)) {
+            throw new BusinessException(ItemErrorCode.ITEM_COMMENT_ITEM_LOCKED);
+        }
+        return item;
+    }
+
+    /** 그 아이템을 열람했거나 등록한 회원 */
+    private boolean canSeeItem(Item item, Long userId) {
+        return item.isOwnedBy(userId) || unlockRepository.existsByItemIdAndUserId(item.getId(), userId);
+    }
+
+    /**
+     * 댓글 알림을 보낼 사람을 고른다. 받는 사람이 댓글 쓴 회원을 차단했으면 그 사람에게는 알리지 않는다.
+     * 추천 아이템 댓글이면 질문 작성자는 그 아이템을 볼 수 있을 때만 알리고, 새 댓글(대댓글 아님)은 아이템 등록자에게도 알린다.
+     * 같은 사람에게는 알림이 하나다. 리스너가 질문 작성자 칸에는 새 댓글 알림, 부모 작성자 칸에는 답글 알림을 만든다.
+     */
+    private void publishCommentAdded(ItemQuestion question, ItemComment comment, Long commenterId,
+                                     Long parentAuthorId, Item item) {
+        Long questionAuthorToNotify = blocks(question.getUserId(), commenterId) ? null : question.getUserId();
+        if (item != null && questionAuthorToNotify != null && !canSeeItem(item, questionAuthorToNotify)) {
+            questionAuthorToNotify = null;
+        }
+        Long parentAuthorToNotify = parentAuthorId != null && blocks(parentAuthorId, commenterId)
+                ? null : parentAuthorId;
+        if (item != null && parentAuthorId == null) {
+            Long ownerToNotify = blocks(item.getUserId(), commenterId) ? null : item.getUserId();
+            if (ownerToNotify != null && !ownerToNotify.equals(questionAuthorToNotify)) {
+                emitCommentAdded(question, comment, commenterId, ownerToNotify, null);
+            }
+        }
+        if (questionAuthorToNotify != null || parentAuthorToNotify != null) {
+            emitCommentAdded(question, comment, commenterId, questionAuthorToNotify, parentAuthorToNotify);
+        }
+    }
+
+    private void emitCommentAdded(ItemQuestion question, ItemComment comment, Long commenterId,
+                                  Long questionAuthorId, Long parentAuthorId) {
+        eventPublisher.publishEvent(new ItemCommentAddedEvent(question.getId(), question.getTitle(),
+                questionAuthorId, comment.getId(), commenterId, parentAuthorId));
     }
 
     /** 내용만 바꾸고 변경 감지로 저장한다 */
@@ -663,7 +727,7 @@ public class ItemServiceImpl implements ItemService {
                 .withLikes(questionLikeRepository.countByQuestionId(question.getId()),
                         viewerId != null && questionLikeRepository.existsByQuestionIdAndUserId(question.getId(), viewerId))
                 .withAuthorBlocked(!mine && blockedIds(viewerId).contains(question.getUserId()))
-                .withCounts(commentRepository.countByQuestionIdAndDeletedAtIsNull(question.getId()),
+                .withCounts(commentRepository.countVisibleByQuestionId(question.getId(), viewerKey(viewerId)),
                         itemRepository.countByQuestionIdAndStatus(question.getId(), ItemStatus.PUBLIC));
     }
 
@@ -685,6 +749,11 @@ public class ItemServiceImpl implements ItemService {
             return ItemCommentsResponse::from;
         }
         List<Long> commentIds = comments.stream().map(ItemComment::getId).toList();
+        List<Long> itemIds = comments.stream().map(ItemComment::getItemId).filter(Objects::nonNull).distinct().toList();
+        Map<Long, String> itemTitles = itemIds.isEmpty()
+                ? Map.of()
+                : itemRepository.findByIdIn(itemIds).stream()
+                        .collect(Collectors.toMap(Item::getId, Item::getTitle));
         Map<Long, String> authors = nicknames(comments.stream().map(ItemComment::getUserId).toList());
         Map<Long, Long> likeCounts = toMap(commentLikeRepository.countGroupByCommentId(commentIds));
         Set<Long> likedByViewer = viewerId == null
@@ -701,6 +770,7 @@ public class ItemServiceImpl implements ItemService {
 
         return comment -> {
             ItemCommentsResponse response = ItemCommentsResponse.from(comment)
+                    .withItemTitle(comment.getItemId() == null ? null : itemTitles.get(comment.getItemId()))
                     .withAuthor(authors.get(comment.getUserId()))
                     .withLikes(likeCounts.getOrDefault(comment.getId(), 0L), likedByViewer.contains(comment.getId()))
                     .withViewer(comment.getUserId().equals(viewerId), accused.contains(comment.getId()));
@@ -725,6 +795,11 @@ public class ItemServiceImpl implements ItemService {
 
     private static String displayName(MemberResponse member) {
         return member == null || member.withdrawn() ? UNKNOWN_AUTHOR : member.nickname();
+    }
+
+    /** 비로그인은 아이템 댓글을 볼 수 없다. 쿼리는 null 대신 없는 회원 id로 비교한다 */
+    private static long viewerKey(Long viewerId) {
+        return viewerId == null ? 0L : viewerId;
     }
 
     private static Map<Long, Long> toMap(List<CountByKey> counts) {
