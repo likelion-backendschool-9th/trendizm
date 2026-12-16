@@ -3,6 +3,19 @@
 /** 대분류·소분류. slug는 주소와 요청에 쓰는 값, label은 화면 이름 */
 export type ItemCategoryInfo = { slug: string; label: string };
 
+/** 질문 글 목록 정렬 (백엔드 ItemQuestionSort slug). 기본값 latest는 주소에 쓰지 않는다 */
+export const ITEM_QUESTION_SORTS = [
+  { slug: "latest", name: "최신순" },
+  { slug: "oldest", name: "오래된 순" },
+  { slug: "recommendations", name: "추천 아이템 많은 순" },
+  { slug: "likes", name: "좋아요 순" },
+] as const;
+export type ItemQuestionSort = (typeof ITEM_QUESTION_SORTS)[number]["slug"];
+
+export function isItemQuestionSort(value: string | undefined): value is ItemQuestionSort {
+  return ITEM_QUESTION_SORTS.some((sort) => sort.slug === value);
+}
+
 /** GET /api/items 목록의 질문 글 하나 */
 export type ItemQuestionSummary = {
   id: number;
@@ -69,10 +82,10 @@ export type ItemQuestion = {
   conditions: ItemQuestionConditions;
   /** 질문자가 해결 표시를 했는지 */
   solved: boolean;
-  /** "나도 궁금해요" 수 */
-  curiousCount: number;
-  /** 보는 사람이 "나도 궁금해요"를 눌렀는지 (로그인하지 않았으면 false) */
-  curiousByMe: boolean;
+  /** "좋아요" 수 */
+  likeCount: number;
+  /** 보는 사람이 "좋아요"를 눌렀는지 (로그인하지 않았으면 false) */
+  likedByMe: boolean;
   /** 보는 사람이 이 글의 작성자를 차단했는지. 화면은 본문을 가리고 "그래도 보기"를 둔다 */
   authorBlocked: boolean;
 };

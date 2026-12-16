@@ -26,7 +26,10 @@ import java.util.Optional;
  */
 public interface ItemService {
 
-    /** 공개 질문 글 목록 (최신순). 질문마다 "추천해요" 많은 추천 아이템 최대 5개를 잠긴 미리보기로 함께 담는다 */
+    /**
+     * 공개 질문 글 목록. sort는 최신순·오래된 순·추천 아이템 많은 순·좋아요 순이다.
+     * 질문마다 "추천해요" 많은 추천 아이템 최대 5개를 잠긴 미리보기로 함께 담는다
+     */
     PageResponse<ItemsResponse> getQuestions(ItemQuestionQuery query);
 
     /**
@@ -92,13 +95,13 @@ public interface ItemService {
     void deleteComment(Long commentId, Long userId);
 
     /**
-     * 질문 글에 "나도 궁금해요". 이미 눌렀으면 아무것도 하지 않는다.
-     * 없거나 숨긴 글이면 ITEM_QUESTION_NOT_FOUND, 내 글이면 ITEM_CURIOUS_OWN_QUESTION
+     * 질문 글에 "좋아요". 이미 눌렀으면 아무것도 하지 않는다.
+     * 없거나 숨긴 글이면 ITEM_QUESTION_NOT_FOUND, 내 글이면 ITEM_QUESTION_LIKE_OWN_QUESTION
      */
-    void markCurious(Long questionId, Long userId);
+    void likeQuestion(Long questionId, Long userId);
 
-    /** "나도 궁금해요" 취소. 누르지 않았으면 아무것도 하지 않는다 */
-    void unmarkCurious(Long questionId, Long userId);
+    /** "좋아요" 취소. 누르지 않았으면 아무것도 하지 않는다 */
+    void unlikeQuestion(Long questionId, Long userId);
 
     /**
      * 질문자가 해결됐다고 표시한다(solved = true) 또는 푼다(false). 이미 그 상태면 그대로 둔다.

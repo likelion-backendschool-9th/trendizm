@@ -803,7 +803,7 @@ button.b-chip:hover {
   color: var(--b-star-empty);
 }
 
-/* ── 글 아래 행동 ─ 공감, 나도 궁금해요 ──────────────────── */
+/* ── 글 아래 행동 ─ 공감, 질문 좋아요 ──────────────────── */
 
 .b-vote {
   display: inline-flex;

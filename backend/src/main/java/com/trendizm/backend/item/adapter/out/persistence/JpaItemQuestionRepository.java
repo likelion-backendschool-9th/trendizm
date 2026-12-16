@@ -4,10 +4,14 @@ import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
 import com.trendizm.backend.item.application.port.out.external.CountByKey;
 import com.trendizm.backend.item.application.port.out.external.ItemQuestionStatusCount;
 import com.trendizm.backend.item.domain.entity.ItemQuestion;
+import com.trendizm.backend.item.domain.enums.ItemCategory;
+import com.trendizm.backend.item.domain.enums.ItemSubcategory;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -44,4 +48,102 @@ public interface JpaItemQuestionRepository extends JpaRepository<ItemQuestion, L
             group by q.status
             """)
     List<ItemQuestionStatusCount> countGroupByStatus();
+
+    /** 공개 글. 추천 수·좋아요 수 정렬이 이 조건을 같이 쓴다 */
+    String PUBLIC = "q.status = com.trendizm.backend.item.domain.enums.ItemQuestionStatus.PUBLIC";
+
+    /** 공개 추천 아이템 수 내림차순, 같으면 id 내림차순. 숨긴 아이템은 세지 않는다 */
+    String ORDER_BY_RECOMMENDATIONS = """
+            order by (select count(i) from Item i
+                where i.questionId = q.id
+                  and i.status = com.trendizm.backend.item.domain.enums.ItemStatus.PUBLIC) desc, q.id desc""";
+
+    /** 좋아요 수 내림차순, 같으면 id 내림차순 */
+    String ORDER_BY_LIKES = """
+            order by (select count(l) from ItemQuestionLike l where l.questionId = q.id) desc, q.id desc""";
+
+    @Override
+    @Query(value = "select q from ItemQuestion q where " + PUBLIC + " " + ORDER_BY_RECOMMENDATIONS,
+            countQuery = "select count(q) from ItemQuestion q where " + PUBLIC)
+    Page<ItemQuestion> findPublicOrderByRecommendationCount(Pageable pageable);
+
+    @Override
+    @Query(value = "select q from ItemQuestion q where " + PUBLIC + " and q.category = :category "
+            + ORDER_BY_RECOMMENDATIONS,
+            countQuery = "select count(q) from ItemQuestion q where " + PUBLIC + " and q.category = :category")
+    Page<ItemQuestion> findPublicByCategoryOrderByRecommendationCount(@Param("category") ItemCategory category,
+                                                                      Pageable pageable);
+
+    @Override
+    @Query(value = "select q from ItemQuestion q where " + PUBLIC + " and q.subcategory = :subcategory "
+            + ORDER_BY_RECOMMENDATIONS,
+            countQuery = "select count(q) from ItemQuestion q where " + PUBLIC + " and q.subcategory = :subcategory")
+    Page<ItemQuestion> findPublicBySubcategoryOrderByRecommendationCount(
+            @Param("subcategory") ItemSubcategory subcategory, Pageable pageable);
+
+    @Override
+    @Query(value = "select q from ItemQuestion q where " + PUBLIC + " and q.userId not in :userIds "
+            + ORDER_BY_RECOMMENDATIONS,
+            countQuery = "select count(q) from ItemQuestion q where " + PUBLIC + " and q.userId not in :userIds")
+    Page<ItemQuestion> findPublicByUserIdNotInOrderByRecommendationCount(@Param("userIds") Collection<Long> userIds,
+                                                                         Pageable pageable);
+
+    @Override
+    @Query(value = "select q from ItemQuestion q where " + PUBLIC
+            + " and q.category = :category and q.userId not in :userIds " + ORDER_BY_RECOMMENDATIONS,
+            countQuery = "select count(q) from ItemQuestion q where " + PUBLIC
+                    + " and q.category = :category and q.userId not in :userIds")
+    Page<ItemQuestion> findPublicByCategoryAndUserIdNotInOrderByRecommendationCount(
+            @Param("category") ItemCategory category, @Param("userIds") Collection<Long> userIds, Pageable pageable);
+
+    @Override
+    @Query(value = "select q from ItemQuestion q where " + PUBLIC
+            + " and q.subcategory = :subcategory and q.userId not in :userIds " + ORDER_BY_RECOMMENDATIONS,
+            countQuery = "select count(q) from ItemQuestion q where " + PUBLIC
+                    + " and q.subcategory = :subcategory and q.userId not in :userIds")
+    Page<ItemQuestion> findPublicBySubcategoryAndUserIdNotInOrderByRecommendationCount(
+            @Param("subcategory") ItemSubcategory subcategory, @Param("userIds") Collection<Long> userIds,
+            Pageable pageable);
+
+    @Override
+    @Query(value = "select q from ItemQuestion q where " + PUBLIC + " " + ORDER_BY_LIKES,
+            countQuery = "select count(q) from ItemQuestion q where " + PUBLIC)
+    Page<ItemQuestion> findPublicOrderByLikeCount(Pageable pageable);
+
+    @Override
+    @Query(value = "select q from ItemQuestion q where " + PUBLIC + " and q.category = :category " + ORDER_BY_LIKES,
+            countQuery = "select count(q) from ItemQuestion q where " + PUBLIC + " and q.category = :category")
+    Page<ItemQuestion> findPublicByCategoryOrderByLikeCount(@Param("category") ItemCategory category,
+                                                            Pageable pageable);
+
+    @Override
+    @Query(value = "select q from ItemQuestion q where " + PUBLIC + " and q.subcategory = :subcategory "
+            + ORDER_BY_LIKES,
+            countQuery = "select count(q) from ItemQuestion q where " + PUBLIC + " and q.subcategory = :subcategory")
+    Page<ItemQuestion> findPublicBySubcategoryOrderByLikeCount(@Param("subcategory") ItemSubcategory subcategory,
+                                                               Pageable pageable);
+
+    @Override
+    @Query(value = "select q from ItemQuestion q where " + PUBLIC + " and q.userId not in :userIds " + ORDER_BY_LIKES,
+            countQuery = "select count(q) from ItemQuestion q where " + PUBLIC + " and q.userId not in :userIds")
+    Page<ItemQuestion> findPublicByUserIdNotInOrderByLikeCount(@Param("userIds") Collection<Long> userIds,
+                                                               Pageable pageable);
+
+    @Override
+    @Query(value = "select q from ItemQuestion q where " + PUBLIC
+            + " and q.category = :category and q.userId not in :userIds " + ORDER_BY_LIKES,
+            countQuery = "select count(q) from ItemQuestion q where " + PUBLIC
+                    + " and q.category = :category and q.userId not in :userIds")
+    Page<ItemQuestion> findPublicByCategoryAndUserIdNotInOrderByLikeCount(@Param("category") ItemCategory category,
+                                                                          @Param("userIds") Collection<Long> userIds,
+                                                                          Pageable pageable);
+
+    @Override
+    @Query(value = "select q from ItemQuestion q where " + PUBLIC
+            + " and q.subcategory = :subcategory and q.userId not in :userIds " + ORDER_BY_LIKES,
+            countQuery = "select count(q) from ItemQuestion q where " + PUBLIC
+                    + " and q.subcategory = :subcategory and q.userId not in :userIds")
+    Page<ItemQuestion> findPublicBySubcategoryAndUserIdNotInOrderByLikeCount(
+            @Param("subcategory") ItemSubcategory subcategory, @Param("userIds") Collection<Long> userIds,
+            Pageable pageable);
 }

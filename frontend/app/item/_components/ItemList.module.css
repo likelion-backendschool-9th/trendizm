@@ -24,14 +24,6 @@
   font-weight: 700;
 }
 
-.sort {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--b-ink-2);
-  font-weight: 500;
-}
-
 /* ── 질문 한 줄: 왼쪽 글 + 오른쪽 추천 아이템 미리보기 ── */
 
 /* 질문 상자 사이 */

@@ -19,6 +19,7 @@ import com.trendizm.backend.item.application.dto.command.CreateItemQuestionComma
 import com.trendizm.backend.item.application.dto.command.ItemQuestionQuery;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
+import com.trendizm.backend.item.application.port.ItemQuestionSort;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
 import com.trendizm.backend.item.domain.enums.ItemCategory;
@@ -355,40 +356,99 @@ class ItemServiceTest {
     }
 
     @Test
-    @DisplayName("나도 궁금해요는 한 사람당 한 번이고, 상세에 수와 내가 눌렀는지를 보여 준다. 취소하면 줄고, 안 누른 글을 취소해도 오류가 없다")
-    void 나도_궁금해요() {
+    @DisplayName("좋아요는 한 사람당 한 번이고, 상세에 수와 내가 눌렀는지를 보여 준다. 취소하면 줄고, 안 누른 글을 취소해도 오류가 없다")
+    void 질문_좋아요() {
         Long questionId = question(ItemSubcategory.CLOTHING);
         Long third = memberService.register(new RegisterMemberCommand("third@test.com", "encoded", "세번째", false));
 
-        itemService.markCurious(questionId, recommender);
-        itemService.markCurious(questionId, recommender);
-        itemService.markCurious(questionId, third);
+        itemService.likeQuestion(questionId, recommender);
+        itemService.likeQuestion(questionId, recommender);
+        itemService.likeQuestion(questionId, third);
 
         ItemResponse seenByRecommender = itemService.getQuestion(questionId, recommender);
-        assertThat(seenByRecommender.curiousCount()).isEqualTo(2);
-        assertThat(seenByRecommender.curiousByMe()).isTrue();
-        assertThat(itemService.getQuestion(questionId, asker).curiousByMe()).isFalse();
-        assertThat(itemService.getQuestion(questionId, null).curiousByMe()).isFalse();
+        assertThat(seenByRecommender.likeCount()).isEqualTo(2);
+        assertThat(seenByRecommender.likedByMe()).isTrue();
+        assertThat(itemService.getQuestion(questionId, asker).likedByMe()).isFalse();
+        assertThat(itemService.getQuestion(questionId, null).likedByMe()).isFalse();
 
-        itemService.unmarkCurious(questionId, recommender);
-        itemService.unmarkCurious(questionId, recommender);
-        itemService.unmarkCurious(questionId, asker);
+        itemService.unlikeQuestion(questionId, recommender);
+        itemService.unlikeQuestion(questionId, recommender);
+        itemService.unlikeQuestion(questionId, asker);
 
         ItemResponse afterCancel = itemService.getQuestion(questionId, recommender);
-        assertThat(afterCancel.curiousCount()).isEqualTo(1);
-        assertThat(afterCancel.curiousByMe()).isFalse();
+        assertThat(afterCancel.likeCount()).isEqualTo(1);
+        assertThat(afterCancel.likedByMe()).isFalse();
     }
 
     @Test
-    @DisplayName("내 글에 나도 궁금해요를 누르면 ITEM_CURIOUS_OWN_QUESTION, 없거나 숨긴 글이면 ITEM_QUESTION_NOT_FOUND")
-    void 나도_궁금해요_거절() {
+    @DisplayName("내 글에 좋아요를 누르면 ITEM_QUESTION_LIKE_OWN_QUESTION, 없거나 숨긴 글이면 ITEM_QUESTION_NOT_FOUND")
+    void 질문_좋아요_거절() {
         Long questionId = question(ItemSubcategory.CLOTHING);
 
-        assertError(() -> itemService.markCurious(questionId, asker), ItemErrorCode.ITEM_CURIOUS_OWN_QUESTION);
-        assertError(() -> itemService.markCurious(UNKNOWN_MEMBER, recommender), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
+        assertError(() -> itemService.likeQuestion(questionId, asker), ItemErrorCode.ITEM_QUESTION_LIKE_OWN_QUESTION);
+        assertError(() -> itemService.likeQuestion(UNKNOWN_MEMBER, recommender), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
 
         itemService.changeQuestionVisibility(questionId, false);
-        assertError(() -> itemService.markCurious(questionId, recommender), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
+        assertError(() -> itemService.likeQuestion(questionId, recommender), ItemErrorCode.ITEM_QUESTION_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("목록은 최신·오래된·추천 수·좋아요 순이다. 수가 같으면 id가 큰 글이 먼저고, 숨긴 아이템은 추천 수에서 빠진다. 대분류·소분류·차단도 유지된다")
+    void 질문_목록_정렬() {
+        Long third = memberService.register(new RegisterMemberCommand("sort-third@test.com", "encoded", "세번째", false));
+        Long fourth = memberService.register(new RegisterMemberCommand("sort-fourth@test.com", "encoded", "네번째", false));
+
+        Long older = question(ItemSubcategory.CLOTHING);
+        Long hiddenItems = question(ItemSubcategory.CLOTHING);
+        Long tiedRec = question(ItemSubcategory.CLOTHING);
+        Long popular = question(ItemSubcategory.CLOTHING);
+        Long beauty = question(ItemSubcategory.PERFUME);
+        Long blocked = itemService.createQuestion(new CreateItemQuestionCommand(
+                recommender, ItemSubcategory.CLOTHING, "차단될 질문", "내용")).id();
+        Long hiddenQuestion = question(ItemSubcategory.CLOTHING);
+        itemService.changeQuestionVisibility(hiddenQuestion, false);
+
+        itemService.likeQuestion(older, third);
+
+        itemService.changeRecommendationVisibility(recommend(hiddenItems, recommender).id(), false);
+        itemService.changeRecommendationVisibility(recommend(hiddenItems, recommender).id(), false);
+
+        recommend(tiedRec, recommender);
+        itemService.likeQuestion(tiedRec, fourth);
+
+        recommend(popular, recommender);
+        recommend(popular, recommender);
+        itemService.changeRecommendationVisibility(recommend(popular, recommender).id(), false);
+        itemService.likeQuestion(popular, third);
+        itemService.likeQuestion(popular, fourth);
+
+        recommend(beauty, recommender);
+        recommend(beauty, recommender);
+        recommend(beauty, recommender);
+
+        recommend(blocked, asker);
+        recommend(blocked, asker);
+        recommend(blocked, asker);
+        recommend(blocked, asker);
+        itemService.blockQuestionAuthor(blocked, third);
+
+        assertThat(ids(new ItemQuestionQuery(null, null, 0, 20)))
+                .containsExactly(blocked, beauty, popular, tiedRec, hiddenItems, older);
+        assertThat(ids(new ItemQuestionQuery(null, null, 0, 20, null, ItemQuestionSort.OLDEST)))
+                .containsExactly(older, hiddenItems, tiedRec, popular, beauty, blocked);
+        assertThat(ids(new ItemQuestionQuery(null, null, 0, 20, null, ItemQuestionSort.RECOMMENDATIONS)))
+                .containsExactly(blocked, beauty, popular, tiedRec, hiddenItems, older);
+        assertThat(ids(new ItemQuestionQuery(null, null, 0, 20, null, ItemQuestionSort.LIKES)))
+                .containsExactly(popular, tiedRec, older, blocked, beauty, hiddenItems);
+        assertThat(ids(new ItemQuestionQuery(ItemCategory.FASHION, ItemSubcategory.CLOTHING, 0, 20, third,
+                ItemQuestionSort.RECOMMENDATIONS)))
+                .containsExactly(popular, tiedRec, hiddenItems, older);
+        assertThat(ids(new ItemQuestionQuery(ItemCategory.FASHION, null, 0, 20, null, ItemQuestionSort.LIKES)))
+                .containsExactly(popular, tiedRec, older, blocked, hiddenItems);
+    }
+
+    private List<Long> ids(ItemQuestionQuery query) {
+        return itemService.getQuestions(query).content().stream().map(ItemsResponse::id).toList();
     }
 
     @Test
