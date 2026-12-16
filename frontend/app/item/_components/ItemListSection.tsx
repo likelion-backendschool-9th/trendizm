@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import ItemList from "@/app/item/_components/ItemList";
-import type { ItemQuestionSummary } from "@/app/item/_lib/types";
+import { isItemQuestionSort, type ItemQuestionSummary } from "@/app/item/_lib/types";
 import RefreshAfterReissue from "@/components/RefreshAfterReissue";
 import { fetchAsViewer, renderedAsGuest } from "@/lib/api/viewer";
 import { ApiError, toApiPage, type PageResponse } from "@/lib/api/types";
@@ -20,9 +20,12 @@ export default async function ItemListSection({
   subcate,
   searchParams,
 }: ItemListSectionProps) {
-  const { page } = await searchParams;
+  const params = await searchParams;
+  const page = Array.isArray(params.page) ? params.page[0] : params.page;
+  const sortParam = Array.isArray(params.sort) ? params.sort[0] : params.sort;
+  const sort = isItemQuestionSort(sortParam) ? sortParam : "latest";
   const query = new URLSearchParams({
-    page: String(toApiPage(Array.isArray(page) ? page[0] : page)),
+    page: String(toApiPage(page)),
     size: String(PAGE_SIZE),
   });
   if (cate) {
@@ -30,6 +33,11 @@ export default async function ItemListSection({
   }
   if (subcate) {
     query.set("subcategory", subcate);
+  }
+  // 정해진 값만 보내고, 아니면(빈 값·대문자·공백 섞인 값) 최신순으로 본다(평점 목록과 같다).
+  // 최신순은 주소에도 요청에도 넣지 않는다. 화면의 정렬과 받은 목록 순서가 항상 같다.
+  if (sort !== "latest") {
+    query.set("sort", sort);
   }
 
   // 액세스 토큰만 만료된 회원은 비로그인으로 그려지므로(차단한 회원의 글이 보임), 브라우저가 재발급한 뒤 다시 그리게 한다
@@ -48,7 +56,7 @@ export default async function ItemListSection({
   return (
     <>
       {asGuest && <RefreshAfterReissue />}
-      <ItemList cate={cate} subcate={subcate} questions={questions} />
+      <ItemList cate={cate} subcate={subcate} sort={sort} questions={questions} />
     </>
   );
 }

@@ -48,8 +48,8 @@ public record ItemsResponse(
             int viewCount,
             ItemQuestionConditionsResponse conditions,
             boolean solved,
-            long curiousCount,
-            boolean curiousByMe,
+            long likeCount,
+            boolean likedByMe,
             boolean authorBlocked
     ) {
 
@@ -57,7 +57,7 @@ public record ItemsResponse(
             return new Create(value.id(), value.category(), value.subcategory(), value.title(), value.content(),
                     value.authorNickname(), value.mine(), value.accusedByMe(), value.commentCount(),
                     value.recommendationCount(), value.createdAt(), value.updatedAt(), value.viewCount(),
-                    value.conditions(), value.solved(), value.curiousCount(), value.curiousByMe(),
+                    value.conditions(), value.solved(), value.likeCount(), value.likedByMe(),
                     value.authorBlocked());
         }
     }

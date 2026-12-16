@@ -14,15 +14,16 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * item_question_curious 테이블. 질문 글의 "나도 궁금해요". 한 회원이 한 글에 한 번만 누른다(내 글은 누를 수 없다).
- * 서비스에서는 동시에 눌러도 한 줄만 생기도록 ItemQuestionCuriousRepository.insertIfAbsent로 만든다 (create는 테스트·직접 생성용).
+ * item_question_likes 테이블. 질문 글의 "좋아요". 한 회원이 한 글에 한 번만 누른다(내 글은 누를 수 없다).
+ * 서비스에서는 동시에 눌러도 한 줄만 생기도록 ItemQuestionLikeRepository.insertIfAbsent로 만든다 (create는 테스트·직접 생성용).
  */
 @Entity
-@Table(name = "item_question_curious",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"question_id", "user_id"}))
+@Table(name = "item_question_likes",
+        uniqueConstraints = @UniqueConstraint(name = "uk_item_question_likes_question_user",
+                columnNames = {"question_id", "user_id"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class ItemQuestionCurious extends BaseCreatedEntity {
+public class ItemQuestionLike extends BaseCreatedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -34,12 +35,12 @@ public class ItemQuestionCurious extends BaseCreatedEntity {
     @Column(nullable = false)
     private Long userId;
 
-    private ItemQuestionCurious(Long questionId, Long userId) {
+    private ItemQuestionLike(Long questionId, Long userId) {
         this.questionId = Objects.requireNonNull(questionId, "questionId");
         this.userId = Objects.requireNonNull(userId, "userId");
     }
 
-    public static ItemQuestionCurious create(Long questionId, Long userId) {
-        return new ItemQuestionCurious(questionId, userId);
+    public static ItemQuestionLike create(Long questionId, Long userId) {
+        return new ItemQuestionLike(questionId, userId);
     }
 }

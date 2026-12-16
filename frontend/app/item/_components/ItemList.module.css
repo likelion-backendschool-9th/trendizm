@@ -24,12 +24,33 @@
   font-weight: 700;
 }
 
+/* 정렬: 예전처럼 글자로 보이고, 위에 겹친 투명 select(.sortSelect)로 고른다 */
 .sort {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  border-radius: 6px;
   color: var(--b-ink-2);
   font-weight: 500;
+}
+
+.sort:hover {
+  color: var(--b-ink);
+}
+
+/* 다른 b 묶음 요소의 초점 표시와 같다 */
+.sort:has(:focus-visible) {
+  outline: 2px solid var(--b-purple);
+  outline-offset: 2px;
+}
+
+.sortSelect {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 
 /* ── 질문 한 줄: 왼쪽 글 + 오른쪽 추천 아이템 미리보기 ── */

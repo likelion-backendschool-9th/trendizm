@@ -6,7 +6,7 @@ import Comments from "@/app/item/[id]/_components/Comments";
 import Recommendations from "@/app/item/[id]/_components/Recommendations";
 import BlockButton from "@/app/item/[id]/_components/BlockButton";
 import BlockedQuestion from "@/app/item/[id]/_components/BlockedQuestion";
-import CuriousButton from "@/app/item/[id]/_components/CuriousButton";
+import QuestionLikeButton from "@/app/item/[id]/_components/QuestionLikeButton";
 import ShareButton from "@/app/item/[id]/_components/ShareButton";
 import SolveButton from "@/app/item/[id]/_components/SolveButton";
 import styles from "@/app/item/[id]/page.module.css";
@@ -164,10 +164,10 @@ async function ItemDetail({ params }: Pick<PageProps<"/item/[id]">, "params">) {
               </BlockedQuestion>
               <div className="b-toolbar">
                 <div className={styles.jumps}>
-                  <CuriousButton
+                  <QuestionLikeButton
                     questionId={question.id}
-                    count={question.curiousCount}
-                    curious={question.curiousByMe}
+                    count={question.likeCount}
+                    liked={question.likedByMe}
                     mine={question.mine}
                   />
                   <a href="#recommendations" className="b-vote">

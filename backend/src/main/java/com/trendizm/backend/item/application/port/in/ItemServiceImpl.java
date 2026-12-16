@@ -26,6 +26,7 @@ import com.trendizm.backend.item.application.event.ItemUnlockedEvent;
 import com.trendizm.backend.item.application.dto.command.UpdateItemCommentCommand;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
+import com.trendizm.backend.item.application.port.ItemQuestionSort;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.application.port.out.external.CountByKey;
 import com.trendizm.backend.item.application.port.out.ItemCommentLikeRepository;
@@ -33,7 +34,7 @@ import com.trendizm.backend.item.application.port.out.ItemCommentRepository;
 import com.trendizm.backend.item.application.port.out.ItemLikeRepository;
 import com.trendizm.backend.item.application.port.out.external.ItemAdDisclosureRow;
 import com.trendizm.backend.item.application.port.out.external.ItemPreviewRow;
-import com.trendizm.backend.item.application.port.out.ItemQuestionCuriousRepository;
+import com.trendizm.backend.item.application.port.out.ItemQuestionLikeRepository;
 import com.trendizm.backend.item.application.port.out.ItemUserBlockRepository;
 import com.trendizm.backend.item.application.port.out.ItemQuestionRepository;
 import com.trendizm.backend.item.application.port.out.ItemRepository;
@@ -94,7 +95,7 @@ public class ItemServiceImpl implements ItemService {
     private final ItemRepository itemRepository;
     private final ItemUnlockRepository unlockRepository;
     private final ItemLikeRepository itemLikeRepository;
-    private final ItemQuestionCuriousRepository curiousRepository;
+    private final ItemQuestionLikeRepository questionLikeRepository;
     private final ItemUserBlockRepository blockRepository;
     private final ItemViewStore viewStore;
     private final MemberService memberService;
@@ -106,8 +107,7 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     public PageResponse<ItemsResponse> getQuestions(ItemQuestionQuery query) {
-        Pageable pageable = PageRequest.of(query.page(), query.size(), Sort.by(Sort.Direction.DESC, "id"));
-        Page<ItemQuestion> questions = findPublicQuestions(query, pageable);
+        Page<ItemQuestion> questions = findPublicQuestions(query);
         return PageResponse.from(questions, summarizer(questions.getContent()).andThen(ItemsResponse::of));
     }
 
@@ -276,18 +276,18 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     @Transactional
-    public void markCurious(Long questionId, Long userId) {
+    public void likeQuestion(Long questionId, Long userId) {
         ItemQuestion question = getPublicQuestion(questionId);
         if (question.getUserId().equals(userId)) {
-            throw new BusinessException(ItemErrorCode.ITEM_CURIOUS_OWN_QUESTION);
+            throw new BusinessException(ItemErrorCode.ITEM_QUESTION_LIKE_OWN_QUESTION);
         }
-        curiousRepository.insertIfAbsent(questionId, userId);
+        questionLikeRepository.insertIfAbsent(questionId, userId);
     }
 
     @Override
     @Transactional
-    public void unmarkCurious(Long questionId, Long userId) {
-        curiousRepository.deleteByQuestionIdAndUserId(questionId, userId);
+    public void unlikeQuestion(Long questionId, Long userId) {
+        questionLikeRepository.deleteByQuestionIdAndUserId(questionId, userId);
     }
 
     @Override
@@ -496,13 +496,24 @@ public class ItemServiceImpl implements ItemService {
         return toResponse(item, nickname(command.userId()), command.userId(), false);
     }
 
-    private Page<ItemQuestion> findPublicQuestions(ItemQuestionQuery query, Pageable pageable) {
+    private Page<ItemQuestion> findPublicQuestions(ItemQuestionQuery query) {
         if (query.subcategory() != null && query.category() != null
                 && query.subcategory().getCategory() != query.category()) {
             throw new BusinessException(ItemErrorCode.ITEM_CATEGORY_MISMATCH);
         }
         // 보는 사람이 차단한 회원의 글은 뺀다. 차단한 회원이 없으면 원래 쿼리를 쓴다(빈 NOT IN은 쿼리가 깨진다)
         Set<Long> blocked = blockedIds(query.viewerId());
+        if (query.sort() == ItemQuestionSort.RECOMMENDATIONS || query.sort() == ItemQuestionSort.LIKES) {
+            return findByCount(query, blocked);
+        }
+        Sort.Direction direction = query.sort() == ItemQuestionSort.OLDEST
+                ? Sort.Direction.ASC : Sort.Direction.DESC;
+        return findByIdOrder(query, blocked,
+                PageRequest.of(query.page(), query.size(), Sort.by(direction, "id")));
+    }
+
+    /** 최신순·오래된 순. 정렬은 pageable의 id 방향이다 */
+    private Page<ItemQuestion> findByIdOrder(ItemQuestionQuery query, Set<Long> blocked, Pageable pageable) {
         if (!blocked.isEmpty()) {
             if (query.subcategory() != null) {
                 return questionRepository.findByStatusAndSubcategoryAndUserIdNotIn(
@@ -521,6 +532,47 @@ public class ItemServiceImpl implements ItemService {
             return questionRepository.findByStatusAndCategory(ItemQuestionStatus.PUBLIC, query.category(), pageable);
         }
         return questionRepository.findByStatus(ItemQuestionStatus.PUBLIC, pageable);
+    }
+
+    /**
+     * 추천 아이템 많은 순·좋아요 순. 수는 쿼리에서 한 번에 세고, pageable에는 정렬을 넣지 않는다
+     * (정렬을 넣으면 쿼리의 순서 뒤에 붙는다).
+     */
+    private Page<ItemQuestion> findByCount(ItemQuestionQuery query, Set<Long> blocked) {
+        Pageable pageable = PageRequest.of(query.page(), query.size());
+        boolean likes = query.sort() == ItemQuestionSort.LIKES;
+        if (!blocked.isEmpty()) {
+            if (query.subcategory() != null) {
+                return likes
+                        ? questionRepository.findPublicBySubcategoryAndUserIdNotInOrderByLikeCount(
+                                query.subcategory(), blocked, pageable)
+                        : questionRepository.findPublicBySubcategoryAndUserIdNotInOrderByRecommendationCount(
+                                query.subcategory(), blocked, pageable);
+            }
+            if (query.category() != null) {
+                return likes
+                        ? questionRepository.findPublicByCategoryAndUserIdNotInOrderByLikeCount(
+                                query.category(), blocked, pageable)
+                        : questionRepository.findPublicByCategoryAndUserIdNotInOrderByRecommendationCount(
+                                query.category(), blocked, pageable);
+            }
+            return likes
+                    ? questionRepository.findPublicByUserIdNotInOrderByLikeCount(blocked, pageable)
+                    : questionRepository.findPublicByUserIdNotInOrderByRecommendationCount(blocked, pageable);
+        }
+        if (query.subcategory() != null) {
+            return likes
+                    ? questionRepository.findPublicBySubcategoryOrderByLikeCount(query.subcategory(), pageable)
+                    : questionRepository.findPublicBySubcategoryOrderByRecommendationCount(query.subcategory(), pageable);
+        }
+        if (query.category() != null) {
+            return likes
+                    ? questionRepository.findPublicByCategoryOrderByLikeCount(query.category(), pageable)
+                    : questionRepository.findPublicByCategoryOrderByRecommendationCount(query.category(), pageable);
+        }
+        return likes
+                ? questionRepository.findPublicOrderByLikeCount(pageable)
+                : questionRepository.findPublicOrderByRecommendationCount(pageable);
     }
 
     /** receiverId가 actorId를 차단했는지(알림을 보낼지 정할 때). 같은 회원이면 false */
@@ -608,8 +660,8 @@ public class ItemServiceImpl implements ItemService {
                 .withAuthor(nickname(question.getUserId()))
                 .withMine(mine)
                 .withAccusedByMe(accused)
-                .withCurious(curiousRepository.countByQuestionId(question.getId()),
-                        viewerId != null && curiousRepository.existsByQuestionIdAndUserId(question.getId(), viewerId))
+                .withLikes(questionLikeRepository.countByQuestionId(question.getId()),
+                        viewerId != null && questionLikeRepository.existsByQuestionIdAndUserId(question.getId(), viewerId))
                 .withAuthorBlocked(!mine && blockedIds(viewerId).contains(question.getUserId()))
                 .withCounts(commentRepository.countByQuestionIdAndDeletedAtIsNull(question.getId()),
                         itemRepository.countByQuestionIdAndStatus(question.getId(), ItemStatus.PUBLIC));
