@@ -26,21 +26,37 @@ public interface ItemCommentRepository {
 
     /**
      * 목록에 보일 댓글(대댓글 제외): 삭제되지 않은 댓글과, 살아 있는 대댓글이 있는 삭제된 댓글.
-     * 정렬은 pageable로 준다(최신순)
+     * 추천 아이템 댓글은 viewerId가 그 아이템을 열람했거나 등록했고 아이템이 공개일 때만 넣는다.
+     * viewerId가 0이면 비로그인으로 보고 아이템 댓글은 뺀다. 정렬은 pageable로 준다(최신순)
      */
-    Page<ItemComment> findVisibleComments(Long questionId, Pageable pageable);
+    Page<ItemComment> findVisibleComments(Long questionId, Long viewerId, Pageable pageable);
 
     /** findVisibleComments와 같은 댓글을 공감 많은 순으로. 같으면 최신 댓글 먼저. pageable의 정렬은 쓰지 않는다 */
-    Page<ItemComment> findVisibleCommentsOrderByLikes(Long questionId, Pageable pageable);
+    Page<ItemComment> findVisibleCommentsOrderByLikes(Long questionId, Long viewerId, Pageable pageable);
 
-    /** 여러 댓글의 삭제되지 않은 대댓글을 오래된 순으로 */
-    List<ItemComment> findByParentIdInAndDeletedAtIsNullOrderByIdAsc(Collection<Long> parentIds);
+    /**
+     * 여러 댓글의 삭제되지 않은 대댓글을 오래된 순으로.
+     * 추천 아이템 대댓글은 findVisibleComments와 같은 보는 사람 기준으로 거른다
+     */
+    List<ItemComment> findVisibleReplies(Collection<Long> parentIds, Long viewerId);
 
-    /** 삭제되지 않은 댓글 수 (대댓글 포함) */
+    /** 삭제되지 않은 댓글 수 (대댓글 포함). 관리자처럼 아이템 댓글을 가리지 않을 때 쓴다 */
     long countByQuestionIdAndDeletedAtIsNull(Long questionId);
 
-    /** 질문 id별 삭제되지 않은 댓글 수 (대댓글 포함). 댓글이 없는 질문은 결과에 없다 */
+    /**
+     * 보는 사람이 볼 수 있는 삭제되지 않은 댓글 수 (대댓글 포함).
+     * viewerId가 0이면 비로그인으로 보고 아이템 댓글은 세지 않는다
+     */
+    long countVisibleByQuestionId(Long questionId, Long viewerId);
+
+    /** 질문 id별 삭제되지 않은 댓글 수 (대댓글 포함). 댓글이 없는 질문은 결과에 없다. 아이템 댓글도 모두 센다 */
     List<CountByKey> countGroupByQuestionId(Collection<Long> questionIds);
+
+    /**
+     * 질문 id별, 보는 사람이 볼 수 있는 삭제되지 않은 댓글 수 (대댓글 포함). 한 번에 센다.
+     * 댓글이 없는 질문은 결과에 없다. viewerId가 0이면 아이템 댓글은 세지 않는다
+     */
+    List<CountByKey> countVisibleGroupByQuestionId(Collection<Long> questionIds, Long viewerId);
 
     /** 작성자 id별 댓글 수(대댓글 포함, 삭제한 댓글 제외). 하나도 없는 회원은 결과에 없다 */
     List<CountByKey> countGroupByUserId(Collection<Long> userIds);

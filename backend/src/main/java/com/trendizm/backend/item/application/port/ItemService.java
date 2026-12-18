@@ -40,9 +40,10 @@ public interface ItemService {
 
     /**
      * ids 중 공개 질문 글만 목록 한 줄과 같은 모양으로, ids 순서대로 준다. 없거나 숨긴 글은 빠진다.
-     * 다른 도메인이 글 id만 갖고 있을 때 쓴다(저장한 콘텐츠 목록, 저장할 때 공개 글인지 확인). 조회수는 올리지 않는다
+     * 다른 도메인이 글 id만 갖고 있을 때 쓴다(저장한 콘텐츠 목록, 저장할 때 공개 글인지 확인). 조회수는 올리지 않는다.
+     * 댓글 수는 viewerId가 볼 수 있는 댓글만 센다(null이면 비로그인처럼 추천 아이템 댓글을 세지 않는다)
      */
-    List<ItemQuestionSummaryResponse> getPublicQuestions(List<Long> questionIds);
+    List<ItemQuestionSummaryResponse> getPublicQuestions(List<Long> questionIds, Long viewerId);
 
     /** 이전/다음 글 (공개 글 기준). 글이 없거나 숨겨졌으면 ITEM_QUESTION_NOT_FOUND */
     ItemAdjacentResponse getAdjacentQuestions(Long questionId);
@@ -79,7 +80,11 @@ public interface ItemService {
     PageResponse<ItemCommentsResponse> getComments(Long questionId, Long viewerId, ItemCommentSort sort,
                                                    int page, int size);
 
-    /** 대댓글은 같은 글의 댓글에만 달 수 있다(대댓글에 답글 불가). 아니면 ITEM_INVALID_PARENT_COMMENT */
+    /**
+     * 댓글을 단다. 대댓글은 같은 글의 댓글에만 달 수 있다(대댓글에 답글 불가). 아니면 ITEM_INVALID_PARENT_COMMENT.
+     * itemId가 있으면 그 추천 아이템 댓글이다. 이 글의 공개 아이템이 아니거나 숨긴 아이템이면 ITEM_RECOMMENDATION_NOT_FOUND,
+     * 열람하지도 등록하지도 않았으면 ITEM_COMMENT_ITEM_LOCKED. 대댓글의 아이템은 요청과 상관없이 부모 댓글을 따른다.
+     */
     ItemCommentsResponse createComment(CreateItemCommentCommand command);
 
     /**

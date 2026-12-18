@@ -66,9 +66,19 @@ public class ItemAccuseServiceImpl implements ItemAccuseService {
         ItemComment comment = commentRepository.findById(command.targetId())
                 .filter(found -> !found.isDeleted())
                 .filter(found -> isPublicQuestion(found.getQuestionId()))
+                // 추천 아이템 댓글은 목록에서 보이는 회원(아이템을 열람했거나 등록함)만 신고할 수 있다
+                .filter(found -> found.getItemId() == null || canSeeItem(found.getItemId(), command.userId()))
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
         return accuseService.accuseItemsComment(toAccuseCommand(ItemComment.TABLE_NAME, comment.getId(),
                 comment.getUserId(), comment.getContent(), command));
+    }
+
+    /** 공개 추천 아이템이고, 이 회원이 등록했거나 열람했다 */
+    private boolean canSeeItem(Long itemId, Long userId) {
+        return itemRepository.findById(itemId)
+                .filter(Item::isPublic)
+                .filter(item -> item.isOwnedBy(userId) || unlockRepository.existsByItemIdAndUserId(itemId, userId))
+                .isPresent();
     }
 
     private boolean isPublicQuestion(Long questionId) {

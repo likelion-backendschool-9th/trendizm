@@ -17,6 +17,7 @@ import lombok.NoArgsConstructor;
 /**
  * item_comments 테이블. 질문 글의 댓글과 대댓글.
  * parentId가 비어 있으면 댓글, 값이 있으면 그 댓글에 단 대댓글이다. 대댓글에는 다시 답글을 달 수 없다(한 단계만).
+ * itemId가 있으면 그 추천 아이템에 단 댓글이고, 없으면 질문 글 댓글이다. 대댓글의 itemId는 부모 댓글을 따른다.
  * 지워도 행은 남기고 deletedAt만 채운다(논리 삭제, 신고 기록이 가리키는 대상을 남기려고). 목록에서는 삭제된 대댓글을 빼고,
  * 삭제된 댓글은 살아 있는 대댓글이 있을 때만 "삭제된 댓글"로 남긴다. 댓글 수에도 세지 않는다.
  */
@@ -43,6 +44,9 @@ public class ItemComment extends BaseTimeEntity {
 
     private Long parentId;
 
+    /** 추천 아이템 댓글이면 그 아이템 id. 질문 글 댓글이면 null */
+    private Long itemId;
+
     @Column(nullable = false)
     private Long userId;
 
@@ -52,16 +56,20 @@ public class ItemComment extends BaseTimeEntity {
     /** 작성자나 관리자가 지운 시각. 지우지 않았으면 null */
     private LocalDateTime deletedAt;
 
-    private ItemComment(Long questionId, Long parentId, Long userId, String content) {
+    private ItemComment(Long questionId, Long parentId, Long itemId, Long userId, String content) {
         this.questionId = Objects.requireNonNull(questionId, "questionId");
         this.parentId = parentId;
+        this.itemId = itemId;
         this.userId = Objects.requireNonNull(userId, "userId");
         this.content = Objects.requireNonNull(content, "content");
     }
 
-    /** parentId가 null이면 댓글, 아니면 대댓글 */
-    public static ItemComment create(Long questionId, Long parentId, Long userId, String content) {
-        return new ItemComment(questionId, parentId, userId, content);
+    /**
+     * parentId가 null이면 댓글, 아니면 대댓글.
+     * itemId가 null이면 질문 글 댓글, 값이 있으면 그 추천 아이템 댓글이다. 대댓글은 부모가 가리키는 아이템을 넘긴다.
+     */
+    public static ItemComment create(Long questionId, Long parentId, Long itemId, Long userId, String content) {
+        return new ItemComment(questionId, parentId, itemId, userId, content);
     }
 
     public boolean isReply() {

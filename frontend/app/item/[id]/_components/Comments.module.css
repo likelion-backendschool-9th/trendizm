@@ -5,6 +5,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  /* [댓글 달기]로 이 칸에 올 때 헤더에 가리지 않게 */
+  scroll-margin-top: calc(var(--header-height) + 12px);
 }
 
 /* 제목 줄: 제목과 정렬 버튼을 세로 가운데로 맞춘다 */
@@ -22,6 +24,47 @@
 .input {
   flex: 1;
   min-width: 0;
+}
+
+/* 댓글 내용 왼쪽의 제품 이름 알약. 길면 줄이 바뀌게 높이를 푼다 */
+.body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.bodyText {
+  min-width: 0;
+  white-space: pre-wrap;
+}
+
+.itemTag:global(.b-tag),
+.targetTag:global(.b-tag) {
+  height: auto;
+  min-height: 20px;
+  max-width: 100%;
+  white-space: normal;
+}
+
+/* 입력칸 위의 대상 알약 */
+.target {
+  display: flex;
+}
+
+.targetTag:global(.b-tag) {
+  padding-block: 2px;
+}
+
+.dismiss {
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  line-height: 0;
+  cursor: pointer;
 }
 
 .thread:global(.b-thread) {

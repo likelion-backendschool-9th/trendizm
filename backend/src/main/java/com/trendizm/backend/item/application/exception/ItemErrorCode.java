@@ -16,6 +16,8 @@ public enum ItemErrorCode implements ErrorCode {
     ITEM_RECOMMENDATION_NOT_FOUND(HttpStatus.NOT_FOUND, "추천 아이템을 찾을 수 없습니다."),
     /** 다른 글의 댓글이거나 대댓글에 답글을 달려고 한 경우 */
     ITEM_INVALID_PARENT_COMMENT(HttpStatus.BAD_REQUEST, "답글을 달 수 없는 댓글입니다."),
+    /** 열람하지 않았고 등록하지도 않은 추천 아이템에 댓글을 단 경우 */
+    ITEM_COMMENT_ITEM_LOCKED(HttpStatus.FORBIDDEN, "열어 본 추천 아이템에만 댓글을 달 수 있습니다."),
     /** 없는 카테고리 slug */
     ITEM_INVALID_CATEGORY(HttpStatus.BAD_REQUEST, "없는 카테고리입니다."),
 

@@ -24,7 +24,7 @@ public enum NotificationType {
     COMMENT_DELETED(false),
     /** 내 질문 글에 다른 사람이 추천 아이템을 등록함. subject는 질문 제목(추천 아이템 이름은 잠긴 값이라 넣지 않는다) */
     ITEM_RECOMMENDATION(false),
-    /** 내 질문 글에 다른 사람이 댓글·답글을 씀. subject는 질문 제목 */
+    /** 내 질문 글에 다른 사람이 댓글·답글을 씀, 또는 내가 등록한 추천 아이템에 댓글이 달림. subject는 질문 제목 */
     ITEM_COMMENT(false),
     /** 내 아이템 댓글에 다른 사람이 답글을 씀. subject는 질문 제목 */
     ITEM_REPLY(false),

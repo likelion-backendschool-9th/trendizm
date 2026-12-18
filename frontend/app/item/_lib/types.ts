@@ -97,6 +97,14 @@ export type ItemAdjacentQuestions = { previous: ItemQuestionLink | null; next: I
 /** 댓글 정렬 (백엔드 ItemCommentSort slug) */
 export type ItemCommentSort = "latest" | "likes";
 
+/** 카드의 [댓글 달기]가 댓글 입력칸에 대상을 넘길 때 쓴다 */
+export const ITEM_COMMENT_TARGET_EVENT = "trendizm-item-comment-target";
+
+/** 추천 아이템을 연 뒤 댓글 목록을 다시 받을 때 쓴다 */
+export const ITEM_COMMENTS_REFRESH_EVENT = "trendizm-item-comments-refresh";
+
+export type ItemCommentTarget = { itemId: number; itemTitle: string };
+
 /** 댓글. 대댓글은 replies에 오래된 순으로 들어 있다 */
 /**
  * 댓글 하나. deleted면 삭제된 댓글(살아 있는 답글이 있어 남긴 것)이라 content·authorNickname이 null이고 공감·mine은 0·false다.
@@ -105,6 +113,10 @@ export type ItemCommentSort = "latest" | "likes";
 export type ItemComment = {
   id: number;
   parentId: number | null;
+  /** 추천 아이템 댓글이면 그 아이템. 질문 글 댓글이면 null */
+  itemId: number | null;
+  /** 보이는 댓글에만 담기는 제품 이름. 질문 글 댓글이면 null */
+  itemTitle: string | null;
   content: string | null;
   authorNickname: string | null;
   likeCount: number;

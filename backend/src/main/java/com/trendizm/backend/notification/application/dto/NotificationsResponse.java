@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  * @param type "meme-vote"(내 해석에 동의), "meme-interpretation"(내 문서에 새 해석),
  *             "meme-hidden"·"interpretation-hidden"·"comment-deleted"(관리자가 내 글을 숨김·삭제),
  *             "item-question-hidden"·"item-recommendation-hidden"·"rating-review-hidden"(관리자가 아이템·평점 글을 숨김),
- *             "item-recommendation"(내 질문에 추천 아이템), "item-comment"(내 질문에 댓글), "item-reply"(내 댓글에 답글),
+ *             "item-recommendation"(내 질문에 추천 아이템), "item-comment"(내 질문 또는 내가 등록한 추천 아이템에 댓글), "item-reply"(내 댓글에 답글),
  *             "item-unlocked"(내 추천이 열려 포인트를 받음),
  *             "accuse-reached"(관리자에게: 신고가 기준 수만큼 쌓임),
  *             "accuse-auto-hidden"(관리자에게: 신고 누적으로 글이 자동으로 숨겨짐)
