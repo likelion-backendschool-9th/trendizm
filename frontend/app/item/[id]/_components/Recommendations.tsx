@@ -298,7 +298,8 @@ function commentOnItem(item: ItemRecommendation) {
   const detail: ItemCommentTarget = { itemId: item.id, itemTitle: item.title };
   window.dispatchEvent(new CustomEvent(ITEM_COMMENT_TARGET_EVENT, { detail }));
   document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  document.getElementById("item-comment-input")?.focus();
+  // focus()가 스크롤을 다시 일으키면 부드러운 이동이 끊기고 scroll-margin-top이 무시되므로 막는다
+  document.getElementById("item-comment-input")?.focus({ preventScroll: true });
 }
 
 function OpenCard({

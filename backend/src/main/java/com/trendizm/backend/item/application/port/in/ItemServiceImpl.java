@@ -379,7 +379,7 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional
     public void blockCommentAuthor(Long commentId, Long userId) {
-        block(userId, getVisibleCommentForUpdate(commentId).getUserId());
+        block(userId, getCommentVisibleTo(commentId, userId).getUserId());
     }
 
     @Override
@@ -418,7 +418,7 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional
     public void likeComment(Long commentId, Long userId) {
-        getVisibleCommentForUpdate(commentId);
+        getCommentVisibleTo(commentId, userId);
         commentLikeRepository.insertIfAbsent(commentId, userId);
     }
 
@@ -672,6 +672,23 @@ public class ItemServiceImpl implements ItemService {
                 .filter(comment -> !comment.isDeleted())
                 .filter(comment -> isPublicQuestion(comment.getQuestionId()))
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND));
+    }
+
+    /**
+     * 목록에서 이 회원에게 보이는 댓글만 잠가서 읽는다(공감·작성자 차단용).
+     * 추천 아이템 댓글인데 아이템이 숨김이거나, 이 회원이 열람하지도 등록하지도 않았으면 ITEM_COMMENT_NOT_FOUND.
+     * 403을 주면 그 댓글이 있다는 것이 드러나므로 없는 댓글과 같게 답한다.
+     * 수정·삭제(getOwnComment)는 이 검사를 하지 않는다. 아이템이 숨겨진 뒤에도 작성자가 자기 댓글을 지울 수 있게 하려고다
+     */
+    private ItemComment getCommentVisibleTo(Long commentId, Long userId) {
+        ItemComment comment = getVisibleCommentForUpdate(commentId);
+        if (comment.getItemId() != null && itemRepository.findById(comment.getItemId())
+                .filter(Item::isPublic)
+                .filter(item -> canSeeItem(item, userId))
+                .isEmpty()) {
+            throw new BusinessException(ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+        }
+        return comment;
     }
 
     private ItemComment getOwnComment(Long commentId, Long userId) {

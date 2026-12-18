@@ -7,12 +7,14 @@ import com.trendizm.backend.global.error.BusinessException;
 import com.trendizm.backend.global.error.ErrorCode;
 import com.trendizm.backend.item.application.dto.ItemCommentsResponse;
 import com.trendizm.backend.item.application.dto.ItemsResponse;
+import com.trendizm.backend.item.application.dto.command.CreateItemAccuseCommand;
 import com.trendizm.backend.item.application.dto.command.CreateItemCommand;
 import com.trendizm.backend.item.application.dto.command.CreateItemCommentCommand;
 import com.trendizm.backend.item.application.dto.command.CreateItemQuestionCommand;
 import com.trendizm.backend.item.application.dto.command.ItemQuestionQuery;
 import com.trendizm.backend.item.application.event.ItemCommentAddedEvent;
 import com.trendizm.backend.item.application.exception.ItemErrorCode;
+import com.trendizm.backend.item.application.port.ItemAccuseService;
 import com.trendizm.backend.item.application.port.ItemCommentSort;
 import com.trendizm.backend.item.application.port.ItemService;
 import com.trendizm.backend.item.domain.enums.ItemAdDisclosure;
@@ -43,6 +45,9 @@ class ItemRecommendationCommentServiceTest {
 
     @Autowired
     private ItemService itemService;
+
+    @Autowired
+    private ItemAccuseService itemAccuseService;
 
     @Autowired
     private MemberService memberService;
@@ -182,6 +187,40 @@ class ItemRecommendationCommentServiceTest {
     }
 
     @Test
+    @DisplayName("목록에 안 보이는 아이템 댓글은 id로 보내도 공감·신고·작성자 차단이 안 된다(404). 열람자·등록자는 된다")
+    void 안_보이는_아이템_댓글은_공감_신고_차단_불가() {
+        Long itemComment = comment(questionId, null, viewer, itemId, "아이템 댓글").id();
+
+        assertError(() -> itemService.likeComment(itemComment, outsider), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+        assertError(() -> itemService.blockCommentAuthor(itemComment, outsider), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+        assertError(() -> itemAccuseService.accuseComment(accuse(itemComment, outsider)),
+                ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+        // 질문 작성자도 아이템을 안 열었으면 같다
+        assertError(() -> itemService.likeComment(itemComment, asker), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+
+        itemService.likeComment(itemComment, owner);
+        itemAccuseService.accuseComment(accuse(itemComment, owner));
+        itemService.blockCommentAuthor(itemComment, owner);
+        assertThat(itemService.getComments(questionId, viewer, 0, 20).content())
+                .filteredOn(found -> found.id().equals(itemComment))
+                .singleElement().extracting(ItemCommentsResponse::likeCount).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("아이템을 숨기면 그 댓글에 공감·신고는 안 되지만, 작성자는 자기 댓글을 지울 수 있다")
+    void 숨긴_아이템_댓글은_공감_불가_삭제는_가능() {
+        Long itemComment = comment(questionId, null, viewer, itemId, "아이템 댓글").id();
+        itemService.changeRecommendationVisibility(itemId, false);
+
+        assertError(() -> itemService.likeComment(itemComment, owner), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+        assertError(() -> itemAccuseService.accuseComment(accuse(itemComment, owner)),
+                ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+
+        itemService.deleteComment(itemComment, viewer);
+        assertError(() -> itemService.deleteComment(itemComment, viewer), ItemErrorCode.ITEM_COMMENT_NOT_FOUND);
+    }
+
+    @Test
     @DisplayName("아이템 댓글 알림은 등록자에게 가고, 질문 작성자는 그 아이템을 볼 수 있을 때만 받는다")
     void 아이템_댓글_알림() {
         Long written = comment(questionId, null, viewer, itemId, "아이템 댓글").id();
@@ -300,6 +339,10 @@ class ItemRecommendationCommentServiceTest {
         return events.stream(ItemCommentAddedEvent.class)
                 .filter(event -> commentId.equals(event.commentId()))
                 .toList();
+    }
+
+    private static CreateItemAccuseCommand accuse(Long commentId, Long userId) {
+        return new CreateItemAccuseCommand(commentId, userId, "false_info", "허위 정보");
     }
 
     private static void assertError(ThrowingCallable call, ErrorCode expected) {
