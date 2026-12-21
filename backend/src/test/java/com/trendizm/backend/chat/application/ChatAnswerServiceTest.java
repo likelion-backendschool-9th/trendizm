@@ -325,7 +325,7 @@ class ChatAnswerServiceTest {
     void 쓴_문서만_근거() throws Exception {
         MemeSourceResponse unrelated = new MemeSourceResponse(11L, "상관없는 말", null, "https://youtu.be/2", false, List.of());
         when(embeddingService.search(anyString(), anyString(), anyInt()))
-                .thenReturn(List.of(new EmbeddingMatchResponse(11L, 0.9), new EmbeddingMatchResponse(10L, 0.7)));
+                .thenReturn(List.of(new EmbeddingMatchResponse(11L, 0.9), new EmbeddingMatchResponse(10L, 0.8)));
         when(memeSourceService.getSources(List.of(11L, 10L))).thenReturn(List.of(unrelated, LUCKY));
         generates(invocation -> {
             invocation.<Consumer<List<MemeSourceResponse>>>getArgument(3).accept(List.of(LUCKY));
@@ -335,7 +335,7 @@ class ChatAnswerServiceTest {
         Screen one = await(ask(ME, null, "럭키비키 뜻"));
 
         assertThat(one.sources).extracting(ChatAnswerSourceResponse::targetId).containsExactly(10L);
-        assertThat(one.sources.getFirst().similarity()).isEqualTo(0.7);
+        assertThat(one.sources.getFirst().similarity()).isEqualTo(0.8);
         assertThat(one.result.grounded()).isTrue();
         assertThat(count("chat_message_sources")).isEqualTo(1);
 
