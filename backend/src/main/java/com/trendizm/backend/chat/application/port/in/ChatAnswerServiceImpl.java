@@ -107,8 +107,8 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
     private final int globalDailyLimit;
     private final int topK;
     /**
-     * 근거로 쓰는 최소 유사도. 2026-12-02에 예시 밈 10개와 질문 10개로 재어 보니 맞는 문서는 0.695 이상,
-     * 등록되지 않은 밈을 물었을 때 걸린 엉뚱한 문서는 0.619 이하였다. 표본이 작으니 문서가 쌓이면 다시 잰다
+     * 근거로 쓰는 최소 유사도. 2026-12-21 평가 세트 169개(정답 있음 137, 정답 없음 32)로 재어 0.65 → 0.70으로 올렸다.
+     * 근거 Precision 27.1% → 72.5%, 오탐 53.1% → 15.6%, 정답 적중 100% → 95.6%. 측정 근거는 이슈 #325.
      */
     private final double minSimilarity;
     private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
@@ -126,7 +126,7 @@ public class ChatAnswerServiceImpl implements ChatAnswerService {
                                  @Value("${trendizm.chat.daily-limit:30}") int dailyLimit,
                                  @Value("${trendizm.chat.global-daily-limit:400}") int globalDailyLimit,
                                  @Value("${trendizm.chat.top-k:5}") int topK,
-                                 @Value("${trendizm.chat.min-similarity:0.65}") double minSimilarity) {
+                                 @Value("${trendizm.chat.min-similarity:0.70}") double minSimilarity) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.sourceRepository = sourceRepository;

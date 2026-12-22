@@ -280,11 +280,52 @@ class ChatAnswerServiceTest {
     }
 
     @Test
+    @DisplayName("유사도 0.699인 문서는 근거로 쓰지 않는다")
+    void 유사도_0_699는_근거로_쓰지_않는다() throws Exception {
+        when(embeddingService.search(anyString(), anyString(), anyInt()))
+                .thenReturn(List.of(new EmbeddingMatchResponse(10L, 0.699)));
+
+        Screen screen = await(ask(ME, null, "럭키비키 뜻이 뭐야?"));
+
+        assertThat(screen.sources).isEmpty();
+        assertThat(screen.result.grounded()).isFalse();
+        verify(memeSourceService).getSources(List.of());
+    }
+
+    @Test
+    @DisplayName("유사도 0.70인 문서는 근거로 쓴다")
+    void 유사도_0_70은_근거로_쓴다() throws Exception {
+        when(embeddingService.search(anyString(), anyString(), anyInt()))
+                .thenReturn(List.of(new EmbeddingMatchResponse(10L, 0.70)));
+
+        Screen screen = await(ask(ME, null, "럭키비키 뜻이 뭐야?"));
+
+        assertThat(screen.sources).containsExactly(
+                new ChatAnswerSourceResponse("memes", 10L, 0.70, "럭키비키", "원영적 사고", "https://youtu.be/1", false));
+        assertThat(screen.result.grounded()).isTrue();
+        verify(memeSourceService).getSources(List.of(10L));
+    }
+
+    @Test
+    @DisplayName("유사도 0.69와 0.71이 함께 오면 0.71만 근거로 넘긴다")
+    void 유사도_0_69와_0_71이면_0_71만_근거() throws Exception {
+        when(embeddingService.search(anyString(), anyString(), anyInt()))
+                .thenReturn(List.of(new EmbeddingMatchResponse(11L, 0.69), new EmbeddingMatchResponse(10L, 0.71)));
+
+        Screen screen = await(ask(ME, null, "럭키비키 뜻이 뭐야?"));
+
+        assertThat(screen.sources).extracting(ChatAnswerSourceResponse::targetId).containsExactly(10L);
+        assertThat(screen.sources.getFirst().similarity()).isEqualTo(0.71);
+        assertThat(screen.result.grounded()).isTrue();
+        verify(memeSourceService).getSources(List.of(10L));
+    }
+
+    @Test
     @DisplayName("기준 유사도를 넘었어도 답변에 쓰지 않은 문서는 근거로 보내지도 저장하지도 않는다")
     void 쓴_문서만_근거() throws Exception {
         MemeSourceResponse unrelated = new MemeSourceResponse(11L, "상관없는 말", null, "https://youtu.be/2", false, List.of());
         when(embeddingService.search(anyString(), anyString(), anyInt()))
-                .thenReturn(List.of(new EmbeddingMatchResponse(11L, 0.9), new EmbeddingMatchResponse(10L, 0.7)));
+                .thenReturn(List.of(new EmbeddingMatchResponse(11L, 0.9), new EmbeddingMatchResponse(10L, 0.8)));
         when(memeSourceService.getSources(List.of(11L, 10L))).thenReturn(List.of(unrelated, LUCKY));
         generates(invocation -> {
             invocation.<Consumer<List<MemeSourceResponse>>>getArgument(3).accept(List.of(LUCKY));
@@ -294,7 +335,7 @@ class ChatAnswerServiceTest {
         Screen one = await(ask(ME, null, "럭키비키 뜻"));
 
         assertThat(one.sources).extracting(ChatAnswerSourceResponse::targetId).containsExactly(10L);
-        assertThat(one.sources.getFirst().similarity()).isEqualTo(0.7);
+        assertThat(one.sources.getFirst().similarity()).isEqualTo(0.8);
         assertThat(one.result.grounded()).isTrue();
         assertThat(count("chat_message_sources")).isEqualTo(1);
 
