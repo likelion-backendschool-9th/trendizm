@@ -5,6 +5,7 @@ import type { MemeSummary } from "@/app/lookup/recents/_lib/types";
 import styles from "@/app/lookup/recents/page.module.css";
 import Icon from "@/components/Icon";
 import { lookupHref } from "@/lib/lookupLinks";
+import { platformOf } from "@/lib/platform";
 
 type DocumentCardProps = {
   document: MemeSummary;
@@ -17,6 +18,17 @@ type DocumentCardProps = {
 export default function DocumentCard({ document, quotes = [] }: DocumentCardProps) {
   const href = lookupHref(document.word, { meme: document.id });
   const opinion = document.topOpinion;
+  const platform = platformOf(document.sourceUrl);
+  const subforumName =
+    document.sourceSubforumName && document.sourceSubforumUrl?.startsWith("https://")
+      ? document.sourceSubforumName
+      : null;
+  // 주소로 읽을 수 없으면 지금처럼 주소를 그대로 보인다. 게시판이 있으면 사이트 · 게시판
+  const siteLabel = platform
+    ? subforumName
+      ? `${platform.label} · ${subforumName}`
+      : platform.label
+    : document.sourceUrl.replace(/^https?:\/\//, "");
 
   return (
     <article className={`card ${styles.doc}`}>
@@ -25,10 +37,7 @@ export default function DocumentCard({ document, quotes = [] }: DocumentCardProp
           <h3 className={styles.word}>
             <Link href={href}>{document.word}</Link>
           </h3>
-          <p className={styles.site}>
-            <Icon name="globe" size={14} strokeWidth={2} />
-            <span className="truncate">{document.sourceUrl.replace(/^https?:\/\//, "")}</span>
-          </p>
+          <p className={`${styles.site} truncate`}>{siteLabel}</p>
         </div>
         <div className={styles.badges}>
           {document.warned && <p className="badge badge-danger">주의</p>}
