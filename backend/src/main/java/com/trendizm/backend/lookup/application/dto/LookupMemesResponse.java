@@ -13,6 +13,8 @@ public record LookupMemesResponse(
         Long id,
         String word,
         String sourceUrl,
+        String sourceSubforumName,
+        String sourceSubforumUrl,
         String title,
         String thumbnail,
         boolean warned,
@@ -38,12 +40,14 @@ public record LookupMemesResponse(
 
     /** 의견 정보는 서비스에서 채운다: from(meme).withOpinions(...) */
     public static LookupMemesResponse from(Meme meme) {
-        return new LookupMemesResponse(meme.getId(), meme.getWord(), meme.getSourceUrl(), meme.getTitle(),
+        return new LookupMemesResponse(meme.getId(), meme.getWord(), meme.getSourceUrl(),
+                meme.getSourceSubforumName(), meme.getSourceSubforumUrl(), meme.getTitle(),
                 meme.getThumbnail(), meme.isWarned(), meme.getCreatedAt(), 0, null);
     }
 
     public LookupMemesResponse withOpinions(long opinionCount, TopOpinion topOpinion) {
-        return new LookupMemesResponse(id, word, sourceUrl, title, thumbnail, warned, createdAt, opinionCount, topOpinion);
+        return new LookupMemesResponse(id, word, sourceUrl, sourceSubforumName, sourceSubforumUrl, title, thumbnail,
+                warned, createdAt, opinionCount, topOpinion);
     }
 
     /** 단어로 찾기(GET /api/lookup/memes?q=) 결과의 문서 하나. 문서 조회(GET /api/lookup/memes/{memeId})와 같은 값이다 */
@@ -51,6 +55,8 @@ public record LookupMemesResponse(
             Long id,
             String word,
             String sourceUrl,
+            String sourceSubforumName,
+            String sourceSubforumUrl,
             String title,
             String thumbnail,
             boolean warned,
@@ -60,7 +66,8 @@ public record LookupMemesResponse(
     ) {
 
         public static Search of(LookupMemeResponse value) {
-            return new Search(value.id(), value.word(), value.sourceUrl(), value.title(), value.thumbnail(),
+            return new Search(value.id(), value.word(), value.sourceUrl(), value.sourceSubforumName(),
+                    value.sourceSubforumUrl(), value.title(), value.thumbnail(),
                     value.warned(), value.mine(), value.accusedByMe(), value.createdAt());
         }
     }
