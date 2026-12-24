@@ -37,7 +37,10 @@ export default function DocumentCard({ document, quotes = [] }: DocumentCardProp
           <h3 className={styles.word}>
             <Link href={href}>{document.word}</Link>
           </h3>
-          <p className={`${styles.site} truncate`}>{siteLabel}</p>
+          <p className={styles.site}>
+            <Icon name="globe" size={14} strokeWidth={2} />
+            <span className="truncate">{siteLabel}</span>
+          </p>
         </div>
         <div className={styles.badges}>
           {document.warned && <p className="badge badge-danger">주의</p>}
