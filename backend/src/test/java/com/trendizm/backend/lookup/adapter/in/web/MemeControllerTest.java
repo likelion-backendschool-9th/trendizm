@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.times;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -41,7 +42,8 @@ import org.springframework.test.web.servlet.MockMvc;
 class MemeControllerTest {
 
     private static final LookupMemeResponse MEME = new LookupMemeResponse(
-            1L, "알잘딱깔센", "https://video.example.com/watch/01", "영상 제목", null, false, false, false, LocalDateTime.now());
+            1L, "알잘딱깔센", "https://video.example.com/watch/01", null, null, "영상 제목", null, false, false, false,
+            LocalDateTime.now());
 
     @Autowired
     private MockMvc mockMvc;
@@ -58,7 +60,9 @@ class MemeControllerTest {
         mockMvc.perform(get("/api/lookup/memes").param("q", "알잘딱깔센"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].word").value("알잘딱깔센"))
-                .andExpect(jsonPath("$.content[0].sourceUrl").value("https://video.example.com/watch/01"));
+                .andExpect(jsonPath("$.content[0].sourceUrl").value("https://video.example.com/watch/01"))
+                .andExpect(jsonPath("$.content[0].sourceSubforumName").value(nullValue()))
+                .andExpect(jsonPath("$.content[0].sourceSubforumUrl").value(nullValue()));
     }
 
     @Test
@@ -91,7 +95,9 @@ class MemeControllerTest {
 
         mockMvc.perform(get("/api/lookup/memes/{memeId}", 1L))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title").value("영상 제목"));
+                .andExpect(jsonPath("$.title").value("영상 제목"))
+                .andExpect(jsonPath("$.sourceSubforumName").value(nullValue()))
+                .andExpect(jsonPath("$.sourceSubforumUrl").value(nullValue()));
     }
 
     @Test
@@ -139,7 +145,7 @@ class MemeControllerTest {
     @DisplayName("목록은 keyword와 페이지 값을 서비스에 넘긴다")
     void 목록() throws Exception {
         LookupMemesResponse summary = new LookupMemesResponse(1L, "알잘딱깔센", "https://youtube.com/watch?v=al01", null,
-                null, false, LocalDateTime.now(), 3,
+                null, null, null, false, LocalDateTime.now(), 3,
                 new LookupMemesResponse.TopOpinion(9L, "알아서 잘 딱", "밈장인", 5, 2, LocalDateTime.now()));
         given(memeService.getMemes(new MemeListQuery("알", MemeSite.ALL, MemeSort.LATEST, 1, 10)))
                 .willReturn(new PageResponse<>(List.of(summary), 1, 10, 11, 2, false));
@@ -147,6 +153,8 @@ class MemeControllerTest {
         mockMvc.perform(get("/api/lookup/memes").param("keyword", "알").param("page", "1").param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].word").value("알잘딱깔센"))
+                .andExpect(jsonPath("$.content[0].sourceSubforumName").value(nullValue()))
+                .andExpect(jsonPath("$.content[0].sourceSubforumUrl").value(nullValue()))
                 .andExpect(jsonPath("$.content[0].opinionCount").value(3))
                 .andExpect(jsonPath("$.content[0].topOpinion.commentCount").value(2))
                 .andExpect(jsonPath("$.page").value(1));

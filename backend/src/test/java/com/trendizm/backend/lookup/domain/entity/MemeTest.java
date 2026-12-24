@@ -101,4 +101,34 @@ class MemeTest {
         meme.changeThumbnail("0123456789abcdef0123456789abcdef.jpg");
         assertThat(meme.getThumbnail()).isEqualTo("0123456789abcdef0123456789abcdef.jpg");
     }
+
+    @Test
+    @DisplayName("게시판 이름은 앞뒤 공백을 지워 저장하고, 주소와 함께 있을 때만 받는다")
+    void 게시판_저장() {
+        Meme meme = Meme.create("TMI", 1L, SOURCE, null);
+        assertThat(meme.getSourceSubforumName()).isNull();
+        assertThat(meme.getSourceSubforumUrl()).isNull();
+
+        meme.changeSourceSubforum("  실시간 베스트 갤러리  ", "https://gall.dcinside.com/board/lists/?id=dcbest");
+        assertThat(meme.getSourceSubforumName()).isEqualTo("실시간 베스트 갤러리");
+        assertThat(meme.getSourceSubforumUrl()).isEqualTo("https://gall.dcinside.com/board/lists/?id=dcbest");
+    }
+
+    @Test
+    @DisplayName("게시판 이름이 100자를 넘거나 보이는 글자가 없으면 저장하지 않고, 주소가 500자를 넘거나 둘 중 하나만 있어도 저장하지 않는다")
+    void 게시판_저장_안_함() {
+        Meme meme = Meme.create("TMI", 1L, SOURCE, null);
+
+        meme.changeSourceSubforum("가".repeat(101), "https://gall.dcinside.com/board/lists/?id=dcbest");
+        meme.changeSourceSubforum("   ", "https://gall.dcinside.com/board/lists/?id=dcbest");
+        meme.changeSourceSubforum("\u00A0\u00A0", "https://gall.dcinside.com/board/lists/?id=dcbest");
+        meme.changeSourceSubforum("실시간\u0000베스트", "https://gall.dcinside.com/board/lists/?id=dcbest");
+        meme.changeSourceSubforum("실시간 베스트 갤러리", "https://gall.dcinside.com/board/lists/?id=dc\u0000best");
+        meme.changeSourceSubforum("실시간 베스트 갤러리", "https://example.com/" + "a".repeat(500));
+        meme.changeSourceSubforum("실시간 베스트 갤러리", null);
+        meme.changeSourceSubforum(null, "https://gall.dcinside.com/board/lists/?id=dcbest");
+
+        assertThat(meme.getSourceSubforumName()).isNull();
+        assertThat(meme.getSourceSubforumUrl()).isNull();
+    }
 }

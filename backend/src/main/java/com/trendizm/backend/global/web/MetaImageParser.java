@@ -58,8 +58,8 @@ public final class MetaImageParser {
         return attributes;
     }
 
-    /** 주소에 자주 나오는 HTML 엔티티만 푼다 (&amp;amp; 등) */
-    static String decode(String value) {
+    /** 주소에 자주 나오는 HTML 엔티티만 푼다 (&amp;amp; 등). 게시판 제목 읽기에서도 같이 쓴다 */
+    public static String decode(String value) {
         Matcher matcher = NUMERIC_ENTITY.matcher(value);
         StringBuilder decoded = new StringBuilder();
         while (matcher.find()) {

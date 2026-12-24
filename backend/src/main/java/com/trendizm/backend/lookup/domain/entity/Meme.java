@@ -69,6 +69,23 @@ public class Meme extends BaseCreatedEntity {
     @Column(name = "source_url", nullable = false, length = MAX_SOURCE_URL_LENGTH)
     private String sourceUrl;
 
+    /** source_subforum_name 칼럼 길이. 앞뒤 공백을 지운 뒤의 길이를 이 값으로 확인한다 */
+    public static final int MAX_SOURCE_SUBFORUM_NAME_LENGTH = 100;
+
+    /** source_subforum_url 칼럼 길이 */
+    public static final int MAX_SOURCE_SUBFORUM_URL_LENGTH = 500;
+
+    /**
+     * 출처 게시판 이름. 문서를 만든 뒤 게시판 페이지 제목에서 채운다(MemeSourceSubforumServiceImpl).
+     * 규칙이 없거나 못 구하면 null. 이름과 주소는 둘 다 있거나 둘 다 null이다
+     */
+    @Column(name = "source_subforum_name", length = MAX_SOURCE_SUBFORUM_NAME_LENGTH)
+    private String sourceSubforumName;
+
+    /** 출처 게시판 목록 주소. 모바일 주소는 리다이렉트된 데스크톱 게시판 주소를 저장한다 */
+    @Column(name = "source_subforum_url", length = MAX_SOURCE_SUBFORUM_URL_LENGTH)
+    private String sourceSubforumUrl;
+
     /** 출처의 제목 */
     private String title;
 
@@ -113,6 +130,46 @@ public class Meme extends BaseCreatedEntity {
     /** 저장한 썸네일 이미지 파일명을 기록한다 */
     public void changeThumbnail(String filename) {
         this.thumbnail = Objects.requireNonNull(filename, "filename");
+    }
+
+    /**
+     * 출처 게시판 이름과 주소를 기록한다. 둘 다 있어야 하고, 이름은 앞뒤 공백(NBSP 포함)을 지운 뒤
+     * 보이는 글자가 있고 100자 이하여야 하며, 주소는 500자 이하여야 한다. 아니면 바꾸지 않는다.
+     * 외부 페이지 제목에서 온 값이라 제어 문자(&amp;#0; 등을 푼 NULL 문자)가 있으면 받지 않는다. PostgreSQL은 NULL 문자를 저장하지 못한다.
+     */
+    public void changeSourceSubforum(String name, String url) {
+        if (name == null || url == null) {
+            return;
+        }
+        String stripped = stripEdges(name);
+        String strippedUrl = stripEdges(url);
+        if (!stripped.matches(TextPattern.HAS_VISIBLE)
+                || !stripped.matches(TextPattern.NO_CONTROL)
+                || stripped.length() > MAX_SOURCE_SUBFORUM_NAME_LENGTH
+                || strippedUrl.length() > MAX_SOURCE_SUBFORUM_URL_LENGTH
+                || !strippedUrl.matches(TextPattern.HAS_VISIBLE)
+                || !strippedUrl.matches(TextPattern.NO_CONTROL)) {
+            return;
+        }
+        this.sourceSubforumName = stripped;
+        this.sourceSubforumUrl = strippedUrl;
+    }
+
+    /** 앞뒤의 공백·NBSP 등 유니코드 공백을 지운다. strip()은 NBSP(U+00A0)를 지우지 않는다 */
+    private static String stripEdges(String value) {
+        int start = 0;
+        int end = value.length();
+        while (start < end && isEdgeSpace(value.charAt(start))) {
+            start++;
+        }
+        while (end > start && isEdgeSpace(value.charAt(end - 1))) {
+            end--;
+        }
+        return value.substring(start, end);
+    }
+
+    private static boolean isEdgeSpace(char ch) {
+        return Character.isWhitespace(ch) || Character.isSpaceChar(ch);
     }
 
     /** 저장한 썸네일 파일명을 비운다. 파일은 호출하는 쪽이 커밋된 뒤에 지운다 */
