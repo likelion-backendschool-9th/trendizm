@@ -119,7 +119,8 @@ public final class SourceSubforumRules {
 
     private static SiteRule ruliweb() {
         return new SiteRule(
-                host -> host.equals("bbs.ruliweb.com"),
+                // 모바일 글 주소(m.ruliweb.com)는 정규화로 m.이 빠져 ruliweb.com이 된다. 경로 모양은 같고 게시판 주소는 bbs로 만든다
+                host -> host.equals("bbs.ruliweb.com") || host.equals("ruliweb.com"),
                 SourceSubforumRules::ruliwebBoardUrl,
                 host -> host.equals("ruliweb.com") || host.endsWith(".ruliweb.com"),
                 title -> stripSuffix(title, " | 루리웹"));
@@ -142,10 +143,10 @@ public final class SourceSubforumRules {
                 title -> stripSuffix(title, " - 에펨코리아"));
     }
 
-    /** 짧은 주소(글 번호만)는 게시판을 알 수 없어 empty. board가 숫자만인 경우도 짧은 주소와 같이 보지 않고, 두 조각일 때만 받는다 */
+    /** 게시판/글번호 두 조각일 때만 받는다. 짧은 주소(글 번호만)는 게시판을 알 수 없어 empty, 게시판 조각이 숫자만이어도 empty */
     private static Optional<String> fmkoreaBoardUrl(URI uri) {
         String[] parts = segments(pathOf(uri));
-        if (parts.length == 2 && token(parts[0]) && digits(parts[1])) {
+        if (parts.length == 2 && token(parts[0]) && !digits(parts[0]) && digits(parts[1])) {
             return Optional.of("https://www.fmkorea.com/" + parts[0]);
         }
         return Optional.empty();

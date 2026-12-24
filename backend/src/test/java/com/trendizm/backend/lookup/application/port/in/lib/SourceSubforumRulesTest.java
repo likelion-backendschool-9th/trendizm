@@ -52,6 +52,9 @@ class SourceSubforumRulesTest {
                 .contains("https://bbs.ruliweb.com/community/board/300143");
         assertThat(SourceSubforumRules.subforumUrl("https://bbs.ruliweb.com/etcs/board/10/read/20"))
                 .contains("https://bbs.ruliweb.com/etcs/board/10");
+        // 모바일 글 주소는 정규화로 m.이 빠진 ruliweb.com으로 온다
+        assertThat(SourceSubforumRules.subforumUrl("https://ruliweb.com/community/board/300143/read/35084831"))
+                .contains("https://bbs.ruliweb.com/community/board/300143");
         assertThat(SourceSubforumRules.subforumName(
                 URI.create("https://bbs.ruliweb.com/community/board/300143"), "유게 잡담 커뮤니티 | 루리웹"))
                 .contains("유게 잡담 커뮤니티");
@@ -72,6 +75,7 @@ class SourceSubforumRulesTest {
         assertThat(SourceSubforumRules.subforumUrl("https://gall.dcinside.com/board/view?id=dc/best&no=1")).isEmpty();
         assertThat(SourceSubforumRules.subforumUrl("https://theqoo.net/sq uare/1")).isEmpty();
         assertThat(SourceSubforumRules.subforumUrl("https://fmkorea.com/be st/1")).isEmpty();
+        assertThat(SourceSubforumRules.subforumUrl("https://fmkorea.com/123/456")).isEmpty();
     }
 
     @Test

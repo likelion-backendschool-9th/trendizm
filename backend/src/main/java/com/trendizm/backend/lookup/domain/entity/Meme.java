@@ -135,6 +135,7 @@ public class Meme extends BaseCreatedEntity {
     /**
      * 출처 게시판 이름과 주소를 기록한다. 둘 다 있어야 하고, 이름은 앞뒤 공백(NBSP 포함)을 지운 뒤
      * 보이는 글자가 있고 100자 이하여야 하며, 주소는 500자 이하여야 한다. 아니면 바꾸지 않는다.
+     * 외부 페이지 제목에서 온 값이라 제어 문자(&amp;#0; 등을 푼 NULL 문자)가 있으면 받지 않는다. PostgreSQL은 NULL 문자를 저장하지 못한다.
      */
     public void changeSourceSubforum(String name, String url) {
         if (name == null || url == null) {
@@ -143,9 +144,11 @@ public class Meme extends BaseCreatedEntity {
         String stripped = stripEdges(name);
         String strippedUrl = stripEdges(url);
         if (!stripped.matches(TextPattern.HAS_VISIBLE)
+                || !stripped.matches(TextPattern.NO_CONTROL)
                 || stripped.length() > MAX_SOURCE_SUBFORUM_NAME_LENGTH
                 || strippedUrl.length() > MAX_SOURCE_SUBFORUM_URL_LENGTH
-                || !strippedUrl.matches(TextPattern.HAS_VISIBLE)) {
+                || !strippedUrl.matches(TextPattern.HAS_VISIBLE)
+                || !strippedUrl.matches(TextPattern.NO_CONTROL)) {
             return;
         }
         this.sourceSubforumName = stripped;

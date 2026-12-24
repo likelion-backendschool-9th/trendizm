@@ -122,6 +122,8 @@ class MemeTest {
         meme.changeSourceSubforum("가".repeat(101), "https://gall.dcinside.com/board/lists/?id=dcbest");
         meme.changeSourceSubforum("   ", "https://gall.dcinside.com/board/lists/?id=dcbest");
         meme.changeSourceSubforum("\u00A0\u00A0", "https://gall.dcinside.com/board/lists/?id=dcbest");
+        meme.changeSourceSubforum("실시간\u0000베스트", "https://gall.dcinside.com/board/lists/?id=dcbest");
+        meme.changeSourceSubforum("실시간 베스트 갤러리", "https://gall.dcinside.com/board/lists/?id=dc\u0000best");
         meme.changeSourceSubforum("실시간 베스트 갤러리", "https://example.com/" + "a".repeat(500));
         meme.changeSourceSubforum("실시간 베스트 갤러리", null);
         meme.changeSourceSubforum(null, "https://gall.dcinside.com/board/lists/?id=dcbest");
