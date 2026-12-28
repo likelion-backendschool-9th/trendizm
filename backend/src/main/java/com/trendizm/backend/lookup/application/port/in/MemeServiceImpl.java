@@ -103,6 +103,8 @@ public class MemeServiceImpl implements MemeService {
         return opinions.stream().collect(Collectors.toMap(MemeInterpretation::getMemeId, opinion -> new TopOpinion(
                 opinion.getId(),
                 opinion.getMeaning(),
+                opinion.getContent(),
+                opinion.exampleLines(),
                 MemeInterpretationServiceImpl.displayName(authors.get(opinion.getUserId())),
                 opinion.getAgreeCount(),
                 commentCounts.getOrDefault(opinion.getId(), 0L),

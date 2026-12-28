@@ -1,0 +1,32 @@
+/* [제목 복사] 버튼과 그 왼쪽의 결과 표시(완료 아이콘 또는 실패 문구) */
+.wrap {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* 완료 아이콘. 색은 "완료"를 뜻하는 민트 */
+.done {
+  color: var(--accent-mint);
+  animation: result-in 0.16s ease-out;
+}
+
+.failed {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  animation: result-in 0.16s ease-out;
+}
+
+@keyframes result-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .done,
+  .failed {
+    animation: none;
+  }
+}

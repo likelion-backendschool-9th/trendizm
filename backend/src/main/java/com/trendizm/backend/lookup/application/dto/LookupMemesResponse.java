@@ -2,6 +2,7 @@ package com.trendizm.backend.lookup.application.dto;
 
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 문서 목록의 한 건. 문서 정보(LookupMemeResponse와 같은 값)에 공개 의견 수와 가장 많이 동의한 의견을 더한다.
@@ -26,16 +27,24 @@ public record LookupMemesResponse(
     /**
      * 의견 하나와 작성자 닉네임, 댓글 수를 합친 값이라 엔티티 하나로 만들 수 없어서 서비스(MemeServiceImpl)가 만든다.
      *
+     * @param content 의견 본문 전체. 화면이 줄 수를 정해 말줄임한다
+     * @param examples 사용 예문. 없으면 빈 배열
      * @param commentCount 댓글 목록 API의 totalElements와 같은 수(대댓글은 세지 않는다)
      */
     public record TopOpinion(
             Long id,
             String meaning,
+            String content,
+            List<String> examples,
             String authorNickname,
             int agreeCount,
             long commentCount,
             LocalDateTime createdAt
     ) {
+
+        public TopOpinion {
+            examples = examples == null ? List.of() : List.copyOf(examples);
+        }
     }
 
     /** 의견 정보는 서비스에서 채운다: from(meme).withOpinions(...) */

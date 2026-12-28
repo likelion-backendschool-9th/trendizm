@@ -7,6 +7,10 @@ export type Meme = {
   id: number;
   word: string;
   sourceUrl: string;
+  /** 출처 게시판 이름. 규칙이 없거나 못 구하면 null */
+  sourceSubforumName: string | null;
+  /** 출처 게시판 목록 주소. 이름과 같이 있거나 같이 null */
+  sourceSubforumUrl: string | null;
   title: string | null;
   /** 저장한 이미지 파일명. 주소는 thumbnailSrc로 만든다 */
   thumbnail: string | null;

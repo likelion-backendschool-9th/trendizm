@@ -217,6 +217,13 @@ const ICONS = {
       fill="currentColor"
     />
   ),
+  // 완료(lucide circle-check-big과 같은 모양)
+  "circle-check-big": (
+    <>
+      <path d="M21.801 10A10 10 0 1 1 17 3.335" />
+      <path d="m9 11 3 3L22 4" />
+    </>
+  ),
   "thumb-up": (
     <>
       <path d="M8 10.5V20H5a1 1 0 0 1-1-1v-7.5a1 1 0 0 1 1-1z" />

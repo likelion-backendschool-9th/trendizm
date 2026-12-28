@@ -8,6 +8,10 @@ export type MemeSummary = Omit<Meme, "mine" | "accusedByMe"> & {
   topOpinion: {
     id: number;
     meaning: string;
+    /** 의견 본문 전체. 카드는 두 줄까지만 보인다 */
+    content: string;
+    /** 사용 예문. 없으면 빈 배열 */
+    examples: string[];
     authorNickname: string;
     agreeCount: number;
     /** 대댓글은 세지 않는다 */
