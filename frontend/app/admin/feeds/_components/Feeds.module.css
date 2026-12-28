@@ -99,26 +99,6 @@
   color: var(--color-text-secondary);
 }
 
-.times {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--space-3);
-  margin: var(--space-4) 0;
-}
-
-.times dt {
-  color: var(--color-text-tertiary);
-  font-size: var(--text-sm);
-}
-
-.times dd {
-  margin-top: var(--space-1);
-}
-
-.message {
-  margin-bottom: var(--space-4);
-}
-
 .files {
   max-height: 240px;
   margin: var(--space-3) 0;

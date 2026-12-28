@@ -1,4 +1,4 @@
-import type { FeedCollectState } from "@/app/admin/feeds/_lib/types";
+import type { FeedCollectStage, FeedCollectState } from "@/app/admin/feeds/_lib/types";
 
 export const PLATFORM_LABEL: Record<string, string> = {
   youtube: "YouTube",
@@ -20,6 +20,13 @@ export const COLLECT_STATE_LABEL: Record<FeedCollectState, string> = {
   FAILED: "오류",
 };
 
+export const COLLECT_STAGE_LABEL: Record<FeedCollectStage, string> = {
+  SELECT: "대상 고르기",
+  METADATA: "영상 정보 모으기",
+  ANALYZE: "Gemini 분석",
+  SAVE: "피드에 저장",
+};
+
 export function platformLabel(platform: string): string {
   return PLATFORM_LABEL[platform] ?? platform;
 }
@@ -37,6 +44,23 @@ export function formatDuration(seconds: number | null): string {
   const remain = total % 60;
   const pad = (value: number) => String(value).padStart(2, "0");
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(remain)}` : `${pad(minutes)}:${pad(remain)}`;
+}
+
+/** 걸린 시간(초)을 "2시간 17분 05초", "46분 09초", "9초"로 */
+export function formatSpan(seconds: number): string {
+  const total = Math.floor(seconds);
+  if (total < 1) return "1초 미만";
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remain = total % 60;
+  if (hours === 0 && minutes === 0) return `${remain}초`;
+  return `${hours > 0 ? `${hours}시간 ` : ""}${minutes}분 ${String(remain).padStart(2, "0")}초`;
+}
+
+/** 시각을 이 브라우저의 지역 시각 "22:44:03"으로 */
+export function formatClock(value: string | number): string {
+  const date = new Date(value);
+  return [date.getHours(), date.getMinutes(), date.getSeconds()].map((part) => String(part).padStart(2, "0")).join(":");
 }
 
 /** 수집 시각(Instant)을 이 브라우저의 지역 시각으로. 없으면 "-" */

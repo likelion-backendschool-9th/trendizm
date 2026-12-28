@@ -71,7 +71,7 @@ class ClusterBulkWhileCollectingTest {
     }
 
     private static AdminFeedsStatusResponse progress(FeedCollectJobState state) {
-        return new AdminFeedsStatusResponse(state, Instant.now(), null, 0, 0, 0, 0, 0, 0, null, 0, 0, 0, 0, 0, 0,
-                null, List.of());
+        return new AdminFeedsStatusResponse(state, Instant.now(), null, 0, 0, 0, 0, List.of(), 0, 0, 0, List.of(), null,
+                0, 0, 0, 0, 0, 0, null, List.of(), List.of());
     }
 }

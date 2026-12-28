@@ -9,7 +9,9 @@
   링크는 백엔드가 이미 고른 것이다(영상 게시물 주소만, 같은 영상은 하나로, 이미 피드에 있는 영상은 뺐다).
   publishedAt은 한국 시각이고 모르면 null이다. clusters는 최근에 만든 것부터 온다.
 - 출력(표준 출력, JSON): {"folder": "feeds_YYYYMMDD_HHmmSS", "rows": feed.csv 줄 수, "errors": 처리하지 못한 영상 수}
-- 진행 상황은 표준 오류에 "progress {처리}/{전체}" 줄로 낸다(백엔드가 상태 화면의 analyzedCount로 쓴다). 다른 줄은 로그다.
+- 진행 상황은 표준 오류에 "progress {처리}/{전체}" 줄로 낸다(백엔드가 상태 화면의 analyzedCount로 쓴다). 영상 정보
+  모으기가 끝나고 분석을 시작할 때는 "ready {정보를 받은 수}/{전체}" 줄을 한 번 낸다. 다른 줄은 로그이고, 백엔드가 고치지 않고 관리자 화면에 보여 준다.
+  영상마다 분석이 끝나면 "[완료] ..." 한 줄, 처리하지 못하면 "[실패] {플랫폼} {ID} ({단계}): {이유}" 한 줄을 남긴다(백엔드가 이유를 읽어 묶는다).
 - 종료 코드: 0 끝남(처리하지 못한 영상이 있어도), 1 결과 폴더를 만들지 못하는 등 중단, 2 입력 형식·Gemini 키 없음, 143 SIGTERM
 - 표준 라이브러리만 쓴다(pip 패키지 없음).
 
@@ -694,7 +696,7 @@ class Run:
         with self.lock:
             self.errors.append({"platform": item["platform"], "external_id": item["externalId"], "url": item["url"],
                                 "stage": stage, "reason": str(reason)[:500]})
-        log("실패 %s %s (%s): %s" % (item["platform"], item["externalId"], stage, str(reason)[:300]))
+        log("[실패] %s %s (%s): %s" % (item["platform"], item["externalId"], stage, str(reason)[:300]))
 
     def add_warning(self, item, reason):
         with self.lock:
@@ -710,6 +712,9 @@ class Run:
                                   "preview_evidence": analysis.get("preview_evidence"),
                                   "preview_end": analysis.get("preview_end"),
                                   "from_cache": analysis.get("from_cache", False)})
+        duration = "" if row["duration_seconds"] == "" else " %s초" % row["duration_seconds"]
+        log("[완료] %s %s %s%s: %s" % (item["platform"], item["externalId"], row["format"], duration,
+                                     ", ".join(cluster_names(analysis["clusters"]))))
 
     def finish_item(self):
         with self.lock:
@@ -1306,6 +1311,7 @@ def main():
             run.add_error(item, error.stage, error.reason)
             run.finish_item()
     log("영상 정보: %d건 중 %d건 받음. 분석을 시작합니다(동시 %d건)" % (len(links), len(ready), WORKERS))
+    log("ready %d/%d" % (len(ready), len(links)))
 
     gemini = Gemini(gemini_key)
     executor = concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="feed")

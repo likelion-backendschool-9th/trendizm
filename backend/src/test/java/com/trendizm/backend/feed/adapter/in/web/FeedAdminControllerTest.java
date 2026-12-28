@@ -1,15 +1,21 @@
 package com.trendizm.backend.feed.adapter.in.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.trendizm.backend.auth.adapter.out.security.CustomUserDetails;
 import com.trendizm.backend.auth.adapter.out.security.SecurityConfig;
+import com.trendizm.backend.feed.adapter.out.sse.SseFeedCollectPusher;
 import com.trendizm.backend.feed.application.dto.AdminFeedsClustersCloseAllResponse;
 import com.trendizm.backend.feed.application.dto.AdminFeedsClustersOpenAllResponse;
 import com.trendizm.backend.feed.application.port.ClusterService;
@@ -24,6 +30,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 @WebMvcTest(FeedAdminController.class)
@@ -44,6 +51,36 @@ class FeedAdminControllerTest {
 
     @MockitoBean
     private FeedCollectService feedCollectService;
+
+    @Test
+    @DisplayName("수집 상태는 SSE로 준다. 실행한 적이 없으면 IDLE 상태를 보내고 닫는다. 중간 서버가 모아 두지 않게 하는 헤더를 붙인다")
+    void 수집_상태_SSE() throws Exception {
+        when(feedCollectService.subscribeCollectStatus())
+                .thenAnswer(invocation -> new SseFeedCollectPusher().subscribe());
+
+        MvcResult result = mockMvc.perform(get("/api/admin/feeds/status")
+                        .accept(MediaType.TEXT_EVENT_STREAM).with(ADMIN))
+                .andExpect(request().asyncStarted())
+                .andExpect(header().string("X-Accel-Buffering", "no"))
+                .andExpect(header().string("Cache-Control", "no-cache, no-transform"))
+                .andReturn();
+
+        // 서버가 연결을 닫을 때까지 기다린다. 이때의 내부 재처리(ASYNC dispatch)는 JWT 없이 오지만 401·403이 나지 않아야 한다
+        mockMvc.perform(asyncDispatch(result)).andExpect(status().isOk());
+        assertThat(result.getResponse().getContentAsString())
+                .startsWith("event:status\ndata:{\"state\":\"IDLE\"")
+                .contains("\"stages\":[]");
+    }
+
+    @Test
+    @DisplayName("수집 상태는 관리자만 받는다")
+    void 수집_상태_권한() throws Exception {
+        mockMvc.perform(get("/api/admin/feeds/status").accept(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/feeds/status").accept(MediaType.TEXT_EVENT_STREAM).with(MEMBER))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(feedCollectService);
+    }
 
     @Test
     @DisplayName("조건 전체를 공개·비공개로 바꾸면 바뀐 개수를 주고, 필터를 그대로 넘긴다")

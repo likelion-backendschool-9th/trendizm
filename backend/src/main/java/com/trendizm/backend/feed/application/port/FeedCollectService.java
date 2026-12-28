@@ -3,6 +3,7 @@ package com.trendizm.backend.feed.application.port;
 import com.trendizm.backend.feed.application.dto.AdminFeedsResponse;
 import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse;
 import com.trendizm.backend.feed.application.dto.AdminFeedsThumbnailsCleanupResponse;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /** 트렌드 피드 수집 (관리자). 작업은 서버에 하나만 돈다 */
 public interface FeedCollectService {
@@ -16,6 +17,12 @@ public interface FeedCollectService {
 
     /** 지금 상태. 서버를 켠 뒤 실행한 적이 없으면 state가 IDLE이다 */
     AdminFeedsStatusResponse getCollectStatus();
+
+    /**
+     * 수집 로그와 상태를 실시간으로 받는 연결. 지금까지의 로그와 상태를 먼저 보내고, 수집이 끝나면 닫는다.
+     * 수집 중이 아니면 마지막 수집의 로그와 상태만 보내고 닫는다
+     */
+    SseEmitter subscribeCollectStatus();
 
     /**
      * 피드 썸네일 폴더(/images/feeds)에서 feeds.thumbnail(파일명)에 없는 파일을 찾는다. 지우지 않는다.

@@ -1,0 +1,274 @@
+/* 관리자 피드 리스트의 수집 탭: 연결 상태 줄, 단계별 진행, 로그 창, 실패 이유 표. */
+
+/* ── 버튼과 연결 상태 ── */
+
+.control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* 앞의 점은 글자색을 따른다. 받고 있지 않으면 속을 비운다 */
+.state::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 2px solid currentcolor;
+  border-radius: var(--radius-full);
+  content: "";
+}
+
+.state[data-tone="good"] {
+  color: var(--accent-mint);
+}
+
+.state[data-tone="bad"] {
+  color: var(--color-danger);
+}
+
+.state[data-tone="good"]::before,
+.state[data-tone="bad"]::before {
+  background: currentcolor;
+}
+
+.notice {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: var(--space-4);
+}
+
+/* ── 단계 ── 왼쪽의 번호를 세로선으로 잇는다 */
+
+.stages {
+  margin-top: var(--space-6);
+  list-style: none;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  gap: var(--space-4);
+  padding-bottom: var(--space-6);
+}
+
+.stage:last-child {
+  padding-bottom: 0;
+}
+
+.stage:not(:last-child)::before {
+  position: absolute;
+  top: 36px;
+  bottom: 0;
+  left: 14px;
+  width: 1px;
+  background: var(--color-border-strong);
+  content: "";
+}
+
+.mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.stage[data-status="done"] .mark {
+  background: var(--color-bg-strong);
+}
+
+.stage[data-status="now"] .mark {
+  background: var(--color-bg-inverse);
+  color: var(--color-text-inverse);
+}
+
+.stage[data-status="wait"] .mark {
+  border-color: var(--color-border-strong);
+  color: var(--color-text-secondary);
+}
+
+.stage[data-status="stopped"] .mark {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.stageBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.stageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px var(--space-4);
+  min-height: 28px;
+  padding-top: 2px;
+}
+
+.stageName {
+  font-size: var(--text-base);
+}
+
+.stage[data-status="wait"] .stageName {
+  color: var(--color-text-secondary);
+}
+
+.stageTime {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.stageText {
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.current {
+  color: var(--color-text);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-heavy);
+  letter-spacing: var(--tracking-tight);
+}
+
+.bar {
+  height: 6px;
+  margin-top: var(--space-3);
+}
+
+.stageAction {
+  margin-top: var(--space-3);
+}
+
+/* ── 로그 ── */
+
+.logToggle {
+  padding: var(--space-2) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.logToggle:hover {
+  color: var(--color-text);
+}
+
+.log {
+  position: relative;
+  margin-top: var(--space-3);
+}
+
+.logToggle + .log {
+  margin-top: var(--space-1);
+}
+
+.logBox {
+  height: 250px;
+  padding: var(--space-3) var(--space-4);
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-relaxed);
+}
+
+.logRow {
+  display: flex;
+  gap: 14px;
+}
+
+.logRow > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.logTime {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+/* 로그 창의 스크롤 막대를 가리지 않게 안쪽으로 띄운다 */
+.logEnd {
+  position: absolute;
+  right: var(--space-5);
+  bottom: var(--space-3);
+}
+
+/* ── 처리하지 못한 영상 ── */
+
+.errors {
+  margin-top: var(--space-6);
+}
+
+.errorTitle {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-base);
+}
+
+.errors > :global(.field-hint) {
+  margin-top: var(--space-2);
+}
+
+.errorTable {
+  font-variant-numeric: tabular-nums;
+}
+
+.errorTable td:first-child {
+  line-height: var(--leading-relaxed);
+  overflow-wrap: anywhere;
+}
+
+.errorTable :is(th, td):nth-child(2) {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.errorTable :is(th, td):last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.errorTable td:last-child {
+  font-weight: var(--weight-semibold);
+}
+
+/* 문장 속 코드. 줄이 바뀌면 줄마다 따로 감싼다 */
+.code {
+  padding: 2px 5px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}

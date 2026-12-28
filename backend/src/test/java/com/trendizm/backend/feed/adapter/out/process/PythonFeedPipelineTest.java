@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.trendizm.backend.feed.application.port.out.external.FeedPipeline.ProgressListener;
 import com.trendizm.backend.feed.application.port.out.external.FeedPipelineCluster;
 import com.trendizm.backend.feed.application.port.out.external.FeedPipelineLink;
 import com.trendizm.backend.feed.application.port.out.external.FeedPipelineResult;
@@ -79,6 +80,58 @@ class PythonFeedPipelineTest {
         assertThat(first.error()).isNull();
         assertThat(result.rows().get(1).title()).isEqualTo("릴스 \"따옴표\"");
         assertThat(progress).extracting(values -> values[0] + "/" + values[1]).containsExactly("1/2", "2/2");
+    }
+
+    @Test
+    @DisplayName("표준 오류의 로그는 고치지 않고 나온 순서대로 넘기고, [실패] 줄은 이유도 따로 넘긴다. 진행 수를 알리는 줄은 로그로 넘기지 않는다")
+    void 로그와_실패_이유() {
+        requirePython();
+        List<String> events = new CopyOnWriteArrayList<>();
+        ProgressListener listener = new ProgressListener() {
+            @Override
+            public void onProgress(int done, int total) {
+                events.add("진행 " + done + "/" + total);
+            }
+
+            @Override
+            public void onReady(int ready, int total) {
+                events.add("준비 " + ready + "/" + total);
+            }
+
+            @Override
+            public void onError(String reason) {
+                events.add("이유 " + reason);
+            }
+
+            @Override
+            public void onLog(String line) {
+                events.add("로그 " + line);
+            }
+        };
+
+        pipeline(Duration.ofSeconds(30)).collect(List.of(link(FeedPlatform.youtube, "f1-BaZrAS64", "제목"),
+                link(FeedPlatform.instagram, "DgglpMLzLCk", "실패")), List.of(), listener);
+
+        assertThat(events).containsExactly(
+                "준비 2/2",
+                "진행 1/2",
+                "로그 [실패] instagram DgglpMLzLCk (analysis): Gemini 분석 → HTTP 403 {\"error\": \"(거절): 이유\"}",
+                "이유 Gemini 분석 → HTTP 403 {\"error\": \"(거절): 이유\"}",
+                "진행 2/2",
+                "로그 로그 한 줄");
+    }
+
+    @Test
+    @DisplayName("알림을 받는 쪽이 예외를 던져도 표준 오류를 끝까지 읽고 결과를 준다")
+    void 알림_실패() {
+        requirePython();
+
+        FeedPipelineResult result = pipeline(Duration.ofSeconds(30)).collect(
+                List.of(link(FeedPlatform.youtube, "f1-BaZrAS64", "제목")), List.of(), (done, total) -> {
+                    throw new IllegalStateException("일부러 실패");
+                });
+
+        assertThat(result.folder()).isEqualTo(FOLDER);
     }
 
     @Test

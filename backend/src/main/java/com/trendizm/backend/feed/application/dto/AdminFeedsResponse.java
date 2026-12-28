@@ -58,7 +58,7 @@ public record AdminFeedsResponse(
                 viewCount, durationSeconds, publishedAt, hidden, clusters == null ? List.of() : List.copyOf(clusters));
     }
 
-    /** 피드 수집 시작(POST /api/admin/feeds) 응답. 수집 상태 조회(GET /api/admin/feeds/status)와 같은 값이다 */
+    /** 피드 수집 시작(POST /api/admin/feeds) 응답. 수집 상태(GET /api/admin/feeds/status의 status 이벤트)와 같은 값이다 */
     public record Collect(
             FeedCollectJobState state,
             Instant startedAt,
@@ -67,8 +67,11 @@ public record AdminFeedsResponse(
             int unsupportedCount,
             int alreadyCollectedCount,
             int targetCount,
+            List<AdminFeedsStatusResponse.PlatformCount> targetPlatforms,
+            int readyCount,
             int analyzedCount,
             int pipelineErrorCount,
+            List<AdminFeedsStatusResponse.ErrorReason> pipelineErrorReasons,
             String folder,
             int rowCount,
             int createdCount,
@@ -77,15 +80,17 @@ public record AdminFeedsResponse(
             int clusterCreatedCount,
             int thumbnailMissingCount,
             String message,
-            List<AdminFeedsStatusResponse.FailedRow> failed
+            List<AdminFeedsStatusResponse.FailedRow> failed,
+            List<AdminFeedsStatusResponse.StageTime> stages
     ) {
 
         public static Collect of(AdminFeedsStatusResponse value) {
             return new Collect(value.state(), value.startedAt(), value.finishedAt(), value.linkCount(),
                     value.unsupportedCount(), value.alreadyCollectedCount(), value.targetCount(),
-                    value.analyzedCount(), value.pipelineErrorCount(), value.folder(), value.rowCount(),
-                    value.createdCount(), value.skippedCount(), value.failedCount(), value.clusterCreatedCount(),
-                    value.thumbnailMissingCount(), value.message(), value.failed());
+                    value.targetPlatforms(), value.readyCount(), value.analyzedCount(), value.pipelineErrorCount(),
+                    value.pipelineErrorReasons(), value.folder(), value.rowCount(), value.createdCount(),
+                    value.skippedCount(), value.failedCount(), value.clusterCreatedCount(),
+                    value.thumbnailMissingCount(), value.message(), value.failed(), value.stages());
         }
     }
 }

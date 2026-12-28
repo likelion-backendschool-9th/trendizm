@@ -1,36 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AdminStats } from "@/app/admin/components/AdminParts";
+import { useState } from "react";
+import CollectErrors from "@/app/admin/feeds/_components/CollectErrors";
+import CollectStages, { Elapsed } from "@/app/admin/feeds/_components/CollectStages";
+import collectStyles from "@/app/admin/feeds/_components/Collect.module.css";
 import { formatCount } from "@/app/admin/_lib/format";
-import { COLLECT_STATE_LABEL, formatInstant, platformLabel } from "@/app/admin/feeds/_lib/display";
+import { COLLECT_STATE_LABEL, formatClock, formatInstant } from "@/app/admin/feeds/_lib/display";
 import styles from "@/app/admin/feeds/_components/Feeds.module.css";
 import type { FeedCollectProgress, ThumbnailCleanup, ThumbnailOrphans } from "@/app/admin/feeds/_lib/types";
+import { useCollectStream, type CollectStream } from "@/app/admin/feeds/_lib/useCollectStream";
 import Modal from "@/components/Modal";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
-const POLL_MS = 10_000;
-
 const CONFIRM_TEXT =
   "약 2시간 걸리고 Gemini 비용이 약 $7 듭니다. 챗봇·AI 판단 보조와 Gemini 키를 함께 써서, 사용자가 적은 새벽에 시작하는 것을 권장합니다.";
 
-/**
- * 진행 상황을 다시 받는다. 수집은 2시간쯤 걸려서 그사이 로그인이 풀릴 수 있다.
- * 401이면 로그인 화면으로 넘기지 않고(redirectOnUnauthorized: false) "signed-out"을 준다(#246 리뷰).
- * 그 밖의 실패는 null(다음 주기에 다시 받는다)
- */
-async function loadStatus(): Promise<FeedCollectProgress | "signed-out" | null> {
-  try {
-    return await apiFetch<FeedCollectProgress>("/api/admin/feeds/status", { redirectOnUnauthorized: false });
-  } catch (caught) {
-    return caught instanceof ApiError && caught.status === 401 ? "signed-out" : null;
-  }
-}
-
-// 수집 시작·진행과 썸네일 정리. 수집은 확인 팝업에서만 시작하고, 진행 중이면 10초마다 상태를 다시 받는다.
-export default function CollectPanel({ initial }: { initial: FeedCollectProgress }) {
-  const [progress, setProgress] = useState(initial);
+// 수집 시작·진행과 썸네일 정리. 수집은 확인 팝업에서만 시작하고, 상태와 로그는 SSE로 받는다(useCollectStream).
+export default function CollectPanel() {
+  const { begin, ...stream } = useCollectStream();
+  const { progress, connection, reconnect } = stream;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [guide, setGuide] = useState("");
@@ -40,44 +29,18 @@ export default function CollectPanel({ initial }: { initial: FeedCollectProgress
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [thumbGuide, setThumbGuide] = useState("");
-  /** 상태를 다시 받다가 로그인이 풀렸으면 true. 다시 받기를 멈추고 안내만 둔다 */
-  const [signedOut, setSignedOut] = useState(false);
-
-
-  useEffect(() => {
-    if (progress.state !== "RUNNING" || signedOut) return;
-    let ignore = false;
-    const timer = window.setInterval(() => {
-      // 다른 탭을 보고 있으면 이번 주기는 건너뛴다. 돌아오면 다음 주기에 받는다
-      if (document.hidden) return;
-      void loadStatus().then((result) => {
-        if (ignore) return;
-        if (result === "signed-out") setSignedOut(true);
-        else if (result) setProgress(result);
-      });
-    }, POLL_MS);
-    return () => {
-      ignore = true;
-      window.clearInterval(timer);
-    };
-  }, [progress.state, signedOut]);
 
   async function start() {
     setStarting(true);
     setGuide("");
     try {
-      const next = await apiFetch<FeedCollectProgress>("/api/admin/feeds", { method: "POST" });
-      setProgress(next);
+      begin(await apiFetch<FeedCollectProgress>("/api/admin/feeds", { method: "POST" }));
       setConfirmOpen(false);
     } catch (caught) {
       setGuide(caught instanceof ApiError ? caught.message : "수집을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.");
       setConfirmOpen(false);
-      // 다른 관리자나 다른 탭이 먼저 시작했다. 지금 상태를 받아 진행 화면·다시 받기·"수집 중" 버튼을 켠다(#246 리뷰)
-      if (caught instanceof ApiError && caught.status === 409) {
-        const result = await loadStatus();
-        if (result === "signed-out") setSignedOut(true);
-        else if (result) setProgress(result);
-      }
+      // 다른 관리자나 다른 탭이 먼저 시작했다. 새로 연결해 그 수집의 진행과 "수집 중" 버튼을 보인다(#246 리뷰)
+      if (caught instanceof ApiError && caught.status === 409) reconnect();
     } finally {
       setStarting(false);
     }
@@ -116,94 +79,53 @@ export default function CollectPanel({ initial }: { initial: FeedCollectProgress
     }
   }
 
-  const stateLabel = COLLECT_STATE_LABEL[progress.state] ?? progress.state;
-  const running = progress.state === "RUNNING";
+  const running = progress?.state === "RUNNING";
 
   return (
     <div>
       <section className={styles.block}>
         <h3 className={styles.blockTitle}>수집</h3>
-        <p className={styles.blockLead}>진행 중이면 10초마다 상태를 다시 받고, 끝나면 멈춥니다.</p>
-        {/* 진행 중이면 서버가 409로 거절하므로 누르지 못하게 둔다 */}
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={starting || running}
-          onClick={() => setConfirmOpen(true)}
-        >
-          {running ? "수집 중" : "수집 시작"}
-        </button>
+        <p className={styles.blockLead}>{leadText(progress)}</p>
+        <div className={collectStyles.control}>
+          {/* 진행 중이면 서버가 409로 거절하므로 누르지 못하게 둔다. 상태를 받기 전에는 진행 중인지 알 수 없다 */}
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={starting || running || !progress}
+            onClick={() => setConfirmOpen(true)}
+          >
+            {running ? "수집 중" : "수집 시작"}
+          </button>
+          <CollectSummary stream={stream} />
+        </div>
         {guide && (
-          <p role="status" className={styles.guide}>
+          <p role="status" className={`notice ${collectStyles.notice}`}>
             {guide}
           </p>
         )}
-        {signedOut && (
-          <p role="status" className={styles.guide}>
-            로그인이 풀려 진행 상황을 받지 못했어요. 다시 로그인한 뒤 이 화면을 새로 고쳐 주세요.
+        <ConnectionNotice connection={connection} error={stream.error} onReconnect={reconnect} />
+        {stream.interrupted && (
+          <p role="status" className={`notice ${collectStyles.notice}`}>
+            서버가 다시 시작되어 진행 중이던 수집이 중단됐어요. 다시 시작하면 이미 분석한 영상은 다시 분석하지 않아요.
           </p>
         )}
-        <dl className={styles.times}>
-          <div>
-            <dt>상태</dt>
-            <dd>{stateLabel}</dd>
-          </div>
-          <div>
-            <dt>시작</dt>
-            <dd>{formatInstant(progress.startedAt)}</dd>
-          </div>
-          <div>
-            <dt>끝</dt>
-            <dd>{formatInstant(progress.finishedAt)}</dd>
-          </div>
-        </dl>
-        {progress.message && <p className={styles.message}>{progress.message}</p>}
-        {progress.state !== "IDLE" && (
-          <AdminStats
-            stats={[
-              { label: "순위 링크", value: formatCount(progress.linkCount) },
-              { label: "대상", value: formatCount(progress.targetCount) },
-              { label: "분석", value: formatCount(progress.analyzedCount) },
-              { label: "저장", value: formatCount(progress.createdCount) },
-              { label: "건너뜀", value: formatCount(progress.skippedCount) },
-              { label: "실패", value: formatCount(progress.failedCount) },
-              { label: "새 클러스터", value: formatCount(progress.clusterCreatedCount) },
-            ]}
-          />
+        {(progress?.state === "FAILED" || progress?.state === "STOPPED") && progress.message && (
+          <p role="alert" className={`notice notice-danger ${collectStyles.notice}`}>
+            {progress.message}
+          </p>
         )}
-        {progress.failed.length > 0 && (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">줄</th>
-                  <th scope="col">플랫폼</th>
-                  <th scope="col">영상 ID</th>
-                  <th scope="col">이유</th>
-                </tr>
-              </thead>
-              <tbody>
-                {progress.failed.map((row) => (
-                  <tr key={`${row.line}-${row.platform}-${row.externalId}`}>
-                    <td>{row.line}</td>
-                    <td>{platformLabel(row.platform)}</td>
-                    <td className="truncate">{row.externalId}</td>
-                    <td>{row.reason}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {progress.failedCount > progress.failed.length && (
-          <p className="field-hint">실패한 줄은 최대 100개만 보여요. 전체 {formatCount(progress.failedCount)}건이에요.</p>
+        {progress && progress.state !== "IDLE" && (
+          <>
+            <CollectStages key={progress.startedAt} progress={progress} log={stream.log} />
+            <CollectErrors progress={progress} />
+          </>
         )}
       </section>
 
       <section className={styles.block}>
         <h3 className={styles.blockTitle}>썸네일 정리</h3>
-        <p className={styles.blockLead}>피드에 연결되지 않은 썸네일 파일을 찾아 지웁니다. 지운 파일은 되돌릴 수 없어요.</p>
-        <button type="button" className="btn btn-secondary" disabled={finding || deleting} onClick={() => void findOrphans()}>
+        <p className={styles.blockLead}>피드에 연결되지 않은 썸네일 파일을 찾아 지웁니다. 지운 파일은 되돌릴 수 없어요. 수집 중에는 쓸 수 없어요.</p>
+        <button type="button" className="btn btn-secondary" disabled={finding || deleting || running} onClick={() => void findOrphans()}>
           {finding ? "찾는 중..." : "쓰지 않는 파일 찾기"}
         </button>
         {thumbGuide && (
@@ -226,7 +148,7 @@ export default function CollectPanel({ initial }: { initial: FeedCollectProgress
             <button
               type="button"
               className="btn btn-primary"
-              disabled={deleting || orphans.orphanCount === 0}
+              disabled={deleting || running || orphans.orphanCount === 0}
               onClick={() => setDeleteOpen(true)}
             >
               지우기
@@ -289,6 +211,85 @@ export default function CollectPanel({ initial }: { initial: FeedCollectProgress
           쓰지 않는 파일 {formatCount(orphans?.orphanCount ?? 0)}개를 지워요. 지운 파일은 되돌릴 수 없어요.
         </p>
       </Modal>
+    </div>
+  );
+}
+
+function leadText(progress: FeedCollectProgress | null): string {
+  if (!progress) return "진행 상황을 불러오는 중이에요.";
+  if (progress.state === "RUNNING") {
+    return "단계마다 진행과 로그를 실시간으로 보여 줍니다. 이 화면을 닫아도 수집은 계속돼요.";
+  }
+  if (progress.state === "IDLE") {
+    return "순위 링크 중 아직 피드에 없는 영상을 모아 저장합니다. 시작하면 단계별 진행과 로그가 여기에 나와요.";
+  }
+  return "마지막 수집의 결과입니다. 서버를 다시 켜면 지워져요.";
+}
+
+// 버튼 옆 한 줄. 진행 중이면 연결 상태를, 끝났으면 결과를 보인다.
+function CollectSummary({ stream: { progress, connection, receivedAt } }: { stream: CollectStream }) {
+  if (!progress) {
+    if (connection !== "retrying") return null;
+    return (
+      <p role="status" className={collectStyles.summary}>
+        <span className={collectStyles.state}>서버에 연결하지 못해 다시 시도하는 중</span>
+      </p>
+    );
+  }
+  if (!progress.startedAt) return null;
+
+  const running = progress.state === "RUNNING";
+  let label = COLLECT_STATE_LABEL[progress.state];
+  let tone = progress.state === "COMPLETED" ? "good" : progress.state === "FAILED" ? "bad" : undefined;
+  if (running) {
+    tone = connection === "live" ? "good" : undefined;
+    label =
+      connection === "live"
+        ? "실시간 연결됨"
+        : connection === "connecting"
+          ? "연결하는 중"
+          : connection === "retrying"
+            ? `연결이 끊겨 다시 연결하는 중${receivedAt ? ` (마지막 수신 ${formatClock(receivedAt)})` : ""}`
+            : "실시간 연결 안 됨";
+  }
+
+  return (
+    <div className={collectStyles.summary}>
+      <span role="status" className={collectStyles.state} data-tone={tone}>
+        {label}
+      </span>
+      <span>시작 {formatInstant(progress.startedAt)}</span>
+      <span>
+        {running ? "경과" : "걸린 시간"} <Elapsed key={progress.startedAt} from={progress.startedAt} to={progress.finishedAt} />
+      </span>
+    </div>
+  );
+}
+
+// 다시 연결하지 않고 멈춘 이유
+function ConnectionNotice({
+  connection,
+  error,
+  onReconnect,
+}: Pick<CollectStream, "connection" | "error"> & { onReconnect: () => void }) {
+  if (connection === "signed-out") {
+    return (
+      <p role="status" className={`notice ${collectStyles.notice}`}>
+        로그인이 풀려 진행 상황을 받지 못했어요. 다시 로그인한 뒤 이 화면을 새로 고쳐 주세요.
+      </p>
+    );
+  }
+  if (connection !== "evicted" && connection !== "failed") return null;
+  return (
+    <div role="status" className={`notice ${collectStyles.notice}`}>
+      <p>
+        {connection === "evicted"
+          ? "이 화면을 연 곳이 많아 실시간 연결을 닫았어요. 수집은 계속되고 있어요."
+          : `진행 상황을 받지 못했어요. ${error ?? ""}`}
+      </p>
+      <button type="button" className="btn btn-sm btn-secondary" onClick={onReconnect}>
+        다시 연결
+      </button>
     </div>
   );
 }

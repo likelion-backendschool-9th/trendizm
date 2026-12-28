@@ -8,18 +8,26 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.trendizm.backend.feed.application.dto.AdminFeedsResponse;
 import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse.ErrorReason;
 import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse.FailedRow;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse.LogLine;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse.PlatformCount;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse.StageTime;
 import com.trendizm.backend.feed.application.dto.AdminFeedsThumbnailsCleanupResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.FeedCollectService;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
 import com.trendizm.backend.feed.application.port.out.FeedClusterRepository;
 import com.trendizm.backend.feed.application.port.out.FeedRepository;
+import com.trendizm.backend.feed.application.port.out.external.FeedCollectPusher;
 import com.trendizm.backend.feed.application.port.out.external.FeedPipeline;
 import com.trendizm.backend.feed.application.port.out.external.FeedPipeline.ProgressListener;
 import com.trendizm.backend.feed.application.port.out.external.FeedPipelineCluster;
@@ -30,6 +38,7 @@ import com.trendizm.backend.feed.domain.entity.Cluster;
 import com.trendizm.backend.feed.domain.entity.Feed;
 import com.trendizm.backend.feed.domain.entity.FeedCluster;
 import com.trendizm.backend.feed.domain.enums.FeedCollectJobState;
+import com.trendizm.backend.feed.domain.enums.FeedCollectStage;
 import com.trendizm.backend.feed.domain.enums.FeedFormat;
 import com.trendizm.backend.feed.domain.enums.FeedPlatform;
 import com.trendizm.backend.global.error.BusinessException;
@@ -52,12 +61,15 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.jdbc.Sql;
 
 /**
@@ -104,6 +116,9 @@ class FeedCollectServiceTest {
 
     @MockitoBean
     private FeedPipeline pipeline;
+
+    @MockitoSpyBean
+    private FeedCollectPusher pusher;
 
     @Test
     @DisplayName("Gemini에 넘기는 클러스터 이름은 기존 클러스터 전체이고 최근에 만든 것부터다")
@@ -320,6 +335,95 @@ class FeedCollectServiceTest {
         assertThat(result.state()).isEqualTo(FeedCollectJobState.FAILED);
         assertThat(result.message()).contains("종료 코드 1");
         verify(pipeline, never()).readThumbnail(anyString(), eq("youtube_f1-BaZrAS64.jpg"));
+    }
+
+    @Test
+    @DisplayName("단계와 시각, 플랫폼별 대상 수, 이유별 실패 수를 상태에 담고, 파이프라인 로그는 그때의 단계를 붙여 원문 그대로 화면에 보낸다")
+    void 단계와_로그() {
+        link("쇼츠", "https://www.youtube.com/shorts/f1-BaZrAS64");
+        link("릴스 1", "https://www.instagram.com/p/AAA1/");
+        link("릴스 2", "https://www.instagram.com/p/AAA2/");
+        link("릴스 3", "https://www.instagram.com/p/AAA3/");
+        AtomicReference<AdminFeedsStatusResponse> collecting = new AtomicReference<>();
+        AtomicReference<AdminFeedsStatusResponse> analyzing = new AtomicReference<>();
+        given(pipeline.collect(anyList(), anyList(), any())).willAnswer(invocation -> {
+            ProgressListener listener = invocation.getArgument(2);
+            collecting.set(collectService.getCollectStatus());
+            listener.onLog("피드 수집 시작");
+            listener.onError("영상 게시물이 아닙니다(type Image)");
+            listener.onProgress(1, 4);
+            listener.onReady(3, 4);
+            listener.onLog("[완료] youtube f1-BaZrAS64 SHORT 34초: 맛집");
+            listener.onProgress(2, 4);
+            listener.onError("HTTP 403");
+            listener.onProgress(3, 4);
+            listener.onError("HTTP 403");
+            listener.onProgress(4, 4);
+            analyzing.set(collectService.getCollectStatus());
+            return new FeedPipelineResult(FOLDER, List.of(row(2, "youtube", "f1-BaZrAS64", "SHORT", "",
+                    "https://www.youtube.com/shorts/f1-BaZrAS64", "34", List.of(cluster("맛집", 90)), "", "")), 3);
+        });
+
+        AdminFeedsStatusResponse result = runAndWait();
+
+        assertThat(collecting.get().stages()).extracting(StageTime::stage)
+                .containsExactly(FeedCollectStage.SELECT, FeedCollectStage.METADATA);
+        assertThat(collecting.get().stages().getFirst().finishedAt()).isNotNull();
+        assertThat(collecting.get().stages().getLast().finishedAt()).isNull();
+        assertThat(collecting.get().targetPlatforms()).containsExactly(
+                new PlatformCount(FeedPlatform.youtube, 1), new PlatformCount(FeedPlatform.instagram, 3));
+        assertThat(collecting.get().readyCount()).isZero();
+
+        assertThat(analyzing.get().stages()).extracting(StageTime::stage).containsExactly(
+                FeedCollectStage.SELECT, FeedCollectStage.METADATA, FeedCollectStage.ANALYZE);
+        assertThat(analyzing.get().readyCount()).isEqualTo(3);
+        assertThat(analyzing.get().analyzedCount()).isEqualTo(4);
+        assertThat(analyzing.get().pipelineErrorCount()).isEqualTo(3);
+        assertThat(analyzing.get().pipelineErrorReasons()).containsExactly(
+                new ErrorReason(FeedCollectStage.ANALYZE, "HTTP 403", 2),
+                new ErrorReason(FeedCollectStage.METADATA, "영상 게시물이 아닙니다(type Image)", 1));
+
+        assertThat(result.stages()).extracting(StageTime::stage).containsExactly(FeedCollectStage.values());
+        assertThat(result.stages()).allSatisfy(stage -> assertThat(stage.finishedAt()).isNotNull());
+        assertThat(result.stages().getLast().finishedAt()).isEqualTo(result.finishedAt());
+        assertThat(result.pipelineErrorCount()).isEqualTo(3);
+
+        ArgumentCaptor<LogLine> lines = ArgumentCaptor.forClass(LogLine.class);
+        verify(pusher, times(2)).pushLog(lines.capture());
+        assertThat(lines.getAllValues()).extracting(LogLine::stage, LogLine::text).containsExactly(
+                tuple(FeedCollectStage.METADATA, "피드 수집 시작"),
+                tuple(FeedCollectStage.ANALYZE, "[완료] youtube f1-BaZrAS64 SHORT 34초: 맛집"));
+
+        // 이전 수집을 비운 뒤 상태를 보내고, 마지막으로 보낸 상태가 조회한 상태와 같다
+        InOrder order = inOrder(pusher);
+        order.verify(pusher).start();
+        ArgumentCaptor<AdminFeedsStatusResponse> statuses = ArgumentCaptor.forClass(AdminFeedsStatusResponse.class);
+        order.verify(pusher, atLeastOnce()).pushStatus(statuses.capture());
+        assertThat(statuses.getAllValues().getLast()).isEqualTo(result);
+    }
+
+    @Test
+    @DisplayName("파이프라인이 실패하면 FAILED이고 단계는 멈춘 곳에서 끝난다. 끝난 뒤에 온 로그와 진행 알림은 버린다")
+    void 실패한_단계() {
+        link("쇼츠", "https://www.youtube.com/shorts/f1-BaZrAS64");
+        AtomicReference<ProgressListener> listener = new AtomicReference<>();
+        given(pipeline.collect(anyList(), anyList(), any())).willAnswer(invocation -> {
+            listener.set(invocation.getArgument(2));
+            throw new IllegalStateException("종료 코드 1");
+        });
+
+        AdminFeedsStatusResponse result = runAndWait();
+        listener.get().onLog("늦은 로그");
+        listener.get().onReady(1, 1);
+        listener.get().onProgress(1, 1);
+
+        assertThat(result.state()).isEqualTo(FeedCollectJobState.FAILED);
+        assertThat(result.message()).contains("종료 코드 1");
+        assertThat(result.stages()).extracting(StageTime::stage)
+                .containsExactly(FeedCollectStage.SELECT, FeedCollectStage.METADATA);
+        assertThat(result.stages().getLast().finishedAt()).isEqualTo(result.finishedAt());
+        assertThat(collectService.getCollectStatus()).isEqualTo(result);
+        verify(pusher, never()).pushLog(any());
     }
 
     @Test
