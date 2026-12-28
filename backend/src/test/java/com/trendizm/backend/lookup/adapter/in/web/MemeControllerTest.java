@@ -146,7 +146,7 @@ class MemeControllerTest {
     void 목록() throws Exception {
         LookupMemesResponse summary = new LookupMemesResponse(1L, "알잘딱깔센", "https://youtube.com/watch?v=al01", null,
                 null, null, null, false, LocalDateTime.now(), 3,
-                new LookupMemesResponse.TopOpinion(9L, "알아서 잘 딱", "밈장인", 5, 2, LocalDateTime.now()));
+                new LookupMemesResponse.TopOpinion(9L, "알아서 잘 딱", "알아서 잘 딱 깔끔하고 센스 있게", List.of("이건 알잘딱깔센으로 해 줘"), "밈장인", 5, 2, LocalDateTime.now()));
         given(memeService.getMemes(new MemeListQuery("알", MemeSite.ALL, MemeSort.LATEST, 1, 10)))
                 .willReturn(new PageResponse<>(List.of(summary), 1, 10, 11, 2, false));
 
@@ -157,6 +157,8 @@ class MemeControllerTest {
                 .andExpect(jsonPath("$.content[0].sourceSubforumUrl").value(nullValue()))
                 .andExpect(jsonPath("$.content[0].opinionCount").value(3))
                 .andExpect(jsonPath("$.content[0].topOpinion.commentCount").value(2))
+                .andExpect(jsonPath("$.content[0].topOpinion.content").value("알아서 잘 딱 깔끔하고 센스 있게"))
+                .andExpect(jsonPath("$.content[0].topOpinion.examples[0]").value("이건 알잘딱깔센으로 해 줘"))
                 .andExpect(jsonPath("$.page").value(1));
     }
 

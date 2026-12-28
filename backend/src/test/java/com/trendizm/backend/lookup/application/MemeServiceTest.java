@@ -220,6 +220,24 @@ class MemeServiceTest {
     }
 
     @Test
+    @DisplayName("대표 의견에 본문과 예문을 담고, 예문이 없으면 빈 배열이다")
+    void 목록_대표_의견_본문_예문() {
+        interpretationRepository.save(MemeInterpretation.create(
+                tmiVideo.getId(), 1L, "너무 많은 정보", "굳이 몰라도 되는 정보를 말한다", List.of("그건 TMI야", "TMI 하나 풀게")));
+        opinion(tmiPost, 1L, "예문 없는 뜻", 0);
+
+        List<LookupMemesResponse> memes = memeService.getMemes(list("tmi", MemeSite.ALL, MemeSort.LATEST)).content();
+
+        LookupMemesResponse.TopOpinion withExamples = memes.stream()
+                .filter(meme -> meme.id().equals(tmiVideo.getId())).findFirst().orElseThrow().topOpinion();
+        assertThat(withExamples.content()).isEqualTo("굳이 몰라도 되는 정보를 말한다");
+        assertThat(withExamples.examples()).containsExactly("그건 TMI야", "TMI 하나 풀게");
+        LookupMemesResponse.TopOpinion withoutExamples = memes.stream()
+                .filter(meme -> meme.id().equals(tmiPost.getId())).findFirst().orElseThrow().topOpinion();
+        assertThat(withoutExamples.examples()).isEmpty();
+    }
+
+    @Test
     @DisplayName("사이트로 거른다(하위 주소 포함). 다른 사이트 주소 안에 이름만 들어간 것은 그 사이트로 보지 않고, 나머지는 기타다")
     void 목록_사이트() {
         for (String url : List.of("https://vm.tiktok.com/ZS1", "https://www.instagram.com/p/abc/",

@@ -104,6 +104,18 @@
   font-weight: var(--weight-semibold);
 }
 
+/* 의견 본문: 두 줄까지 보이고 넘치면 말줄임 */
+.topBody {
+  display: -webkit-box;
+  margin-top: var(--space-2);
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
 .quotes {
   display: flex;
   flex-direction: column;

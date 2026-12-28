@@ -1,0 +1,45 @@
+/* [제목 복사] 버튼과 그 아래 말풍선. 버튼이 카드 오른쪽 끝에 있어 말풍선은 오른쪽 끝을 맞춰 아래로 띄운다(좁은 화면에서 넘치지 않게) */
+.wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.bubble {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: var(--z-popover);
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 10px;
+  background: var(--color-bg-inverse);
+  color: #fff;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: 1.4;
+  animation: bubble-in 0.16s ease-out;
+}
+
+/* 꼬리: 말풍선 위쪽에서 버튼을 가리킨다 */
+.bubble::before {
+  position: absolute;
+  right: 16px;
+  bottom: 100%;
+  border: 6px solid transparent;
+  border-bottom-color: var(--color-bg-inverse);
+  content: "";
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble {
+    animation: none;
+  }
+}

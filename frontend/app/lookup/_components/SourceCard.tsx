@@ -82,7 +82,7 @@ export default function SourceCard({ meme, showActions = true, saved }: SourceCa
           {/* 출처는 포인트 색(파랑)으로 구분한다 */}
           <dd className="text-blue">
             <a href={meme.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">
-              {meme.sourceUrl.replace(/^https?:\/\//, "")}
+              {meme.sourceUrl}
             </a>
             {subforum && meme.title && (
               <p className={styles.hint}>원문이 열리지 않으면 게시판에서 제목으로 찾아보세요</p>
