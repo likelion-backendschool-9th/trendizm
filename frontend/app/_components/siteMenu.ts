@@ -65,9 +65,15 @@ export function isStandalonePath(pathname: string) {
   return isAdminPath(pathname) || isUnder(pathname, "/intro");
 }
 
-// 로그인·회원가입·비밀번호 찾기·탈퇴 완료 화면에서는 사이드바를 보이지 않는다(가운데 폼이나 안내 하나만 두는 화면이다).
-const AUTH_PATHS = ["/login", "/signup", "/forgot-password", "/withdrawn"];
+// 로그인·로그인 확인·회원가입·비밀번호 찾기·탈퇴 완료 화면에서는 사이드바를 보이지 않는다(가운데 폼이나 안내 하나만 두는 화면이다).
+const LOGIN_CHECK_PATH = "/login-check";
+const AUTH_PATHS = ["/login", LOGIN_CHECK_PATH, "/signup", "/forgot-password", "/withdrawn"];
 
 export function isAuthPath(pathname: string) {
   return AUTH_PATHS.some((href) => isUnder(pathname, href));
+}
+
+// 로그인 상태를 다시 확인하는 화면(#346). 로그인했는지 모르므로 헤더의 계정 버튼을 보이지 않는다.
+export function isLoginCheckPath(pathname: string) {
+  return pathname === LOGIN_CHECK_PATH;
 }

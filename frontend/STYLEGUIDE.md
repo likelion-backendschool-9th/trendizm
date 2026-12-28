@@ -83,7 +83,7 @@
 - **헤더**(`app/_components/SiteHeader.tsx`): 화면 위에 붙고(`position: sticky`) 화면 폭을 다 쓴다. 높이 `--header-height` 60px(모바일 56px), 좌우 `--header-gutter` 20px. 왼쪽에 로고, 오른쪽에 계정 버튼(로그인했으면 알림·닉네임·로그아웃)만 둔다. 메뉴는 헤더에 두지 않는다.
 - **사이드바**(`app/_components/SiteSidebar.tsx`): 1024px 이상에서 헤더 아래 왼쪽에 붙어 따라온다. 폭 `--sidebar-width` 240px, 스크롤바는 보이지 않는다. 구역은 서비스 메뉴 → 지금 많이 찾는 단어 → 내 공간 순서다. 아직 화면이 없는 메뉴는 누를 수 없게 하고 "준비 중"을 붙인다.
 - 헤더와 사이드바의 크기·여백·글자 크기는 서로 맞춰 정한 값이다(메뉴 한 줄 38px, 아이콘 24px, 15px/600 등). 바꿀 때는 두 CSS 파일(`SiteHeader.module.css`, `SiteSidebar.module.css`)의 머리말을 먼저 읽는다.
-- **사이드바가 없는 화면**: 관리자(`/admin`, 헤더·푸터도 없고 자체 메뉴를 쓴다)와 로그인·회원가입·비밀번호 찾기·탈퇴 완료.
+- **사이드바가 없는 화면**: 관리자(`/admin`, 헤더·푸터도 없고 자체 메뉴를 쓴다)와 로그인·로그인 확인·회원가입·비밀번호 찾기·탈퇴 완료.
 - **푸터**(`SiteFooter.tsx`)는 본문 칸 안에 둔다. 사이드바가 화면 높이만큼 붙어 있어서 그 아래로 깔리지 않게 하려는 것이다.
 
 화면 폭 기준:
@@ -433,7 +433,7 @@ b 묶음 화면의 뼈대:
 - 가입 후 추가정보: 한 화면에 질문 하나씩 묻는다(`.container-medium`). 진행 막대 → 질문 → 조건 안내 → 알약(`.chip-lg`) → 아래에 이전 / 건너뛰기 / 다음. 질문과 선택지는 백엔드 테이블에 있고(`GET /api/members/me/further`), 처음 넣는 목록은 `backend/src/main/resources/db/further-questions.sql`에 있다.
 - 마이페이지 설정: 카드 위쪽에 입력칸, 아래 띠에 안내와 저장 버튼.
 - 되돌리기 어려운 일(회원 탈퇴)은 설정 화면 안에서 펼치지 않고 따로 둔 화면에서 한다. 설정 화면에는 그 화면으로 가는 링크만 두고, 끝나면 완료 화면을 보인다. 메뉴에 없는 하위 화면은 `app/mypage/layout.tsx`의 `subpages`에 적어 경로와 고른 메뉴가 맞게 보이게 한다.
-- 완료·안내 화면(메일 발송, 탈퇴 완료)은 가운데 좁은 폭에 아이콘 → 제목 → 한 줄 설명 → 안내 상자 → 다음 행동 순서로 놓는다(`app/_components/auth.module.css`).
+- 완료·안내 화면(메일 발송, 로그인 확인, 탈퇴 완료)은 가운데 좁은 폭에 아이콘 → 제목 → 한 줄 설명 → 안내 상자 → 다음 행동 순서로 놓는다(`app/_components/auth.module.css`).
 - 브라우저 기본 말풍선 대신 입력칸 아래에 오류를 띄운다(`noValidate`).
 
 ### 관리자 메뉴
@@ -500,6 +500,7 @@ b 묶음 화면의 뼈대:
 | `/rating`, `/rating/cate/…`, `/rating/[id]/like·dislike` | 호·불호 평점 | b (카테고리 선택만 기본) |
 | `/item`, `/item/cate/…`, `/item/[id]`, `/item/new` | 트렌드 아이템 | b |
 | `/login`, `/signup` | 로그인, 회원가입 | b |
+| `/login-check` | 로그인 확인(재발급이 서버 오류로 실패했을 때 다시 확인한다. 헤더의 계정 버튼을 비운다) | 기본 |
 | `/signup/further` | 가입 후 추가정보(한 화면에 질문 하나) | 기본 |
 | `/forgot-password`, `/forgot-password/sent` | 비밀번호 찾기 | 기본 |
 | `/mypage`, `/mypage/saved`, `/mypage/privacy`, `/mypage/clusters` | 마이페이지 | 기본 |

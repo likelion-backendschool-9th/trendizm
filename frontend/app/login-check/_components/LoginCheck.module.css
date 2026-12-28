@@ -1,0 +1,36 @@
+/* 로그인 확인 화면. 틀은 app/_components/auth.module.css를 쓰고, 여기서는 가운데 정렬과 진행 상황 줄만 정한다. */
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* 모바일에서 마지막 낱말만 다음 줄로 떨어지지 않게 줄 길이를 맞춘다 */
+.head p {
+  text-wrap: balance;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: var(--text-md);
+}
+
+.rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.rows dt {
+  color: var(--color-text-secondary);
+}
+
+.rows dd {
+  font-weight: var(--weight-semibold);
+  /* 남은 초가 바뀔 때 글자가 흔들리지 않게 숫자 폭을 맞춘다 */
+  font-variant-numeric: tabular-nums;
+}

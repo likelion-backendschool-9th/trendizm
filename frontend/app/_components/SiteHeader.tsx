@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import styles from "@/app/_components/SiteHeader.module.css";
 import NotificationBell, { useUnreadCount } from "@/app/_components/NotificationBell";
-import { isStandalonePath, isUnder, SITE_MENU } from "@/app/_components/siteMenu";
+import { isLoginCheckPath, isStandalonePath, isUnder, SITE_MENU } from "@/app/_components/siteMenu";
 import { useLoginMember } from "@/app/_components/useLoginMember";
 import Icon from "@/components/Icon";
 import Logo from "@/components/Logo";
@@ -16,6 +16,7 @@ import { logout } from "@/lib/logout";
 // 로그인했으면 로그인/회원가입 대신 알림, 닉네임(마이페이지), 로그아웃을 보인다. 관리자(role ADMIN)면 관리자 화면 링크도 보인다(#292).
 // 링크를 숨기는 것은 편의이고, 관리자가 아니면 막는 것은 proxy.ts(404)다.
 // 로그인 여부는 처음 그릴 때 한 번 /api/auth/me로 확인한다. 로그인·가입·로그아웃은 전체 이동을 하므로 그때 다시 확인된다.
+// 로그인 확인 화면(/login-check)에서는 확인하지 않고 계정 버튼을 비워 둔다. 로그인 버튼이 보이면 로그인이 풀린 것처럼 보이고, 확인은 그 화면이 한다(#346).
 // 안 읽은 알림 수(SSE 연결)는 여기서 한 번만 받아 두 알림 버튼에 넘긴다.
 // 데스크톱·모바일 헤더를 둘 다 그리고 CSS로 하나를 숨기므로, 알림 버튼마다 연결하면 탭 하나가 연결을 2개 연다.
 // 와이어프레임에 없던 것: 알림(종 아이콘). WBS 11.2·11.6으로 추가된 기능이고 로그인했을 때만 보인다(NotificationBell.tsx).
@@ -75,7 +76,9 @@ function firstLetter(nickname: string): string {
 
 export default function SiteHeader() {
   const pathname = usePathname();
-  const member = useLoginMember();
+  const loginUnknown = isLoginCheckPath(pathname);
+  const checked = useLoginMember(!loginUnknown);
+  const member = loginUnknown ? undefined : checked;
   // 훅은 아래 return null보다 먼저 불러야 한다. 관리자·서비스 소개 화면에서는 헤더가 없으므로 연결하지 않는다
   const unread = useUnreadCount(Boolean(member) && !isStandalonePath(pathname));
   const scrollingDown = useScrollingDown();
@@ -94,7 +97,7 @@ export default function SiteHeader() {
           </Link>
           {/* 메뉴는 사이드바(SiteSidebar.tsx)에 있다. 계정 버튼을 오른쪽 끝으로 민다 */}
           <div className={styles.spacer} />
-          {/* 확인하는 동안은 비워 둔다(로그인이 잠깐 보였다가 바뀌지 않게). 자리는 유지한다 */}
+          {/* 확인하는 동안과 로그인 확인 화면에서는 비워 둔다(로그인이 잠깐 보였다가 바뀌지 않게). 자리는 유지한다 */}
           <div className={styles.account} style={{ visibility: member === undefined ? "hidden" : undefined }}>
             {member ? (
               <>

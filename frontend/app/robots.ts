@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
         "/mypage",
         "/chat",
         "/login",
+        "/login-check",
         "/signup",
         "/forgot-password",
         "/withdrawn",
