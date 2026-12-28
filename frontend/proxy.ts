@@ -5,6 +5,7 @@
 // 그래서 access_token이 없으면 바로 로그인으로 보내지 않고 /api/auth/session에서 재발급을 먼저 시도한다.
 //   access_token 있음 → 그대로 통과(/admin은 아래 관리자 확인을 거친다)
 //   없음 → /api/auth/session?next=원래주소 → 재발급 성공: 원래 주소 / 실패: /login?next=원래주소
+//          (5xx·네트워크 오류라 로그인이 풀렸는지 모르면 /login-check?next=원래주소)
 //
 // 배포에서 Next는 nginx 뒤라 request.nextUrl이 내부 주소(localhost)다. proxy는 경로만 있는 Location을 허용하지 않아
 // 절대 주소가 필요하므로, 주소의 출처는 nginx가 넘겨 주는 X-Forwarded-Host·X-Forwarded-Proto(없으면 Host)로 만든다
@@ -72,7 +73,7 @@ function adminSessionMissing() {
   return new NextResponse(null, { status: 401, headers: PRIVATE });
 }
 
-/** 재발급을 시도하고 원래 주소로 돌아온다. 실패하면 /api/auth/session이 로그인 화면으로 보낸다 */
+/** 재발급을 시도하고 원래 주소로 돌아온다. 실패하면 /api/auth/session이 로그인 화면이나 다시 확인하는 화면(/login-check)으로 보낸다 */
 function toSession(request: NextRequest) {
   const url = publicUrl(request);
   url.pathname = "/api/auth/session";

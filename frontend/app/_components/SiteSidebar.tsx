@@ -13,7 +13,7 @@ import { POPULAR_SEARCHES_PATH, type PopularSearch } from "@/lib/popularSearches
 // 공통 사이드바. 데스크톱(1024px 이상)에서 헤더 아래 왼쪽에 붙어 따라온다.
 // 구성: 서비스 메뉴 → 지금 많이 찾는 단어(인기 검색어 API, lib/popularSearches.ts) → 내 공간(마이페이지, 저장한 콘텐츠와 보관함 항목들).
 // 폭·여백·항목 높이·글자 크기는 SiteSidebar.module.css 머리말에 적혀 있다.
-// 관리자 화면과 로그인·회원가입·비밀번호 찾기·탈퇴 완료 화면에서는 보이지 않는다. 1023px 이하에서는 CSS가 숨기고,
+// 관리자 화면과 로그인·로그인 확인·회원가입·비밀번호 찾기·탈퇴 완료 화면에서는 보이지 않는다. 1023px 이하에서는 CSS가 숨기고,
 // 그때는 하단 고정 내비(SiteHeader.tsx)가 같은 메뉴를 보여 준다.
 
 type SidebarLink = {

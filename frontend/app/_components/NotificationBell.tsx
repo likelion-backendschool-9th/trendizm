@@ -49,6 +49,11 @@ const LIST_SIZE = 10;
 /** 다시 연결할 때 기다리는 시간. 실패가 이어지면 두 배씩 늘려 최대 1분 */
 const RETRY_MIN_MS = 2_000;
 const RETRY_MAX_MS = 60_000;
+/**
+ * 기다리는 시간에 무작위로 더 붙이는 비율(최대 50%, 그래서 가장 길면 1분 30초).
+ * 백엔드가 다시 시작되면 모든 탭이 동시에 끊긴다. 간격이 같으면 탭들이 한꺼번에 재발급·재연결하므로 시각을 흩어 놓는다
+ */
+const RETRY_JITTER = 0.5;
 
 /** 누르면 질문 글로 가는 아이템 알림 */
 const ITEM_ACTIVITY_TYPES = new Set(["item-recommendation", "item-comment", "item-reply", "item-unlocked"]);
@@ -169,7 +174,7 @@ export function useUnreadCount(enabled: boolean): UnreadState {
       retryTimer = setTimeout(() => {
         retryTimer = undefined;
         void refreshThenConnect();
-      }, delay);
+      }, delay * (1 + Math.random() * RETRY_JITTER));
       retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS);
     }
 

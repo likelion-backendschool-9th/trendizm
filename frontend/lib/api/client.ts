@@ -7,6 +7,8 @@
 // - 401(로그인 만료)이면 /api/auth/reissue로 토큰을 한 번 새로 받고 원래 요청을 다시 보낸다.
 //   재발급이 401이어도 다시 보낸다. 다른 탭이 먼저 재발급해 쿠키가 이미 바뀌었을 수 있기 때문이다.
 //   그래도 401이면 로그인 화면으로 보낸다(redirectOnUnauthorized: false로 끌 수 있다).
+//   재발급이 네트워크 오류나 5xx로 실패하면 로그인이 풀렸는지 알 수 없다. 이때는 401이 아니라
+//   code "REISSUE_UNAVAILABLE"인 ApiError(status는 0 또는 5xx)를 던지고, 로그인 화면으로 보내지 않는다.
 // - 실패하면 ApiError를 던진다. code, message, errors(필드별 오류)가 들어 있다.
 //   서버에 닿지 못한 경우도 code "NETWORK_ERROR"인 ApiError라서 instanceof ApiError 하나로 처리한다.
 //   (Next 서버에 못 닿으면 status 0, Next 서버가 백엔드에 못 닿으면 status 502)
@@ -90,6 +92,12 @@ async function request(path: string, options: ApiFetchOptions, accept: string): 
     // 200: 새 토큰으로 다시 보낸다. 401: 다른 탭이 먼저 재발급했을 수 있으니 바뀐 쿠키로 한 번 더 보낸다
     if (reissueStatus === 200 || reissueStatus === 401) {
       response = await send();
+    } else if (reissueStatus === 0 || reissueStatus >= 500) {
+      // 백엔드나 Redis가 잠깐 멈춘 것일 수 있다. 401로 끝내면 로그인돼 있는 회원을 로그인 화면으로 보낸다
+      throw new ApiError(reissueStatus, {
+        code: "REISSUE_UNAVAILABLE",
+        message: "로그인 상태를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      });
     }
   }
 
