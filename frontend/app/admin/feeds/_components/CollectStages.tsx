@@ -35,8 +35,11 @@ export default function CollectStages({ progress, log }: { progress: FeedCollect
   }, [log]);
 
   const running = progress.state === "RUNNING";
+  const started = progress.stages.map((time) => time.stage);
+  // 진행 중이면 시작한 단계와 그 뒤에 남은 단계를 보인다. 서버의 feed_pipeline.py가 예전 파일이면 분석 단계를 건너뛰고 저장으로 간다.
   // 끝났으면 시작한 단계만 보인다. 새 영상이 없으면 대상 고르기에서 끝난다
-  const stages = running ? STAGES : progress.stages.map((time) => time.stage);
+  const lastStarted = STAGES.findLastIndex((stage) => started.includes(stage));
+  const stages = running ? STAGES.filter((stage, index) => started.includes(stage) || index > lastStarted) : started;
 
   return (
     <ol className={styles.stages}>
@@ -150,6 +153,8 @@ function MetadataDetail({ status, progress }: DetailProps) {
     );
   }
   if (status === "stopped") return <Text>영상 정보를 받다가 멈췄어요.</Text>;
+  // 받은 수(readyCount)는 분석 단계로 넘어갈 때 온다. 예전 feed_pipeline.py는 알려 주지 않아 0으로 남으므로 건수를 쓰지 않는다
+  if (!progress.stages.some((time) => time.stage === "ANALYZE")) return <Text>영상 정보를 받았어요.</Text>;
   const excluded = progress.targetCount - progress.readyCount;
   return (
     <Text>
