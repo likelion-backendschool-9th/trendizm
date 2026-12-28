@@ -24,6 +24,9 @@ const RETRY_MAX_MS = 30_000;
  */
 const SILENCE_LIMIT_MS = 60_000;
 
+/** 4xx지만 기다리면 풀리는 것: 요청 시간 초과, 요청이 너무 많음. 서버 오류처럼 다시 연결한다 */
+const RETRYABLE_4XX = [408, 429];
+
 /**
  * - connecting: 연결하는 중, live: 받는 중, retrying: 끊겨서 다시 연결하는 중
  * - ended: 수집 중이 아니라서 서버가 닫음
@@ -121,7 +124,12 @@ export function useCollectStream() {
           return { connection: "signed-out", error: null };
         }
         // 그 밖의 4xx는 다시 보내도 같다. 네트워크 오류(0)·서버 오류와 멈춘 연결(AbortError)은 다시 연결한다
-        if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        if (
+          error instanceof ApiError &&
+          error.status >= 400 &&
+          error.status < 500 &&
+          !RETRYABLE_4XX.includes(error.status)
+        ) {
           return { connection: "failed", error: error.message };
         }
         return null;
