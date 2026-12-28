@@ -1,5 +1,6 @@
 // 챗봇 API. 백엔드 chat.application.dto와 같은 모양이다.
 import { apiFetch, apiStream } from "@/lib/api/client";
+import { readSseEvents } from "@/lib/api/sse";
 import { ApiError, networkError, type ErrorResponse, type PageResponse } from "@/lib/api/types";
 
 /** 답변의 근거 문서 */
@@ -109,7 +110,7 @@ export async function askQuestion(
 ): Promise<ChatAnswerResult> {
   const response = await apiStream("/api/chat/messages", { method: "POST", body, signal });
   onStart();
-  for await (const { event, data } of readEvents(response, signal)) {
+  for await (const { event, data } of readSseEvents(response, signal)) {
     if (event === "sources") {
       onSources((data as { sources: ChatSource[] }).sources);
     } else if (event === "delta") {
@@ -122,38 +123,4 @@ export async function askQuestion(
   }
   // done도 error도 없이 끝났다(서버가 꺼짐 등)
   throw networkError();
-}
-
-/** SSE 본문을 이벤트 단위로 읽는다. 이벤트는 빈 줄로 나뉘고, 조각은 이벤트나 글자 중간에서도 끊겨 온다 */
-async function* readEvents(response: Response, signal: AbortSignal): AsyncGenerator<{ event: string; data: unknown }> {
-  if (!response.body) {
-    throw networkError();
-  }
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) return;
-      buffer += value;
-      const blocks = buffer.split("\n\n");
-      buffer = blocks.pop() ?? "";
-      for (const block of blocks) {
-        let event = "";
-        let data = "";
-        for (const line of block.split("\n")) {
-          if (line.startsWith("event:")) event = line.slice("event:".length).trim();
-          else if (line.startsWith("data:")) data += line.slice("data:".length);
-        }
-        if (event && data) {
-          yield { event, data: JSON.parse(data) };
-        }
-      }
-    }
-  } catch (error) {
-    // 읽는 도중 연결이 끊기면 브라우저마다 다른 오류가 난다. 우리가 멈춘 것이 아니면 네트워크 오류로 본다
-    throw signal.aborted ? error : networkError();
-  } finally {
-    reader.cancel().catch(() => {});
-  }
 }

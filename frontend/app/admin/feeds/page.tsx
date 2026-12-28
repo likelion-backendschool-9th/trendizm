@@ -30,7 +30,7 @@ import {
   parseFeedScreenQuery,
   type FeedScreenQuery,
 } from "@/app/admin/feeds/_lib/query";
-import type { AdminCluster, AdminFeed, AdminFeedStats, FeedCollectProgress } from "@/app/admin/feeds/_lib/types";
+import type { AdminCluster, AdminFeed, AdminFeedStats } from "@/app/admin/feeds/_lib/types";
 import { serverFetch } from "@/lib/api/server";
 import type { PageResponse } from "@/lib/api/types";
 
@@ -113,7 +113,7 @@ async function FeedsSection({ searchParams }: Pick<Props, "searchParams">) {
       {state.tab === "clusters" ? (
         <ClusterSection state={state} />
       ) : state.tab === "collect" ? (
-        <CollectSection />
+        <CollectPanel />
       ) : (
         <FeedSection state={state} />
       )}
@@ -299,15 +299,4 @@ async function ClusterSection({ state }: { state: FeedScreenQuery }) {
       />
     </AdminStack>
   );
-}
-
-async function CollectSection() {
-  let progress: FeedCollectProgress;
-  try {
-    progress = await serverFetch<FeedCollectProgress>("/api/admin/feeds/status", { withAuth: true });
-  } catch (error) {
-    return adminLoadError(error, feedScreenHref(parseFeedScreenQuery({}), { tab: "collect" }));
-  }
-
-  return <CollectPanel initial={progress} />;
 }
