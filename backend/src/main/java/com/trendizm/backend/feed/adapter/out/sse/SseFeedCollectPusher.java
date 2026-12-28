@@ -4,6 +4,7 @@ import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse;
 import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse.LogLine;
 import com.trendizm.backend.feed.application.port.out.external.FeedCollectPusher;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -35,6 +36,12 @@ public class SseFeedCollectPusher implements FeedCollectPusher {
     /** 동시에 열 수 있는 연결 수(관리자 모두 합쳐서). 넘으면 가장 오래된 연결을 닫는다 */
     static final int MAX_CONNECTIONS = 10;
 
+    /**
+     * 보내는 스레드의 최대 수. 느린 화면에 쓰다 막힌 연결은 밀려나도 스레드가 바로 끝나지 않으므로, 스레드가 끝날 때까지 센다.
+     * 이만큼 차 있으면 새 연결을 받지 않는다
+     */
+    static final int MAX_THREADS = MAX_CONNECTIONS * 2;
+
     /** 들고 있는 최대 로그 줄 수. 넘으면 오래된 줄부터 버린다. 영상 3,129건을 처음 모을 때 약 3,200줄이 나온다 */
     static final int MAX_LOG_LINES = 10_000;
 
@@ -53,13 +60,14 @@ public class SseFeedCollectPusher implements FeedCollectPusher {
     static final String LOG_EVENT = "log";
     static final String STATUS_EVENT = "status";
 
-    /** 연결 수 제한으로 밀려난 연결에 닫기 전에 보낸다. 화면은 이 이벤트를 받으면 다시 연결하지 않는다 */
+    /** 연결 수 제한으로 밀려났거나 받지 못한 연결에 닫기 전에 보낸다. 화면은 이 이벤트를 받으면 다시 연결하지 않는다 */
     static final String EVICTED_EVENT = "evicted";
 
     /** 아래 모든 값과 Run·Connection의 필드를 지킨다. 잡은 채로 화면에 보내지 않는다 */
     private final ReentrantLock lock = new ReentrantLock();
     /** 보낼 것이 생겼거나 연결을 닫아야 한다 */
     private final Condition changed = lock.newCondition();
+    /** 보내는 스레드가 아직 끝나지 않은 연결. 오래된 순이다 */
     private final Deque<Connection> connections = new ArrayDeque<>();
     /** 마지막 수집 */
     private Run run = Run.idle();
@@ -95,6 +103,10 @@ public class SseFeedCollectPusher implements FeedCollectPusher {
         private Connection(SseEmitter emitter, Run run) {
             this.emitter = emitter;
             this.run = run;
+        }
+
+        private boolean isOpen() {
+            return !closed && !evicted;
         }
 
         private boolean hasNews() {
@@ -146,20 +158,17 @@ public class SseFeedCollectPusher implements FeedCollectPusher {
         }
     }
 
+    /**
+     * 밀려난 연결은 표시만 하고 그 연결의 스레드가 닫는다. 여기서 emitter.complete()를 부르면 안 된다.
+     * complete()는 send()와 같은 잠금을 써서, 쓰기가 막힌 연결이면 새 연결까지 Tomcat 쓰기 제한 시간(기본 60초) 동안 멈춘다.
+     */
     @Override
     public SseEmitter subscribe() {
         SseEmitter emitter = newEmitter();
-        Connection connection;
-        lock.lock();
-        try {
-            connection = new Connection(emitter, run);
-            connections.addLast(connection);
-            while (connections.size() > MAX_CONNECTIONS) {
-                connections.removeFirst().evicted = true;
-            }
-            changed.signalAll();
-        } finally {
-            lock.unlock();
+        Connection connection = register(emitter);
+        if (connection == null) {
+            log.warn("피드 수집 SSE의 보내는 스레드가 {}개라 새 연결을 받지 않았습니다", MAX_THREADS);
+            return refuse(emitter);
         }
         emitter.onCompletion(() -> close(connection));
         emitter.onTimeout(emitter::complete);
@@ -183,12 +192,43 @@ public class SseFeedCollectPusher implements FeedCollectPusher {
         }
     }
 
+    /** 연결을 목록에 넣고, 한도를 넘으면 가장 오래된 연결을 밀어낸다. 스레드가 이미 가득 찼으면 null */
+    private Connection register(SseEmitter emitter) {
+        lock.lock();
+        try {
+            if (connections.size() >= MAX_THREADS) {
+                return null;
+            }
+            Connection connection = new Connection(emitter, run);
+            connections.addLast(connection);
+            List<Connection> open = connections.stream().filter(Connection::isOpen).toList();
+            if (open.size() > MAX_CONNECTIONS) {
+                open.getFirst().evicted = true;
+                changed.signalAll();
+            }
+            return connection;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** evicted만 보내고 닫는 응답. 아직 브라우저와 이어지기 전이라 Spring이 모아 두었다가 응답할 때 보내므로, 스레드가 필요 없다 */
+    private static SseEmitter refuse(SseEmitter emitter) {
+        try {
+            emitter.send(SseEmitter.event().name(EVICTED_EVENT).data(""));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        emitter.complete();
+        return emitter;
+    }
+
     /** 새 연결의 emitter (테스트에서 바꾼다) */
     SseEmitter newEmitter() {
         return new SseEmitter(TIMEOUT.toMillis());
     }
 
-    /** 지금 열린 연결 수 (테스트용) */
+    /** 보내는 스레드가 아직 끝나지 않은 연결 수 (테스트용) */
     int connectionCount() {
         lock.lock();
         try {
@@ -198,11 +238,11 @@ public class SseFeedCollectPusher implements FeedCollectPusher {
         }
     }
 
+    /** 연결이 끝났다고 표시한다. 목록에서는 보내는 스레드가 끝날 때 뺀다 */
     private void close(Connection connection) {
         lock.lock();
         try {
             connection.closed = true;
-            connections.remove(connection);
             changed.signalAll();
         } finally {
             lock.unlock();
@@ -223,7 +263,16 @@ public class SseFeedCollectPusher implements FeedCollectPusher {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {
-            close(connection);
+            remove(connection);
+        }
+    }
+
+    private void remove(Connection connection) {
+        lock.lock();
+        try {
+            connections.remove(connection);
+        } finally {
+            lock.unlock();
         }
     }
 

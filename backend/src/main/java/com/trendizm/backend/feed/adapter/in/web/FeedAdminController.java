@@ -63,7 +63,7 @@ public class FeedAdminController {
      * - status: 지금 상태(AdminFeedsStatusResponse). 서버를 켠 뒤 실행한 적이 없으면 state가 IDLE이다.
      *   RUNNING이 아닌 상태를 보내면 서버가 연결을 닫는다. 마지막으로 받은 state가 RUNNING인데 닫혔으면 끊긴 것이고,
      *   수집은 서버에서 계속 돌고 있을 수 있으니 다시 연결한다
-     * - evicted: 연결이 너무 많아 밀려났다. 다시 연결하지 않는다
+     * - evicted: 연결이 너무 많아 밀려났거나 새로 받지 못했다. 서버가 연결을 닫고, 화면은 자동으로 다시 연결하지 않는다
      * 헤더는 알림 SSE(NotificationController)와 같다. 중간의 nginx와 Next(BFF)가 응답을 모아 두지 않게 한다.
      */
     @GetMapping(value = "/status", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

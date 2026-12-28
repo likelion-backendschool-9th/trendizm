@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
@@ -135,11 +136,7 @@ class SseFeedCollectPusherTest {
     void 느린_화면() {
         pusher.start();
         pusher.pushStatus(status(FeedCollectJobState.RUNNING));
-        RecordingEmitter slow = new RecordingEmitter();
-        slow.blocked = new CountDownLatch(1);
-        next = slow;
-        pusher.subscribe();
-        await(() -> slow.waiting);
+        RecordingEmitter slow = subscribeStuck();
 
         IntStream.range(0, 100).forEach(i -> pusher.pushLog(line("줄" + i)));
         pusher.pushStatus(status(FeedCollectJobState.COMPLETED));
@@ -165,8 +162,48 @@ class SseFeedCollectPusherTest {
 
         oldest.awaitCompleted();
         assertThat(oldest.events().getLast()).isEqualTo("evicted ");
-        assertThat(pusher.connectionCount()).isEqualTo(SseFeedCollectPusher.MAX_CONNECTIONS);
+        await(() -> pusher.connectionCount() == SseFeedCollectPusher.MAX_CONNECTIONS);
         assertThat(others).noneMatch(RecordingEmitter::completed);
+    }
+
+    @Test
+    @DisplayName("전송이 막힌 연결을 밀어내도 새 연결은 기다리지 않는다. 막힌 연결은 스레드가 끝날 때까지 연결 수에 센다")
+    void 막힌_연결을_밀어냄() {
+        pusher.start();
+        pusher.pushStatus(status(FeedCollectJobState.RUNNING));
+        RecordingEmitter stuck = subscribeStuck();
+        List<RecordingEmitter> others = IntStream.range(0, SseFeedCollectPusher.MAX_CONNECTIONS)
+                .mapToObj(i -> subscribe()).toList();
+
+        others.forEach(emitter -> emitter.awaitEvents(1));
+        assertThat(stuck.completed()).isFalse();
+        assertThat(pusher.connectionCount()).isEqualTo(SseFeedCollectPusher.MAX_CONNECTIONS + 1);
+
+        stuck.blocked.countDown();
+        stuck.awaitCompleted();
+        assertThat(stuck.events().getLast()).isEqualTo("evicted ");
+        await(() -> pusher.connectionCount() == SseFeedCollectPusher.MAX_CONNECTIONS);
+        assertThat(others).noneMatch(RecordingEmitter::completed);
+    }
+
+    @Test
+    @DisplayName("막힌 연결이 쌓여 보내는 스레드가 한도에 닿으면, 새 연결은 evicted만 받고 닫힌다. 막힌 연결이 끝나면 다시 받는다")
+    void 스레드_수_제한() {
+        pusher.start();
+        pusher.pushStatus(status(FeedCollectJobState.RUNNING));
+        List<RecordingEmitter> stuck = IntStream.range(0, SseFeedCollectPusher.MAX_THREADS)
+                .mapToObj(i -> subscribeStuck()).toList();
+
+        RecordingEmitter refused = subscribe();
+        assertThat(refused.completed()).isTrue();
+        assertThat(refused.events()).containsExactly("evicted ");
+        assertThat(pusher.connectionCount()).isEqualTo(SseFeedCollectPusher.MAX_THREADS);
+
+        stuck.forEach(emitter -> emitter.blocked.countDown());
+        await(() -> pusher.connectionCount() == SseFeedCollectPusher.MAX_CONNECTIONS);
+        RecordingEmitter accepted = subscribe();
+        accepted.awaitEvents(1);
+        assertThat(accepted.events()).containsExactly("status RUNNING");
     }
 
     @Test
@@ -207,6 +244,16 @@ class SseFeedCollectPusherTest {
         return emitter;
     }
 
+    /** 첫 전송에서 막힌 연결. blocked를 풀면 이어서 보낸다 */
+    private RecordingEmitter subscribeStuck() {
+        RecordingEmitter emitter = new RecordingEmitter();
+        emitter.blocked = new CountDownLatch(1);
+        next = emitter;
+        pusher.subscribe();
+        await(() -> emitter.waiting);
+        return emitter;
+    }
+
     private static LogLine line(String text) {
         return new LogLine(FeedCollectStage.ANALYZE, AT, text);
     }
@@ -229,8 +276,9 @@ class SseFeedCollectPusherTest {
         }
     }
 
-    /** 보낸 이벤트를 "이름 내용"으로 적어 둔다 */
+    /** 보낸 이벤트를 "이름 내용"으로 적어 둔다. 실제 SseEmitter처럼 send가 막혀 있는 동안에는 complete도 기다린다 */
     private static final class RecordingEmitter extends SseEmitter {
+        private final ReentrantLock writeLock = new ReentrantLock();
         private final List<String> events = new ArrayList<>();
         private final List<String> lines = new ArrayList<>();
         private final CountDownLatch completed = new CountDownLatch(1);
@@ -240,6 +288,15 @@ class SseFeedCollectPusherTest {
 
         @Override
         public void send(SseEventBuilder builder) throws IOException {
+            writeLock.lock();
+            try {
+                record(builder);
+            } finally {
+                writeLock.unlock();
+            }
+        }
+
+        private void record(SseEventBuilder builder) throws IOException {
             if (broken) {
                 throw new IOException("Broken pipe");
             }
@@ -277,7 +334,17 @@ class SseFeedCollectPusherTest {
 
         @Override
         public void complete() {
-            completed.countDown();
+            try {
+                // 기다리는 중에도 @Timeout이 테스트를 끝낼 수 있게 한다
+                writeLock.lockInterruptibly();
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            try {
+                completed.countDown();
+            } finally {
+                writeLock.unlock();
+            }
         }
 
         private synchronized List<String> events() {
