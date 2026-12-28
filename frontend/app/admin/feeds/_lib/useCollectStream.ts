@@ -78,7 +78,8 @@ export function useCollectStream() {
       const connection = new AbortController();
       controller = connection;
       let silenceTimer = window.setTimeout(() => connection.abort(), SILENCE_LIMIT_MS);
-      let receivedAt = Date.now();
+      /** 이 연결에서 마지막으로 받은 시각. 연결하지 못했으면 null이고, 화면에는 앞 연결에서 받은 시각을 그대로 둔다 */
+      let receivedAt: number | null = null;
       const received = () => {
         receivedAt = Date.now();
         window.clearTimeout(silenceTimer);
@@ -135,7 +136,9 @@ export function useCollectStream() {
         return null;
       } finally {
         window.clearTimeout(silenceTimer);
-        if (!stopped) setStream((prev) => (prev.progress ? { ...prev, receivedAt } : prev));
+        if (!stopped) {
+          setStream((prev) => (prev.progress ? { ...prev, receivedAt: receivedAt ?? prev.receivedAt } : prev));
+        }
       }
     }
 
