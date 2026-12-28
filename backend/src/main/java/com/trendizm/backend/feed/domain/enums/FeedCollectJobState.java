@@ -1,7 +1,7 @@
 package com.trendizm.backend.feed.domain.enums;
 
 /**
- * 피드 수집 작업 한 번의 진행 상태 (GET /api/admin/feeds/status). DB에 저장하지 않는다.
+ * 피드 수집 작업 한 번의 진행 상태 (GET /api/admin/feeds/status). DB에 저장하지 않는다. 진행 중의 단계는 FeedCollectStage다.
  * 작업 상태는 서버 메모리에만 있어서 서버를 다시 켜면 IDLE로 돌아간다.
  * 플랫폼별 수집 설정 테이블 feed_collect_statuses(FeedCollectStatus)와는 관계없다.
  */

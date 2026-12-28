@@ -53,7 +53,8 @@ import tools.jackson.dataformat.csv.CsvReadFeature;
  *   쓰지 않게 하고, -X utf8은 입출력을 UTF-8로 고정한다.
  * - 대상은 표준 입력({"links": [...], "clusters": [...]})으로 넘기고, 결과는 표준 출력({"folder", "rows", "errors"})으로 받는다.
  *   명령줄 인자는 ps와 로그에 보여서 쓰지 않는다.
- * - 표준 오류는 줄마다 로그로 남긴다. "progress {처리}/{전체}" 줄은 로그 대신 진행 알림(ProgressListener)으로 넘긴다.
+ * - 표준 오류는 줄마다 로그로 남기고 진행 알림(ProgressListener)으로도 넘긴다. "progress {처리}/{전체}"와
+ *   "ready {정보를 받은 수}/{전체}" 줄은 로그가 아니라 진행 수다. "[실패] {플랫폼} {ID} ({단계}): {이유}" 줄은 이유도 따로 넘긴다.
  *   표준 출력과 동시에 읽는다(한쪽이라도 버퍼가 차면 Python이 멈춘다).
  * - 외부 API 키 네 개(PIPELINE_KEYS)를 시작할 때 백엔드 설정에서 읽어 두고, 실행할 때 같은 이름의 환경 변수로 넘긴다.
  *   로컬은 루트 .env(application-local.yml이 설정으로 읽는다), 운영은 compose.prod.yaml의 환경 변수다.
@@ -104,7 +105,8 @@ public class PythonFeedPipeline implements FeedPipeline {
     private static final Pattern FOLDER = Pattern.compile("^feeds_\\d{8}_\\d{6}$");
     private static final Pattern THUMBNAIL_FILE =
             Pattern.compile("^[a-z]{1,20}_[A-Za-z0-9_-]{1,64}\\.(?:jpg|png|webp|gif)$");
-    private static final Pattern PROGRESS = Pattern.compile("^progress (\\d{1,9})/(\\d{1,9})$");
+    private static final Pattern PROGRESS = Pattern.compile("^(progress|ready) (\\d{1,9})/(\\d{1,9})$");
+    private static final Pattern ERROR = Pattern.compile("^\\[실패] \\S+ \\S+ \\([^)]*\\): (.*)$");
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     // 빈 줄도 한 행으로 읽어야 행의 시작 줄 번호가 맞는다. 빈 줄은 아래에서 직접 건너뛴다
@@ -295,24 +297,46 @@ public class PythonFeedPipeline implements FeedPipeline {
         }
     }
 
-    /** 표준 오류를 줄마다 로그로 남기고, 진행 줄은 listener로 넘긴다 */
+    /** 표준 오류를 줄마다 로그로 남기고 listener로 넘긴다. listener가 실패해도 끝까지 읽는다 */
     private static void readErrors(InputStream stderr, ProgressListener listener) {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(stderr, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 Matcher progress = PROGRESS.matcher(line);
-                if (!progress.matches()) {
+                boolean isProgress = progress.matches();
+                if (!isProgress) {
                     log.info("[feed_pipeline] {}", line);
-                    continue;
                 }
                 try {
-                    listener.onProgress(Integer.parseInt(progress.group(1)), Integer.parseInt(progress.group(2)));
+                    if (isProgress) {
+                        notifyProgress(progress, listener);
+                    } else {
+                        notifyLog(line, listener);
+                    }
                 } catch (RuntimeException e) {
                     log.warn("피드 수집 진행 알림 처리 실패: {}", e.toString());
                 }
             }
         } catch (IOException | UncheckedIOException e) {
             log.debug("피드 수집 파이프라인 표준 오류를 끝까지 읽지 못함: {}", e.toString());
+        }
+    }
+
+    private static void notifyProgress(Matcher progress, ProgressListener listener) {
+        int count = Integer.parseInt(progress.group(2));
+        int total = Integer.parseInt(progress.group(3));
+        if (progress.group(1).equals("ready")) {
+            listener.onReady(count, total);
+        } else {
+            listener.onProgress(count, total);
+        }
+    }
+
+    private static void notifyLog(String line, ProgressListener listener) {
+        listener.onLog(line);
+        Matcher error = ERROR.matcher(line);
+        if (error.matches()) {
+            listener.onError(error.group(1));
         }
     }
 

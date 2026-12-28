@@ -2,7 +2,11 @@ package com.trendizm.backend.feed.application.port.in;
 
 import com.trendizm.backend.feed.application.dto.AdminFeedsResponse;
 import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse.ErrorReason;
 import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse.FailedRow;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse.LogLine;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse.PlatformCount;
+import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse.StageTime;
 import com.trendizm.backend.feed.application.dto.AdminFeedsThumbnailsCleanupResponse;
 import com.trendizm.backend.feed.application.exception.FeedErrorCode;
 import com.trendizm.backend.feed.application.port.FeedCollectService;
@@ -12,6 +16,7 @@ import com.trendizm.backend.feed.application.port.in.lib.FeedThumbnailFilename;
 import com.trendizm.backend.feed.application.port.out.ClusterRepository;
 import com.trendizm.backend.feed.application.port.out.FeedClusterRepository;
 import com.trendizm.backend.feed.application.port.out.FeedRepository;
+import com.trendizm.backend.feed.application.port.out.external.FeedCollectPusher;
 import com.trendizm.backend.feed.application.port.out.external.FeedPipeline;
 import com.trendizm.backend.feed.application.port.out.external.FeedPipelineCluster;
 import com.trendizm.backend.feed.application.port.out.external.FeedPipelineLink;
@@ -22,6 +27,7 @@ import com.trendizm.backend.feed.domain.entity.Cluster;
 import com.trendizm.backend.feed.domain.entity.Feed;
 import com.trendizm.backend.feed.domain.entity.FeedCluster;
 import com.trendizm.backend.feed.domain.enums.FeedCollectJobState;
+import com.trendizm.backend.feed.domain.enums.FeedCollectStage;
 import com.trendizm.backend.feed.domain.enums.FeedFormat;
 import com.trendizm.backend.feed.domain.enums.FeedPlatform;
 import com.trendizm.backend.global.error.BusinessException;
@@ -35,6 +41,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -48,6 +55,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
  * 트렌드 피드 수집. 순위 링크의 영상을 피드 수집 파이프라인(FeedPipeline, python/feed/feed_pipeline.py)으로 분석해
@@ -69,6 +77,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * - 작업은 서버에 하나만 돈다. 실행 중에 다시 시작하면 409다.
  * - 썸네일 정리(찾기·지우기)는 수집과 같이 돌지 않는다. 시작(startCollect)과 정리가 같은 잠금(synchronized)을 쓰고,
  *   수집이 돌고 있으면 정리는 409다. 수집은 썸네일을 복사한 뒤 피드를 저장해서, 같이 돌면 저장 직전의 파일을 지울 수 있다.
+ * - 상태가 바뀌거나 파이프라인이 로그를 내면 연결된 관리자 화면에 보낸다(FeedCollectPusher).
  * - 상태는 메모리에만 둔다. 서버를 다시 켜면 IDLE로 돌아가고, 진행 중이던 작업은 멈춘다. 파이프라인은 SIGTERM을 받으면
  *   Instagram·TikTok 호출 코드가 시작한 실행을 중단한다. Gemini 분석 결과는 파이프라인이 따로 보관해(python/cache/feed_analysis_cache.jsonl)
  *   다시 실행하면 그 영상은 다시 분석하지 않는다.
@@ -92,6 +101,9 @@ public class FeedCollectServiceImpl implements FeedCollectService {
     /** 상태의 failed 목록에 담는 최대 줄 수. 수는 failedCount가 모두 센다 */
     static final int MAX_FAILED_SHOWN = 100;
 
+    /** 상태의 pipelineErrorReasons에 담는 최대 이유 수. 전체 수는 pipelineErrorCount가 센다 */
+    static final int MAX_ERROR_REASONS_SHOWN = 50;
+
     private static final Pattern EXTERNAL_ID = Pattern.compile("^[A-Za-z0-9_-]{1," + Feed.EXTERNAL_ID_MAX_LENGTH + "}$");
 
     private final RankingService rankingService;
@@ -100,6 +112,7 @@ public class FeedCollectServiceImpl implements FeedCollectService {
     private final FeedClusterRepository feedClusterRepository;
     private final FeedPipeline pipeline;
     private final FeedThumbnailStorage thumbnailStorage;
+    private final FeedCollectPusher pusher;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
@@ -111,19 +124,24 @@ public class FeedCollectServiceImpl implements FeedCollectService {
     public FeedCollectServiceImpl(RankingService rankingService, FeedRepository feedRepository,
                                   ClusterRepository clusterRepository, FeedClusterRepository feedClusterRepository,
                                   FeedPipeline pipeline, FeedThumbnailStorage thumbnailStorage,
-                                  TransactionTemplate transactionTemplate, Clock clock) {
+                                  FeedCollectPusher pusher, TransactionTemplate transactionTemplate, Clock clock) {
         this.rankingService = rankingService;
         this.feedRepository = feedRepository;
         this.clusterRepository = clusterRepository;
         this.feedClusterRepository = feedClusterRepository;
         this.pipeline = pipeline;
         this.thumbnailStorage = thumbnailStorage;
+        this.pusher = pusher;
         this.transactionTemplate = transactionTemplate;
         this.clock = clock;
     }
 
     /** 플랫폼과 영상 ID. 같은 영상을 하나로 묶는다 */
     private record FeedKey(FeedPlatform platform, String externalId) {
+    }
+
+    /** 파이프라인이 영상을 처리하지 못한 단계와 이유 */
+    private record ErrorKey(FeedCollectStage stage, String reason) {
     }
 
     /** 검사를 마친 feed.csv 한 줄. clusters는 이름을 다듬고 연관도 높은 순으로 고른 것이다 */
@@ -133,17 +151,22 @@ public class FeedCollectServiceImpl implements FeedCollectService {
     }
 
     /**
-     * 작업 스레드의 진행 상황. publish로 AdminFeedsStatusResponse를 만들어 상태(status)에 넣는다.
-     * 파이프라인 진행 알림(analyzed)은 다른 스레드에서 오므로 publish는 synchronized이고, 끝난 상태를 넣은 뒤에는 바꾸지 않는다.
+     * 작업 스레드의 진행 상황. publish로 AdminFeedsStatusResponse를 만들어 상태(status)에 넣고 화면에 보낸다.
+     * 파이프라인 진행 알림(ProgressListener)은 다른 스레드에서 오므로 publish는 synchronized이고, 끝난 상태를 넣은 뒤에는 바꾸지 않는다.
      */
-    private final class Progress {
+    private final class Progress implements FeedPipeline.ProgressListener {
         private final Instant startedAt;
         private int linkCount;
         private int unsupportedCount;
         private int alreadyCollectedCount;
         private int targetCount;
+        private List<PlatformCount> targetPlatforms = List.of();
+        private int readyCount;
         private int analyzedCount;
         private int pipelineErrorCount;
+        /** 처리하지 못한 이유별 수. 처음 나온 순서다 */
+        private final Map<ErrorKey, Integer> pipelineErrors = new LinkedHashMap<>();
+        private List<ErrorReason> pipelineErrorReasons = List.of();
         private String folder;
         private int rowCount;
         private int createdCount;
@@ -152,8 +175,10 @@ public class FeedCollectServiceImpl implements FeedCollectService {
         private int clusterCreatedCount;
         private int thumbnailMissingCount;
         private final List<FailedRow> failed = new ArrayList<>();
-        /** RUNNING일 때 보여 줄 지금 단계 */
-        private String stage;
+        /** 시작한 단계들. 마지막이 지금 단계다 */
+        private final List<StageTime> stages = new ArrayList<>();
+        /** RUNNING일 때 보여 줄 문구 */
+        private String runningMessage;
         private boolean finished;
 
         private Progress(Instant startedAt) {
@@ -165,19 +190,72 @@ public class FeedCollectServiceImpl implements FeedCollectService {
                 return;
             }
             finished = !state.isActive();
-            if (state.isActive()) {
-                stage = message;
+            Instant finishedAt = null;
+            if (finished) {
+                finishedAt = clock.instant();
+                endStage(finishedAt);
+            } else {
+                runningMessage = message;
             }
-            status = new AdminFeedsStatusResponse(state, startedAt, finished ? clock.instant() : null, linkCount,
-                    unsupportedCount, alreadyCollectedCount, targetCount, analyzedCount, pipelineErrorCount, folder,
-                    rowCount, createdCount, skippedCount, failedCount, clusterCreatedCount, thumbnailMissingCount,
-                    message, List.copyOf(failed));
+            AdminFeedsStatusResponse next = new AdminFeedsStatusResponse(state, startedAt, finishedAt, linkCount,
+                    unsupportedCount, alreadyCollectedCount, targetCount, targetPlatforms, readyCount, analyzedCount,
+                    pipelineErrorCount, pipelineErrorReasons, folder, rowCount, createdCount, skippedCount, failedCount,
+                    clusterCreatedCount, thumbnailMissingCount, message, List.copyOf(failed), List.copyOf(stages));
+            // status를 끝난 상태로 바꾸면 바로 새 수집을 시작할 수 있다. 그 전에 보내야 새 수집의 화면에 섞이지 않는다
+            pusher.pushStatus(next);
+            status = next;
         }
 
-        /** 파이프라인이 영상 하나를 처리했다(파이프라인 실행 스레드에서 불린다) */
-        private synchronized void analyzed(int done, int total) {
-            analyzedCount = Math.min(Math.max(done, 0), targetCount);
-            publish(FeedCollectJobState.RUNNING, stage);
+        /** 다음 단계로 넘어간다. 지금 단계는 끝난 것으로 적는다 */
+        private synchronized void enter(FeedCollectStage stage, String message) {
+            if (finished) {
+                return;
+            }
+            Instant now = clock.instant();
+            endStage(now);
+            stages.add(new StageTime(stage, now, null));
+            publish(FeedCollectJobState.RUNNING, message);
+        }
+
+        private void endStage(Instant finishedAt) {
+            if (!stages.isEmpty()) {
+                StageTime current = stages.removeLast();
+                stages.add(new StageTime(current.stage(), current.startedAt(), finishedAt));
+            }
+        }
+
+        /** 아래 on… 메서드는 파이프라인의 표준 오류를 읽는 스레드에서 불린다 */
+        @Override
+        public synchronized void onProgress(int done, int total) {
+            analyzedCount = Math.clamp(done, 0, targetCount);
+            publish(FeedCollectJobState.RUNNING, runningMessage);
+        }
+
+        @Override
+        public synchronized void onReady(int ready, int total) {
+            if (stages.getLast().stage() == FeedCollectStage.METADATA) {
+                readyCount = Math.clamp(ready, 0, targetCount);
+                enter(FeedCollectStage.ANALYZE, runningMessage);
+            }
+        }
+
+        /** 상태는 여기서 내지 않는다. 파이프라인은 실패한 영상마다 바로 이어서 진행 수(onProgress)를 낸다 */
+        @Override
+        public synchronized void onError(String reason) {
+            pipelineErrorCount++;
+            pipelineErrors.merge(new ErrorKey(stages.getLast().stage(), reason), 1, Integer::sum);
+            pipelineErrorReasons = pipelineErrors.entrySet().stream()
+                    .sorted(Map.Entry.<ErrorKey, Integer>comparingByValue(Comparator.reverseOrder()))
+                    .limit(MAX_ERROR_REASONS_SHOWN)
+                    .map(entry -> new ErrorReason(entry.getKey().stage(), entry.getKey().reason(), entry.getValue()))
+                    .toList();
+        }
+
+        @Override
+        public synchronized void onLog(String line) {
+            if (!finished) {
+                pusher.pushLog(new LogLine(stages.getLast().stage(), clock.instant(), line));
+            }
         }
 
         private synchronized void fail(FeedPipelineRow row, String reason) {
@@ -194,7 +272,8 @@ public class FeedCollectServiceImpl implements FeedCollectService {
             throw new BusinessException(FeedErrorCode.FEED_COLLECT_RUNNING);
         }
         Progress progress = new Progress(clock.instant());
-        progress.publish(FeedCollectJobState.RUNNING, "수집할 영상을 고르는 중입니다.");
+        pusher.start();
+        progress.enter(FeedCollectStage.SELECT, "수집할 영상을 고르는 중입니다.");
         AdminFeedsStatusResponse started = status;
         worker = Thread.ofPlatform().name("feed-collect").daemon(true).start(() -> run(progress));
         return AdminFeedsResponse.Collect.of(started);
@@ -203,6 +282,11 @@ public class FeedCollectServiceImpl implements FeedCollectService {
     @Override
     public AdminFeedsStatusResponse getCollectStatus() {
         return status;
+    }
+
+    @Override
+    public SseEmitter subscribeCollectStatus() {
+        return pusher.subscribe();
     }
 
     @Override
@@ -276,9 +360,9 @@ public class FeedCollectServiceImpl implements FeedCollectService {
                 return;
             }
             List<String> clusterNames = promptClusterNames();
-            progress.publish(FeedCollectJobState.RUNNING, "파이프라인이 영상 " + targets.size()
+            progress.enter(FeedCollectStage.METADATA, "파이프라인이 영상 " + targets.size()
                     + "건의 정보를 모으고 분석하는 중입니다.");
-            FeedPipelineResult result = pipeline.collect(List.copyOf(targets.values()), clusterNames, progress::analyzed);
+            FeedPipelineResult result = pipeline.collect(List.copyOf(targets.values()), clusterNames, progress);
 
             synchronized (progress) {
                 progress.analyzedCount = progress.targetCount;
@@ -287,7 +371,7 @@ public class FeedCollectServiceImpl implements FeedCollectService {
                 progress.rowCount = result.rows().size();
             }
             String saving = "결과(" + result.folder() + ")를 저장하는 중입니다.";
-            progress.publish(FeedCollectJobState.RUNNING, saving);
+            progress.enter(FeedCollectStage.SAVE, saving);
             log.info("피드 수집 파이프라인 끝: {}, 줄 {}, 처리하지 못한 영상 {}", result.folder(), result.rows().size(),
                     result.errorCount());
             for (FeedPipelineRow row : result.rows()) {
@@ -359,11 +443,15 @@ public class FeedCollectServiceImpl implements FeedCollectService {
                 }
             }
         }
+        Map<FeedPlatform, Integer> targetsByPlatform = new EnumMap<>(FeedPlatform.class);
+        targets.keySet().forEach(key -> targetsByPlatform.merge(key.platform(), 1, Integer::sum));
         synchronized (progress) {
             progress.linkCount = links.size();
             progress.unsupportedCount = unsupported;
             progress.alreadyCollectedCount = alreadyCollected;
             progress.targetCount = targets.size();
+            progress.targetPlatforms = targetsByPlatform.entrySet().stream()
+                    .map(entry -> new PlatformCount(entry.getKey(), entry.getValue())).toList();
         }
         return targets;
     }

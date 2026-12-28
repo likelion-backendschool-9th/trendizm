@@ -8,7 +8,8 @@
 - 그 밖: 링크마다 feed.csv 한 줄과 썸네일(가짜 JPEG)을 만든다
   - title: 링크의 title, profile_name: 받은 환경 변수 이름(정렬, 공백으로 구분)
   - clusters: 받은 기존 클러스터 + "쉼표, 있는 이름"을 차례로 연관도 90, 80, 70...으로 쓴다([{"name", "relevance"}, ...])
-  - 링크마다 표준 오류에 "progress {i}/{n}"을 쓴다
+  - 표준 오류에 처음에 "ready {n}/{n}"을, 링크마다 "progress {i}/{n}"을 쓴다. title이 "실패"인 링크는 그 앞에 실제 파이프라인과 같은
+    형식의 "[실패] ..." 줄도 쓴다
   - 끝에 열이 모자란 줄, clusters가 JSON 배열이 아닌 줄, clusters가 예전 형식(이름만 있는 배열)인 줄을 하나씩 더 쓴다
 """
 
@@ -50,6 +51,7 @@ folder = Path(__file__).resolve().parent.parent / "cache" / "feeds_20261206_1530
 environment = " ".join(sorted(os.environ))
 clusters = [{"name": name, "relevance": 90 - 10 * index}
             for index, name in enumerate(payload["clusters"] + ["쉼표, 있는 이름"])]
+print("ready %d/%d" % (len(links), len(links)), file=sys.stderr)
 with open(folder / "feed.csv", "w", encoding="utf-8", newline="") as f:
     writer = csv.writer(f)
     writer.writerow(["platform", "external_id", "format", "title", "profile_name", "thumbnail_file", "source_url",
@@ -60,6 +62,9 @@ with open(folder / "feed.csv", "w", encoding="utf-8", newline="") as f:
         writer.writerow([link["platform"], link["externalId"], "SHORT", link["title"], environment, thumbnail,
                          link["url"], "34", json.dumps(clusters, ensure_ascii=False),
                          "100", link["publishedAt"] or ""])
+        if link["title"] == "실패":
+            print('[실패] %s %s (analysis): Gemini 분석 → HTTP 403 {"error": "(거절): 이유"}'
+                  % (link["platform"], link["externalId"]), file=sys.stderr)
         print("progress %d/%d" % (index, len(links)), file=sys.stderr)
     f.write("youtube,short\r\n")
     writer.writerow(["x", "1", "LONG", "제목", "", "", "https://x.com/i/status/1", "", "not json", "", ""])

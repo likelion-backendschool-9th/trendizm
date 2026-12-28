@@ -8,7 +8,6 @@ import com.trendizm.backend.feed.application.dto.AdminFeedsClustersOpenAllRespon
 import com.trendizm.backend.feed.application.dto.AdminFeedsClustersOpenResponse;
 import com.trendizm.backend.feed.application.dto.AdminFeedsClustersResponse;
 import com.trendizm.backend.feed.application.dto.AdminFeedsResponse;
-import com.trendizm.backend.feed.application.dto.AdminFeedsStatusResponse;
 import com.trendizm.backend.feed.application.dto.AdminFeedsThumbnailsCleanupResponse;
 import com.trendizm.backend.feed.application.port.ClusterService;
 import com.trendizm.backend.feed.application.port.FeedCollectService;
@@ -21,7 +20,10 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
  * 트렌드 피드 관리 (관리자). /api/admin/**은 ADMIN만 쓸 수 있다 (auth/adapter/out/security/SecurityConfig).
@@ -45,7 +48,7 @@ public class FeedAdminController {
     /**
      * 피드 수집을 시작한다. 본문은 없다. 순위 링크 중 아직 피드에 없는 영상을 피드 수집 파이프라인(python/feed/feed_pipeline.py)으로
      * 분석해 피드와 클러스터로 저장한다. 몇 시간 걸릴 수 있어서 작업은 서버에서 따로 돌고, 이 요청은 시작 직후 상태를 202로 준다.
-     * 진행 상황은 GET /api/admin/feeds/status로 본다.
+     * 진행 상황은 GET /api/admin/feeds/status(SSE)로 본다.
      * - 작업이 이미 실행 중이면 409 FEED_COLLECT_RUNNING
      */
     @PostMapping
@@ -54,10 +57,22 @@ public class FeedAdminController {
         return feedCollectService.startCollect();
     }
 
-    /** 피드 수집 작업의 지금 상태와 처리한 개수. 서버를 켠 뒤 실행한 적이 없으면 state가 IDLE이다 */
-    @GetMapping("/status")
-    public AdminFeedsStatusResponse getCollectStatus() {
-        return feedCollectService.getCollectStatus();
+    /**
+     * 피드 수집의 로그와 상태 (SSE). 연결하면 지금까지의 로그와 상태를 먼저 보내고, 이후 바뀔 때마다 보낸다.
+     * - log: 파이프라인 로그 { "lines": [{ "stage", "at", "text" }] }. 연결마다 처음부터 보내므로 화면은 새로 연결하면 로그를 비운다
+     * - status: 지금 상태(AdminFeedsStatusResponse). 서버를 켠 뒤 실행한 적이 없으면 state가 IDLE이다.
+     *   RUNNING이 아닌 상태를 보내면 서버가 연결을 닫는다. 마지막으로 받은 state가 RUNNING인데 닫혔으면 끊긴 것이고,
+     *   수집은 서버에서 계속 돌고 있을 수 있으니 다시 연결한다
+     * - evicted: 연결이 너무 많아 밀려났다. 다시 연결하지 않는다
+     * 헤더는 알림 SSE(NotificationController)와 같다. 중간의 nginx와 Next(BFF)가 응답을 모아 두지 않게 한다.
+     */
+    @GetMapping(value = "/status", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public ResponseEntity<SseEmitter> subscribeCollectStatus() {
+        SseEmitter emitter = feedCollectService.subscribeCollectStatus();
+        return ResponseEntity.ok()
+                .header("X-Accel-Buffering", "no")
+                .header(HttpHeaders.CACHE_CONTROL, "no-cache, no-transform")
+                .body(emitter);
     }
 
     /**

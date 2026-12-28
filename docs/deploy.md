@@ -290,7 +290,7 @@ sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml up 
 
 ### 피드 수집 파이프라인 (#12)
 
-관리자 API `POST /api/admin/feeds`는 순위 링크 중 아직 피드에 없는 영상을 모아 피드(`feeds`)와 클러스터(`clusters`, `feed_clusters`)로 저장한다. 백엔드가 `python/feed/feed_pipeline.py`를 실행하고, 파이프라인이 영상 정보를 모은 뒤 Gemini로 영상을 분석해 결과 폴더(`/home/trendizm/python/cache/feeds_{YYYYMMDD}_{HHmmss}`)에 `feed.csv`와 썸네일을 남기면, 백엔드가 그것을 저장하고 썸네일을 `/home/trendizm/images/feeds`(주소 `/images/feeds/**`)로 복사한다. 몇 시간 걸릴 수 있어서 요청은 시작 직후 202로 끝나고, 진행 상황은 `GET /api/admin/feeds/status`로 본다. 관리자 화면 버튼은 아직 없다.
+관리자 API `POST /api/admin/feeds`는 순위 링크 중 아직 피드에 없는 영상을 모아 피드(`feeds`)와 클러스터(`clusters`, `feed_clusters`)로 저장한다. 백엔드가 `python/feed/feed_pipeline.py`를 실행하고, 파이프라인이 영상 정보를 모은 뒤 Gemini로 영상을 분석해 결과 폴더(`/home/trendizm/python/cache/feeds_{YYYYMMDD}_{HHmmss}`)에 `feed.csv`와 썸네일을 남기면, 백엔드가 그것을 저장하고 썸네일을 `/home/trendizm/images/feeds`(주소 `/images/feeds/**`)로 복사한다. 몇 시간 걸릴 수 있어서 요청은 시작 직후 202로 끝나고, 진행 상황과 파이프라인 로그는 `GET /api/admin/feeds/status`(SSE)로 본다. 관리자 화면 버튼은 아직 없다.
 
 | 플랫폼 | 영상 정보 | 키 설정 | 요금(영상 1,000건, 2026-12-06 확인) |
 | --- | --- | --- | --- |
@@ -316,6 +316,8 @@ sudo -u trendizm docker exec trendizm-postgres-1 sh -c 'psql -U "$POSTGRES_USER"
 #    other_sources.py가 없으면 Instagram·TikTok 영상만 처리하지 못한 영상(errors.json)으로 남고 나머지는 그대로 돈다
 sudo -u trendizm mkdir -p /home/trendizm/python/feed /home/trendizm/python/cache
 sudo -u trendizm cp python/feed/feed_pipeline.py /home/trendizm/python/feed/
+#    feed_pipeline.py를 고친 배포에서도 다시 복사한다. 배포(deploy.yml)는 이 폴더를 바꾸지 않는다. 예전 파일이어도 수집은 되지만,
+#    관리자 화면에 Gemini 분석 단계와 실패 이유별 수가 나오지 않는다("ready"·"[실패]" 줄을 내지 않아서)
 sudo -u trendizm cp <other_sources.py 경로> /home/trendizm/python/feed/
 #    other_sources.py는 저장소에 없어 리뷰를 거치지 않으므로, 복사한 파일이 검토한 파일과 같은지 해시로 확인한다(아래 값과 같아야 한다)
 sha256sum /home/trendizm/python/feed/other_sources.py
@@ -344,7 +346,10 @@ sudo -u trendizm sh -c "docker exec trendizm-backend-1 unzip -p /app/app.jar BOO
 
 ```js
 await (await fetch('/api/admin/feeds', { method: 'POST' })).json()        // 시작. 이미 돌고 있으면 409 FEED_COLLECT_RUNNING
-await (await fetch('/api/admin/feeds/status')).json()                     // 진행 상황
+// 진행 상황과 로그(SSE). 수집이 끝나면 닫는다. 이미 끝났으면 마지막 수집의 로그와 상태만 나온다
+const feedStatus = new EventSource('/api/admin/feeds/status')
+feedStatus.addEventListener('log', (e) => JSON.parse(e.data).lines.forEach((line) => console.log(line.text)))
+feedStatus.addEventListener('status', (e) => { const status = JSON.parse(e.data); console.log(status); if (status.state !== 'RUNNING') feedStatus.close() })
 // 클러스터 공개·비공개. 없는 id가 있으면 400 FEED_CLUSTER_NOT_FOUND이고 아무것도 바꾸지 않는다
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 await (await post('/api/admin/feeds/clusters/open', { clusterIds: [1, 2] })).json()
