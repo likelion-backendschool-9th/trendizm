@@ -11,7 +11,7 @@ type DocumentCardProps = {
   document: MemeSummary;
 };
 
-// 최근 등록된 문서 한 장: 단어·출처 → 가장 많이 동의한 의견(뜻, 본문 두 줄, 동의 수, 예문) → 댓글 펼치기.
+// 최근 등록된 문서 한 장: 단어·출처 → 가장 많이 동의한 의견(뜻, 본문 두 줄, 예문, 동의 수) → 댓글 펼치기.
 // 관리자가 경고한 단어(warned)는 "주의"를 붙이고 의견과 댓글을 보이지 않는다. 단어를 누르면 확인을 받은 뒤 볼 수 있다(WarningGate).
 export default function DocumentCard({ document }: DocumentCardProps) {
   const href = lookupHref(document.word, { meme: document.id });
@@ -65,12 +65,6 @@ export default function DocumentCard({ document }: DocumentCardProps) {
             </p>
             {/* 본문은 두 줄까지만 보이고 넘치면 말줄임한다. 전체는 의견 상세에서 본다 */}
             {opinion.content && <p className={styles.topBody}>{opinion.content}</p>}
-            <p className={styles.agree}>
-              <Icon name="thumb-up" size={14} strokeWidth={2} />
-              <span>
-                <b className="text-pink num">{opinion.agreeCount}</b>명이 동의
-              </span>
-            </p>
             {opinion.examples.length > 0 && (
               <ul aria-label="사용 예문" className={`quote ${styles.quotes}`}>
                 {opinion.examples.map((example, index) => (
@@ -78,6 +72,12 @@ export default function DocumentCard({ document }: DocumentCardProps) {
                 ))}
               </ul>
             )}
+            <p className={styles.agree}>
+              <Icon name="thumb-up" size={14} strokeWidth={2} />
+              <span>
+                <b className="text-pink num">{opinion.agreeCount}</b>명이 동의
+              </span>
+            </p>
           </section>
         )
       )}
