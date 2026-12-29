@@ -48,6 +48,19 @@ public final class SourceSubforumRules {
     }
 
     /**
+     * 규칙이 있는 사이트(호스트가 그 사이트이거나 하위 도메인)의 주소인지. subforumUrl이 empty여도 true일 수 있다.
+     * 이때는 그 주소가 리다이렉트로 옮겨 가는 주소(Location)로 subforumUrl을 다시 해 볼 수 있다. 예: 디시 모바일 글 주소
+     */
+    public static boolean knownSite(String sourceUrl) {
+        URI uri = parse(sourceUrl);
+        if (uri == null) {
+            return false;
+        }
+        String host = hostOf(uri);
+        return SITES.stream().anyMatch(site -> site.pageHost(host));
+    }
+
+    /**
      * 받은 페이지의 최종 주소(리다이렉트 뒤)와 {@code <title>}로 게시판 이름을 구한다.
      * 최종 주소의 호스트가 그 사이트가 아니거나, 제목이 그 사이트의 형식과 맞지 않으면 empty다
      * (로그인·오류 페이지의 제목을 저장하지 않기 위해서).
@@ -71,8 +84,8 @@ public final class SourceSubforumRules {
 
     private static SiteRule dcinside() {
         return new SiteRule(
-                // 글 주소는 정규화로 모바일 주소(m.dcinside.com/board|mini/ID/N)가 된다(SourceUrl, #341). gall은 정규화에 안 맞는 예전 값용
-                host -> host.equals("gall.dcinside.com") || host.equals("m.dcinside.com"),
+                // 모바일 글 주소(m.dcinside.com, 정규화한 저장값)는 규칙이 없다. 데스크톱 글로 301을 주므로 그 Location으로 다시 찾는다(knownSite)
+                host -> host.equals("gall.dcinside.com"),
                 SourceSubforumRules::dcinsideBoardUrl,
                 host -> host.equals("dcinside.com") || host.endsWith(".dcinside.com"),
                 title -> stripSuffix(title, " - 커뮤니티 포털 디시인사이드"));
@@ -92,14 +105,6 @@ public final class SourceSubforumRules {
                 case "/mini/board/view" -> Optional.of("https://gall.dcinside.com/mini/board/lists/?id=" + id);
                 default -> Optional.empty();
             };
-        }
-        if (host.equals("m.dcinside.com")) {
-            // 모바일 게시판 주소도 데스크톱 브라우저(우리 서버 포함)로 열면 데스크톱 목록으로 옮겨진다
-            String[] parts = segments(path);
-            if (parts.length == 3 && (parts[0].equals("board") || parts[0].equals("mini"))
-                    && token(parts[1]) && digits(parts[2])) {
-                return Optional.of("https://m.dcinside.com/" + parts[0] + "/" + parts[1]);
-            }
         }
         return Optional.empty();
     }

@@ -36,7 +36,8 @@ import org.springframework.stereotype.Component;
  * 실패하면 예외 대신 empty·상태 0을 준다. 여러 스레드에서 함께 써도 된다(HttpClient는 스레드에 안전하다).
  * 한계: 검사할 때와 실제 접속할 때 DNS를 따로 조회해서, 그 사이 응답을 바꾸는 공격(DNS 리바인딩)은 막지 못한다.
  * 시연용 범위라 받아들였다. 운영한다면 내부망으로 나가는 길이 막힌 별도 네트워크에서 실행한다.
- * 쓰는 곳: 밈 문서 썸네일(lookup HttpWebImageClient), 순위 관련 링크 썸네일(ranking HttpThumbnailImageDownloader)
+ * 쓰는 곳: 밈 문서 썸네일(lookup HttpWebImageClient), 순위 관련 링크 썸네일(ranking HttpThumbnailImageDownloader),
+ * 밈 출처 게시판 이름(lookup HttpWebPageTitleClient), 출처 글의 리다이렉트 주소(lookup HttpWebRedirectClient)
  */
 @Slf4j
 @Component
@@ -248,6 +249,48 @@ public class SafeHttpClient {
             body.close();
         } catch (IOException ignored) {
             // 이미 닫혔거나 닫는 중이면 읽기 쪽이 예외로 끝난다
+        }
+    }
+
+    /**
+     * 주소에 한 번만 요청해, 3xx 응답의 Location을 절대 주소로 준다. 리다이렉트는 따라가지 않는다(받은 주소에 접속하지 않는다).
+     * 3xx가 아니거나 Location이 없거나, 허용하지 않는 주소·접속 실패면 empty.
+     * 돌려준 주소는 상대 서버가 정한 값이라, 부르는 쪽이 모양을 검사한 뒤에만 쓴다. 접속할 때는 다시 이 클래스로 한다.
+     * HEAD를 받지 않는 서버가 있어 GET을 보내고, 본문은 읽지 않고 닫는다. 시간 한도는 한 번의 요청(requestTimeout)이다.
+     */
+    public Optional<URI> redirectLocation(String url) {
+        URI uri;
+        try {
+            uri = URI.create(url);
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+        if (!allowed.test(uri)) {
+            log.info("외부 접속 거부 {}", uri);
+            return Optional.empty();
+        }
+        try {
+            HttpRequest request = HttpRequest.newBuilder(uri)
+                    .timeout(requestTimeout)
+                    .header("User-Agent", USER_AGENT)
+                    .header("Accept", HTML_ACCEPT)
+                    .GET()
+                    .build();
+            HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            try (InputStream ignored = response.body()) {
+                int status = response.statusCode();
+                Optional<String> location = response.headers().firstValue("Location");
+                if (status < 300 || status >= 400 || location.isEmpty()) {
+                    return Optional.empty();
+                }
+                return Optional.of(uri.resolve(location.get()));
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            log.info("외부 접속 실패 {}: {}", uri, e.toString());
+            return Optional.empty();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
         }
     }
 

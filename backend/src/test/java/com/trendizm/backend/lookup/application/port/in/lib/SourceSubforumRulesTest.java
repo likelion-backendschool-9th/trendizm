@@ -19,13 +19,12 @@ class SourceSubforumRulesTest {
                 .contains("https://gall.dcinside.com/mini/board/lists/?id=mz");
         assertThat(SourceSubforumRules.subforumUrl("https://gall.dcinside.com/board/view?no=118482&id=dcbest"))
                 .contains("https://gall.dcinside.com/board/lists/?id=dcbest");
-        // 정규화된 글 주소는 모바일 주소다(#341). 모바일 게시판 주소는 데스크톱 브라우저로 열면 데스크톱 목록으로 옮겨진다
-        assertThat(SourceSubforumRules.subforumUrl("https://m.dcinside.com/board/extra/65914"))
-                .contains("https://m.dcinside.com/board/extra");
-        assertThat(SourceSubforumRules.subforumUrl("https://m.dcinside.com/mini/mz/4"))
-                .contains("https://m.dcinside.com/mini/mz");
-        assertThat(SourceSubforumRules.subforumUrl("https://m.dcinside.com/board/extra")).isEmpty();
-        assertThat(SourceSubforumRules.subforumUrl("https://dcinside.com/board/extra/65914")).isEmpty();
+        // 모바일 글 주소(정규화한 저장값, #341)는 규칙이 없다. 규칙이 있는 사이트라서 리다이렉트 주소로 다시 찾는다(서비스)
+        assertThat(SourceSubforumRules.subforumUrl("https://m.dcinside.com/board/extra/65914")).isEmpty();
+        assertThat(SourceSubforumRules.knownSite("https://m.dcinside.com/board/extra/65914")).isTrue();
+        // 301 Location은 끝에 /가 붙은 데스크톱 글 주소다
+        assertThat(SourceSubforumRules.subforumUrl("https://gall.dcinside.com/mgallery/board/view/?id=neologism&no=189"))
+                .contains("https://gall.dcinside.com/mgallery/board/lists/?id=neologism");
 
         URI gall = URI.create("https://gall.dcinside.com/board/lists/?id=dcbest");
         assertThat(SourceSubforumRules.subforumName(gall, "실시간 베스트 갤러리 - 커뮤니티 포털 디시인사이드"))
@@ -81,6 +80,10 @@ class SourceSubforumRulesTest {
         assertThat(SourceSubforumRules.subforumUrl("https://theqoo.net/sq uare/1")).isEmpty();
         assertThat(SourceSubforumRules.subforumUrl("https://fmkorea.com/be st/1")).isEmpty();
         assertThat(SourceSubforumRules.subforumUrl("https://fmkorea.com/123/456")).isEmpty();
+        // 리다이렉트 주소로 다시 찾는 것은 규칙이 있는 사이트만이다
+        assertThat(SourceSubforumRules.knownSite("https://youtube.com/watch?v=-1l5RXL9oag")).isFalse();
+        assertThat(SourceSubforumRules.knownSite("https://evil-dcinside.com/board/extra/1")).isFalse();
+        assertThat(SourceSubforumRules.knownSite("주소 아님")).isFalse();
     }
 
     @Test
