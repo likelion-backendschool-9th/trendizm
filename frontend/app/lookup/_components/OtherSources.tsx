@@ -1,5 +1,6 @@
 import Link from "next/link";
 import styles from "@/app/lookup/_components/OtherSources.module.css";
+import SourceAddress from "@/app/lookup/_components/SourceAddress";
 import type { Meme } from "@/app/lookup/_lib/types";
 import { lookupHref } from "@/lib/lookupLinks";
 import { platformOf } from "@/lib/platform";
@@ -19,7 +20,7 @@ export default function OtherSources({ memes }: { memes: Meme[] }) {
         {memes.map((meme) => (
           <li key={meme.id}>
             <Link href={lookupHref(meme.word, { meme: meme.id })} className={styles.link}>
-              <span className="truncate">{meme.title || meme.sourceUrl.replace(/^https?:\/\//, "")}</span>
+              <span className="truncate">{meme.title || <SourceAddress url={meme.sourceUrl} />}</span>
               <span className={styles.site}>{platformOf(meme.sourceUrl)?.label}</span>
             </Link>
           </li>

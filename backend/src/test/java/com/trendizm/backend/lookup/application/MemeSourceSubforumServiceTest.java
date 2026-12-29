@@ -42,6 +42,8 @@ class MemeSourceSubforumServiceTest {
 
     private static final String SOURCE = "https://gall.dcinside.com/board/view?id=dcbest&no=118482";
     private static final String BOARD = "https://gall.dcinside.com/board/lists/?id=dcbest";
+    /** 글 주소는 모바일 주소로 저장되어(#341) 모바일 게시판 주소로 접속하고, 디시가 데스크톱 목록(BOARD)으로 옮긴 최종 주소를 저장한다 */
+    private static final String MOBILE_BOARD = "https://m.dcinside.com/board/dcbest";
     private static final String TITLE = "실시간 베스트 갤러리 - 커뮤니티 포털 디시인사이드";
 
     @Autowired
@@ -71,7 +73,7 @@ class MemeSourceSubforumServiceTest {
     @DisplayName("규칙이 있는 출처는 게시판 페이지 제목으로 이름과 주소를 채운다")
     void 채움() {
         Long memeId = saveMeme(SOURCE);
-        given(webPageTitleClient.fetchTitle(BOARD))
+        given(webPageTitleClient.fetchTitle(MOBILE_BOARD))
                 .willReturn(Optional.of(new PageTitle(URI.create(BOARD), TITLE)));
 
         subforumService.fillSourceSubforum(memeId);
@@ -111,7 +113,7 @@ class MemeSourceSubforumServiceTest {
     @DisplayName("게시판 페이지를 못 받으면 이름과 주소는 비워 둔다")
     void 접속_실패() {
         Long memeId = saveMeme(SOURCE);
-        given(webPageTitleClient.fetchTitle(BOARD)).willReturn(Optional.empty());
+        given(webPageTitleClient.fetchTitle(MOBILE_BOARD)).willReturn(Optional.empty());
 
         subforumService.fillSourceSubforum(memeId);
 
@@ -123,7 +125,7 @@ class MemeSourceSubforumServiceTest {
     @DisplayName("받는 사이 문서가 지워지면 저장하지 않는다")
     void 받는_사이_삭제() {
         Long memeId = saveMeme(SOURCE);
-        given(webPageTitleClient.fetchTitle(BOARD)).willAnswer(invocation -> {
+        given(webPageTitleClient.fetchTitle(MOBILE_BOARD)).willAnswer(invocation -> {
             Meme target = meme(memeId);
             target.markDeleted(LocalDateTime.now());
             memeRepository.save(target);
@@ -143,7 +145,7 @@ class MemeSourceSubforumServiceTest {
     void 문서_생성_후_자동() throws Exception {
         Long writer = memberService.register(new RegisterMemberCommand("subforum@test.com", "encoded", "게시판러", false));
         AtomicReference<String> threadName = new AtomicReference<>();
-        given(webPageTitleClient.fetchTitle(BOARD)).willAnswer(invocation -> {
+        given(webPageTitleClient.fetchTitle(MOBILE_BOARD)).willAnswer(invocation -> {
             threadName.set(Thread.currentThread().getName());
             return Optional.of(new PageTitle(URI.create(BOARD), TITLE));
         });

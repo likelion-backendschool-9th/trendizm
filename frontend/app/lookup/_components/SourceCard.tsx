@@ -1,6 +1,7 @@
 import Image from "next/image";
 import CopyTitleButton from "@/app/lookup/_components/CopyTitleButton";
 import DeleteMemeButton from "@/app/lookup/_components/DeleteMemeButton";
+import SourceAddress from "@/app/lookup/_components/SourceAddress";
 import styles from "@/app/lookup/_components/SourceCard.module.css";
 import type { Meme } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
@@ -81,9 +82,8 @@ export default function SourceCard({ meme, showActions = true, saved }: SourceCa
           <dt>원문 주소</dt>
           {/* 출처는 포인트 색(파랑)으로 구분한다 */}
           <dd className="text-blue">
-            <a href={meme.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">
-              {meme.sourceUrl}
-            </a>
+            {/* 디시 글은 기기에 맞는 주소로 보인다(모바일·데스크톱) */}
+            <SourceAddress url={meme.sourceUrl} link />
             {subforum && meme.title && (
               <p className={styles.hint}>원문이 열리지 않으면 게시판에서 제목으로 찾아보세요</p>
             )}

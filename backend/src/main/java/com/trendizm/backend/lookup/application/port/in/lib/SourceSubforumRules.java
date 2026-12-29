@@ -71,7 +71,8 @@ public final class SourceSubforumRules {
 
     private static SiteRule dcinside() {
         return new SiteRule(
-                host -> host.equals("gall.dcinside.com") || host.equals("dcinside.com"),
+                // 글 주소는 정규화로 모바일 주소(m.dcinside.com/board|mini/ID/N)가 된다(SourceUrl, #341). gall은 정규화에 안 맞는 예전 값용
+                host -> host.equals("gall.dcinside.com") || host.equals("m.dcinside.com"),
                 SourceSubforumRules::dcinsideBoardUrl,
                 host -> host.equals("dcinside.com") || host.endsWith(".dcinside.com"),
                 title -> stripSuffix(title, " - 커뮤니티 포털 디시인사이드"));
@@ -92,10 +93,12 @@ public final class SourceSubforumRules {
                 default -> Optional.empty();
             };
         }
-        if (host.equals("dcinside.com")) {
+        if (host.equals("m.dcinside.com")) {
+            // 모바일 게시판 주소도 데스크톱 브라우저(우리 서버 포함)로 열면 데스크톱 목록으로 옮겨진다
             String[] parts = segments(path);
-            if (parts.length == 3 && parts[0].equals("board") && token(parts[1]) && digits(parts[2])) {
-                return Optional.of("https://m.dcinside.com/board/" + parts[1]);
+            if (parts.length == 3 && (parts[0].equals("board") || parts[0].equals("mini"))
+                    && token(parts[1]) && digits(parts[2])) {
+                return Optional.of("https://m.dcinside.com/" + parts[0] + "/" + parts[1]);
             }
         }
         return Optional.empty();

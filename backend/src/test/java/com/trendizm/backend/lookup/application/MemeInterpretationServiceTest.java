@@ -128,6 +128,23 @@ class MemeInterpretationServiceTest {
     }
 
     @Test
+    @DisplayName("디시 글은 데스크톱 주소로 써도 모바일 주소로 저장하고, 모바일·데스크톱 어느 주소로 쓰거나 찾아도 같은 문서다")
+    void 디시_데스크톱_모바일_같은_문서() {
+        LookupInterpretationsResponse created = interpretationService.createInterpretation(
+                command("킹받네", "https://gall.dcinside.com/mgallery/board/view/?id=neologism&no=189&page=2"));
+        LookupInterpretationsResponse again =
+                interpretationService.createInterpretation(command("킹받네", "https://m.dcinside.com/board/neologism/189"));
+
+        assertThat(again.memeId()).isEqualTo(created.memeId());
+        assertThat(memeService.getMeme(created.memeId(), null).sourceUrl())
+                .isEqualTo("https://m.dcinside.com/board/neologism/189");
+        assertThat(memeService.getMemesByWord("킹받네", "https://m.dcinside.com/board/neologism/189/", null, 0, 20).content())
+                .extracting(LookupMemesResponse.Search::id).containsExactly(created.memeId());
+        assertThat(memeService.getMemesByWord("킹받네", "https://gall.dcinside.com/mgallery/board/view?id=neologism&no=189", null, 0, 20).content())
+                .extracting(LookupMemesResponse.Search::id).containsExactly(created.memeId());
+    }
+
+    @Test
     @DisplayName("문서를 새로 만들 때만 썸네일 채우기 이벤트(MemeCreatedEvent)를 낸다. 있는 문서에 붙으면 내지 않는다")
     void 새_문서_이벤트() {
         LookupInterpretationsResponse created =

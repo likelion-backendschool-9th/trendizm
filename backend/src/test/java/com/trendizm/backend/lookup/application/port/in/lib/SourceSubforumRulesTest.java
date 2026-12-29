@@ -19,8 +19,13 @@ class SourceSubforumRulesTest {
                 .contains("https://gall.dcinside.com/mini/board/lists/?id=mz");
         assertThat(SourceSubforumRules.subforumUrl("https://gall.dcinside.com/board/view?no=118482&id=dcbest"))
                 .contains("https://gall.dcinside.com/board/lists/?id=dcbest");
-        assertThat(SourceSubforumRules.subforumUrl("https://dcinside.com/board/extra/65914"))
+        // 정규화된 글 주소는 모바일 주소다(#341). 모바일 게시판 주소는 데스크톱 브라우저로 열면 데스크톱 목록으로 옮겨진다
+        assertThat(SourceSubforumRules.subforumUrl("https://m.dcinside.com/board/extra/65914"))
                 .contains("https://m.dcinside.com/board/extra");
+        assertThat(SourceSubforumRules.subforumUrl("https://m.dcinside.com/mini/mz/4"))
+                .contains("https://m.dcinside.com/mini/mz");
+        assertThat(SourceSubforumRules.subforumUrl("https://m.dcinside.com/board/extra")).isEmpty();
+        assertThat(SourceSubforumRules.subforumUrl("https://dcinside.com/board/extra/65914")).isEmpty();
 
         URI gall = URI.create("https://gall.dcinside.com/board/lists/?id=dcbest");
         assertThat(SourceSubforumRules.subforumName(gall, "실시간 베스트 갤러리 - 커뮤니티 포털 디시인사이드"))
