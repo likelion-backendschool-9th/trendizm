@@ -15,6 +15,18 @@ const PLATFORMS: { host: string; slug?: string; label: string; home: string }[] 
   { host: "fmkorea.com", label: "에펨코리아", home: "https://fmkorea.com" },
   { host: "instiz.net", label: "인스티즈", home: "https://instiz.net" },
   { host: "ruliweb.com", label: "루리웹", home: "https://ruliweb.com" },
+  { host: "clien.net", label: "클리앙", home: "https://www.clien.net" },
+  { host: "pann.nate.com", label: "네이트판", home: "https://pann.nate.com" },
+  { host: "todayhumor.co.kr", label: "오늘의유머", home: "https://www.todayhumor.co.kr" },
+  { host: "humoruniv.com", label: "웃긴대학", home: "https://web.humoruniv.com" },
+  { host: "mlbpark.donga.com", label: "MLB파크", home: "https://mlbpark.donga.com" },
+  { host: "mania.kr", label: "NBA매니아", home: "https://mania.kr" },
+  { host: "extmovie.com", label: "익스트림무비", home: "https://extmovie.com" },
+  { host: "dogdrip.net", label: "개드립", home: "https://www.dogdrip.net" },
+  { host: "inven.co.kr", label: "인벤", home: "https://www.inven.co.kr" },
+  { host: "coolenjoy.net", label: "쿨엔조이", home: "https://coolenjoy.net" },
+  { host: "bobaedream.co.kr", label: "보배드림", home: "https://www.bobaedream.co.kr" },
+  { host: "teamblind.com", label: "블라인드", home: "https://www.teamblind.com/kr" },
 ];
 
 /** 모르는 사이트는 도메인을 그대로 보인다. 주소로 읽을 수 없으면 null */

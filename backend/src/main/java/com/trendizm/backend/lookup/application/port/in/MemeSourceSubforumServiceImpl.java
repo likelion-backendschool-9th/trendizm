@@ -90,7 +90,7 @@ public class MemeSourceSubforumServiceImpl implements MemeSourceSubforumService 
                 return;
             }
             Optional<String> boardUrl = meme.get().getSourcePost().flatMap(SourcePost::boardUrl);
-            if (boardUrl.isEmpty()) {
+            if (boardUrl.isEmpty() || !SourceSubforumRules.hasRule(boardUrl.get())) {
                 return;
             }
             Optional<PageTitle> page = webPageTitleClient.fetchTitle(boardUrl.get());

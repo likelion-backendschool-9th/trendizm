@@ -51,7 +51,8 @@ public class SafeHttpClient {
     private static final Duration MIN_LIMIT = Duration.ofMillis(1);
     /** 크롤러인 척하지 않고 우리 서비스 이름을 밝힌다 */
     private static final String USER_AGENT = "Mozilla/5.0 (compatible; trendizm-thumbnail/1.0)";
-    private static final String HTML_ACCEPT = "text/html,application/xhtml+xml";
+    /** HTML을 먼저 달라고 하되 다른 형식도 받는다고 밝힌다. 목록에 없는 형식을 406으로 거절하는 사이트가 있다(예: 보배드림) */
+    private static final String HTML_ACCEPT = "text/html,application/xhtml+xml,*/*;q=0.8";
     /**
      * 본문 읽기 시간 제한. 요청마다 스레드를 만들지 않으려고 클래스에 데몬 스레드를 하나만 둔다.
      * 정상으로 끝나 취소한 타이머는 바로 대기열에서 뺀다(기본값은 원래 예약 시각까지 남겨 두어, 연달아 받으면 쌓인다)

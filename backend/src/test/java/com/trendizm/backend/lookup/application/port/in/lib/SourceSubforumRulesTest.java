@@ -31,6 +31,40 @@ class SourceSubforumRulesTest {
     }
 
     @Test
+    @DisplayName("커뮤니티 7곳의 실제 제목 형식으로 게시판 이름을 자른다")
+    void 커뮤니티_이름() {
+        assertThat(SourceSubforumRules.subforumName(URI.create("https://www.clien.net/service/board/park"), "클리앙 : 모두의공원"))
+                .contains("모두의공원");
+        assertThat(SourceSubforumRules.subforumName(URI.create("https://mania.kr/g2/bbs/board.php?bo_table=nbatalk"),
+                "NBA-Talk 게시판 - 매니아 커뮤니티")).contains("NBA-Talk 게시판");
+        assertThat(SourceSubforumRules.subforumName(URI.create("https://extmovie.com/movietalk"), "익스트림무비 - 영화수다"))
+                .contains("영화수다");
+        assertThat(SourceSubforumRules.subforumName(URI.create("https://www.dogdrip.net/dogdrip"), "개드립 - DogDrip.Net 개드립"))
+                .contains("개드립");
+        assertThat(SourceSubforumRules.subforumName(URI.create("https://www.inven.co.kr/board/lol/4625"),
+                "리그오브레전드 인벤 LoL · e스포츠 이야기 게시판 - 리그오브레전드 인벤"))
+                .contains("리그오브레전드 인벤 LoL · e스포츠 이야기 게시판");
+        assertThat(SourceSubforumRules.subforumName(URI.create("https://coolenjoy.net/bbs/jirum"), "지름/알뜰정보  페이지 | 쿨엔조이"))
+                .contains("지름/알뜰정보");
+        assertThat(SourceSubforumRules.subforumName(URI.create("https://coolenjoy.net/bbs/jirum"), "지름/알뜰정보 2 페이지 | 쿨엔조이"))
+                .contains("지름/알뜰정보");
+        assertThat(SourceSubforumRules.subforumName(URI.create("https://www.bobaedream.co.kr/list?code=freeb"),
+                "자유게시판 | 보배드림 커뮤니티")).contains("자유게시판");
+    }
+
+    @Test
+    @DisplayName("제목으로 사이트 형식을 알 수 없는 오늘의유머·웃긴대학·MLB파크는 규칙이 없어 게시판 페이지를 받지 않는다")
+    void 규칙_없는_사이트() {
+        assertThat(SourceSubforumRules.hasRule("https://www.todayhumor.co.kr/board/list.php?table=humorbest")).isFalse();
+        assertThat(SourceSubforumRules.hasRule("https://web.humoruniv.com/board/humor/list.html?table=pds")).isFalse();
+        assertThat(SourceSubforumRules.hasRule("https://mlbpark.donga.com/mp/b.php?b=bullpen")).isFalse();
+        assertThat(SourceSubforumRules.hasRule("https://www.clien.net/service/board/park")).isTrue();
+        assertThat(SourceSubforumRules.hasRule("https://gall.dcinside.com/board/lists/?id=dcbest")).isTrue();
+        assertThat(SourceSubforumRules.subforumName(URI.create("https://web.humoruniv.com/board/humor/list.html?table=pds"),
+                "웃긴자료")).isEmpty();
+    }
+
+    @Test
     @DisplayName("제목 형식이 다르거나 꼬리만 있거나, 최종 주소가 다른 사이트면 이름을 저장하지 않는다")
     void 이름_실패() {
         URI gall = URI.create("https://gall.dcinside.com/board/lists/?id=dcbest");

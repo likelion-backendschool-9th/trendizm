@@ -47,6 +47,24 @@ public record SourcePost(SourceSite site, String subforum, String postId) {
             case "instiz.net", "www.instiz.net", "m.instiz.net" -> boardAndPost(SourceSite.INSTIZ, parts, false);
             case "bbs.ruliweb.com", "m.ruliweb.com", "ruliweb.com", "www.ruliweb.com" -> ruliweb(parts);
             case "fmkorea.com", "www.fmkorea.com", "m.fmkorea.com" -> boardAndPost(SourceSite.FMKOREA, parts, true);
+            case "clien.net", "www.clien.net", "m.clien.net" -> clien(parts);
+            case "pann.nate.com", "m.pann.nate.com" -> natePann(parts);
+            case "todayhumor.co.kr", "www.todayhumor.co.kr" ->
+                    queryPost(SourceSite.TODAYHUMOR, uri, parts, "board/view.php", "table", "no");
+            case "m.todayhumor.co.kr" -> queryPost(SourceSite.TODAYHUMOR, uri, parts, "view.php", "table", "no");
+            case "web.humoruniv.com" ->
+                    queryPost(SourceSite.HUMORUNIV, uri, parts, "board/humor/read.html", "table", "number");
+            case "m.humoruniv.com" -> queryPost(SourceSite.HUMORUNIV, uri, parts, "board/read.html", "table", "number");
+            case "mlbpark.donga.com" -> mlbpark(uri, parts);
+            case "mania.kr", "www.mania.kr" ->
+                    queryPost(SourceSite.NBAMANIA, uri, parts, "g2/bbs/board.php", "bo_table", "wr_id");
+            case "extmovie.com", "www.extmovie.com" -> boardAndPost(SourceSite.EXTMOVIE, parts, true);
+            case "dogdrip.net", "www.dogdrip.net" -> boardAndPost(SourceSite.DOGDRIP, parts, true);
+            case "inven.co.kr", "www.inven.co.kr", "m.inven.co.kr" -> inven(uri, parts);
+            case "coolenjoy.net", "www.coolenjoy.net" -> coolenjoy(uri, parts);
+            case "bobaedream.co.kr", "www.bobaedream.co.kr" -> bobaedreamDesktop(uri, parts);
+            case "m.bobaedream.co.kr" -> bobaedreamMobile(parts);
+            case "teamblind.com", "www.teamblind.com" -> blind(parts);
             default -> null;
         });
     }
@@ -62,6 +80,20 @@ public record SourcePost(SourceSite site, String subforum, String postId) {
             // 주소 앞의 분류(community, best 등)는 아무 값이어도 같은 글이 열린다
             case RULIWEB -> "https://bbs.ruliweb.com/community/board/" + subforum + "/read/" + postId;
             case FMKOREA -> "https://www.fmkorea.com/" + boardPath() + postId;
+            case CLIEN -> "https://www.clien.net/service/board/" + subforum + "/" + postId;
+            case NATEPANN -> "https://pann.nate.com/talk/" + postId;
+            case TODAYHUMOR -> "https://www.todayhumor.co.kr/board/view.php?table=" + subforum + "&no=" + postId;
+            case HUMORUNIV -> "https://web.humoruniv.com/board/humor/read.html?table=" + subforum + "&number=" + postId;
+            // 열 때마다 서버가 sig를 붙여 옮겨 준다(302)
+            case MLBPARK -> "https://mlbpark.donga.com/mp/b.php?m=view&b=" + subforum + "&id=" + postId;
+            case NBAMANIA -> "https://mania.kr/g2/bbs/board.php?bo_table=" + subforum + "&wr_id=" + postId;
+            case EXTMOVIE -> "https://extmovie.com/" + boardPath() + postId;
+            case DOGDRIP -> "https://www.dogdrip.net/" + boardPath() + postId;
+            // 게임 이름 조각을 몰라도 열리는 주소. 인벤이 /board/{게임}/{come_idx}/{글} 주소로 옮겨 준다(302)
+            case INVEN -> "https://www.inven.co.kr/board/powerbbs.php?come_idx=" + subforum + "&l=" + postId;
+            case COOLENJOY -> "https://coolenjoy.net/bbs/" + subforum + "/" + postId;
+            case BOBAEDREAM -> "https://www.bobaedream.co.kr/view?code=" + subforum + "&No=" + postId;
+            case BLIND -> "https://www.teamblind.com/kr/post/" + postId;
         };
     }
 
@@ -71,6 +103,13 @@ public record SourcePost(SourceSite site, String subforum, String postId) {
             case DCINSIDE -> "https://m.dcinside.com/board/" + subforum + "/" + postId;
             case DCINSIDE_MINI -> "https://m.dcinside.com/mini/" + subforum + "/" + postId;
             case RULIWEB -> "https://m.ruliweb.com/community/board/" + subforum + "/read/" + postId;
+            case CLIEN -> "https://m.clien.net/service/board/" + subforum + "/" + postId;
+            case NATEPANN -> "https://m.pann.nate.com/talk/" + postId;
+            case TODAYHUMOR -> "https://m.todayhumor.co.kr/view.php?table=" + subforum + "&no=" + postId;
+            case HUMORUNIV -> "https://m.humoruniv.com/board/read.html?table=" + subforum + "&number=" + postId;
+            case INVEN -> "https://m.inven.co.kr/board/powerbbs.php?come_idx=" + subforum + "&l=" + postId;
+            // PC 주소를 아이폰으로 열어도 모바일로 옮겨 주지 않는다
+            case BOBAEDREAM -> "https://m.bobaedream.co.kr/board/bbs_view/" + subforum + "/" + postId;
             // 인스티즈는 m. 주소가 404다
             default -> desktopUrl();
         };
@@ -88,6 +127,18 @@ public record SourcePost(SourceSite site, String subforum, String postId) {
             case INSTIZ -> "https://www.instiz.net/" + subforum;
             case RULIWEB -> "https://bbs.ruliweb.com/community/board/" + subforum;
             case FMKOREA -> "https://www.fmkorea.com/" + subforum;
+            case CLIEN -> "https://www.clien.net/service/board/" + subforum;
+            case TODAYHUMOR -> "https://www.todayhumor.co.kr/board/list.php?table=" + subforum;
+            case HUMORUNIV -> "https://web.humoruniv.com/board/humor/list.html?table=" + subforum;
+            case MLBPARK -> "https://mlbpark.donga.com/mp/b.php?b=" + subforum;
+            case NBAMANIA -> "https://mania.kr/g2/bbs/board.php?bo_table=" + subforum;
+            case EXTMOVIE -> "https://extmovie.com/" + subforum;
+            case DOGDRIP -> "https://www.dogdrip.net/" + subforum;
+            case INVEN -> "https://www.inven.co.kr/board/powerbbs.php?come_idx=" + subforum;
+            case COOLENJOY -> "https://coolenjoy.net/bbs/" + subforum;
+            case BOBAEDREAM -> "https://www.bobaedream.co.kr/list?code=" + subforum;
+            // 게시판이 없는 사이트. 위에서 subforum이 null이라 오지 않는다
+            case NATEPANN, BLIND -> throw new IllegalStateException("게시판이 없는 사이트: " + site);
         });
     }
 
@@ -141,6 +192,84 @@ public record SourcePost(SourceSite site, String subforum, String postId) {
             return new SourcePost(SourceSite.RULIWEB, parts[2], parts[4]);
         }
         return null;
+    }
+
+    /** service/board/{게시판}/{글 번호}. PC·모바일 같은 경로 */
+    private static SourcePost clien(String[] parts) {
+        if (parts.length == 4 && parts[0].equals("service") && parts[1].equals("board") && token(parts[2])
+                && digits(parts[3])) {
+            return new SourcePost(SourceSite.CLIEN, parts[2], parts[3]);
+        }
+        return null;
+    }
+
+    /** talk/{글 번호}. PC·모바일 같은 경로 */
+    private static SourcePost natePann(String[] parts) {
+        return parts.length == 2 && parts[0].equals("talk") && digits(parts[1])
+                ? new SourcePost(SourceSite.NATEPANN, null, parts[1]) : null;
+    }
+
+    /** 경로가 path이고 쿼리에 게시판(boardParam)·글 번호(postParam)가 있는 주소. 예: board/view.php?table=X&no=N */
+    private static SourcePost queryPost(SourceSite site, URI uri, String[] parts, String path, String boardParam,
+            String postParam) {
+        if (!String.join("/", parts).equals(path)) {
+            return null;
+        }
+        String board = queryParam(uri, boardParam);
+        String post = queryParam(uri, postParam);
+        return token(board) && digits(post) ? new SourcePost(site, board, post) : null;
+    }
+
+    /** mp/b.php?b=게시판&id=글 번호. m이 있으면 view일 때만(목록·쓰기 주소가 아님). sig 등 다른 쿼리는 버린다 */
+    private static SourcePost mlbpark(URI uri, String[] parts) {
+        String mode = queryParam(uri, "m");
+        if (mode != null && !mode.equals("view")) {
+            return null;
+        }
+        return queryPost(SourceSite.MLBPARK, uri, parts, "mp/b.php", "b", "id");
+    }
+
+    /** board/{게임}/{come_idx}/{글 번호} 또는 board/powerbbs.php?come_idx=&l=. PC·모바일 같은 모양 */
+    private static SourcePost inven(URI uri, String[] parts) {
+        if (parts.length == 4 && parts[0].equals("board") && token(parts[1]) && digits(parts[2]) && digits(parts[3])) {
+            return new SourcePost(SourceSite.INVEN, parts[2], parts[3]);
+        }
+        String board = queryParam(uri, "come_idx");
+        String post = queryParam(uri, "l");
+        return String.join("/", parts).equals("board/powerbbs.php") && digits(board) && digits(post)
+                ? new SourcePost(SourceSite.INVEN, board, post) : null;
+    }
+
+    /** bbs/{게시판}/{글 번호} 또는 그누보드 기본 주소 bbs/board.php?bo_table=&wr_id= */
+    private static SourcePost coolenjoy(URI uri, String[] parts) {
+        if (parts.length == 3 && parts[0].equals("bbs") && token(parts[1]) && !parts[1].equals("board")
+                && digits(parts[2])) {
+            return new SourcePost(SourceSite.COOLENJOY, parts[1], parts[2]);
+        }
+        return queryPost(SourceSite.COOLENJOY, uri, parts, "bbs/board.php", "bo_table", "wr_id");
+    }
+
+    /** view?code=게시판&No=글 번호 */
+    private static SourcePost bobaedreamDesktop(URI uri, String[] parts) {
+        return queryPost(SourceSite.BOBAEDREAM, uri, parts, "view", "code", "No");
+    }
+
+    /** board/bbs_view/{게시판}/{글 번호} */
+    private static SourcePost bobaedreamMobile(String[] parts) {
+        if (parts.length == 4 && parts[0].equals("board") && parts[1].equals("bbs_view") && token(parts[2])
+                && digits(parts[3])) {
+            return new SourcePost(SourceSite.BOBAEDREAM, parts[2], parts[3]);
+        }
+        return null;
+    }
+
+    /** kr/post/{제목}-{글 id} 또는 kr/post/{글 id}. 글 id는 마지막 - 뒤다 */
+    private static SourcePost blind(String[] parts) {
+        if (parts.length != 3 || !parts[0].equals("kr") || !parts[1].equals("post")) {
+            return null;
+        }
+        String id = parts[2].substring(parts[2].lastIndexOf('-') + 1);
+        return token(id) ? new SourcePost(SourceSite.BLIND, null, id) : null;
     }
 
     private static URI toUri(String url) {
