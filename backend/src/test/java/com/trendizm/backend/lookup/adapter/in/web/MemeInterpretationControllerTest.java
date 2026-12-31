@@ -25,6 +25,7 @@ import com.trendizm.backend.lookup.application.dto.command.CreateMemeInterpretat
 import com.trendizm.backend.lookup.application.dto.command.UpdateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.dto.command.VoteMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
+import com.trendizm.backend.lookup.application.port.MemeCreateService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
@@ -58,12 +59,15 @@ class MemeInterpretationControllerTest {
     @MockitoBean
     private MemeInterpretationService interpretationService;
 
+    @MockitoBean
+    private MemeCreateService createService;
+
     @Test
     @DisplayName("로그인하면 의견을 쓸 수 있다. '/'·'%'가 든 단어도 본문으로 받고, 빈 출처 값은 null로 넘긴다")
     void 의견_작성() throws Exception {
         CreateMemeInterpretationCommand command = new CreateMemeInterpretationCommand(
                 "50%/할인", 7L, "알아서 잘 딱 깔끔하고 센스 있게", "내용", "https://video.example.com/watch/01", null);
-        given(interpretationService.createInterpretation(command)).willReturn(LookupInterpretationsResponse.of(INTERPRETATION));
+        given(createService.createInterpretation(command)).willReturn(LookupInterpretationsResponse.of(INTERPRETATION));
 
         mockMvc.perform(post(CREATE).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -144,7 +148,7 @@ class MemeInterpretationControllerTest {
     void 허용되는_주소() throws Exception {
         CreateMemeInterpretationCommand command = new CreateMemeInterpretationCommand(
                 "TMI", 7L, "뜻", "내용", "HTTP://example.com/a", null);
-        given(interpretationService.createInterpretation(command)).willReturn(LookupInterpretationsResponse.of(INTERPRETATION));
+        given(createService.createInterpretation(command)).willReturn(LookupInterpretationsResponse.of(INTERPRETATION));
 
         mockMvc.perform(post(CREATE).with(user(LOGIN_USER)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"word\":\"TMI\",\"meaning\":\"뜻\",\"content\":\"내용\","
@@ -342,7 +346,7 @@ class MemeInterpretationControllerTest {
     @DisplayName("예문은 작성·추가 요청에서 그대로 넘기고, 수정의 빈 배열도 그대로 넘긴다")
     void 예문_전달() throws Exception {
         List<String> examples = List.of(" 예문 ", "둘");
-        given(interpretationService.createInterpretation(new CreateMemeInterpretationCommand(
+        given(createService.createInterpretation(new CreateMemeInterpretationCommand(
                 "TMI", 7L, "뜻", "내용", "https://example.com/1", null, examples)))
                 .willReturn(LookupInterpretationsResponse.of(INTERPRETATION));
         given(interpretationService.addInterpretation(new AddMemeInterpretationCommand(3L, 7L, "뜻", "내용", examples)))

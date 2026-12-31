@@ -259,6 +259,28 @@ class MemeServiceTest {
     }
 
     @Test
+    @DisplayName("커뮤니티 글 출처(주소를 저장하지 않음)는 플랫폼 사이트 필터에 들지 않고 기타에 든다")
+    void 목록_사이트_커뮤니티_글() {
+        memeRepository.save(Meme.create("커뮤", 1L, "https://m.dcinside.com/board/neologism/189", null));
+        addOpinionToAll();
+
+        assertThat(sourceUrls(MemeSite.YOUTUBE)).doesNotContain("https://gall.dcinside.com/board/view/?id=neologism&no=189");
+        assertThat(sourceUrls(MemeSite.OTHER)).contains("https://gall.dcinside.com/board/view/?id=neologism&no=189");
+    }
+
+    @Test
+    @DisplayName("링크로 찾기: 글 id가 사이트 전체에서 하나인 커뮤니티는 게시판 주소와 짧은 주소가 같은 문서다")
+    void 링크로_찾기_짧은_주소() {
+        Meme fm = memeRepository.save(Meme.create("득근", 1L, "https://www.fmkorea.com/best/10707897812", null));
+
+        assertThat(memeService.getMemesByWord("득근", "https://m.fmkorea.com/10707897812", null, 0, 20).content())
+                .extracting(LookupMemesResponse.Search::id).containsExactly(fm.getId());
+        assertThat(memeService.getMemesByWord("득근", "https://www.fmkorea.com/humor/10707897812", null, 0, 20).content())
+                .extracting(LookupMemesResponse.Search::id).containsExactly(fm.getId());
+        assertThat(memeService.getMemesByWord("득근", "https://www.fmkorea.com/10707897813", null, 0, 20).content()).isEmpty();
+    }
+
+    @Test
     @DisplayName("주소로 해석되지 않아 원문 그대로 저장된 출처(http://, 대문자, www.)도 제 사이트로 거른다")
     void 목록_사이트_원문_주소() {
         for (String url : List.of("http://x.com/a|b", "https://x.com/c|d", "HTTP://WWW.X.com/e|f", "http://youtube.com/watch?v=a|b")) {

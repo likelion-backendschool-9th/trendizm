@@ -12,7 +12,8 @@ import java.util.regex.Pattern;
 
 /**
  * 밈 출처 주소 정규화. 같은 게시물을 가리키는 모바일·웹·공유 링크를 같은 문자열로 맞춰서,
- * (word, source_url) UNIQUE가 같은 출처를 같은 문서로 보게 한다.
+ * 같은 출처를 같은 문서로 보게 한다(memes.source_url).
+ * 규칙이 있는 커뮤니티 글은 주소 대신 (사이트, 게시판, 글 id)로 저장한다(SourcePost). 이 정규화는 그 밖의 출처에 쓴다.
  *
  * <p>플랫폼별 결과 (유튜브·X·인스타그램·스레드·틱톡):
  * <ul>
@@ -22,14 +23,6 @@ import java.util.regex.Pattern;
  *   <li>스레드: threads.net·threads.com/@계정/post/코드 → https://threads.com/@계정/post/코드</li>
  *   <li>틱톡: tiktok.com/@계정/video/ID → https://tiktok.com/@계정/video/ID.
  *       vm.tiktok.com 같은 단축 링크는 접속해 봐야 원래 주소를 알 수 있어서 그대로 둔다(서버는 외부에 접속하지 않는다)</li>
- *   <li>디시인사이드 글: 모바일 주소로 모은다(#341).
- *       gall.dcinside.com/board/view?id=ID&amp;no=N, /mgallery/board/view?..., m.dcinside.com/board/ID/N → https://m.dcinside.com/board/ID/N,
- *       gall.dcinside.com/mini/board/view?..., m.dcinside.com/mini/ID/N → https://m.dcinside.com/mini/ID/N.
- *       모바일 주소는 갤러리 종류(일반·마이너)를 몰라도 열리고, 데스크톱 브라우저로 열면 디시가 데스크톱 글로 옮겨 준다.
- *       반대로 모바일 주소만 보고는 일반·마이너를 알 수 없어 데스크톱 주소로는 모으지 않는다.
- *       미니 갤러리는 id가 따로라 board로 모으면 같은 이름의 다른 갤러리가 된다.
- *       m.을 지운 dcinside.com/board|mini/ID/N은 열리지 않는 주소라(예전 정규화가 저장한 값) 모바일 주소로 되돌린다.
- *       글 주소가 아닌 m.dcinside.com 주소는 m.을 지우지 않는다(지우면 다른 페이지가 된다)</li>
  * </ul>
  * 그 밖의 주소는 https로 통일, 호스트 소문자, 앞의 www.·m.·mobile. 제거, # 뒤 제거, 추적 파라미터(utm_* 등) 제거, 끝 / 제거만 한다.
  * 주소로 해석할 수 없는 값은 앞뒤 공백만 지운다.
@@ -50,12 +43,6 @@ public final class SourceUrl {
     /** normalize가 만든 유튜브 주소. 영상 ID는 영문·숫자·_·-만 받는다 */
     private static final Pattern NORMALIZED_YOUTUBE = Pattern.compile("^https://youtube\\.com/watch\\?v=([\\w-]+)$");
 
-    /** 디시 모바일 글 주소의 경로. board는 일반·마이너 갤러리, mini는 미니 갤러리 */
-    private static final Pattern DCINSIDE_MOBILE_POST = Pattern.compile("^/(board|mini)/([A-Za-z0-9_]+)/([0-9]+)$");
-    private static final Pattern DCINSIDE_ID = Pattern.compile("[A-Za-z0-9_]+");
-    private static final Pattern DIGITS = Pattern.compile("[0-9]+");
-    private static final String DCINSIDE_MOBILE_HOST = "m.dcinside.com";
-
     private SourceUrl() {
     }
 
@@ -70,15 +57,9 @@ public final class SourceUrl {
         if (uri.getHost() == null) {
             return value;
         }
-        String rawHost = uri.getHost().toLowerCase(Locale.ROOT);
+        String host = stripPrefix(uri.getHost().toLowerCase(Locale.ROOT));
         String path = uri.getRawPath() == null ? "" : uri.getRawPath();
         String query = uri.getRawQuery();
-
-        String dcinside = dcinsidePostUrl(rawHost, path, query);
-        if (dcinside != null) {
-            return dcinside;
-        }
-        String host = rawHost.equals(DCINSIDE_MOBILE_HOST) ? rawHost : stripPrefix(rawHost);
 
         String platform = platformUrl(host, path, query);
         if (platform != null) {
@@ -98,41 +79,6 @@ public final class SourceUrl {
         return matcher.matches()
                 ? Optional.of("https://i.ytimg.com/vi/" + matcher.group(1) + "/hqdefault.jpg")
                 : Optional.empty();
-    }
-
-    /**
-     * 디시인사이드 글 주소면 모바일 글 주소(https://m.dcinside.com/board|mini/ID/N), 아니면 null.
-     * 글을 바꾸지 않는 쿼리(page, recommend 등)는 버린다
-     */
-    private static String dcinsidePostUrl(String host, String path, String query) {
-        String trimmed = path.length() > 1 && path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
-        switch (host) {
-            case "gall.dcinside.com" -> {
-                String kind = switch (trimmed) {
-                    case "/board/view", "/mgallery/board/view" -> "board";
-                    case "/mini/board/view" -> "mini";
-                    default -> null;
-                };
-                String id = queryParam(query, "id");
-                String no = queryParam(query, "no");
-                if (kind == null || id == null || no == null
-                        || !DCINSIDE_ID.matcher(id).matches() || !DIGITS.matcher(no).matches()) {
-                    return null;
-                }
-                return "https://" + DCINSIDE_MOBILE_HOST + "/" + kind + "/" + id + "/" + no;
-            }
-            case DCINSIDE_MOBILE_HOST, "dcinside.com", "www.dcinside.com" -> {
-                // m.을 지운 주소(dcinside.com/board/ID/N)는 예전 정규화가 만든 값이라 모바일 주소로 되돌린다
-                Matcher matcher = DCINSIDE_MOBILE_POST.matcher(trimmed);
-                if (!matcher.matches()) {
-                    return null;
-                }
-                return "https://" + DCINSIDE_MOBILE_HOST + "/" + matcher.group(1) + "/" + matcher.group(2) + "/" + matcher.group(3);
-            }
-            default -> {
-                return null;
-            }
-        }
     }
 
     /** 플랫폼 게시물 주소면 정해진 형태로, 아니면 null */

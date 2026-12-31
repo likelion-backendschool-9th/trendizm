@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
+import com.trendizm.backend.lookup.domain.enums.SourceSite;
+import com.trendizm.backend.lookup.domain.vo.SourcePost;
 import java.text.Normalizer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -103,32 +105,60 @@ class MemeTest {
     }
 
     @Test
-    @DisplayName("게시판 이름은 앞뒤 공백을 지워 저장하고, 주소와 함께 있을 때만 받는다")
-    void 게시판_저장() {
+    @DisplayName("커뮤니티 글 출처는 주소 대신 사이트·게시판·글 id로 저장하고, PC·모바일 주소는 그 값으로 만든다")
+    void 커뮤니티_글_출처() {
+        Meme fromDesktop = Meme.create("TMI", 1L, "https://gall.dcinside.com/mgallery/board/view/?id=neologism&no=189&page=2", null);
+        Meme fromMobile = Meme.create("TMI", 1L, "https://m.dcinside.com/board/neologism/189", null);
+
+        for (Meme meme : new Meme[] {fromDesktop, fromMobile}) {
+            assertThat(meme.getSourceSite()).isEqualTo(SourceSite.DCINSIDE);
+            assertThat(meme.getSourceSubforum()).isEqualTo("neologism");
+            assertThat(meme.getSourcePostId()).isEqualTo("189");
+            assertThat(meme.getSourcePost()).contains(new SourcePost(SourceSite.DCINSIDE, "neologism", "189"));
+            assertThat(meme.getSourceUrl()).isEqualTo("https://gall.dcinside.com/board/view/?id=neologism&no=189");
+            assertThat(meme.getSourceMobileUrl()).isEqualTo("https://m.dcinside.com/board/neologism/189");
+        }
+    }
+
+    @Test
+    @DisplayName("커뮤니티 글이 아닌 출처는 정규화한 주소만 저장하고, PC·모바일 주소가 같다")
+    void 주소_출처() {
         Meme meme = Meme.create("TMI", 1L, SOURCE, null);
+
+        assertThat(meme.getSourceSite()).isNull();
+        assertThat(meme.getSourcePost()).isEmpty();
+        assertThat(meme.getSourceMobileUrl()).isEqualTo(meme.getSourceUrl()).isEqualTo("https://youtube.com/watch?v=abc123");
+    }
+
+    @Test
+    @DisplayName("게시판 이름은 앞뒤 공백을 지워 저장하고, 게시판 목록 주소는 이름이 있을 때 출처 글로 만든다")
+    void 게시판_저장() {
+        Meme meme = Meme.create("TMI", 1L, "https://gall.dcinside.com/board/view/?id=dcbest&no=1", null);
         assertThat(meme.getSourceSubforumName()).isNull();
         assertThat(meme.getSourceSubforumUrl()).isNull();
 
-        meme.changeSourceSubforum("  실시간 베스트 갤러리  ", "https://gall.dcinside.com/board/lists/?id=dcbest");
+        meme.changeSourceSubforum("  실시간 베스트 갤러리  ");
         assertThat(meme.getSourceSubforumName()).isEqualTo("실시간 베스트 갤러리");
         assertThat(meme.getSourceSubforumUrl()).isEqualTo("https://gall.dcinside.com/board/lists/?id=dcbest");
     }
 
     @Test
-    @DisplayName("게시판 이름이 100자를 넘거나 보이는 글자가 없으면 저장하지 않고, 주소가 500자를 넘거나 둘 중 하나만 있어도 저장하지 않는다")
+    @DisplayName("게시판 이름이 100자를 넘거나 보이는 글자가 없거나 제어 문자가 있으면 저장하지 않고, 게시판을 모르는 출처도 저장하지 않는다")
     void 게시판_저장_안_함() {
-        Meme meme = Meme.create("TMI", 1L, SOURCE, null);
-
-        meme.changeSourceSubforum("가".repeat(101), "https://gall.dcinside.com/board/lists/?id=dcbest");
-        meme.changeSourceSubforum("   ", "https://gall.dcinside.com/board/lists/?id=dcbest");
-        meme.changeSourceSubforum("\u00A0\u00A0", "https://gall.dcinside.com/board/lists/?id=dcbest");
-        meme.changeSourceSubforum("실시간\u0000베스트", "https://gall.dcinside.com/board/lists/?id=dcbest");
-        meme.changeSourceSubforum("실시간 베스트 갤러리", "https://gall.dcinside.com/board/lists/?id=dc\u0000best");
-        meme.changeSourceSubforum("실시간 베스트 갤러리", "https://example.com/" + "a".repeat(500));
-        meme.changeSourceSubforum("실시간 베스트 갤러리", null);
-        meme.changeSourceSubforum(null, "https://gall.dcinside.com/board/lists/?id=dcbest");
-
+        Meme meme = Meme.create("TMI", 1L, "https://gall.dcinside.com/board/view/?id=dcbest&no=1", null);
+        meme.changeSourceSubforum("가".repeat(101));
+        meme.changeSourceSubforum("   ");
+        meme.changeSourceSubforum("\u00A0\u00A0");
+        meme.changeSourceSubforum("실시간\u0000베스트");
+        meme.changeSourceSubforum(null);
         assertThat(meme.getSourceSubforumName()).isNull();
         assertThat(meme.getSourceSubforumUrl()).isNull();
+
+        Meme noBoard = Meme.create("TMI", 1L, "https://www.fmkorea.com/10707897812", null);
+        noBoard.changeSourceSubforum("포텐 터짐");
+        Meme notCommunity = Meme.create("TMI", 1L, SOURCE, null);
+        notCommunity.changeSourceSubforum("포텐 터짐");
+        assertThat(noBoard.getSourceSubforumName()).isNull();
+        assertThat(notCommunity.getSourceSubforumName()).isNull();
     }
 }

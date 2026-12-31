@@ -12,7 +12,6 @@ import com.trendizm.backend.lookup.application.port.MemeSourceSubforumService;
 import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.application.port.out.external.PageTitle;
 import com.trendizm.backend.lookup.application.port.out.external.WebPageTitleClient;
-import com.trendizm.backend.lookup.application.port.out.external.WebRedirectClient;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -22,7 +21,6 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,7 +30,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 
 /**
- * 게시판 채우기. 외부 접속(WebPageTitleClient, WebRedirectClient)은 mock으로 바꾼다.
+ * 게시판 채우기. 외부 접속(WebPageTitleClient)은 mock으로 바꾼다.
  * 게시판은 문서 작성이 커밋된 뒤 다른 스레드·트랜잭션에서 채워서, 테스트 데이터도 커밋되어야 한다.
  * 그래서 @Transactional을 붙이지 않고, 테스트가 끝나면 테이블을 비운다.
  */
@@ -44,10 +42,8 @@ class MemeSourceSubforumServiceTest {
 
     private static final String SOURCE = "https://gall.dcinside.com/board/view?id=dcbest&no=118482";
     private static final String BOARD = "https://gall.dcinside.com/board/lists/?id=dcbest";
-    /** SOURCE는 모바일 글 주소로 저장된다(#341). 이 주소로는 게시판 주소를 바로 만들 수 없다 */
+    /** SOURCE와 같은 글의 모바일 주소. 사이트·게시판·글 id가 같아서 같은 게시판 주소를 만든다 */
     private static final String MOBILE_SOURCE = "https://m.dcinside.com/board/dcbest/118482";
-    /** 모바일 글 주소가 301로 주는 Location(데스크톱 글 주소). 이 주소로 게시판 주소(BOARD)를 만든다 */
-    private static final String LOCATION = "https://gall.dcinside.com/board/view/?id=dcbest&no=118482";
     private static final String TITLE = "실시간 베스트 갤러리 - 커뮤니티 포털 디시인사이드";
 
     @Autowired
@@ -64,14 +60,6 @@ class MemeSourceSubforumServiceTest {
 
     @MockitoBean
     private WebPageTitleClient webPageTitleClient;
-
-    @MockitoBean
-    private WebRedirectClient webRedirectClient;
-
-    @BeforeEach
-    void setUp() {
-        given(webRedirectClient.redirectLocation(MOBILE_SOURCE)).willReturn(Optional.of(LOCATION));
-    }
 
     private Long saveMeme(String sourceUrl) {
         return memeRepository.save(Meme.create("TMI", 1L, sourceUrl, null)).getId();
@@ -96,32 +84,27 @@ class MemeSourceSubforumServiceTest {
     }
 
     @Test
-    @DisplayName("모바일 글 주소는 301 Location(데스크톱 글 주소)으로 게시판 주소를 만든다. 리다이렉트가 없거나 Location이 글 주소 모양이 아니면 비워 둔다")
-    void 리다이렉트_주소로_게시판() {
-        Long memeId = saveMeme(SOURCE);
-        assertThat(meme(memeId).getSourceUrl()).isEqualTo(MOBILE_SOURCE);
+    @DisplayName("모바일 글 주소로 만든 문서도 사이트·게시판 id로 같은 게시판 주소에 접속한다")
+    void 모바일_주소() {
+        Long memeId = saveMeme(MOBILE_SOURCE);
+        given(webPageTitleClient.fetchTitle(BOARD))
+                .willReturn(Optional.of(new PageTitle(URI.create(BOARD), TITLE)));
 
-        given(webRedirectClient.redirectLocation(MOBILE_SOURCE)).willReturn(Optional.empty());
-        subforumService.fillSourceSubforum(memeId);
-        given(webRedirectClient.redirectLocation(MOBILE_SOURCE))
-                .willReturn(Optional.of("http://169.254.169.254/latest/meta-data/"));
-        subforumService.fillSourceSubforum(memeId);
-        given(webRedirectClient.redirectLocation(MOBILE_SOURCE))
-                .willReturn(Optional.of("https://gall.dcinside.com/board/lists/?id=dcbest"));
         subforumService.fillSourceSubforum(memeId);
 
-        verify(webPageTitleClient, never()).fetchTitle(any());
-        assertThat(meme(memeId).getSourceSubforumName()).isNull();
+        assertThat(meme(memeId).getSourceSubforumName()).isEqualTo("실시간 베스트 갤러리");
+        assertThat(meme(memeId).getSourceSubforumUrl()).isEqualTo(BOARD);
     }
 
     @Test
-    @DisplayName("규칙이 없는 사이트는 리다이렉트 주소도 읽지 않는다")
-    void 규칙_없는_사이트() {
-        Long memeId = saveMeme("https://www.youtube.com/watch?v=abc123");
+    @DisplayName("규칙이 없는 사이트와 게시판을 모르는 짧은 주소는 접속하지 않는다")
+    void 게시판_모름() {
+        Long youtube = saveMeme("https://www.youtube.com/watch?v=abc123");
+        Long shortUrl = saveMeme("https://www.fmkorea.com/10707897812");
 
-        subforumService.fillSourceSubforum(memeId);
+        subforumService.fillSourceSubforum(youtube);
+        subforumService.fillSourceSubforum(shortUrl);
 
-        verify(webRedirectClient, never()).redirectLocation(any());
         verify(webPageTitleClient, never()).fetchTitle(any());
     }
 
@@ -129,7 +112,7 @@ class MemeSourceSubforumServiceTest {
     @DisplayName("이미 채워져 있으면 게시판 페이지에 접속하지 않는다")
     void 이미_채워짐() {
         Meme filled = Meme.create("TMI", 1L, SOURCE, null);
-        filled.changeSourceSubforum("실시간 베스트 갤러리", BOARD);
+        filled.changeSourceSubforum("실시간 베스트 갤러리");
         Long memeId = memeRepository.save(filled).getId();
 
         subforumService.fillSourceSubforum(memeId);

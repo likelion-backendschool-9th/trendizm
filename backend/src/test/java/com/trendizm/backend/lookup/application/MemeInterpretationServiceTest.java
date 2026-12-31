@@ -128,7 +128,7 @@ class MemeInterpretationServiceTest {
     }
 
     @Test
-    @DisplayName("디시 글은 데스크톱 주소로 써도 모바일 주소로 저장하고, 모바일·데스크톱 어느 주소로 쓰거나 찾아도 같은 문서다")
+    @DisplayName("커뮤니티 글은 데스크톱·모바일 어느 주소로 쓰거나 찾아도 같은 문서이고, 응답에는 PC·모바일 주소를 함께 준다")
     void 디시_데스크톱_모바일_같은_문서() {
         LookupInterpretationsResponse created = interpretationService.createInterpretation(
                 command("킹받네", "https://gall.dcinside.com/mgallery/board/view/?id=neologism&no=189&page=2"));
@@ -137,6 +137,8 @@ class MemeInterpretationServiceTest {
 
         assertThat(again.memeId()).isEqualTo(created.memeId());
         assertThat(memeService.getMeme(created.memeId(), null).sourceUrl())
+                .isEqualTo("https://gall.dcinside.com/board/view/?id=neologism&no=189");
+        assertThat(memeService.getMeme(created.memeId(), null).sourceMobileUrl())
                 .isEqualTo("https://m.dcinside.com/board/neologism/189");
         assertThat(memeService.getMemesByWord("킹받네", "https://m.dcinside.com/board/neologism/189/", null, 0, 20).content())
                 .extracting(LookupMemesResponse.Search::id).containsExactly(created.memeId());
@@ -201,9 +203,9 @@ class MemeInterpretationServiceTest {
     }
 
     @Test
-    @DisplayName("정규화한 출처 주소가 500자를 넘으면 MEME_SOURCE_URL_TOO_LONG (http를 https로 바꾸면 한 글자 는다)")
+    @DisplayName("정규화한 출처 주소가 2000자를 넘으면 MEME_SOURCE_URL_TOO_LONG (http를 https로 바꾸면 한 글자 는다)")
     void 정규화로_길어지는_주소() {
-        String url = "http://example.com/" + "a".repeat(500 - "http://example.com/".length());
+        String url = "http://example.com/" + "a".repeat(Meme.MAX_SOURCE_URL_LENGTH - "http://example.com/".length());
 
         assertThatThrownBy(() -> interpretationService.createInterpretation(command("TMI", url)))
                 .isInstanceOf(BusinessException.class)

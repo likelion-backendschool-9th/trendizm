@@ -4,6 +4,7 @@ import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.application.port.out.external.MemeStatusCount;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
+import com.trendizm.backend.lookup.domain.enums.SourceSite;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -30,6 +31,27 @@ public interface JpaMemeRepository extends JpaRepository<Meme, Long>, MemeReposi
     @Query("select m from Meme m where m.word = :word and m.sourceUrl = :sourceUrl")
     Optional<Meme> findByWordAndSourceUrlForUpdate(@Param("word") String word, @Param("sourceUrl") String sourceUrl);
 
+    /** 출처 글이 같은 문서의 조건. anySubforum이면 게시판은 보지 않는다 */
+    String SAME_POST = "m.sourceSite = :site and m.sourcePostId = :postId"
+            + " and (:anySubforum = true or m.sourceSubforum = :subforum)";
+
+    @Override
+    @Query("select m from Meme m where m.word = :word and " + SAME_POST + " order by m.id")
+    List<Meme> findByWordAndSourcePost(@Param("word") String word, @Param("site") SourceSite site,
+            @Param("subforum") String subforum, @Param("postId") String postId, @Param("anySubforum") boolean anySubforum);
+
+    @Override
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Meme m where m.word = :word and " + SAME_POST + " order by m.id")
+    List<Meme> findByWordAndSourcePostForUpdate(@Param("word") String word, @Param("site") SourceSite site,
+            @Param("subforum") String subforum, @Param("postId") String postId, @Param("anySubforum") boolean anySubforum);
+
+    @Override
+    @Query("select m from Meme m where m.status in :statuses and m.deletedAt is null and " + SAME_POST)
+    Page<Meme> findAdminBySourcePost(@Param("statuses") Collection<MemeStatus> statuses, @Param("site") SourceSite site,
+            @Param("subforum") String subforum, @Param("postId") String postId, @Param("anySubforum") boolean anySubforum,
+            Pageable pageable);
+
     /** 같은 트랜잭션에서 먼저 읽은 문서가 지운 상태로 남지 않게 영속성 컨텍스트를 비운다 */
     @Override
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -48,7 +70,7 @@ public interface JpaMemeRepository extends JpaRepository<Meme, Long>, MemeReposi
     /** 공개 의견이 있는 문서 목록의 조건. locate는 like와 달리 %·_를 글자 그대로 찾고, 빈 문자열은 모든 단어에서 찾는다 */
     String WITH_OPINIONS = "from Meme m where m.status in :statuses and locate(:keyword, m.word) > 0"
             + " and (:onlyUrl = '' or m.sourceUrl ilike regexp :onlyUrl)"
-            + " and (:exceptUrl = '' or not m.sourceUrl ilike regexp :exceptUrl)"
+            + " and (:exceptUrl = '' or m.sourceUrl is null or not m.sourceUrl ilike regexp :exceptUrl)"
             + " and exists (select 1 " + PUBLIC_OPINIONS + ")";
 
     @Override

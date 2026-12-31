@@ -20,7 +20,7 @@ export default function OtherSources({ memes }: { memes: Meme[] }) {
         {memes.map((meme) => (
           <li key={meme.id}>
             <Link href={lookupHref(meme.word, { meme: meme.id })} className={styles.link}>
-              <span className="truncate">{meme.title || <SourceAddress url={meme.sourceUrl} />}</span>
+              <span className="truncate">{meme.title || <SourceAddress url={meme.sourceUrl} mobileUrl={meme.sourceMobileUrl} />}</span>
               <span className={styles.site}>{platformOf(meme.sourceUrl)?.label}</span>
             </Link>
           </li>

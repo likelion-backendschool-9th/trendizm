@@ -42,7 +42,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class MemeControllerTest {
 
     private static final LookupMemeResponse MEME = new LookupMemeResponse(
-            1L, "알잘딱깔센", "https://video.example.com/watch/01", null, null, "영상 제목", null, false, false, false,
+            1L, "알잘딱깔센", "https://video.example.com/watch/01", "https://video.example.com/watch/01", null, null, "영상 제목", null, false, false, false,
             LocalDateTime.now());
 
     @Autowired
@@ -144,7 +144,7 @@ class MemeControllerTest {
     @Test
     @DisplayName("목록은 keyword와 페이지 값을 서비스에 넘긴다")
     void 목록() throws Exception {
-        LookupMemesResponse summary = new LookupMemesResponse(1L, "알잘딱깔센", "https://youtube.com/watch?v=al01", null,
+        LookupMemesResponse summary = new LookupMemesResponse(1L, "알잘딱깔센", "https://youtube.com/watch?v=al01", "https://youtube.com/watch?v=al01", null,
                 null, null, null, false, LocalDateTime.now(), 3,
                 new LookupMemesResponse.TopOpinion(9L, "알아서 잘 딱", "알아서 잘 딱 깔끔하고 센스 있게", List.of("이건 알잘딱깔센으로 해 줘"), "밈장인", 5, 2, LocalDateTime.now()));
         given(memeService.getMemes(new MemeListQuery("알", MemeSite.ALL, MemeSort.LATEST, 1, 10)))

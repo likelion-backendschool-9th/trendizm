@@ -82,8 +82,8 @@ export default function SourceCard({ meme, showActions = true, saved }: SourceCa
           <dt>원문 주소</dt>
           {/* 출처는 포인트 색(파랑)으로 구분한다 */}
           <dd className="text-blue">
-            {/* 디시 글은 기기에 맞는 주소로 보인다(모바일·데스크톱) */}
-            <SourceAddress url={meme.sourceUrl} link />
+            {/* 기기에 맞는 주소로 보인다(PC·모바일) */}
+            <SourceAddress url={meme.sourceUrl} mobileUrl={meme.sourceMobileUrl} link />
             {subforum && meme.title && (
               <p className={styles.hint}>원문이 열리지 않으면 게시판에서 제목으로 찾아보세요</p>
             )}

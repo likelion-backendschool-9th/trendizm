@@ -112,6 +112,17 @@ class MemeAdminServiceTest {
     }
 
     @Test
+    @DisplayName("검색: 커뮤니티 글 주소를 넣으면 주소 모양(PC·모바일)과 관계없이 그 글의 문서를 찾는다")
+    void 커뮤니티_글_주소_검색() {
+        Meme dc = memeRepository.save(Meme.create("킹받네", 1L, "https://m.dcinside.com/board/neologism/189", null));
+
+        assertThat(ids("all", "https://gall.dcinside.com/mgallery/board/view/?id=neologism&no=189")).containsExactly(dc.getId());
+        assertThat(ids("all", "m.dcinside.com/board/neologism/189")).containsExactly(dc.getId());
+        assertThat(ids("all", "킹받")).containsExactly(dc.getId());
+        assertThat(ids("all", "https://m.dcinside.com/board/neologism/190")).isEmpty();
+    }
+
+    @Test
     @DisplayName("검색: 저장된 주소와 모양이 다른 공유 링크로도 찾는다")
     void 공유_링크_검색() {
         assertThat(ids("all", "https://www.youtube.com/watch?v=AbCdEf&feature=shared")).containsExactly(open.getId());
