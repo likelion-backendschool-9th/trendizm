@@ -35,6 +35,7 @@ import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeInterpretationStatus;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
 import com.trendizm.backend.lookup.domain.enums.MemeVoteType;
+import com.trendizm.backend.lookup.domain.vo.SourcePost;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
 import com.trendizm.backend.member.application.dto.MemberResponse;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -43,12 +44,12 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -82,7 +83,7 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
         List<String> examples = MemeInterpretationExamples.normalize(command.examples());
         String word = Meme.normalizeWord(command.word());
         // 요청 검증(100자)은 바꾸기 전 길이라, 소문자로 바꾸며 길어진 단어는 여기서 막는다.
-        // 막지 않으면 DB 길이 오류가 아래 중복 처리(MEME_ALREADY_EXISTS)로 잘못 바뀐다
+        // 막지 않으면 DB 길이 오류(500)가 난다
         // @NotBlank는 폭 없는 공백 같은 보이지 않는 문자를 공백으로 보지 않아서, 지운 뒤에 다시 확인한다
         if (word.isEmpty()) {
             throw new BusinessException(MemeErrorCode.MEME_WORD_BLANK);
@@ -90,12 +91,17 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
         if (word.length() > Meme.MAX_WORD_LENGTH) {
             throw new BusinessException(MemeErrorCode.MEME_WORD_TOO_LONG);
         }
-        String sourceUrl = SourceUrl.normalize(command.sourceUrl());
-        if (sourceUrl.length() > Meme.MAX_SOURCE_URL_LENGTH) {
+        Optional<SourcePost> post = SourcePost.parse(command.sourceUrl());
+        String sourceUrl = post.isPresent() ? null : SourceUrl.normalize(command.sourceUrl());
+        if (sourceUrl != null && sourceUrl.length() > Meme.MAX_SOURCE_URL_LENGTH) {
             throw new BusinessException(MemeErrorCode.MEME_SOURCE_URL_TOO_LONG);
         }
-        // 숨김 문서도 찾아야 한다. 공개 문서만 찾으면 숨김 문서를 새로 저장하려다 (word, source_url) UNIQUE 위반이 난다
-        Meme meme = memeRepository.findByWordAndSourceUrlForUpdate(word, sourceUrl)
+        // 같은 단어·출처를 동시에 만드는 요청은 MemeCreateServiceImpl의 잠금에서 줄을 서고, 커밋 뒤에 다음 요청이 들어온다
+        // 숨김 문서도 찾아야 한다. 공개 문서만 찾으면 숨김 문서와 같은 출처의 문서를 하나 더 만든다
+        Optional<Meme> same = post.isPresent()
+                ? memeRepository.findSamePostForUpdate(word, post.get())
+                : memeRepository.findByWordAndSourceUrlForUpdate(word, sourceUrl);
+        Meme meme = same
                 .map(found -> found.isDeleted() ? reviveMeme(found, command) : found)
                 .orElseGet(() -> createMeme(command));
         if (meme.isHidden()) {
@@ -141,15 +147,10 @@ public class MemeInterpretationServiceImpl implements MemeInterpretationService 
         if (isWarnedWord(meme)) {
             meme.warn();
         }
-        try {
-            // 위 조회와 저장 사이에 다른 요청이 같은 단어·출처로 문서를 만들면 DB (word, source_url) UNIQUE에서 막힌다
-            Meme saved = memeRepository.saveAndFlush(meme);
-            // 썸네일은 이 트랜잭션이 커밋된 뒤 따로 받아 저장한다(MemeThumbnailServiceImpl). 롤백되면 실행되지 않는다
-            eventPublisher.publishEvent(new MemeCreatedEvent(saved.getId()));
-            return saved;
-        } catch (DataIntegrityViolationException e) {
-            throw new BusinessException(MemeErrorCode.MEME_ALREADY_EXISTS);
-        }
+        Meme saved = memeRepository.saveAndFlush(meme);
+        // 썸네일은 이 트랜잭션이 커밋된 뒤 따로 받아 저장한다(MemeThumbnailServiceImpl). 롤백되면 실행되지 않는다
+        eventPublisher.publishEvent(new MemeCreatedEvent(saved.getId()));
+        return saved;
     }
 
     private boolean isWarnedWord(Meme meme) {

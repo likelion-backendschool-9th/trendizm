@@ -37,7 +37,7 @@ public record CreateMemeInterpretationRequest(
         String content,
 
         @NotBlank(message = "출처 주소를 입력해 주세요.")
-        @Size(max = 500, message = "출처 주소는 500자 이하여야 합니다.")
+        @Size(max = 2000, message = "출처 주소는 2000자 이하여야 합니다.")
         @Pattern(regexp = WebUrlPattern.OPTIONAL, message = "출처 주소는 http:// 또는 https://로 시작하는 올바른 주소여야 합니다.")
         String sourceUrl,
 

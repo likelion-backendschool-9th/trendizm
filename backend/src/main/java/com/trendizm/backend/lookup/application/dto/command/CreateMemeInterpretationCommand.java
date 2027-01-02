@@ -23,4 +23,9 @@ public record CreateMemeInterpretationCommand(
             String word, Long userId, String meaning, String content, String sourceUrl, String title) {
         this(word, userId, meaning, content, sourceUrl, title, null);
     }
+
+    /** 출처 주소만 바꾼 명령. 리다이렉트로 옮겨 가는 주소로 바꿀 때 쓴다(MemeCreateServiceImpl) */
+    public CreateMemeInterpretationCommand withSourceUrl(String sourceUrl) {
+        return new CreateMemeInterpretationCommand(word, userId, meaning, content, sourceUrl, title, examples);
+    }
 }

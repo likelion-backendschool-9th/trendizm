@@ -13,6 +13,7 @@ import com.trendizm.backend.lookup.application.port.out.MemeRepository;
 import com.trendizm.backend.lookup.application.port.out.external.PageTitle;
 import com.trendizm.backend.lookup.application.port.out.external.WebPageTitleClient;
 import com.trendizm.backend.lookup.domain.entity.Meme;
+import com.trendizm.backend.lookup.domain.vo.SourcePost;
 import com.trendizm.backend.member.application.dto.command.RegisterMemberCommand;
 import com.trendizm.backend.member.application.port.MemberService;
 import java.net.URI;
@@ -42,6 +43,8 @@ class MemeSourceSubforumServiceTest {
 
     private static final String SOURCE = "https://gall.dcinside.com/board/view?id=dcbest&no=118482";
     private static final String BOARD = "https://gall.dcinside.com/board/lists/?id=dcbest";
+    /** SOURCE와 같은 글의 모바일 주소. 사이트·게시판·글 id가 같아서 같은 게시판 주소를 만든다 */
+    private static final String MOBILE_SOURCE = "https://m.dcinside.com/board/dcbest/118482";
     private static final String TITLE = "실시간 베스트 갤러리 - 커뮤니티 포털 디시인사이드";
 
     @Autowired
@@ -72,7 +75,7 @@ class MemeSourceSubforumServiceTest {
     void 채움() {
         Long memeId = saveMeme(SOURCE);
         given(webPageTitleClient.fetchTitle(BOARD))
-                .willReturn(Optional.of(new PageTitle(URI.create(BOARD), TITLE)));
+                .willReturn(Optional.of(new PageTitle(URI.create(BOARD), TITLE, "")));
 
         subforumService.fillSourceSubforum(memeId);
 
@@ -82,10 +85,68 @@ class MemeSourceSubforumServiceTest {
     }
 
     @Test
+    @DisplayName("모바일 글 주소로 만든 문서도 사이트·게시판 id로 같은 게시판 주소에 접속한다")
+    void 모바일_주소() {
+        Long memeId = saveMeme(MOBILE_SOURCE);
+        given(webPageTitleClient.fetchTitle(BOARD))
+                .willReturn(Optional.of(new PageTitle(URI.create(BOARD), TITLE, "")));
+
+        subforumService.fillSourceSubforum(memeId);
+
+        assertThat(meme(memeId).getSourceSubforumName()).isEqualTo("실시간 베스트 갤러리");
+        assertThat(meme(memeId).getSourceSubforumUrl()).isEqualTo(BOARD);
+    }
+
+    @Test
+    @DisplayName("주소에 게시판이 없는 네이트판은 글 페이지에서 카테고리 id와 이름을 채워 게시판 주소까지 만든다")
+    void 글_페이지에서_채움() {
+        String post = "https://pann.nate.com/talk/375800668";
+        Long memeId = saveMeme("https://m.pann.nate.com/talk/375800668");
+        given(webPageTitleClient.fetchTitle(post)).willReturn(Optional.of(new PageTitle(URI.create(post),
+                "대체 1994년도에는 | 네이트 판", "<a href=\"/talk/c20028\"  >엔터톡</a>")));
+
+        subforumService.fillSourceSubforum(memeId);
+
+        Meme filled = meme(memeId);
+        assertThat(filled.getSourceSubforumName()).isEqualTo("엔터톡");
+        assertThat(filled.getSourceSubforumUrl()).isEqualTo("https://pann.nate.com/talk/c20028");
+        // 게시판을 채워도 게시판 없는 주소로 같은 문서를 찾는다
+        assertThat(memeRepository.findSamePost("tmi", SourcePost.parse(post).orElseThrow()))
+                .map(Meme::getId).contains(memeId);
+    }
+
+    @Test
+    @DisplayName("블라인드는 글 페이지 제목의 채널 이름으로 채우고, 채널 주소는 이름을 인코딩해 만든다")
+    void 블라인드_채널() {
+        String post = "https://www.teamblind.com/kr/post/wyjr1qqg";
+        Long memeId = saveMeme("https://www.teamblind.com/kr/post/근데-진짜-영끌이-있음-wyjr1qqg");
+        given(webPageTitleClient.fetchTitle(post)).willReturn(Optional.of(new PageTitle(URI.create(post),
+                "블라인드 | 부동산: 근데 진짜 영끌이 있음??", "")));
+
+        subforumService.fillSourceSubforum(memeId);
+
+        assertThat(meme(memeId).getSourceSubforumName()).isEqualTo("부동산");
+        assertThat(meme(memeId).getSourceSubforumUrl())
+                .isEqualTo("https://www.teamblind.com/kr/topics/%EB%B6%80%EB%8F%99%EC%82%B0");
+    }
+
+    @Test
+    @DisplayName("규칙이 없는 사이트와 게시판을 모르는 짧은 주소는 접속하지 않는다")
+    void 게시판_모름() {
+        Long youtube = saveMeme("https://www.youtube.com/watch?v=abc123");
+        Long shortUrl = saveMeme("https://www.fmkorea.com/10707897812");
+
+        subforumService.fillSourceSubforum(youtube);
+        subforumService.fillSourceSubforum(shortUrl);
+
+        verify(webPageTitleClient, never()).fetchTitle(any());
+    }
+
+    @Test
     @DisplayName("이미 채워져 있으면 게시판 페이지에 접속하지 않는다")
     void 이미_채워짐() {
         Meme filled = Meme.create("TMI", 1L, SOURCE, null);
-        filled.changeSourceSubforum("실시간 베스트 갤러리", BOARD);
+        filled.changeSourceSubforum("실시간 베스트 갤러리");
         Long memeId = memeRepository.save(filled).getId();
 
         subforumService.fillSourceSubforum(memeId);
@@ -127,7 +188,7 @@ class MemeSourceSubforumServiceTest {
             Meme target = meme(memeId);
             target.markDeleted(LocalDateTime.now());
             memeRepository.save(target);
-            return Optional.of(new PageTitle(URI.create(BOARD), TITLE));
+            return Optional.of(new PageTitle(URI.create(BOARD), TITLE, ""));
         });
 
         subforumService.fillSourceSubforum(memeId);
@@ -145,7 +206,7 @@ class MemeSourceSubforumServiceTest {
         AtomicReference<String> threadName = new AtomicReference<>();
         given(webPageTitleClient.fetchTitle(BOARD)).willAnswer(invocation -> {
             threadName.set(Thread.currentThread().getName());
-            return Optional.of(new PageTitle(URI.create(BOARD), TITLE));
+            return Optional.of(new PageTitle(URI.create(BOARD), TITLE, ""));
         });
 
         Long memeId = interpretationService.createInterpretation(new CreateMemeInterpretationCommand(

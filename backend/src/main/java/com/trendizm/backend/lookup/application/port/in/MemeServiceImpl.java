@@ -19,6 +19,7 @@ import com.trendizm.backend.lookup.application.port.out.external.CountByKey;
 import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
+import com.trendizm.backend.lookup.domain.vo.SourcePost;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
 import com.trendizm.backend.member.application.dto.MemberResponse;
 import com.trendizm.backend.member.application.port.MemberService;
@@ -124,8 +125,12 @@ public class MemeServiceImpl implements MemeService {
             return PageResponse.from(memes,
                     responses(memes.getContent(), viewerId).andThen(LookupMemesResponse.Search::of));
         }
-        // 의견 작성 때와 같은 정규화를 거쳐서, 모바일·웹 링크 어느 쪽으로 찾아도 같은 문서가 나온다
-        List<Meme> found = memeRepository.findByWordAndSourceUrl(Meme.normalizeWord(word), SourceUrl.normalize(sourceUrl))
+        // 의견 작성 때와 같은 규칙(커뮤니티 글은 사이트·게시판·글 id, 아니면 정규화한 주소)으로 찾아서,
+        // 모바일·웹 링크 어느 쪽으로 찾아도 같은 문서가 나온다. 외부에는 접속하지 않는다(로그인 없이 부르는 GET이다)
+        String normalizedWord = Meme.normalizeWord(word);
+        List<Meme> found = SourcePost.parse(sourceUrl)
+                .map(post -> memeRepository.findSamePost(normalizedWord, post))
+                .orElseGet(() -> memeRepository.findByWordAndSourceUrl(normalizedWord, SourceUrl.normalize(sourceUrl)))
                 .filter(meme -> !meme.isHidden())
                 .stream().toList();
         // 결과는 0개 또는 1개라서 첫 페이지에만 담고, 목록(?q=만 보낼 때)과 같은 PageResponse 모양으로 준다

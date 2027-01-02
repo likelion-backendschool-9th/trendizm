@@ -48,11 +48,11 @@ public enum MemeErrorCode implements ErrorCode {
     /** normalizeWord로 바꾼 단어가 word 칼럼 길이(100자)를 넘음. 예: "İ"는 소문자로 바꾸면 2글자가 된다 */
     MEME_WORD_TOO_LONG(HttpStatus.BAD_REQUEST, "단어가 너무 깁니다. 100자 이하로 입력해 주세요."),
 
-    /** 정규화한 출처 주소가 source_url 칼럼 길이(500자)를 넘음. 예: http를 https로 바꾸면 한 글자 늘어난다 */
+    /** 정규화한 출처 주소가 허용 길이(Meme.MAX_SOURCE_URL_LENGTH, 2000자)를 넘음. 예: http를 https로 바꾸면 한 글자 늘어난다 */
     MEME_SOURCE_URL_TOO_LONG(HttpStatus.BAD_REQUEST, "출처 주소가 너무 깁니다."),
 
-    /** 같은 단어·출처로 거의 동시에 문서가 만들어져 (word, source_url) UNIQUE에 막힘. 다시 시도하면 만들어진 문서에 의견이 붙는다 */
-    MEME_ALREADY_EXISTS(HttpStatus.CONFLICT, "같은 단어의 문서가 방금 만들어졌습니다. 다시 시도해 주세요."),
+    /** 같은 단어·출처의 문서를 다른 요청이 만드는 중이라 잠금(MemeSourceLock)을 기다린 시간이 넘음. 다시 시도하면 만들어진 문서에 의견이 붙는다 */
+    MEME_SOURCE_BUSY(HttpStatus.CONFLICT, "같은 단어·출처의 문서를 만드는 중입니다. 잠시 뒤 다시 시도해 주세요."),
 
     /** 관리자 단어 경고: status가 public·warned가 아님 */
     MEME_INVALID_WORD_STATUS(HttpStatus.BAD_REQUEST, "단어 상태는 public, warned 중 하나여야 합니다."),

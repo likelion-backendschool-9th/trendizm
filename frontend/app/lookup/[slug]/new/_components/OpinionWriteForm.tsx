@@ -114,7 +114,7 @@ export default function OpinionWriteForm({ word, meme, initialSourceUrl, backHre
                 inputMode="url"
                 defaultValue={initialSourceUrl}
                 required
-                maxLength={500}
+                maxLength={2000}
                 placeholder="이 단어를 본 게시물의 링크"
                 aria-invalid={sourceMessage ? true : undefined}
               />

@@ -6,7 +6,10 @@ import type { OpinionSort } from "@/lib/lookupLinks";
 export type Meme = {
   id: number;
   word: string;
+  /** PC에서 열 출처 주소 */
   sourceUrl: string;
+  /** 모바일에서 열 출처 주소. PC 주소와 같을 수 있다 */
+  sourceMobileUrl: string;
   /** 출처 게시판 이름. 규칙이 없거나 못 구하면 null */
   sourceSubforumName: string | null;
   /** 출처 게시판 목록 주소. 이름과 같이 있거나 같이 null */

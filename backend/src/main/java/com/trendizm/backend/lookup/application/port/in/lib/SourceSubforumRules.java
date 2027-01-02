@@ -1,163 +1,165 @@
 package com.trendizm.backend.lookup.application.port.in.lib;
 
 import com.trendizm.backend.global.web.MetaImageParser;
+import com.trendizm.backend.lookup.domain.enums.SourceSite;
+import com.trendizm.backend.lookup.domain.vo.SourcePost;
 import java.net.URI;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 밈 출처 주소에서 게시판 목록 주소와 이름을 구하는 규칙. DB와 외부 접속을 쓰지 않는다.
- * 사이트마다 한 항목(호스트, 게시판 주소 만드는 법, 이름 자르는 법)이라, 새 사이트는 항목과 테스트만 더하면 된다.
- * 규칙이 없는 사이트, 허용하지 않는 글자가 있는 게시판 id, 로그인·오류 페이지 제목은 empty다.
+ * 출처 글의 게시판 이름을 구하는 규칙. DB와 외부 접속을 쓰지 않는다.
+ * - 받을 페이지(pageUrl): 게시판을 아는 글은 게시판 목록 페이지(SourcePost.boardUrl), 게시판을 모르는 네이트판·블라인드·무코는
+ *   글 페이지. 규칙이 없는 사이트는 받지 않는다.
+ * - 받은 페이지(subforum): 최종 주소의 호스트로 사이트를 고르고, 그 사이트의 규칙으로 이름(글 페이지면 게시판 id도)을 읽는다.
+ *   사이트마다 한 항목이라 새 사이트는 항목과 테스트만 더하면 된다. 로그인·오류 페이지처럼 형식이 맞지 않으면 empty다.
  */
 public final class SourceSubforumRules {
 
-    /** 게시판 id·이름에 허용하는 글자. 다른 글자가 있으면 주소를 만들지 않는다(주소 조작 방지) */
-    private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_]+");
-
-    private static final Pattern DIGITS = Pattern.compile("[0-9]+");
+    private static final Pattern INVEN_TITLE = Pattern.compile("(.+) - [^-]+ 인벤");
+    private static final Pattern COOLENJOY_TITLE = Pattern.compile("(.+?)(?:\\s+(?:\\d+\\s+)?페이지)? \\| 쿨엔조이");
+    /** 네이트판 글 페이지의 톡톡 카테고리 링크. 글 위 위치 표시에 가장 먼저 나온다. 예: href="/talk/c20028"  >엔터톡 */
+    private static final Pattern NATEPANN_CATEGORY = Pattern.compile("href=\"/talk/(c[0-9]{1,20})\"\\s*>([^<]+)<");
+    private static final Pattern NATEPANN_POST_PATH = Pattern.compile("/talk/[0-9]+/?");
+    /** 무코 글 페이지 제목. 예: "[완] CGV 나눔 - 이벤트·나눔 - 무코". 글 제목에 " - "가 있어도 마지막 조각을 게시판으로 본다 */
+    private static final Pattern MUKO_POST_TITLE = Pattern.compile(".+ - (.+?) - 무코", Pattern.DOTALL);
+    /** 블라인드 글 페이지 제목. 예: "블라인드 | 부동산: 근데 진짜 영끌이 있음??" */
+    private static final Pattern BLIND_TITLE = Pattern.compile("블라인드 \\| ([^:]+?): .*", Pattern.DOTALL);
 
     private static final List<SiteRule> SITES = List.of(
-            dcinside(),
-            theqoo(),
-            instiz(),
-            ruliweb(),
-            fmkorea());
+            board("dcinside.com", title -> stripSuffix(title, " - 커뮤니티 포털 디시인사이드")),
+            board("theqoo.net", title -> stripPrefix(title, "더쿠 - ")),
+            board("instiz.net", title -> stripSuffix(title, " | 인스티즈(instiz)")),
+            board("ruliweb.com", title -> stripSuffix(title, " | 루리웹")),
+            board("fmkorea.com", title -> stripSuffix(title, " - 에펨코리아")),
+            board("clien.net", title -> stripPrefix(title, "클리앙 : ")),
+            board("mania.kr", title -> stripSuffix(title, " - 매니아 커뮤니티")),
+            board("extmovie.com", title -> stripPrefix(title, "익스트림무비 - ")),
+            board("dogdrip.net", title -> stripSuffix(title, " - DogDrip.Net 개드립")),
+            // 예: "리그오브레전드 인벤 LoL · e스포츠 이야기 게시판 - 리그오브레전드 인벤"
+            board("inven.co.kr", title -> firstGroup(title, INVEN_TITLE)),
+            // 예: "지름/알뜰정보  페이지 | 쿨엔조이". 쪽 번호가 들어가기도 한다
+            board("coolenjoy.net", title -> firstGroup(title, COOLENJOY_TITLE)),
+            board("bobaedream.co.kr", title -> stripSuffix(title, " | 보배드림 커뮤니티")),
+            new SiteRule(siteHost("muko.kr"), SourceSubforumRules::muko),
+            // 게시판 목록 제목이 게시판 이름뿐이다(예: "웃긴자료"). 없는 게시판은 제목 없는 오류 문구가 와서 empty다
+            board("humoruniv.com", SourceSubforumRules::visibleName),
+            new SiteRule(siteHost("pann.nate.com"), SourceSubforumRules::natePann),
+            new SiteRule(siteHost("teamblind.com"), SourceSubforumRules::blind));
+    // 오늘의유머("오늘의유머 - ")·MLB파크(사이트 문구만)는 게시판 목록 제목에 게시판 이름이 없어서 규칙을 두지 않는다.
+    // 뽐뿌·퀘이사존은 서버에서 접속하면 403이라 규칙을 두지 않는다
+
+    /**
+     * 게시판을 모르면 글 페이지에서 읽는 사이트. 주소에 게시판이 없는 네이트판·블라인드와, 짧은 주소(/N)·모아 보기(/all/N)로
+     * 등록되는 무코다. 다른 사이트의 짧은 주소는 글 페이지 제목을 게시판 이름으로 잘못 읽을 수 있어서 넣지 않는다
+     */
+    private static final Set<SourceSite> POST_PAGE_SITES = Set.of(SourceSite.NATEPANN, SourceSite.BLIND, SourceSite.MUKO);
 
     private SourceSubforumRules() {
     }
 
-    /**
-     * 정규화된 글 주소(SourceUrl.normalize 결과)로 접속할 게시판 주소를 만든다. 규칙이 없으면 empty.
-     */
-    public static Optional<String> subforumUrl(String sourceUrl) {
-        URI uri = parse(sourceUrl);
-        if (uri == null) {
-            return Optional.empty();
+    /** 페이지에서 읽은 게시판. subforum은 글 페이지에서 게시판 id까지 읽었을 때만 있다(게시판 목록 페이지면 null) */
+    public record Found(String subforum, String name) {
+    }
+
+    /** 게시판 이름을 구하려고 받을 페이지. 받아도 이름을 구할 규칙이 없으면 empty */
+    public static Optional<String> pageUrl(SourcePost post) {
+        Optional<String> page = post.boardUrl();
+        if (page.isEmpty() && POST_PAGE_SITES.contains(post.site())) {
+            page = Optional.of(post.desktopUrl());
         }
-        String host = hostOf(uri);
-        for (SiteRule site : SITES) {
-            if (site.sourceHost(host)) {
-                return site.boardUrlFrom(uri);
-            }
-        }
-        return Optional.empty();
+        return page.filter(SourceSubforumRules::hasRule);
     }
 
     /**
-     * 받은 페이지의 최종 주소(리다이렉트 뒤)와 {@code <title>}로 게시판 이름을 구한다.
-     * 최종 주소의 호스트가 그 사이트가 아니거나, 제목이 그 사이트의 형식과 맞지 않으면 empty다
+     * 받은 페이지의 최종 주소(리다이렉트 뒤)·{@code <title>}·본문으로 게시판을 구한다.
+     * 최종 주소의 호스트가 그 사이트가 아니거나, 페이지가 그 사이트의 형식과 맞지 않으면 empty다
      * (로그인·오류 페이지의 제목을 저장하지 않기 위해서).
      */
-    public static Optional<String> subforumName(URI finalUri, String title) {
+    public static Optional<Found> subforum(URI finalUri, String title, String html) {
         if (finalUri == null || title == null) {
             return Optional.empty();
         }
-        String host = hostOf(finalUri);
+        String host = finalUri.getHost() == null ? "" : finalUri.getHost().toLowerCase(Locale.ROOT);
         String decoded = stripEdges(MetaImageParser.decode(title));
         if (decoded.isEmpty()) {
             return Optional.empty();
         }
+        Page page = new Page(finalUri, decoded, html == null ? "" : html);
         for (SiteRule site : SITES) {
-            if (site.pageHost(host)) {
-                return site.name(decoded);
+            if (site.pageHost().test(host)) {
+                return site.read().apply(page);
             }
         }
         return Optional.empty();
     }
 
-    private static SiteRule dcinside() {
-        return new SiteRule(
-                host -> host.equals("gall.dcinside.com") || host.equals("dcinside.com"),
-                SourceSubforumRules::dcinsideBoardUrl,
-                host -> host.equals("dcinside.com") || host.endsWith(".dcinside.com"),
-                title -> stripSuffix(title, " - 커뮤니티 포털 디시인사이드"));
-    }
-
-    private static Optional<String> dcinsideBoardUrl(URI uri) {
-        String host = hostOf(uri);
-        String path = pathOf(uri);
-        if (host.equals("gall.dcinside.com")) {
-            String id = queryParam(uri, "id");
-            if (!token(id)) {
-                return Optional.empty();
-            }
-            return switch (path) {
-                case "/board/view" -> Optional.of("https://gall.dcinside.com/board/lists/?id=" + id);
-                case "/mgallery/board/view" -> Optional.of("https://gall.dcinside.com/mgallery/board/lists/?id=" + id);
-                case "/mini/board/view" -> Optional.of("https://gall.dcinside.com/mini/board/lists/?id=" + id);
-                default -> Optional.empty();
-            };
+    /** 이 주소의 사이트에 게시판 이름 규칙이 있는지. 없으면 페이지를 받아도 이름을 구할 수 없다 */
+    public static boolean hasRule(String url) {
+        String host;
+        try {
+            host = URI.create(url).getHost();
+        } catch (IllegalArgumentException e) {
+            return false;
         }
-        if (host.equals("dcinside.com")) {
-            String[] parts = segments(path);
-            if (parts.length == 3 && parts[0].equals("board") && token(parts[1]) && digits(parts[2])) {
-                return Optional.of("https://m.dcinside.com/board/" + parts[1]);
-            }
+        if (host == null) {
+            return false;
         }
-        return Optional.empty();
+        String lower = host.toLowerCase(Locale.ROOT);
+        return SITES.stream().anyMatch(site -> site.pageHost().test(lower));
     }
 
-    private static SiteRule theqoo() {
-        return new SiteRule(
-                host -> host.equals("theqoo.net"),
-                uri -> twoSegmentBoard(uri, "https://theqoo.net/"),
-                host -> host.equals("theqoo.net") || host.endsWith(".theqoo.net"),
-                title -> stripPrefix(title, "더쿠 - "));
+    /** 게시판 목록 페이지 제목에서 이름을 자르는 규칙 */
+    private static SiteRule board(String domain, Function<String, Optional<String>> name) {
+        return new SiteRule(siteHost(domain), page -> name.apply(page.title()).map(found -> new Found(null, found)));
     }
 
-    private static SiteRule instiz() {
-        return new SiteRule(
-                host -> host.equals("instiz.net"),
-                uri -> twoSegmentBoard(uri, "https://www.instiz.net/"),
-                host -> host.equals("instiz.net") || host.endsWith(".instiz.net"),
-                title -> stripSuffix(title, " | 인스티즈(instiz)"));
-    }
-
-    private static SiteRule ruliweb() {
-        return new SiteRule(
-                // 모바일 글 주소(m.ruliweb.com)는 정규화로 m.이 빠져 ruliweb.com이 된다. 경로 모양은 같고 게시판 주소는 bbs로 만든다
-                host -> host.equals("bbs.ruliweb.com") || host.equals("ruliweb.com"),
-                SourceSubforumRules::ruliwebBoardUrl,
-                host -> host.equals("ruliweb.com") || host.endsWith(".ruliweb.com"),
-                title -> stripSuffix(title, " | 루리웹"));
-    }
-
-    private static Optional<String> ruliwebBoardUrl(URI uri) {
-        String[] parts = segments(pathOf(uri));
-        if (parts.length == 5 && parts[1].equals("board") && parts[3].equals("read")
-                && token(parts[0]) && token(parts[2]) && digits(parts[4])) {
-            return Optional.of("https://bbs.ruliweb.com/" + parts[0] + "/board/" + parts[2]);
+    /** 글 페이지 본문의 첫 톡톡 카테고리 링크. 글 페이지가 아니면(로그인·삭제 안내로 옮겨 감) empty */
+    private static Optional<Found> natePann(Page page) {
+        if (!NATEPANN_POST_PATH.matcher(page.uri().getRawPath() == null ? "" : page.uri().getRawPath()).matches()) {
+            return Optional.empty();
         }
-        return Optional.empty();
-    }
-
-    private static SiteRule fmkorea() {
-        return new SiteRule(
-                host -> host.equals("fmkorea.com"),
-                SourceSubforumRules::fmkoreaBoardUrl,
-                host -> host.equals("fmkorea.com") || host.endsWith(".fmkorea.com"),
-                title -> stripSuffix(title, " - 에펨코리아"));
-    }
-
-    /** 게시판/글번호 두 조각일 때만 받는다. 짧은 주소(글 번호만)는 게시판을 알 수 없어 empty, 게시판 조각이 숫자만이어도 empty */
-    private static Optional<String> fmkoreaBoardUrl(URI uri) {
-        String[] parts = segments(pathOf(uri));
-        if (parts.length == 2 && token(parts[0]) && !digits(parts[0]) && digits(parts[1])) {
-            return Optional.of("https://www.fmkorea.com/" + parts[0]);
+        Matcher matcher = NATEPANN_CATEGORY.matcher(page.html());
+        if (!matcher.find()) {
+            return Optional.empty();
         }
-        return Optional.empty();
+        String id = matcher.group(1);
+        return visibleName(MetaImageParser.decode(matcher.group(2))).map(name -> new Found(id, name));
     }
 
-    private static Optional<String> twoSegmentBoard(URI uri, String prefix) {
-        String[] parts = segments(pathOf(uri));
-        if (parts.length == 2 && token(parts[0]) && digits(parts[1])) {
-            return Optional.of(prefix + parts[0]);
+    /**
+     * 무코. 글 페이지(짧은 주소가 옮겨 간 /{게시판}/{글 번호})면 최종 주소의 게시판과 제목의 게시판 이름을,
+     * 게시판 목록 페이지(/{게시판})면 제목에서 이름만 읽는다
+     */
+    private static Optional<Found> muko(Page page) {
+        Optional<SourcePost> post = SourcePost.parse(page.uri().toString()).filter(found -> found.site() == SourceSite.MUKO);
+        if (post.isPresent()) {
+            // 모아 보기(/all/N)에 머물면 게시판을 모른다. 글 제목을 게시판 이름으로 읽지 않는다
+            String subforum = post.get().subforum();
+            return subforum == null ? Optional.empty()
+                    : firstGroup(page.title(), MUKO_POST_TITLE).map(name -> new Found(subforum, name));
         }
-        return Optional.empty();
+        return stripSuffix(page.title(), " - 무코").map(name -> new Found(null, name));
+    }
+
+    /** 글 페이지 제목의 채널 이름. 채널 주소(/kr/topics/{이름})도 이름으로 만들어서 id와 이름이 같다 */
+    private static Optional<Found> blind(Page page) {
+        String path = page.uri().getRawPath() == null ? "" : page.uri().getRawPath();
+        if (!path.startsWith("/kr/post/")) {
+            return Optional.empty();
+        }
+        return firstGroup(page.title(), BLIND_TITLE).map(name -> new Found(name, name));
+    }
+
+    /** 그 도메인이거나 하위 도메인 */
+    private static Predicate<String> siteHost(String domain) {
+        return host -> host.equals(domain) || host.endsWith("." + domain);
     }
 
     private static Optional<String> stripSuffix(String title, String suffix) {
@@ -174,65 +176,14 @@ public final class SourceSubforumRules {
         return visibleName(title.substring(prefix.length()));
     }
 
+    private static Optional<String> firstGroup(String title, Pattern pattern) {
+        Matcher matcher = pattern.matcher(title);
+        return matcher.matches() ? visibleName(matcher.group(1)) : Optional.empty();
+    }
+
     private static Optional<String> visibleName(String raw) {
         String name = stripEdges(raw);
         return name.isEmpty() ? Optional.empty() : Optional.of(name);
-    }
-
-    private static URI parse(String sourceUrl) {
-        if (sourceUrl == null || sourceUrl.isBlank()) {
-            return null;
-        }
-        try {
-            URI uri = URI.create(sourceUrl);
-            return uri.getHost() == null ? null : uri;
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
-    private static String hostOf(URI uri) {
-        String host = uri.getHost();
-        return host == null ? "" : host.toLowerCase(Locale.ROOT);
-    }
-
-    private static String pathOf(URI uri) {
-        String path = uri.getPath();
-        if (path == null || path.isEmpty()) {
-            return "";
-        }
-        return path.endsWith("/") && path.length() > 1 ? path.substring(0, path.length() - 1) : path;
-    }
-
-    private static String[] segments(String path) {
-        String trimmed = path.startsWith("/") ? path.substring(1) : path;
-        if (trimmed.isEmpty()) {
-            return new String[0];
-        }
-        return trimmed.split("/", -1);
-    }
-
-    /** 쿼리에서 이름으로 값을 찾는다. 파라미터 순서와 관계없다. 같은 이름이 여러 개면 처음 것 */
-    private static String queryParam(URI uri, String name) {
-        String query = uri.getRawQuery();
-        if (query == null || query.isEmpty()) {
-            return null;
-        }
-        for (String pair : query.split("&")) {
-            int eq = pair.indexOf('=');
-            if (eq > 0 && pair.substring(0, eq).equals(name)) {
-                return pair.substring(eq + 1);
-            }
-        }
-        return null;
-    }
-
-    private static boolean token(String value) {
-        return value != null && TOKEN.matcher(value).matches();
-    }
-
-    private static boolean digits(String value) {
-        return value != null && DIGITS.matcher(value).matches();
     }
 
     private static String stripEdges(String value) {
@@ -254,31 +205,13 @@ public final class SourceSubforumRules {
     /**
      * 사이트 하나의 규칙.
      *
-     * @param sourceHost 정규화된 글 주소의 호스트가 이 사이트인지
-     * @param boardUrl 글 주소로 게시판 목록 주소를 만듦. 해당 없으면 empty
      * @param pageHost 받은 페이지 최종 주소의 호스트가 이 사이트인지
-     * @param name 디코딩·공백 제거를 마친 제목에서 게시판 이름을 자름
+     * @param read 받은 페이지에서 게시판을 읽음
      */
-    private record SiteRule(
-            Function<String, Boolean> sourceHostMatch,
-            Function<URI, Optional<String>> boardUrlFromSource,
-            Function<String, Boolean> pageHostMatch,
-            Function<String, Optional<String>> nameFromTitle
-    ) {
-        boolean sourceHost(String host) {
-            return Boolean.TRUE.equals(sourceHostMatch.apply(host));
-        }
+    private record SiteRule(Predicate<String> pageHost, Function<Page, Optional<Found>> read) {
+    }
 
-        Optional<String> boardUrlFrom(URI uri) {
-            return boardUrlFromSource.apply(uri);
-        }
-
-        boolean pageHost(String host) {
-            return Boolean.TRUE.equals(pageHostMatch.apply(host));
-        }
-
-        Optional<String> name(String title) {
-            return nameFromTitle.apply(title);
-        }
+    /** 받은 페이지. title은 디코딩·공백 제거를 마친 값이다 */
+    private record Page(URI uri, String title, String html) {
     }
 }

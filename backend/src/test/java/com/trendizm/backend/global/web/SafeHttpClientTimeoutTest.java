@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.Executors;
@@ -154,6 +155,45 @@ class SafeHttpClientTimeoutTest {
             assertThat(response.fetched()).isNull();
             assertThat(hits.get()).isBetween(2, 3);
             assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+        });
+    }
+
+    @Test
+    @DisplayName("redirectLocation은 한 번만 요청해 3xx의 Location을 절대 주소로 주고, 따라가지 않는다. 3xx가 아니거나 허용하지 않는 주소면 empty")
+    void 리다이렉트_주소() throws Exception {
+        AtomicInteger targetHits = new AtomicInteger();
+        withServer(server -> {
+            server.createContext("/moved", exchange -> {
+                exchange.getResponseHeaders().add("Location", "https://gall.dcinside.com/board/view/?id=extra&no=1");
+                exchange.sendResponseHeaders(301, -1);
+                exchange.close();
+            });
+            server.createContext("/relative", exchange -> {
+                exchange.getResponseHeaders().add("Location", "/target?id=1");
+                exchange.sendResponseHeaders(302, -1);
+                exchange.close();
+            });
+            server.createContext("/target", exchange -> {
+                targetHits.incrementAndGet();
+                exchange.sendResponseHeaders(200, -1);
+                exchange.close();
+            });
+            server.createContext("/no-location", exchange -> {
+                exchange.sendResponseHeaders(301, -1);
+                exchange.close();
+            });
+            String base = "http://127.0.0.1:" + server.getAddress().getPort();
+            SafeHttpClient client = client(Duration.ofSeconds(2), Duration.ofSeconds(5));
+
+            assertThat(client.redirectLocation(base + "/moved"))
+                    .contains(URI.create("https://gall.dcinside.com/board/view/?id=extra&no=1"));
+            assertThat(client.redirectLocation(base + "/relative")).contains(URI.create(base + "/target?id=1"));
+            assertThat(targetHits).hasValue(0);
+            assertThat(client.redirectLocation(base + "/target")).isEmpty();
+            assertThat(client.redirectLocation(base + "/no-location")).isEmpty();
+            assertThat(new SafeHttpClient(uri -> false, Duration.ofSeconds(2), Duration.ofSeconds(5))
+                    .redirectLocation(base + "/moved")).isEmpty();
+            assertThat(client.redirectLocation("주소 아님")).isEmpty();
         });
     }
 

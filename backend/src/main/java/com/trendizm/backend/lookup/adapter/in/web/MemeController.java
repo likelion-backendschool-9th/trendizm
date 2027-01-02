@@ -80,7 +80,7 @@ public class MemeController {
             @Size(max = 100, message = "단어는 100자 이하여야 합니다.")
             @Pattern(regexp = TextPattern.NO_CONTROL, message = "단어에 쓸 수 없는 문자가 들어 있습니다.") String q,
             @RequestParam(required = false)
-            @Size(max = 500, message = "출처 주소는 500자 이하여야 합니다.")
+            @Size(max = 2000, message = "출처 주소는 2000자 이하여야 합니다.")
             @Pattern(regexp = WebUrlPattern.OPTIONAL, message = "출처 주소는 http:// 또는 https://로 시작하는 올바른 주소여야 합니다.")
             String sourceUrl,
             @AuthenticationPrincipal(expression = OPTIONAL_USER_ID) Long viewerId,

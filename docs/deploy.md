@@ -109,7 +109,7 @@ DB 사용자·이름은 컨테이너 안의 환경 변수(`POSTGRES_USER`, `POST
 REINDEX DATABASE trendizm;
 -- 확인: 오류 없이 끝나면 인덱스 순서가 정상이다 (REINDEX 전에는 "item order invariant violated"가 난다)
 CREATE EXTENSION IF NOT EXISTS amcheck;
-SELECT bt_index_check('uk_memes_word_source_url', true);
+SELECT bt_index_check('idx_memes_created_at', true);
 -- 3. 벡터 확장 켜기 (#65 PR 1부터는 백엔드가 시작할 때 자동으로 한다)
 CREATE EXTENSION IF NOT EXISTS vector;
 -- 확인: 0.8.7이 나오면 된다

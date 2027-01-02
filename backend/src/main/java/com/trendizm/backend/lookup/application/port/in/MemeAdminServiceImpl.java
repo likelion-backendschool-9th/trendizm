@@ -24,6 +24,7 @@ import com.trendizm.backend.lookup.domain.entity.Meme;
 import com.trendizm.backend.lookup.domain.entity.MemeComment;
 import com.trendizm.backend.lookup.domain.entity.MemeInterpretation;
 import com.trendizm.backend.lookup.domain.enums.MemeStatus;
+import com.trendizm.backend.lookup.domain.vo.SourcePost;
 import com.trendizm.backend.lookup.domain.vo.SourceUrl;
 import java.util.Collection;
 import java.util.Comparator;
@@ -89,9 +90,11 @@ public class MemeAdminServiceImpl implements MemeAdminService {
     public PageResponse<MemeAdminSummaryResponse> getMemesIn(Collection<Long> ids, String keyword, int page, int size) {
         String word = keyword == null ? "" : Meme.normalizeWord(keyword);
         String urlKeyword = word.isEmpty() ? "" : sourceUrlKeyword(word).toLowerCase(Locale.ROOT);
+        Optional<SourcePost> post = word.isEmpty() ? Optional.empty() : sourcePostKeyword(keyword);
         List<Meme> matched = ids.isEmpty() ? List.of() : memeRepository.findByIdIn(ids).stream()
                 .filter(meme -> !meme.isDeleted())
                 .filter(meme -> word.isEmpty() || meme.getWord().contains(word)
+                        || post.map(found -> samePost(meme, found)).orElse(false)
                         || meme.getSourceUrl().toLowerCase(Locale.ROOT).contains(urlKeyword))
                 .sorted(Comparator.comparing(Meme::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(Meme::getId, Comparator.reverseOrder()))
@@ -209,10 +212,34 @@ public class MemeAdminServiceImpl implements MemeAdminService {
     private Page<Meme> findMemes(Collection<MemeStatus> statuses, String keyword, Pageable pageable) {
         String word = keyword == null ? "" : Meme.normalizeWord(keyword);
         // 빈 검색어는 모든 문서에 들어 있는 것으로 나오므로 아예 거르지 않는다
-        return word.isEmpty()
-                ? memeRepository.findByStatusInAndDeletedAtIsNull(statuses, pageable)
-                : memeRepository.findByStatusInAndDeletedAtIsNullAndWordContainingOrStatusInAndDeletedAtIsNullAndSourceUrlContainingIgnoreCase(
-                        statuses, word, statuses, sourceUrlKeyword(word), pageable);
+        if (word.isEmpty()) {
+            return memeRepository.findByStatusInAndDeletedAtIsNull(statuses, pageable);
+        }
+        // 커뮤니티 글 주소를 넣으면 그 글의 문서를 찾는다. 커뮤니티 글은 주소를 저장하지 않아서 주소 글자로는 찾을 수 없다
+        Optional<SourcePost> post = sourcePostKeyword(keyword);
+        if (post.isPresent()) {
+            return memeRepository.findAdminBySourcePost(statuses, post.get().site(), post.get().subforum(),
+                    post.get().postId(), !post.get().site().isPostIdPerSubforum(), pageable);
+        }
+        return memeRepository.findByStatusInAndDeletedAtIsNullAndWordContainingOrStatusInAndDeletedAtIsNullAndSourceUrlContainingIgnoreCase(
+                statuses, word, statuses, sourceUrlKeyword(word), pageable);
+    }
+
+    /**
+     * 검색어가 커뮤니티 글 주소면 그 글. https:// 없이 붙여 넣은 주소도 받는다.
+     * 소문자로 바꾼 검색어(Meme.normalizeWord)가 아니라 원래 검색어로 나눈다. 주소 조각은 대소문자를 구분한다(보배드림 No=, 블라인드 글 id)
+     */
+    private static Optional<SourcePost> sourcePostKeyword(String keyword) {
+        String url = Meme.stripInvisible(keyword);
+        return SourcePost.parse(url.contains("://") ? url : HTTPS + url);
+    }
+
+    /** 문서의 출처가 그 글인지. 게시판은 저장소 조회(findByWordAndSourcePost)와 같이 본다 */
+    private static boolean samePost(Meme meme, SourcePost post) {
+        return meme.getSourcePost()
+                .filter(found -> found.site() == post.site() && found.postId().equals(post.postId())
+                        && (!post.site().isPostIdPerSubforum() || found.subforum().equals(post.subforum())))
+                .isPresent();
     }
 
     /**

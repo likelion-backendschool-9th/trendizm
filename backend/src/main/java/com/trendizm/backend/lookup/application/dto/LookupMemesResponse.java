@@ -14,6 +14,7 @@ public record LookupMemesResponse(
         Long id,
         String word,
         String sourceUrl,
+        String sourceMobileUrl,
         String sourceSubforumName,
         String sourceSubforumUrl,
         String title,
@@ -49,13 +50,13 @@ public record LookupMemesResponse(
 
     /** 의견 정보는 서비스에서 채운다: from(meme).withOpinions(...) */
     public static LookupMemesResponse from(Meme meme) {
-        return new LookupMemesResponse(meme.getId(), meme.getWord(), meme.getSourceUrl(),
+        return new LookupMemesResponse(meme.getId(), meme.getWord(), meme.getSourceUrl(), meme.getSourceMobileUrl(),
                 meme.getSourceSubforumName(), meme.getSourceSubforumUrl(), meme.getTitle(),
                 meme.getThumbnail(), meme.isWarned(), meme.getCreatedAt(), 0, null);
     }
 
     public LookupMemesResponse withOpinions(long opinionCount, TopOpinion topOpinion) {
-        return new LookupMemesResponse(id, word, sourceUrl, sourceSubforumName, sourceSubforumUrl, title, thumbnail,
+        return new LookupMemesResponse(id, word, sourceUrl, sourceMobileUrl, sourceSubforumName, sourceSubforumUrl, title, thumbnail,
                 warned, createdAt, opinionCount, topOpinion);
     }
 
@@ -64,6 +65,7 @@ public record LookupMemesResponse(
             Long id,
             String word,
             String sourceUrl,
+            String sourceMobileUrl,
             String sourceSubforumName,
             String sourceSubforumUrl,
             String title,
@@ -75,7 +77,7 @@ public record LookupMemesResponse(
     ) {
 
         public static Search of(LookupMemeResponse value) {
-            return new Search(value.id(), value.word(), value.sourceUrl(), value.sourceSubforumName(),
+            return new Search(value.id(), value.word(), value.sourceUrl(), value.sourceMobileUrl(), value.sourceSubforumName(),
                     value.sourceSubforumUrl(), value.title(), value.thumbnail(),
                     value.warned(), value.mine(), value.accusedByMe(), value.createdAt());
         }

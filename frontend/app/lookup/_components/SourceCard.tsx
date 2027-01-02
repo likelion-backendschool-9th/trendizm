@@ -1,6 +1,7 @@
 import Image from "next/image";
 import CopyTitleButton from "@/app/lookup/_components/CopyTitleButton";
 import DeleteMemeButton from "@/app/lookup/_components/DeleteMemeButton";
+import SourceAddress from "@/app/lookup/_components/SourceAddress";
 import styles from "@/app/lookup/_components/SourceCard.module.css";
 import type { Meme } from "@/app/lookup/_lib/types";
 import Icon from "@/components/Icon";
@@ -77,18 +78,20 @@ export default function SourceCard({ meme, showActions = true, saved }: SourceCa
             </dd>
           </div>
         )}
-        <div>
-          <dt>원문 주소</dt>
-          {/* 출처는 포인트 색(파랑)으로 구분한다 */}
-          <dd className="text-blue">
-            <a href={meme.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">
-              {meme.sourceUrl}
-            </a>
-            {subforum && meme.title && (
-              <p className={styles.hint}>원문이 열리지 않으면 게시판에서 제목으로 찾아보세요</p>
-            )}
-          </dd>
-        </div>
+        {/* 주소를 보이지 않는 사이트(lib/platform.ts의 hideAddress)는 출처 이름만 보인다 */}
+        {!platform?.hideAddress && (
+          <div>
+            <dt>원문 주소</dt>
+            {/* 출처는 포인트 색(파랑)으로 구분한다 */}
+            <dd className="text-blue">
+              {/* 기기에 맞는 주소로 보인다(PC·모바일) */}
+              <SourceAddress url={meme.sourceUrl} mobileUrl={meme.sourceMobileUrl} link />
+              {subforum && meme.title && (
+                <p className={styles.hint}>원문이 열리지 않으면 게시판에서 제목으로 찾아보세요</p>
+              )}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>확인이 필요한 단어</dt>
           <dd className="text-violet">{meme.word}</dd>

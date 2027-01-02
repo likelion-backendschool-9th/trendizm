@@ -117,6 +117,18 @@ class MemeInterpretationServiceTest {
     }
 
     @Test
+    @DisplayName("DB 제약이 없어 같은 단어·주소의 문서가 둘 생겨도(Redis 재시작 등) 찾기·쓰기 모두 먼저 만든 문서로 모인다")
+    void 같은_주소_중복이면_먼저_만든_문서() {
+        String url = "https://video.example.com/watch/dup";
+        Meme first = memeRepository.save(Meme.create("중복말", 1L, url, null));
+        memeRepository.save(Meme.create("중복말", 1L, url, null));
+
+        assertThat(interpretationService.createInterpretation(command("중복말", url)).memeId()).isEqualTo(first.getId());
+        assertThat(memeService.getMemesByWord("중복말", url, null, 0, 20).content())
+                .extracting(LookupMemesResponse.Search::id).containsExactly(first.getId());
+    }
+
+    @Test
     @DisplayName("같은 단어·출처면 대소문자나 모바일·웹 링크가 달라도 있는 문서에 붙고, 제목은 바꾸지 않는다")
     void 같은_단어_출처면_기존_문서() {
         LookupInterpretationsResponse created =
@@ -125,6 +137,25 @@ class MemeInterpretationServiceTest {
         assertThat(created.memeId()).isEqualTo(tmi.getId());
         assertThat(memeService.getMeme(tmi.getId(), null).title()).isNull();
         assertThat(memeService.getMemesByWord("tmi", null, null, 0, 20).totalElements()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("커뮤니티 글은 데스크톱·모바일 어느 주소로 쓰거나 찾아도 같은 문서이고, 응답에는 PC·모바일 주소를 함께 준다")
+    void 디시_데스크톱_모바일_같은_문서() {
+        LookupInterpretationsResponse created = interpretationService.createInterpretation(
+                command("킹받네", "https://gall.dcinside.com/mgallery/board/view/?id=neologism&no=189&page=2"));
+        LookupInterpretationsResponse again =
+                interpretationService.createInterpretation(command("킹받네", "https://m.dcinside.com/board/neologism/189"));
+
+        assertThat(again.memeId()).isEqualTo(created.memeId());
+        assertThat(memeService.getMeme(created.memeId(), null).sourceUrl())
+                .isEqualTo("https://gall.dcinside.com/board/view/?id=neologism&no=189");
+        assertThat(memeService.getMeme(created.memeId(), null).sourceMobileUrl())
+                .isEqualTo("https://m.dcinside.com/board/neologism/189");
+        assertThat(memeService.getMemesByWord("킹받네", "https://m.dcinside.com/board/neologism/189/", null, 0, 20).content())
+                .extracting(LookupMemesResponse.Search::id).containsExactly(created.memeId());
+        assertThat(memeService.getMemesByWord("킹받네", "https://gall.dcinside.com/mgallery/board/view?id=neologism&no=189", null, 0, 20).content())
+                .extracting(LookupMemesResponse.Search::id).containsExactly(created.memeId());
     }
 
     @Test
@@ -184,9 +215,9 @@ class MemeInterpretationServiceTest {
     }
 
     @Test
-    @DisplayName("정규화한 출처 주소가 500자를 넘으면 MEME_SOURCE_URL_TOO_LONG (http를 https로 바꾸면 한 글자 는다)")
+    @DisplayName("정규화한 출처 주소가 2000자를 넘으면 MEME_SOURCE_URL_TOO_LONG (http를 https로 바꾸면 한 글자 는다)")
     void 정규화로_길어지는_주소() {
-        String url = "http://example.com/" + "a".repeat(500 - "http://example.com/".length());
+        String url = "http://example.com/" + "a".repeat(Meme.MAX_SOURCE_URL_LENGTH - "http://example.com/".length());
 
         assertThatThrownBy(() -> interpretationService.createInterpretation(command("TMI", url)))
                 .isInstanceOf(BusinessException.class)

@@ -24,7 +24,8 @@ public interface MemeService {
 
     /**
      * 단어가 같은 공개 문서 목록 (출처별, 공개 의견이 많은 순, 같으면 최근 등록순). 대소문자 무시, 띄어쓰기는 구분. 없으면 빈 목록.
-     * sourceUrl을 주면 정규화한 주소가 같은 문서만 준다((단어, 출처) UNIQUE라 0개 또는 1개). 비어 있으면 출처로 거르지 않는다.
+     * sourceUrl을 주면 같은 출처의 문서만 준다. 커뮤니티 글은 같은 글(SourcePost.parse, PC·모바일 주소 모두), 그 밖에는 정규화한 주소가 같은 문서다.
+     * 문서를 만들 때 같은 단어·출처를 잠금으로 막아 보통 0개 또는 1개다. 비어 있으면 출처로 거르지 않는다.
      * viewerId는 로그인한 사용자 id(내 문서인지, 신고했는지 표시용)이고 비로그인이면 null
      */
     PageResponse<LookupMemesResponse.Search> getMemesByWord(String word, String sourceUrl, Long viewerId, int page, int size);

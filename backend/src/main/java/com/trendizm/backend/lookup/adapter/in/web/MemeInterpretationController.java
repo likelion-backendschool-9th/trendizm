@@ -11,6 +11,7 @@ import com.trendizm.backend.lookup.application.dto.LookupInterpretationVoteRespo
 import com.trendizm.backend.lookup.application.dto.LookupInterpretationsResponse;
 import com.trendizm.backend.lookup.application.dto.LookupMemeInterpretationsResponse;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
+import com.trendizm.backend.lookup.application.port.MemeCreateService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationSort;
 import jakarta.validation.Valid;
@@ -46,6 +47,7 @@ public class MemeInterpretationController {
     private static final String OPTIONAL_USER_ID = "#this == 'anonymousUser' ? null : id";
 
     private final MemeInterpretationService interpretationService;
+    private final MemeCreateService createService;
 
     /**
      * 의견 목록. sort는 trust(기본, 신뢰도순)·latest(최신순). 없는 값이면 MEME_INVALID_SORT.
@@ -91,7 +93,7 @@ public class MemeInterpretationController {
     public LookupInterpretationsResponse createInterpretation(
             @AuthenticationPrincipal(expression = "id") Long userId,
             @Valid @RequestBody CreateMemeInterpretationRequest request) {
-        return interpretationService.createInterpretation(request.toCommand(userId));
+        return createService.createInterpretation(request.toCommand(userId));
     }
 
     /** 내 의견 수정. 투표와 댓글은 그대로다 */
