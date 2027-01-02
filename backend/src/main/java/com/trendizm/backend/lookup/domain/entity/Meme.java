@@ -243,8 +243,16 @@ public class Meme extends BaseCreatedEntity {
      * 소문자로 바꾸면 길어지는 글자가 있다(예: "İ" → "i̇" 2글자). 저장 전에는 바꾼 뒤의 길이를 MAX_WORD_LENGTH로 확인한다.
      */
     public static String normalizeWord(String word) {
-        String composed = Normalizer.normalize(word, Normalizer.Form.NFKC);
-        return INVISIBLE.matcher(composed).replaceAll("").strip().toLowerCase(Locale.ROOT);
+        return stripInvisible(word).toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * normalizeWord에서 소문자로 바꾸기만 뺀 것. 대소문자를 구분하는 주소 조각(보배드림 No=, 블라인드 글 id)을
+     * 검색어에서 읽을 때 쓴다. 복사할 때 딸려 온 보이지 않는 문자는 지운다
+     */
+    public static String stripInvisible(String text) {
+        String composed = Normalizer.normalize(text, Normalizer.Form.NFKC);
+        return INVISIBLE.matcher(composed).replaceAll("").strip();
     }
 
     /** 검색·목록에 보이는 상태. 경고 문서도 공개 문서처럼 보인다. 상태가 늘어도 저절로 보이지 않게 직접 나열한다 */

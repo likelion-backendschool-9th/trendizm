@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.trendizm.backend.global.error.BusinessException;
+import com.trendizm.backend.lookup.application.dto.LookupInterpretationsResponse;
 import com.trendizm.backend.lookup.application.dto.command.CreateMemeInterpretationCommand;
 import com.trendizm.backend.lookup.application.exception.MemeErrorCode;
 import com.trendizm.backend.lookup.application.port.MemeInterpretationService;
@@ -69,6 +71,18 @@ class MemeCreateServiceImplTest {
         order.verify(sourceLock).acquire(eq(key), anyString(), eq(MemeCreateServiceImpl.SOURCE_LOCK_TTL));
         order.verify(interpretationService).createInterpretation(command(URL));
         order.verify(sourceLock).release(eq(key), anyString());
+    }
+
+    @Test
+    @DisplayName("저장 뒤 잠금을 풀다 Redis가 끊겨도 저장 결과를 그대로 준다(500이면 다시 눌러 의견이 두 번 등록된다)")
+    void 잠금_풀기_실패해도_성공() {
+        LookupInterpretationsResponse saved = mock(LookupInterpretationsResponse.class);
+        given(sourceLock.acquire(anyString(), anyString(), any(Duration.class))).willReturn(true);
+        given(webRedirectClient.redirectLocation(URL)).willReturn(Optional.empty());
+        given(interpretationService.createInterpretation(command(URL))).willReturn(saved);
+        willThrow(new IllegalStateException("Redis 끊김")).given(sourceLock).release(anyString(), anyString());
+
+        assertThat(service.createInterpretation(command(URL))).isSameAs(saved);
     }
 
     @Test

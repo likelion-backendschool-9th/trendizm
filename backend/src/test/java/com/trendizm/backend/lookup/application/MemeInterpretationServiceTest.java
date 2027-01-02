@@ -117,6 +117,18 @@ class MemeInterpretationServiceTest {
     }
 
     @Test
+    @DisplayName("DB 제약이 없어 같은 단어·주소의 문서가 둘 생겨도(Redis 재시작 등) 찾기·쓰기 모두 먼저 만든 문서로 모인다")
+    void 같은_주소_중복이면_먼저_만든_문서() {
+        String url = "https://video.example.com/watch/dup";
+        Meme first = memeRepository.save(Meme.create("중복말", 1L, url, null));
+        memeRepository.save(Meme.create("중복말", 1L, url, null));
+
+        assertThat(interpretationService.createInterpretation(command("중복말", url)).memeId()).isEqualTo(first.getId());
+        assertThat(memeService.getMemesByWord("중복말", url, null, 0, 20).content())
+                .extracting(LookupMemesResponse.Search::id).containsExactly(first.getId());
+    }
+
+    @Test
     @DisplayName("같은 단어·출처면 대소문자나 모바일·웹 링크가 달라도 있는 문서에 붙고, 제목은 바꾸지 않는다")
     void 같은_단어_출처면_기존_문서() {
         LookupInterpretationsResponse created =

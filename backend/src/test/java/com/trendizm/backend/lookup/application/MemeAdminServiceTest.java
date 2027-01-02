@@ -123,6 +123,21 @@ class MemeAdminServiceTest {
     }
 
     @Test
+    @DisplayName("검색: 대소문자를 구분하는 주소 조각(보배드림 No=, 블라인드 글 id)이 든 커뮤니티 글 주소로도 찾는다")
+    void 대소문자_든_글_주소_검색() {
+        Meme bobae = memeRepository.save(Meme.create("보배말", 1L,
+                "https://m.bobaedream.co.kr/board/bbs_view/freeb/3467812", null));
+        Meme blind = memeRepository.save(Meme.create("블라말", 1L, "https://www.teamblind.com/kr/post/AbCd12", null));
+
+        assertThat(ids("all", "https://www.bobaedream.co.kr/view?code=freeb&No=3467812")).containsExactly(bobae.getId());
+        assertThat(ids("all", "\u200Bwww.teamblind.com/kr/post/제목-AbCd12")).containsExactly(blind.getId());
+        assertThat(ids("all", "https://www.teamblind.com/kr/post/abcd12")).isEmpty();
+        assertThat(memeAdminService.getMemesIn(List.of(bobae.getId(), blind.getId()),
+                "https://www.bobaedream.co.kr/view?code=freeb&No=3467812", 0, 20).content())
+                .extracting(MemeAdminSummaryResponse::id).containsExactly(bobae.getId());
+    }
+
+    @Test
     @DisplayName("검색: 저장된 주소와 모양이 다른 공유 링크로도 찾는다")
     void 공유_링크_검색() {
         assertThat(ids("all", "https://www.youtube.com/watch?v=AbCdEf&feature=shared")).containsExactly(open.getId());

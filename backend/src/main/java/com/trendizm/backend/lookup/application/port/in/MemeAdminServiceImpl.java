@@ -90,7 +90,7 @@ public class MemeAdminServiceImpl implements MemeAdminService {
     public PageResponse<MemeAdminSummaryResponse> getMemesIn(Collection<Long> ids, String keyword, int page, int size) {
         String word = keyword == null ? "" : Meme.normalizeWord(keyword);
         String urlKeyword = word.isEmpty() ? "" : sourceUrlKeyword(word).toLowerCase(Locale.ROOT);
-        Optional<SourcePost> post = word.isEmpty() ? Optional.empty() : sourcePostKeyword(word);
+        Optional<SourcePost> post = word.isEmpty() ? Optional.empty() : sourcePostKeyword(keyword);
         List<Meme> matched = ids.isEmpty() ? List.of() : memeRepository.findByIdIn(ids).stream()
                 .filter(meme -> !meme.isDeleted())
                 .filter(meme -> word.isEmpty() || meme.getWord().contains(word)
@@ -216,7 +216,7 @@ public class MemeAdminServiceImpl implements MemeAdminService {
             return memeRepository.findByStatusInAndDeletedAtIsNull(statuses, pageable);
         }
         // 커뮤니티 글 주소를 넣으면 그 글의 문서를 찾는다. 커뮤니티 글은 주소를 저장하지 않아서 주소 글자로는 찾을 수 없다
-        Optional<SourcePost> post = sourcePostKeyword(word);
+        Optional<SourcePost> post = sourcePostKeyword(keyword);
         if (post.isPresent()) {
             return memeRepository.findAdminBySourcePost(statuses, post.get().site(), post.get().subforum(),
                     post.get().postId(), !post.get().site().isPostIdPerSubforum(), pageable);
@@ -225,9 +225,13 @@ public class MemeAdminServiceImpl implements MemeAdminService {
                 statuses, word, statuses, sourceUrlKeyword(word), pageable);
     }
 
-    /** 검색어가 커뮤니티 글 주소면 그 글. https:// 없이 붙여 넣은 주소도 받는다 */
-    private static Optional<SourcePost> sourcePostKeyword(String word) {
-        return SourcePost.parse(word.contains("://") ? word : HTTPS + word);
+    /**
+     * 검색어가 커뮤니티 글 주소면 그 글. https:// 없이 붙여 넣은 주소도 받는다.
+     * 소문자로 바꾼 검색어(Meme.normalizeWord)가 아니라 원래 검색어로 나눈다. 주소 조각은 대소문자를 구분한다(보배드림 No=, 블라인드 글 id)
+     */
+    private static Optional<SourcePost> sourcePostKeyword(String keyword) {
+        String url = Meme.stripInvisible(keyword);
+        return SourcePost.parse(url.contains("://") ? url : HTTPS + url);
     }
 
     /** 문서의 출처가 그 글인지. 게시판은 저장소 조회(findByWordAndSourcePost)와 같이 본다 */

@@ -21,6 +21,7 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,13 +36,18 @@ import org.springframework.transaction.annotation.Transactional;
  *   정규화 규칙이 이미 있는 영상·SNS 사이트(MemeSite)는 확인하지 않는다. 커뮤니티 글로 옮겨 가지 않는데 등록만 느려진다.
  * - 링크로 찾기(GET, 로그인 없음)는 외부에 접속하지 않는다. 누구나 서버가 외부에 요청하게 만들 수 있어서다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class MemeCreateServiceImpl implements MemeCreateService {
 
-    /** 같은 단어·출처 잠금이 저절로 풀리는 시간. 문서 만들기(수십 ms)보다 넉넉하게 둔다 */
-    static final Duration SOURCE_LOCK_TTL = Duration.ofSeconds(10);
+    /**
+     * 같은 단어·출처 잠금이 저절로 풀리는 시간. DB 연결을 기다리는 시간(Hikari 기본 최대 30초)과 저장 시간을 더한 것보다 길게 둔다.
+     * 짧으면 DB가 붐빌 때 첫 요청이 저장하기 전에 잠금이 풀려 다음 요청이 같은 문서를 또 만든다.
+     * 평소에는 저장 직후 바로 풀리므로 느려지지 않는다. 저장 도중 서버가 죽으면 그 단어·출처만 최대 이만큼 등록할 수 없다(MEME_SOURCE_BUSY)
+     */
+    static final Duration SOURCE_LOCK_TTL = Duration.ofSeconds(60);
 
     /** 다른 요청이 같은 단어·출처 잠금을 잡고 있을 때 기다리는 최대 시간. 넘으면 잠시 뒤 다시 하라고 알린다 */
     static final Duration SOURCE_LOCK_WAIT = Duration.ofSeconds(3);
@@ -61,7 +67,7 @@ public class MemeCreateServiceImpl implements MemeCreateService {
         try {
             return interpretationService.createInterpretation(resolved);
         } finally {
-            sourceLock.release(key, token);
+            release(key, token);
         }
     }
 
@@ -106,6 +112,18 @@ public class MemeCreateServiceImpl implements MemeCreateService {
             return HexFormat.of().formatHex(hash);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256을 쓸 수 없습니다", e);
+        }
+    }
+
+    /**
+     * 잠금을 푼다. Redis가 끊겨 못 풀어도 예외를 내지 않는다. 저장은 이미 끝났는데 500을 주면 사용자가 다시 눌러 의견이 두 번 등록된다.
+     * 못 푼 잠금은 SOURCE_LOCK_TTL 뒤 저절로 풀린다
+     */
+    private void release(String key, String token) {
+        try {
+            sourceLock.release(key, token);
+        } catch (RuntimeException e) {
+            log.warn("출처 잠금을 풀지 못했습니다. {}초 뒤 저절로 풀립니다", SOURCE_LOCK_TTL.toSeconds(), e);
         }
     }
 

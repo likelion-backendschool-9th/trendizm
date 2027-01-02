@@ -63,7 +63,7 @@ public interface MemeRepository {
 
     /**
      * 상태와 관계없이 찾는다. 문서를 만들기 전 중복 확인용(숨김 문서도 같은 문서로 본다).
-     * word는 Meme.normalizeWord, sourceUrl은 SourceUrl.normalize로 바꿔서 넘긴다
+     * DB 제약이 없어서 여러 개일 수 있고, 그때는 먼저 만든 문서를 준다. word는 Meme.normalizeWord, sourceUrl은 SourceUrl.normalize로 바꿔서 넘긴다
      */
     Optional<Meme> findByWordAndSourceUrl(String word, String sourceUrl);
 

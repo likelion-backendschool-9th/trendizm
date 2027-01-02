@@ -26,10 +26,17 @@ public interface JpaMemeRepository extends JpaRepository<Meme, Long>, MemeReposi
     @Query("select m from Meme m where m.id = :id")
     Optional<Meme> findByIdForUpdate(@Param("id") Long id);
 
+    /** DB 제약이 없어서 같은 단어·주소가 여러 개여도 먼저 만든 문서를 준다(findSamePost와 같다). 여러 개면 Optional 조회가 오류를 낸다 */
+    String SAME_URL = "select m from Meme m where m.word = :word and m.sourceUrl = :sourceUrl order by m.id limit 1";
+
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select m from Meme m where m.word = :word and m.sourceUrl = :sourceUrl")
+    @Query(SAME_URL)
     Optional<Meme> findByWordAndSourceUrlForUpdate(@Param("word") String word, @Param("sourceUrl") String sourceUrl);
+
+    @Override
+    @Query(SAME_URL)
+    Optional<Meme> findByWordAndSourceUrl(@Param("word") String word, @Param("sourceUrl") String sourceUrl);
 
     /** 출처 글이 같은 문서의 조건. anySubforum이면 게시판은 보지 않는다 */
     String SAME_POST = "m.sourceSite = :site and m.sourcePostId = :postId"
