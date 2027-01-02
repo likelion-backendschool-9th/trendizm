@@ -142,6 +142,9 @@ class SourcePostTest {
         assertThat(SourcePost.parse("https://m.pann.nate.com/talk/375804946?page=1")).contains(pann);
         assertThat(pann.mobileUrl()).isEqualTo("https://m.pann.nate.com/talk/375804946");
         assertThat(pann.boardUrl()).isEmpty();
+        // 글 페이지에서 읽은 카테고리를 채우면 게시판 주소가 생기고, 글 주소는 그대로다
+        assertThat(post(SourceSite.NATEPANN, "c20028", "375804946").boardUrl()).contains("https://pann.nate.com/talk/c20028");
+        assertThat(post(SourceSite.NATEPANN, "c20028", "375804946").desktopUrl()).isEqualTo("https://pann.nate.com/talk/375804946");
 
         SourcePost blind = post(SourceSite.BLIND, null, "yziwl7vi");
         assertThat(SourcePost.parse("https://www.teamblind.com/kr/post/%EA%B1%B4%EB%B3%B4-%EC%9D%B8%ED%84%B4-yziwl7vi"))
@@ -150,6 +153,54 @@ class SourcePostTest {
         assertThat(SourcePost.parse("https://www.teamblind.com/kr/post/yziwl7vi")).contains(blind);
         assertThat(blind.desktopUrl()).isEqualTo("https://www.teamblind.com/kr/post/yziwl7vi");
         assertThat(blind.boardUrl()).isEmpty();
+        assertThat(post(SourceSite.BLIND, "부동산", "yziwl7vi").boardUrl())
+                .contains("https://www.teamblind.com/kr/topics/%EB%B6%80%EB%8F%99%EC%82%B0");
+    }
+
+    @Test
+    @DisplayName("뽐뿌는 PC·모바일 주소가 다르고, 목록 쪽 번호(page, divpage)와 extref는 버린다")
+    void 뽐뿌() {
+        SourcePost ppomppu = post(SourceSite.PPOMPPU, "freeboard", "10247420");
+        assertThat(SourcePost.parse("https://www.ppomppu.co.kr/zboard/view.php?id=freeboard&page=1&divpage=1915&no=10247420"))
+                .contains(ppomppu);
+        assertThat(SourcePost.parse(
+                "https://m.ppomppu.co.kr/new/bbs_view.php?id=freeboard&page=1&divpage=1915&no=10247420&extref=1"))
+                .contains(ppomppu);
+        assertThat(SourcePost.parse("https://www.ppomppu.co.kr/zboard/view.php?id=freeboard&no=10247420")).contains(ppomppu);
+        assertThat(ppomppu.desktopUrl()).isEqualTo("https://www.ppomppu.co.kr/zboard/view.php?id=freeboard&no=10247420");
+        assertThat(ppomppu.mobileUrl()).isEqualTo("https://m.ppomppu.co.kr/new/bbs_view.php?id=freeboard&no=10247420");
+        assertThat(ppomppu.boardUrl()).contains("https://www.ppomppu.co.kr/zboard/zboard.php?id=freeboard");
+        assertThat(SourcePost.parse("https://www.ppomppu.co.kr/zboard/zboard.php?id=freeboard")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("퀘이사존은 PC·모바일·공유 주소가 같다")
+    void 퀘이사존() {
+        SourcePost quasar = post(SourceSite.QUASARZONE, "qb_free", "8926964");
+        assertThat(SourcePost.parse("https://quasarzone.com/bbs/qb_free/views/8926964")).contains(quasar);
+        assertThat(quasar.desktopUrl()).isEqualTo("https://quasarzone.com/bbs/qb_free/views/8926964");
+        assertThat(quasar.mobileUrl()).isEqualTo(quasar.desktopUrl());
+        assertThat(quasar.boardUrl()).contains("https://quasarzone.com/bbs/qb_free");
+        assertThat(SourcePost.parse("https://quasarzone.com/bbs/qb_free")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("무코는 글 번호가 사이트 전체에서 하나라 게시판 주소·모아 보기·짧은 주소가 같은 글이고, 모아 보기는 게시판으로 두지 않는다")
+    void 무코() {
+        assertThat(SourcePost.parse("https://muko.kr/event/21960432")).contains(post(SourceSite.MUKO, "event", "21960432"));
+        assertThat(SourcePost.parse("https://muko.kr/all/21960432")).contains(post(SourceSite.MUKO, null, "21960432"));
+        assertThat(SourcePost.parse("https://muko.kr/hot/21960432")).contains(post(SourceSite.MUKO, null, "21960432"));
+        assertThat(SourcePost.parse("https://www.muko.kr/21960432")).contains(post(SourceSite.MUKO, null, "21960432"));
+        assertThat(SourcePost.parse("https://muko.kr/index.php?mid=free&document_srl=21960432"))
+                .contains(post(SourceSite.MUKO, "free", "21960432"));
+        assertThat(SourcePost.parse("https://muko.kr/index.php?mid=all&document_srl=21960432"))
+                .contains(post(SourceSite.MUKO, null, "21960432"));
+        assertThat(post(SourceSite.MUKO, "event", "21960432").desktopUrl()).isEqualTo("https://muko.kr/event/21960432");
+        assertThat(post(SourceSite.MUKO, null, "21960432").desktopUrl()).isEqualTo("https://muko.kr/21960432");
+        assertThat(post(SourceSite.MUKO, "event", "21960432").boardUrl()).contains("https://muko.kr/event");
+        assertThat(SourcePost.parse("https://muko.kr/all/category/2825533")).isEmpty();
+        assertThat(SourcePost.parse("https://muko.kr/db/movie/19512006")).isEmpty();
+        assertThat(SourcePost.parse("https://muko.kr/free")).isEmpty();
     }
 
     @Test

@@ -17,7 +17,7 @@ public enum SourceSite {
     RULIWEB("루리웹", true),
     FMKOREA("에펨코리아", false),
     CLIEN("클리앙", true),
-    /** 게시판 없이 글 번호만 쓴다 */
+    /** 주소에는 글 번호만 있다. 게시판(톡톡 카테고리 id, 예: c20028)은 글 페이지에서 읽어 나중에 채운다 */
     NATEPANN("네이트판", false),
     TODAYHUMOR("오늘의유머", true),
     HUMORUNIV("웃긴대학", true),
@@ -29,8 +29,15 @@ public enum SourceSite {
     INVEN("인벤", true),
     COOLENJOY("쿨엔조이", true),
     BOBAEDREAM("보배드림", true),
-    /** 게시판 없이 글 id만 쓴다. 주소의 제목 조각은 바뀌거나 없어도 같은 글이 열린다 */
-    BLIND("블라인드", false);
+    /**
+     * 주소에는 글 id만 있다. 주소의 제목 조각은 바뀌거나 없어도 같은 글이 열린다.
+     * 게시판(채널 이름, 예: 부동산)은 글 페이지 제목에서 읽어 나중에 채운다
+     */
+    BLIND("블라인드", false),
+    /** 글 번호(document_srl)가 사이트 전체에서 하나다. 게시판이 다른 주소(/all/N, /event/N)로도 같은 글이 열린다 */
+    MUKO("무코", false),
+    QUASARZONE("퀘이사존", true),
+    PPOMPPU("뽐뿌", true);
 
     private final String label;
     private final boolean postIdPerSubforum;

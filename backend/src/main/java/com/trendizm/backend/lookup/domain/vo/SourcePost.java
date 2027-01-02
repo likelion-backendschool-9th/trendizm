@@ -2,9 +2,12 @@ package com.trendizm.backend.lookup.domain.vo;
 
 import com.trendizm.backend.lookup.domain.enums.SourceSite;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -16,7 +19,9 @@ import java.util.regex.Pattern;
  * 그런 출처는 지금처럼 정규화한 주소(SourceUrl)를 source_url에 저장한다.
  * 게시판·글 id에는 정해진 글자만 받는다(TOKEN, DIGITS). 다른 글자가 있으면 나누지 않는다(주소 조작 방지).
  *
- * @param subforum 게시판 id. 짧은 주소처럼 게시판을 모르면 null. postIdPerSubforum인 사이트는 늘 있다
+ * @param subforum 게시판 id. 짧은 주소처럼 게시판을 모르면 null. postIdPerSubforum인 사이트는 늘 있다.
+ *                 네이트판·블라인드(주소에 게시판이 없음)와 무코 짧은 주소는 문서를 만든 뒤 글 페이지에서 읽어 채운다(Meme.fillSourceSubforum).
+ *                 블라인드 채널처럼 한글일 수 있다
  */
 public record SourcePost(SourceSite site, String subforum, String postId) {
 
@@ -65,6 +70,11 @@ public record SourcePost(SourceSite site, String subforum, String postId) {
             case "bobaedream.co.kr", "www.bobaedream.co.kr" -> bobaedreamDesktop(uri, parts);
             case "m.bobaedream.co.kr" -> bobaedreamMobile(parts);
             case "teamblind.com", "www.teamblind.com" -> blind(parts);
+            case "muko.kr", "www.muko.kr" -> muko(uri, parts);
+            case "quasarzone.com", "www.quasarzone.com" -> quasarzone(parts);
+            case "ppomppu.co.kr", "www.ppomppu.co.kr" ->
+                    queryPost(SourceSite.PPOMPPU, uri, parts, "zboard/view.php", "id", "no");
+            case "m.ppomppu.co.kr" -> queryPost(SourceSite.PPOMPPU, uri, parts, "new/bbs_view.php", "id", "no");
             default -> null;
         });
     }
@@ -94,6 +104,9 @@ public record SourcePost(SourceSite site, String subforum, String postId) {
             case COOLENJOY -> "https://coolenjoy.net/bbs/" + subforum + "/" + postId;
             case BOBAEDREAM -> "https://www.bobaedream.co.kr/view?code=" + subforum + "&No=" + postId;
             case BLIND -> "https://www.teamblind.com/kr/post/" + postId;
+            case MUKO -> "https://muko.kr/" + boardPath() + postId;
+            case QUASARZONE -> "https://quasarzone.com/bbs/" + subforum + "/views/" + postId;
+            case PPOMPPU -> "https://www.ppomppu.co.kr/zboard/view.php?id=" + subforum + "&no=" + postId;
         };
     }
 
@@ -110,6 +123,7 @@ public record SourcePost(SourceSite site, String subforum, String postId) {
             case INVEN -> "https://m.inven.co.kr/board/powerbbs.php?come_idx=" + subforum + "&l=" + postId;
             // PC 주소를 아이폰으로 열어도 모바일로 옮겨 주지 않는다
             case BOBAEDREAM -> "https://m.bobaedream.co.kr/board/bbs_view/" + subforum + "/" + postId;
+            case PPOMPPU -> "https://m.ppomppu.co.kr/new/bbs_view.php?id=" + subforum + "&no=" + postId;
             // 인스티즈는 m. 주소가 404다
             default -> desktopUrl();
         };
@@ -137,8 +151,13 @@ public record SourcePost(SourceSite site, String subforum, String postId) {
             case INVEN -> "https://www.inven.co.kr/board/powerbbs.php?come_idx=" + subforum;
             case COOLENJOY -> "https://coolenjoy.net/bbs/" + subforum;
             case BOBAEDREAM -> "https://www.bobaedream.co.kr/list?code=" + subforum;
-            // 게시판이 없는 사이트. 위에서 subforum이 null이라 오지 않는다
-            case NATEPANN, BLIND -> throw new IllegalStateException("게시판이 없는 사이트: " + site);
+            case NATEPANN -> "https://pann.nate.com/talk/" + subforum;
+            // 채널 이름이 한글이라 주소에 넣을 때 인코딩한다
+            case BLIND -> "https://www.teamblind.com/kr/topics/"
+                    + URLEncoder.encode(subforum, StandardCharsets.UTF_8).replace("+", "%20");
+            case MUKO -> "https://muko.kr/" + subforum;
+            case QUASARZONE -> "https://quasarzone.com/bbs/" + subforum;
+            case PPOMPPU -> "https://www.ppomppu.co.kr/zboard/zboard.php?id=" + subforum;
         });
     }
 
@@ -270,6 +289,41 @@ public record SourcePost(SourceSite site, String subforum, String postId) {
         }
         String id = parts[2].substring(parts[2].lastIndexOf('-') + 1);
         return token(id) ? new SourcePost(SourceSite.BLIND, null, id) : null;
+    }
+
+    /** 여러 게시판 글을 모아 보여 주는 무코 주소 조각. 실제 게시판이 아니라 게시판으로 저장하지 않는다 */
+    private static final Set<String> MUKO_COLLECTIONS = Set.of("all", "hot", "index");
+
+    /** {게시판}/{글 번호}, {글 번호}, index.php?mid=&document_srl=. 모아 보기(all, hot)는 게시판을 모르는 것으로 둔다 */
+    private static SourcePost muko(URI uri, String[] parts) {
+        String board;
+        String post;
+        if (parts.length == 2 && token(parts[0]) && !digits(parts[0]) && digits(parts[1])) {
+            board = parts[0];
+            post = parts[1];
+        } else if (parts.length == 1 && digits(parts[0])) {
+            board = null;
+            post = parts[0];
+        } else if ((parts.length == 0 || String.join("/", parts).equals("index.php"))
+                && digits(queryParam(uri, "document_srl"))) {
+            board = token(queryParam(uri, "mid")) ? queryParam(uri, "mid") : null;
+            post = queryParam(uri, "document_srl");
+        } else {
+            return null;
+        }
+        if (board != null && MUKO_COLLECTIONS.contains(board)) {
+            board = null;
+        }
+        return new SourcePost(SourceSite.MUKO, board, post);
+    }
+
+    /** bbs/{게시판}/views/{글 번호}. PC·모바일 같은 주소 */
+    private static SourcePost quasarzone(String[] parts) {
+        if (parts.length == 4 && parts[0].equals("bbs") && token(parts[1]) && parts[2].equals("views")
+                && digits(parts[3])) {
+            return new SourcePost(SourceSite.QUASARZONE, parts[1], parts[3]);
+        }
+        return null;
     }
 
     private static URI toUri(String url) {

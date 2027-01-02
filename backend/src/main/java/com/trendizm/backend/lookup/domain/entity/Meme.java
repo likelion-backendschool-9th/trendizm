@@ -200,6 +200,29 @@ public class Meme extends BaseCreatedEntity {
         this.sourceSubforumName = stripped;
     }
 
+    /**
+     * 게시판을 모르던 출처 글(네이트판·블라인드, 무코 짧은 주소)의 게시판 id와 이름을 함께 기록한다. 글 페이지에서 읽은 값이다.
+     * 글 id만으로 같은 글을 찾는 사이트(postIdPerSubforum이 false)이고 게시판을 아직 모를 때만 바꾼다.
+     * 같은 글 찾기(findSamePost)는 이 사이트의 게시판을 보지 않아서, 채워도 중복 확인에는 영향이 없다.
+     * id와 이름 중 하나라도 받을 수 없는 값(빈 값, 제어 문자, /, 100자 넘음)이면 둘 다 바꾸지 않는다
+     */
+    public void fillSourceSubforum(String subforum, String name) {
+        if (subforum == null || name == null || sourceSite == null || sourceSite.isPostIdPerSubforum()
+                || sourceSubforum != null) {
+            return;
+        }
+        String id = stripEdges(subforum);
+        if (!id.matches(TextPattern.HAS_VISIBLE) || !id.matches(TextPattern.NO_CONTROL) || id.contains("/")
+                || id.length() > MAX_SOURCE_ID_LENGTH) {
+            return;
+        }
+        this.sourceSubforum = id;
+        changeSourceSubforum(name);
+        if (sourceSubforumName == null) {
+            this.sourceSubforum = null;
+        }
+    }
+
     /** 앞뒤의 공백·NBSP 등 유니코드 공백을 지운다. strip()은 NBSP(U+00A0)를 지우지 않는다 */
     private static String stripEdges(String value) {
         int start = 0;

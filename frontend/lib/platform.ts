@@ -27,6 +27,9 @@ const PLATFORMS: { host: string; slug?: string; label: string; home: string }[] 
   { host: "coolenjoy.net", label: "쿨엔조이", home: "https://coolenjoy.net" },
   { host: "bobaedream.co.kr", label: "보배드림", home: "https://www.bobaedream.co.kr" },
   { host: "teamblind.com", label: "블라인드", home: "https://www.teamblind.com/kr" },
+  { host: "muko.kr", label: "무코", home: "https://muko.kr" },
+  { host: "quasarzone.com", label: "퀘이사존", home: "https://quasarzone.com" },
+  { host: "ppomppu.co.kr", label: "뽐뿌", home: "https://www.ppomppu.co.kr" },
 ];
 
 /** 모르는 사이트는 도메인을 그대로 보인다. 주소로 읽을 수 없으면 null */
