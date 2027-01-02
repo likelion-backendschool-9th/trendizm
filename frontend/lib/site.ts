@@ -1,6 +1,6 @@
 // 운영 사이트 주소(#242). 링크 미리보기 이미지·sitemap·robots의 절대 주소에 쓴다.
 // 로컬에서도 이 주소로 나가지만, 미리보기는 운영에 올라간 뒤에만 쓰이므로 상관없다.
-export const SITE_URL = "https://trendizm.newlecture.com";
+export const SITE_URL = "https://trendizm.net";
 
 /** 서비스 소개 한 줄. 링크 미리보기 설명과 검색 결과 설명에 쓴다 */
 export const SITE_DESCRIPTION =
