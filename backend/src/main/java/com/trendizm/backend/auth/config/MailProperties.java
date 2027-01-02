@@ -14,7 +14,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     username: ${MAIL_USERNAME}
  *     password: ${MAIL_PASSWORD}   # Gmail은 앱 비밀번호. 커밋하지 않는다
  *     from: ${MAIL_USERNAME}   # 보내는 주소. 비우면 username
- *     site-url: https://trendizm.newlecture.com  # 비밀번호 재설정 링크의 사이트 주소. 기본값은 로컬 프론트(http://localhost:3000)
+ *     site-url: https://trendizm.net  # 비밀번호 재설정 링크의 사이트 주소. 기본값은 로컬 프론트(http://localhost:3000)
  * </pre>
  * Spring Boot의 spring.mail.* 대신 따로 두는 이유: STARTTLS·타임아웃 같은 세부 설정(spring.mail.properties.*)은
  * 키에 점이 들어가 환경 변수로 넘기기 어렵다. 여기 값만 넘기면 나머지는 SmtpVerificationMailSender가 정한다.

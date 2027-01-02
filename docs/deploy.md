@@ -5,16 +5,16 @@ develop에 push되면 `.github/workflows/deploy.yml`이 백엔드 테스트 → 
 ```
 develop push → GitHub Actions ─ 백엔드 테스트 (실패하면 여기서 멈춤)
                               ─ 이미지 빌드 → GHCR (ghcr.io/likelion-backendschool-9th/trendizm-*)
-                              ─ ssh -p <SSH 포트> trendizm@cloud.newlecture.com → docker compose pull / up -d
+                              ─ ssh trendizm@trendizm.net → docker compose pull / up -d
 
-브라우저 → https://trendizm.newlecture.com
-        → 서버 nginx (443, certbot 인증서, /etc/nginx/sites-available/trendizm, 서버 운영 정책상 고칠 수 없음)
+브라우저 → https://trendizm.net
+        → 서버 nginx (443, certbot 인증서, /etc/nginx/sites-available/trendizm)
         → 127.0.0.1:3013 → proxy (compose 안의 nginx, nginx/proxy.conf)
            ─ /images/, /files/ → 서버 폴더 /home/trendizm/images, /home/trendizm/files (읽기 전용으로 붙여 직접 읽음)
            ─ 그 밖의 경로      → frontend(Next, BFF) → backend → postgres, redis
 ```
 
-- 접속 주소: https://trendizm.newlecture.com
+- 서버: AWS EC2(Ubuntu), 접속 주소: https://trendizm.net
 - 바깥에서 들어오는 길은 서버 nginx 하나다. compose는 proxy만 `127.0.0.1:3013`에 열고, 나머지는 내부 네트워크에서만 접근한다.
 - 테이블은 `ddl-auto: update`로 만든다. 칼럼 이름 변경·삭제는 반영되지 않는다 (아래 "DB 초기화" 참고).
 - 배포 중 10~20초 동안 접속이 끊긴다. 시연·검사 시간에는 develop에 머지하지 않는다.
@@ -26,7 +26,7 @@ develop push → GitHub Actions ─ 백엔드 테스트 (실패하면 여기서 
 | 배포 계정 | `trendizm` (비밀번호 로그인 잠금, SSH 키 전용, docker 그룹) |
 | 배포 폴더 | `/home/trendizm/trendizm` (`compose.prod.yaml`은 배포 때마다 덮어씀, `.env`는 서버에만) |
 | 배포 키 | `/home/trendizm/.ssh/authorized_keys` (`restrict` 옵션: 명령 실행·파일 전송만 허용) |
-| 서버 nginx | `/etc/nginx/sites-available/trendizm` → `127.0.0.1:3013`, certbot이 https 부분을 추가함 (자동 갱신). 서버 운영 정책상 고치지 않는다. 경로 나누기는 compose의 proxy가 한다 |
+| 서버 nginx | `/etc/nginx/sites-available/trendizm` → `127.0.0.1:3013`, certbot이 https 부분을 추가함 (자동 갱신). 모든 경로를 넘기기만 하고, 경로 나누기는 compose의 proxy가 한다 |
 | 업로드 폴더 | `/home/trendizm/images`, `/home/trendizm/files` (proxy가 `/images/`, `/files/`로 내보냄. 아래 "업로드 폴더" 참고) |
 
 서버 `.env` 항목 (값은 서버에서 `openssl rand -hex`로 만들었다. 채팅·Notion·GitHub에 올리지 않는다):
@@ -43,21 +43,21 @@ MAIL_HOST, MAIL_USERNAME, MAIL_PASSWORD (회원가입 인증 메일. 아래 "인
 Settings → Environments → `production` (Deployment branches: `develop`만)의 Environment secrets:
 
 - `DEPLOY_SSH_KEY`: 배포 전용 개인키 전체
-- `DEPLOY_KNOWN_HOSTS`: `cloud.newlecture.com ssh-ed25519 ...` (서버의 `/etc/ssh/ssh_host_ed25519_key.pub`로 만든 값. 가짜 서버 접속 방지)
-  - SSH 포트가 바뀌어도 그대로 둔다. 22번이 아닌 포트로 접속할 때 ssh는 `[cloud.newlecture.com]:<포트>` 항목을 먼저 찾고, 없으면 이 항목으로 확인한다.
-- `DEPLOY_SSH_PORT`: 서버 SSH 포트 번호. 22번이 아니고, 저장소에는 번호를 적지 않는다.
+- `DEPLOY_KNOWN_HOSTS`: `trendizm.net ssh-ed25519 ...` (서버의 `/etc/ssh/ssh_host_ed25519_key.pub`로 만든 값. 가짜 서버 접속 방지)
+  - SSH 포트가 바뀌어도 그대로 둔다. 22번이 아닌 포트로 접속할 때 ssh는 `[trendizm.net]:<포트>` 항목을 먼저 찾고, 없으면 이 항목으로 확인한다.
+- `DEPLOY_SSH_PORT`: 서버 SSH 포트 번호. 저장소에는 번호를 적지 않는다.
 
 저장소 Secrets가 아니라 Environment Secrets에 둔다. 저장소 Secrets는 아무 브랜치의 워크플로나 읽을 수 있다.
 
 ## 서버 접속
 
 ```bash
-ssh -p <SSH 포트> <개인 계정>@cloud.newlecture.com   # 포트는 GitHub secret DEPLOY_SSH_PORT와 같은 번호
+ssh -i <관리용 키 파일> ubuntu@trendizm.net   # EC2 관리 계정. 포트는 GitHub secret DEPLOY_SSH_PORT와 같은 번호
 sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml ps
 sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml logs --tail 50 backend
 ```
 
-이미지가 비공개라서 서버에서 손으로 `docker compose pull`을 하면 권한 오류가 난다. 다시 배포하려면 Actions에서 실행한다.
+GHCR 이미지는 공개라서 서버에서 로그인 없이 받을 수 있다. 자동 배포가 실패했을 때는 `trendizm` 계정으로 `cd ~/trendizm && IMAGE_TAG=develop docker compose -f compose.prod.yaml pull && IMAGE_TAG=develop docker compose -f compose.prod.yaml up -d --remove-orphans`로 직접 띄울 수 있다. 보통은 Actions에서 다시 실행한다.
 
 ## 자주 하는 일
 
@@ -209,7 +209,7 @@ POST /api/admin/memes/ai-backfill?afterId=0&limit=100   (관리자 로그인 필
 4. 가입 화면에서 내 메일로 인증번호를 받아 본다. 백엔드 로그에 `메일 설정(trendizm.mail.host)이 없어` 경고가 보이면 설정이 들어가지 않은 것이다.
 
 발송 제한: 같은 이메일은 1분에 한 번·하루 5번, 서버 전체는 하루 400건(Gmail 하루 한도보다 낮게). 인증 상태는 Redis에만 있고 DB에는 남지 않는다.
-비밀번호 찾기 메일도 같은 설정으로 보낸다(서버 전체 하루 400건에 같이 센다). 메일 속 링크의 사이트 주소는 `.env`의 `SITE_URL`이고, 없으면 `https://trendizm.newlecture.com`이다(compose.prod.yaml). 도메인을 바꿀 때만 넣는다.
+비밀번호 찾기 메일도 같은 설정으로 보낸다(서버 전체 하루 400건에 같이 센다). 메일 속 링크의 사이트 주소는 `.env`의 `SITE_URL`이고, 없으면 `https://trendizm.net`이다(compose.prod.yaml). 도메인을 바꿀 때만 넣는다.
 
 ### 사용자화 정보 질문 (#142 배포 뒤 한 번)
 
@@ -408,13 +408,13 @@ sudo -u trendizm setfacl -m u:100:rwx,d:u:100:rwx /home/trendizm/images /home/tr
 
 ### proxy(nginx) 설정
 
-서버 nginx 설정(`/etc/nginx/sites-available/trendizm`)은 서버 운영 정책상 고칠 수 없다. 그래서 서버 nginx는 지금처럼 `127.0.0.1:3013`으로 넘기기만 하고, 그 포트를 frontend 대신 compose의 proxy 컨테이너가 받아 경로를 나눈다.
+서버 nginx(`/etc/nginx/sites-available/trendizm`)는 `127.0.0.1:3013`으로 넘기기만 하고, 그 포트를 frontend 대신 compose의 proxy 컨테이너가 받아 경로를 나눈다. 경로 규칙을 저장소(`nginx/proxy.conf`)에 두어 배포 때 함께 바뀌게 하려는 것이다.
 
 - 설정 파일은 저장소의 `nginx/proxy.conf`다. 배포 워크플로가 서버의 `/home/trendizm/trendizm/nginx/`로 복사하고, 배포 끝에 `nginx -t`로 검사한 뒤 다시 읽는다(`nginx -s reload`). 설정이 틀리면 배포가 실패하고, 돌고 있는 nginx는 예전 설정을 그대로 쓴다.
 - 서버에서 `nginx/proxy.conf`를 직접 고치지 않는다. 다음 배포 때 덮어쓴다.
 - `/images/`, `/files/`는 proxy가 직접 응답해서 `next.config.ts`의 보안 헤더가 붙지 않는다. 필요한 헤더(SVG 스크립트 막기, `/files/`는 항상 내려받기)는 `proxy.conf`의 `location`에 직접 넣는다.
   - 사용자가 올린 HTML이 우리 도메인에서 열리면, 그 안의 스크립트가 로그인한 사용자의 쿠키로 BFF(`/api/**`)를 부를 수 있다. 그래서 `/files/`는 항상 내려받기로 보낸다.
-- 요청 크기는 개발중 기준 운영 서버 nginx의 `client_max_body_size 11m`이 먼저 막고 있어서, 임의로 바꿀 수 없다. 11MB보다 큰 업로드가 필요하면 서버 관리자에게 요청한다. proxy는 20MB로 두어 그보다 먼저 막지 않는다.
+- 요청 크기는 서버 nginx의 `client_max_body_size 11m`이 먼저 막는다. 11MB보다 큰 업로드가 필요하면 서버 nginx 설정도 함께 바꾼다. proxy는 20MB로 두어 그보다 먼저 막지 않는다.
 - proxy 로그의 `the "user" directive makes sense only if the master process runs with super-user privileges` 경고는 root가 아닌 사용자(uid 101)로 돌려서 나오는 것이라 무시한다.
 
 확인 (배포 뒤 서버에서):
@@ -425,9 +425,9 @@ sudo -u trendizm docker compose -f /home/trendizm/trendizm/compose.prod.yaml ps 
 
 # 백엔드 사용자(uid 100)로 두 폴더에 시험 파일을 쓴다 (업로드와 같은 길: backend → 서버 폴더 → proxy)
 sudo -u trendizm docker exec trendizm-backend-1 sh -c 'echo ok > /data/images/upload-test.txt && echo "<h1>x</h1>" > /data/files/upload-test.html && echo written'
-curl -sI https://trendizm.newlecture.com/images/upload-test.txt   # 200, Content-Security-Policy: sandbox, x-nextjs-* 헤더 없음
-curl -sI https://trendizm.newlecture.com/files/upload-test.html   # 200, Content-Type: application/octet-stream, Content-Disposition: attachment
-curl -sI --path-as-is 'https://trendizm.newlecture.com/images../files/upload-test.html'   # 404여야 한다 (alias 밖이 열리지 않았는지)
+curl -sI https://trendizm.net/images/upload-test.txt   # 200, Content-Security-Policy: sandbox, x-nextjs-* 헤더 없음
+curl -sI https://trendizm.net/files/upload-test.html   # 200, Content-Type: application/octet-stream, Content-Disposition: attachment
+curl -sI --path-as-is 'https://trendizm.net/images../files/upload-test.html'   # 404여야 한다 (alias 밖이 열리지 않았는지)
 sudo -u trendizm docker exec trendizm-backend-1 rm /data/images/upload-test.txt /data/files/upload-test.html
 
 # 밈 문서 썸네일 폴더에 쓸 수 있는지 (백엔드가 시작할 때 thumbs를 만든다)
@@ -480,7 +480,7 @@ sudo -u trendizm docker run --rm --user 100 --entrypoint sh \
   "$IMAGE" -c 'cp -n /from/* /to/; ls /from | wc -l; ls /to | wc -l'   # 두 숫자가 같으면 된다
 ```
 
-확인: 밈 문서 응답의 `thumbnail` 파일명 하나로 `curl -I https://trendizm.newlecture.com/images/thumbs/<파일명>`(proxy가 배포된 뒤)과 `curl -I https://trendizm.newlecture.com/api/lookup/memes/thumbnails/<파일명>`이 모두 200이면 된다.
+확인: 밈 문서 응답의 `thumbnail` 파일명 하나로 `curl -I https://trendizm.net/images/thumbs/<파일명>`(proxy가 배포된 뒤)과 `curl -I https://trendizm.net/api/lookup/memes/thumbnails/<파일명>`이 모두 200이면 된다.
 며칠 써 보고 문제가 없으면 볼륨을 지운다: `sudo -u trendizm docker volume rm trendizm_thumbnail-data`
 
 ## 확인
